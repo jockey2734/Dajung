@@ -246,3 +246,38 @@ def test_generate_nodes_omit_fx_block_when_absent(monkeypatch: pytest.MonkeyPatc
     monkeypatch.setattr(handover_mod, "complete", fake_complete)
     handover_mod.generate_handover({"query": "인수인계 질문", "reranked": _reranked()})
     assert "## 환율" not in captured["user_text"]
+
+
+def test_generate_handover_names_the_question_semester(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Retrieval no longer filters by semester; the hint reaches the answer model instead.
+    # 검색은 더 이상 학기로 거르지 않는다. 힌트는 대신 답변 모델에 전달된다.
+    captured: dict[str, str] = {}
+
+    def fake_complete(
+        model: str,
+        system_blocks: list[dict[str, Any]],
+        user_text: str,
+        max_tokens: int,
+        effort: str | None = None,
+    ) -> str:
+        captured["user_text"] = user_text
+        return "인수인계 답변 [1]"
+
+    monkeypatch.setattr(handover_mod, "complete", fake_complete)
+    handover_mod.generate_handover(
+        {
+            "query": "지난 학기 행사 준비",
+            "reranked": _reranked(),
+            "role_hint": "총무",
+            "semester_hint": "2099-2",
+        }
+    )
+    text = captured["user_text"]
+    assert (
+        text.index("질문자 직책: 총무\n")
+        < text.index("질문 기준 학기: 2099-2\n")
+        < text.index("질문: 지난 학기 행사 준비")
+    )
+
+    handover_mod.generate_handover({"query": "인수인계 질문", "reranked": _reranked()})
+    assert "질문 기준 학기" not in captured["user_text"]

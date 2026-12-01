@@ -96,7 +96,12 @@ def header_for_chunk(
 
     '[문서: …]\\n[맥락: …]' 헤더 생성. 실패 시 맥락 줄은 생략한다.
     """
-    base = f"[문서: {source_file} | {chunk.locator} | 분류: {category or '미분류'}]"
+    # The semester sits in the embedded first line so a question that names one
+    # ("2025-1 인수인계") matches it in sparse search; retrieval never filters by it.
+    # 학기를 임베딩되는 첫 줄에 넣어, 학기를 직접 말한 질문("2025-1 인수인계")이 sparse
+    # 검색에서 맞도록 한다. 검색은 학기로 거르지 않는다.
+    semester_part = f" | 학기: {semester}" if semester else ""
+    base = f"[문서: {source_file} | {chunk.locator} | 분류: {category or '미분류'}{semester_part}]"
     if not doc_summary:
         return base
     terms = get_terms()

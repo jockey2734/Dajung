@@ -59,6 +59,9 @@ def model(monkeypatch: pytest.MonkeyPatch) -> _FakeModel:
     return fake
 
 
+_BASE = "[문서: 행사_기획서.md | sec:0 | 분류: 운영/활동계획-일정 | 학기: 2099-1]"
+
+
 def _chunk(text: str) -> Chunk:
     return Chunk(text=text, chunk_index=0, total_chunks=1, locator="sec:0")
 
@@ -159,11 +162,29 @@ def test_header_is_cut_to_max_chars(model: _FakeModel, monkeypatch: pytest.Monke
 
 def test_header_failure_keeps_base_line(model: _FakeModel) -> None:
     model.error = RuntimeError("boom")
-    assert _header("본문") == "[문서: 행사_기획서.md | sec:0 | 분류: 운영/활동계획-일정]"
+    assert _header("본문") == _BASE
 
 
 def test_header_skips_model_without_summary(model: _FakeModel) -> None:
-    assert (
-        _header("본문", summary="") == "[문서: 행사_기획서.md | sec:0 | 분류: 운영/활동계획-일정]"
-    )
+    assert _header("본문", summary="") == _BASE
     assert model.calls == []
+
+
+# --- first header line: semester (embedded, so sparse search matches "2099-1") ---
+
+
+@pytest.mark.parametrize(
+    ("semester", "expected"),
+    [
+        ("2099-1", "[문서: a.md | sec:0 | 분류: 운영/회칙 | 학기: 2099-1]"),
+        ("2097", "[문서: a.md | sec:0 | 분류: 운영/회칙 | 학기: 2097]"),
+        (None, "[문서: a.md | sec:0 | 분류: 운영/회칙]"),
+    ],
+)
+def test_first_line_carries_semester_when_known(
+    model: _FakeModel, semester: str | None, expected: str
+) -> None:
+    header = context_header.header_for_chunk(
+        _chunk("본문"), source_file="a.md", category="운영/회칙", semester=semester, doc_summary=""
+    )
+    assert header == expected
