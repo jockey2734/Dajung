@@ -193,7 +193,7 @@ def _run_ingest_paths(paths: list[Path], *, rebuild: bool, dry_run: bool) -> Ing
                     category=category,
                     semester=semester,
                     doc_summary=doc_summary,
-                )
+                ).header
                 payloads.append(
                     build_payload(
                         path,
