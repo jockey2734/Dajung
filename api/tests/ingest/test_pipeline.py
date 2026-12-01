@@ -5,10 +5,17 @@
 
 from __future__ import annotations
 
+import json
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 
+from api.app.core import config
+from api.app.ingest import pipeline
+from api.app.ingest.chunker import Chunk
+from api.app.ingest.context_header import HeaderResult
+from api.app.ingest.header_backend import HeaderBackendUnavailableError, HeaderGenerationError
 from api.app.ingest.pipeline import InventoryMissingError, run_ingest, run_ingest_file
 
 
@@ -174,3 +181,157 @@ def test_inventory_inside_data_dir_is_never_ingested(
 
     assert report.excluded["inventory"] == 1
     assert report.scanned == 2  # guide.md + note.txt
+
+
+# --- header backend rules (ADR-031): offline Qdrant, embedder and header model ---
+
+
+class _FakeVector:
+    def __init__(self) -> None:
+        self.dense = [0.0]
+        self.sparse: dict[int, float] = {}
+
+
+class _FakeEmbedder:
+    def encode(self, texts: list[str]) -> list[_FakeVector]:
+        return [_FakeVector() for _ in texts]
+
+
+def _ok_header(chunk: Chunk, **_: object) -> HeaderResult:
+    return HeaderResult("[문서: 합성]", failed=False)
+
+
+def _failed_header(chunk: Chunk, **_: object) -> HeaderResult:
+    return HeaderResult("[문서: 합성]", failed=True)
+
+
+def _unavailable() -> None:
+    raise HeaderBackendUnavailableError("model qwen3.5:9b is not pulled")
+
+
+def _describe(fail_on: set[str], calls: list[str]) -> Callable[[str], str]:
+    """Fake summarize_document: fails for texts containing a marker, records every call.
+
+    가짜 summarize_document: 표식이 든 본문이면 실패하고, 모든 호출을 기록한다.
+    """
+
+    def fake(text: str) -> str:
+        calls.append(text)
+        if any(marker in text for marker in fail_on):
+            raise HeaderGenerationError("local header call failed: ReadTimeout")
+        return "합성 문서 설명."
+
+    return fake
+
+
+def _write(docs: Path, *names: str) -> None:
+    for name in names:
+        (docs / name).write_text(f"# {name}\n\n합성 본문 {name}.\n", encoding="utf-8")
+
+
+@pytest.fixture
+def live(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """A docs folder and offline stand-ins so the non-dry-run path runs in-process.
+
+    문서 폴더와 오프라인 대역 — dry-run이 아닌 경로를 프로세스 안에서 돌린다.
+    """
+    from api.app.rag import qdrant_store
+
+    monkeypatch.setattr(pipeline, "check_header_backend", lambda: None)
+    monkeypatch.setattr(pipeline, "_get_embedder", lambda: _FakeEmbedder())
+    monkeypatch.setattr(pipeline, "header_for_chunk", _ok_header)
+    monkeypatch.setattr(qdrant_store, "ensure_collection", lambda: None)
+    monkeypatch.setattr(qdrant_store, "delete_doc", lambda doc_id: None)
+    monkeypatch.setattr(
+        qdrant_store, "upsert_chunks", lambda payloads, dense, sparse: len(payloads)
+    )
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    return docs
+
+
+def test_unavailable_backend_stops_before_any_file(
+    live: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _write(live, "a.md")
+    calls: list[str] = []
+    monkeypatch.setattr(pipeline, "check_header_backend", _unavailable)
+    monkeypatch.setattr(pipeline, "summarize_document", _describe(set(), calls))
+    with pytest.raises(HeaderBackendUnavailableError):
+        run_ingest(live)
+    assert calls == []
+    assert not (tmp_path / "manifest.json").exists()
+
+
+def test_dry_run_skips_backend_check(live: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _write(live, "a.md")
+    monkeypatch.setattr(pipeline, "check_header_backend", _unavailable)
+    assert run_ingest(live, dry_run=True).scanned == 1
+
+
+def test_failed_description_fails_file_and_next_run_retries(
+    live: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _write(live, "a.md", "b.md")
+    calls: list[str] = []
+    monkeypatch.setattr(pipeline, "summarize_document", _describe({"a.md"}, calls))
+    report = run_ingest(live)
+    assert [name for name, _ in report.errors] == ["a.md"]
+    assert report.errors[0][1].startswith("HeaderGenerationError:")
+    manifest = json.loads((tmp_path / "manifest.json").read_text(encoding="utf-8"))
+    assert [Path(key).name for key in manifest] == ["b.md"]
+
+    monkeypatch.setattr(pipeline, "summarize_document", _describe(set(), calls))
+    retry = run_ingest(live)
+    assert retry.errors == []
+    assert retry.skipped_manifest == 1
+    assert retry.upserted_chunks > 0
+
+
+def test_failures_in_a_row_stop_the_run(live: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(config.settings, "header_abort_after_failures", 2)
+    _write(live, "a.md", "b.md", "c.md")
+    calls: list[str] = []
+    monkeypatch.setattr(pipeline, "summarize_document", _describe({"a.md", "b.md", "c.md"}, calls))
+    report = run_ingest(live)
+    assert len(calls) == 2
+    assert report.aborted == "2 files in a row failed on header backend local"
+    assert "aborted: 2 files in a row" in report.summary()
+
+
+def test_described_file_resets_the_failure_streak(
+    live: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(config.settings, "header_abort_after_failures", 2)
+    _write(live, "a.md", "b.md", "c.md", "d.md")
+    calls: list[str] = []
+    monkeypatch.setattr(pipeline, "summarize_document", _describe({"a.md", "c.md", "d.md"}, calls))
+    report = run_ingest(live)
+    # a fails (1), b resets (0), c fails (1), d fails (2) → stop after d.
+    # Without the reset the run would stop at c and never describe d.
+    # a 실패(1), b 성공으로 0, c 실패(1), d 실패(2) → d 뒤에 멈춘다.
+    # 0으로 되돌리지 않으면 c에서 멈춰 d는 설명하지 않는다.
+    assert len(calls) == 4
+    assert report.aborted
+
+
+def test_chunk_header_failures_are_counted(live: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _write(live, "a.md")
+    monkeypatch.setattr(pipeline, "summarize_document", _describe(set(), []))
+    monkeypatch.setattr(pipeline, "header_for_chunk", _failed_header)
+    report = run_ingest(live)
+    assert report.errors == []
+    assert report.upserted_chunks > 0
+    assert report.header_failures == report.upserted_chunks
+    assert f"header failures: {report.header_failures}" in report.summary()
+
+
+def test_file_without_chunks_is_not_described(live: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # Frontmatter-only markdown parses to an empty body and zero chunks.
+    # frontmatter만 있는 마크다운은 본문이 비어 청크가 0개다.
+    (live / "only_meta.md").write_text("---\ndoc_type: misc\n---\n", encoding="utf-8")
+    calls: list[str] = []
+    monkeypatch.setattr(pipeline, "summarize_document", _describe(set(), calls))
+    report = run_ingest(live)
+    assert calls == []
+    assert report.errors == []
