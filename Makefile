@@ -26,8 +26,8 @@ ps: ## 컨테이너 상태
 logs: ## 로그 팔로우 (S=서비스명 지정 가능: make logs S=api)
 	docker compose logs -f --tail=100 $(S)
 
-router: ## 라우터 모델 받기 (최초 1회)
-	docker compose exec ollama ollama pull gemma4:e4b
+router: ## 로컬 모델 받기 — 라우터·ingest 헤더·스캔 PDF 판독 겸용 (최초 1회)
+	docker compose exec ollama ollama pull qwen3.5:9b
 
 ## ── 통과번호 (가입 게이트, 서버에서) ─────────────────────────────────────
 
