@@ -42,8 +42,14 @@ def generate_handover(state: State) -> dict[str, Any]:
 
     role_hint = state.get("role_hint")
     role_line = f"질문자 직책: {role_hint}\n" if role_hint else ""
+    # Retrieval keeps every semester; the router's semester tells the model which one
+    # the question means, and each source already carries its own (학기: …).
+    # 검색은 모든 학기를 남긴다. 라우터의 학기는 질문이 어느 학기를 뜻하는지 모델에
+    # 알려 주고, 자료마다 이미 (학기: …)가 붙어 있다.
+    semester_hint = state.get("semester_hint")
+    semester_line = f"질문 기준 학기: {semester_hint}\n" if semester_hint else ""
     material = prepend_fx_block(f"자료:\n{build_context(reranked)}", state.get("fx_block"))
-    user_text = f"{_FORMAT}\n\n{role_line}질문: {state['query']}\n\n{material}"
+    user_text = f"{_FORMAT}\n\n{role_line}{semester_line}질문: {state['query']}\n\n{material}"
     try:
         answer = complete(
             model=settings.model_sonnet,
