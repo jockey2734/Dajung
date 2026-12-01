@@ -92,10 +92,24 @@
 
 ## 후속
 
-1. **OCR 계획**(스캔 8~10건): ⓐ api 이미지 docling에 OCR 엔진 연결(외부 전송 없음, 우선) ⓑ ODL 하이브리드 서버(내부망 전용) ⓒ `markitdown-ocr` + 로컬 Ollama OpenAI 호환 엔드포인트 비전 모델(비전 모델 실측 필요). 아울러 `_parse_pdf_docling`의 예외 삼킴을 고친다.
+1. **OCR 계획**(스캔 8~10건) — **2026-12-01 개정으로 해결(로컬 비전 모델, 위 절)**: ⓐ api 이미지 docling에 OCR 엔진 연결(외부 전송 없음, 우선) ⓑ ODL 하이브리드 서버(내부망 전용) ⓒ `markitdown-ocr` + 로컬 Ollama OpenAI 호환 엔드포인트 비전 모델(비전 모델 실측 필요). 아울러 `_parse_pdf_docling`의 예외 삼킴을 고친다.
 2. **PyMuPDF(AGPL) 제거 여부** — 폴백을 ODL 텍스트 모드나 pdfminer로 바꿀 수 있는지.
 3. **점 폴더 ingest 제외 결함** — `run_ingest`의 `rglob("*")`가 점 폴더로 들어가고 hidden 규칙은 파일명만 본다.
 4. **긴 표 청킹** — 표가 페이지 청크 크기를 넘을 때의 분할 규칙.
+
+## 개정 (2026-12-01) — 텍스트 없는 PDF는 로컬 비전 모델이 판독
+
+**결정 (운하 "use vision model when parsing failed"):** 후속 1(OCR)을 ⓒ의 변형으로 푼다. ODL·PyMuPDF 합계가 50자 미만이고 docling도 비면, **실제 ingest 실행에서만**(`parse_file(..., ocr=True)`) 쪽마다 PNG로 그려 Ollama의 로컬 비전 모델(`pdf_ocr_model`, 기본 `qwen3.5:9b` — ingest 헤더와 같은 모델이라 GPU 교체 없음)이 옮겨 적는다. 결과는 `kind="pdf_ocr"`, 쪽별 `p.N` 위치 유지, 헤더 첫 줄에 `| OCR`.
+
+**근거:**
+
+- 첫 실데이터 ingest(2026-12-01)의 파싱 실패 중 스캔 PDF 4건(45쪽, 추출 글자 0·0·0·33). 그중 하나는 그 분류의 유일한 문서다.
+- `qwen3.5:9b`·`gemma4:e4b` 모두 Ollama에서 `vision` 지원. 합성 한국어 슬라이드(이미지 전용 PDF)에서 글자·숫자 전부 정확, 긴 변 1280px → 프롬프트 약 1,250토큰(기본 컨텍스트 안), 적재 후 쪽당 3–5초.
+- ⓐ docling OCR 엔진·ⓑ 하이브리드 서버는 의존성·별도 서버가 늘고, 이미 있는 Ollama로 충분했다. 외부 API(Claude Vision)는 쓰지 않는다 — 회의록·행사 자료에 회원 정보가 있을 수 있고, 실호출은 운하 결정 사항이다.
+
+**규칙:** `pdf_ocr_backend=local|off` · 긴 변 `pdf_ocr_max_side_px`(1280) · 쪽수 상한 `pdf_ocr_max_pages`(60, 초과 시 실패) · 쪽당 `pdf_ocr_timeout_s`(120) · 출력 `max_tokens_ocr`(2048). 한 쪽이라도 호출이 실패하면 파일 실패(매니페스트 미기록 → 다음 실행 재시도). 판독 합계가 50자 미만이면(`[판독 불가]` 제외) 기존처럼 `ParserEmptyError`. dry-run과 대화 첨부 파싱은 판독하지 않는다.
+
+**한계:** 비전 모델은 잘못 읽거나 지어낼 수 있다. 프롬프트로 지어내기를 금지하고 `[판독 불가]` 표시를 요구하지만 보장은 아니다 → `| OCR` 표시로 답변 모델이 알게 하고, 운하가 표본 쪽을 원본과 대조한다. 텍스트 PDF 안의 일부 스캔 쪽은 대상이 아니다(문서 전체가 텍스트 없음일 때만). docling 경로는 그대로 두되 정리 대상이다.
 
 ## 근거 기록
 
