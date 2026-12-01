@@ -136,14 +136,18 @@ def _parse_office(path: Path) -> ParsedDoc:
 def _parse_pdf(path: Path, *, ocr: bool) -> ParsedDoc:
     pages = _pdf_pages(path)
     if sum(_text_chars(p) for p in pages) < _PDF_MIN_CHARS:
+        if ocr:
+            # Vision model first: docling's own OCR read a synthetic Korean slide as
+            # CJK noise that still passed the 50-char bar (2026-12-01).
+            # 비전 모델 먼저: docling 자체 OCR이 합성 한국어 슬라이드를 50자 기준을
+            # 넘는 CJK 잡음으로 읽었다 (2026-12-01).
+            return _parse_pdf_ocr(path)
         # Scan-suspect: retry with docling before giving up (Dajung.md §8.3).
         # 스캔 의심: 포기 전에 docling으로 재시도한다 (Dajung.md §8.3).
         text = _parse_pdf_docling(path)
-        if len(text.strip()) >= _PDF_MIN_CHARS:
-            return ParsedDoc(source_path=path, text=text, kind="pdf", pages=None)
-        if ocr:
-            return _parse_pdf_ocr(path)
-        raise ParserEmptyError(f"empty pdf (scan?): {path.name}")
+        if len(text.strip()) < _PDF_MIN_CHARS:
+            raise ParserEmptyError(f"empty pdf (scan?): {path.name}")
+        return ParsedDoc(source_path=path, text=text, kind="pdf", pages=None)
 
     return ParsedDoc(source_path=path, text="\n\n".join(pages), kind="pdf", pages=pages)
 

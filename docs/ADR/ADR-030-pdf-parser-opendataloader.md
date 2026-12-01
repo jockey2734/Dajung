@@ -99,7 +99,7 @@
 
 ## 개정 (2026-12-01) — 텍스트 없는 PDF는 로컬 비전 모델이 판독
 
-**결정 (운하 "use vision model when parsing failed"):** 후속 1(OCR)을 ⓒ의 변형으로 푼다. ODL·PyMuPDF 합계가 50자 미만이고 docling도 비면, **실제 ingest 실행에서만**(`parse_file(..., ocr=True)`) 쪽마다 PNG로 그려 Ollama의 로컬 비전 모델(`pdf_ocr_model`, 기본 `qwen3.5:9b` — ingest 헤더와 같은 모델이라 GPU 교체 없음)이 옮겨 적는다. 결과는 `kind="pdf_ocr"`, 쪽별 `p.N` 위치 유지, 헤더 첫 줄에 `| OCR`.
+**결정 (운하 "use vision model when parsing failed"):** 후속 1(OCR)을 ⓒ의 변형으로 푼다. ODL·PyMuPDF 합계가 50자 미만이면 **실제 ingest 실행에서는**(`parse_file(..., ocr=True)`) docling을 건너뛰고 쪽마다 PNG로 그려 Ollama의 로컬 비전 모델(`pdf_ocr_model`, 기본 `qwen3.5:9b` — ingest 헤더와 같은 모델이라 GPU 교체 없음)이 옮겨 적는다. 결과는 `kind="pdf_ocr"`, 쪽별 `p.N` 위치 유지, 헤더 첫 줄에 `| OCR`.
 
 **근거:**
 
@@ -109,7 +109,7 @@
 
 **규칙:** `pdf_ocr_backend=local|off` · 긴 변 `pdf_ocr_max_side_px`(1280) · 쪽수 상한 `pdf_ocr_max_pages`(60, 초과 시 실패) · 쪽당 `pdf_ocr_timeout_s`(120) · 출력 `max_tokens_ocr`(2048). 한 쪽이라도 호출이 실패하면 파일 실패(매니페스트 미기록 → 다음 실행 재시도). 판독 합계가 50자 미만이면(`[판독 불가]` 제외) 기존처럼 `ParserEmptyError`. dry-run과 대화 첨부 파싱은 판독하지 않는다.
 
-**한계:** 비전 모델은 잘못 읽거나 지어낼 수 있다. 프롬프트로 지어내기를 금지하고 `[판독 불가]` 표시를 요구하지만 보장은 아니다 → `| OCR` 표시로 답변 모델이 알게 하고, 운하가 표본 쪽을 원본과 대조한다. 텍스트 PDF 안의 일부 스캔 쪽은 대상이 아니다(문서 전체가 텍스트 없음일 때만). docling 경로는 그대로 두되 정리 대상이다.
+**한계:** 비전 모델은 잘못 읽거나 지어낼 수 있다. 프롬프트로 지어내기를 금지하고 `[판독 불가]` 표시를 요구하지만 보장은 아니다 → `| OCR` 표시로 답변 모델이 알게 하고, 운하가 표본 쪽을 원본과 대조한다. 텍스트 PDF 안의 일부 스캔 쪽은 대상이 아니다(문서 전체가 텍스트 없음일 때만). docling은 `ocr=False`(dry-run·대화 첨부)에서만 남는다 — 개발 환경에서 docling 자체 OCR이 합성 한국어 슬라이드를 50자 기준을 넘는 CJK 잡음("２０９９ 和区 喜")으로 읽어 비전 판독을 가렸기 때문이다. 대화 첨부의 스캔 PDF도 같은 잡음을 낼 수 있어 정리 대상이다.
 
 ## 근거 기록
 

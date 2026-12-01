@@ -382,3 +382,19 @@ def test_pdf_with_text_is_never_ocr_read(tmp_path: Path, monkeypatch: pytest.Mon
     monkeypatch.setattr(parsers, "_parse_pdf_pymupdf", lambda path: [_ACTIVITY])
     monkeypatch.setattr(parsers, "ocr_pdf_pages", _never_ocr)
     assert parse_file(_real_pdf(tmp_path, ("x",)), ocr=True).kind == "pdf"
+
+
+def test_ocr_goes_to_the_vision_model_before_docling(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # docling's own OCR read a synthetic Korean slide as CJK noise ("２０９９ 和区 喜", 73
+    # chars — over the 50-char bar), which would have hidden the vision result (2026-12-01).
+    # docling 자체 OCR이 합성 한국어 슬라이드를 CJK 잡음으로 읽었다(73자 — 50자 기준
+    # 통과). 그대로면 비전 판독이 가려진다 (2026-12-01).
+    target = _text_less_pdf(monkeypatch, tmp_path)
+    monkeypatch.setattr(parsers, "_parse_pdf_docling", lambda path: "２０９９ 和区 喜 " * 10)
+    monkeypatch.setattr(parsers, "ocr_pdf_pages", lambda path: [_ACTIVITY, ""])
+    assert parse_file(target, ocr=True).kind == "pdf_ocr"
+    # Without OCR the old docling path is unchanged.
+    # OCR 없이는 기존 docling 경로 그대로다.
+    assert parse_file(target).kind == "pdf"
