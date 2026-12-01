@@ -123,6 +123,10 @@ async def router_node(state: State) -> dict[str, Any]:
                         }
                     ],
                     format="json",
+                    # Deterministic and thinking-free, as in the 2026-11-04 comparison.
+                    # 2026-11-04 비교와 같이 결정적·생각 없음.
+                    temperature=0.0,
+                    think=False,
                 ),
                 timeout=settings.router_timeout_s,
             )

@@ -110,7 +110,11 @@ class Settings(BaseSettings):
 
     # --- ollama ---
     ollama_base_url: str = "http://localhost:11434"
-    router_model: str = "gemma4:e4b"
+    # Router and ingest headers share one local model, so the 8 GB GPU never swaps
+    # between them (ADR-031; owner decision 2026-11-04).
+    # 라우터와 ingest 헤더가 로컬 모델 하나를 같이 써 8GB GPU에서 교체가 없다
+    # (ADR-031, 운하 결정 2026-11-04).
+    router_model: str = "qwen3.5:9b"
     router_timeout_s: float = 20.0
 
     # --- auth ---

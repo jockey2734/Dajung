@@ -18,7 +18,9 @@ def test_defaults_match_spec() -> None:
     assert s.model_haiku == "claude-haiku-5-5"
     assert s.model_sonnet == "claude-sonnet-5-5"
     assert s.model_opus == "claude-opus-5-5"
-    assert s.router_model == "gemma4:e4b"
+    # Router and ingest headers share one local model — no GPU swaps (ADR-031).
+    # 라우터와 ingest 헤더가 로컬 모델 하나를 같이 쓴다 — GPU 교체 없음 (ADR-031).
+    assert s.router_model == "qwen3.5:9b"
     # Thinking counts toward max_tokens on the 5.5 models.
     # 5.5 모델에서는 생각도 max_tokens에 포함된다.
     assert s.max_tokens_generate == 4096
