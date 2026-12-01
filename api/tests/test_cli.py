@@ -55,3 +55,39 @@ def test_ingest_without_inventory_exits_cleanly(
 
     assert result.exit_code == 1
     assert "file inventory missing or empty" in result.output
+
+
+def test_ingest_with_unavailable_header_backend_exits_cleanly(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from api.app.core import config
+    from api.app.ingest import pipeline
+    from api.app.ingest.header_backend import HeaderBackendUnavailableError
+
+    def unavailable() -> None:
+        raise HeaderBackendUnavailableError("model qwen3.5:9b is not pulled")
+
+    (tmp_path / "note.txt").write_text("합성 본문\n", encoding="utf-8")
+    monkeypatch.setattr(config.settings, "csv_path", tmp_path / "missing.csv")
+    monkeypatch.setattr(config.settings, "data_dir", tmp_path / "elsewhere")
+    monkeypatch.setattr(config.settings, "manifest_path", tmp_path / "manifest.json")
+    monkeypatch.setattr(pipeline, "check_header_backend", unavailable)
+
+    result = runner.invoke(app, ["ingest", str(tmp_path)])
+
+    assert result.exit_code == 1
+    assert "중단: model qwen3.5:9b is not pulled" in result.output
+
+
+def test_ingest_exits_nonzero_when_run_aborts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from api.app.ingest import pipeline
+
+    report = pipeline.IngestReport(aborted="3 files in a row failed on header backend local")
+    monkeypatch.setattr(pipeline, "run_ingest", lambda target_dir, rebuild, dry_run: report)
+
+    result = runner.invoke(app, ["ingest", str(tmp_path)])
+
+    assert result.exit_code == 1
+    assert "aborted: 3 files in a row" in result.output

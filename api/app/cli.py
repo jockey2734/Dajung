@@ -285,14 +285,19 @@ def ingest(
     except ImportError as exc:
         typer.echo(_NOT_IMPLEMENTED.format(branch="feat/cx-cli-ingest"))
         raise typer.Exit(code=1) from exc
+    from api.app.ingest.header_backend import HeaderBackendUnavailableError
     from api.app.ingest.pipeline import InventoryMissingError
 
     try:
         report = run_ingest(target_dir, rebuild=rebuild, dry_run=dry_run)
-    except InventoryMissingError as exc:
+    except (InventoryMissingError, HeaderBackendUnavailableError) as exc:
         typer.echo(f"중단: {exc}", err=True)
         raise typer.Exit(code=1) from exc
     typer.echo(report.summary())
+    # A run that stopped early must not look like success to scripts.
+    # 일찍 멈춘 실행이 스크립트에 성공처럼 보이면 안 된다.
+    if report.aborted:
+        raise typer.Exit(code=1)
 
 
 @app.command()
