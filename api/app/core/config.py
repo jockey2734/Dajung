@@ -50,6 +50,19 @@ class Settings(BaseSettings):
     # 제어·사용자정의 문자가 이 비율 이상인 PyMuPDF 텍스트는 폰트 디코딩 실패로 보고
     # ODL 페이지를 대체하지 않는다 (실제 PDF 63건 중 6건, 2026-09-29).
     pdf_garbled_char_ratio: float = 0.05
+    # PDFs with no text layer (scans) are read page by page by a local vision model
+    # (ADR-030 revision, 2026-12-01); "off" keeps the old ParserEmptyError. A 1280 px
+    # long side fit one page in ~1,250 prompt tokens on qwen3.5:9b (synthetic slide).
+    # 텍스트 층이 없는 PDF(스캔본)는 로컬 비전 모델이 쪽마다 판독한다 (ADR-030 개정,
+    # 2026-12-01). "off"면 기존처럼 ParserEmptyError. 긴 변 1280px에서 qwen3.5:9b의
+    # 한 쪽 프롬프트가 약 1,250토큰이었다 (합성 슬라이드).
+    pdf_ocr_backend: Literal["local", "off"] = "local"
+    pdf_ocr_model: str = "qwen3.5:9b"
+    pdf_ocr_max_side_px: int = 1280
+    # Longer scans fail instead of tying up the GPU for hours.
+    # 이보다 긴 스캔본은 GPU를 몇 시간씩 붙잡지 않도록 실패로 둔다.
+    pdf_ocr_max_pages: int = 60
+    pdf_ocr_timeout_s: float = 120.0
 
     # --- anthropic ---
     anthropic_api_key: str = ""
@@ -71,6 +84,9 @@ class Settings(BaseSettings):
     # 5.5 모델에서는 생각도 max_tokens에 포함된다.
     max_tokens_generate: int = 4096
     max_tokens_header: int = 200
+    # One scanned PDF page read by the local vision model.
+    # 로컬 비전 모델이 판독하는 스캔 PDF 한 쪽.
+    max_tokens_ocr: int = 2048
     # Contextual Retrieval header: hard length cap on the [맥락: …] line, and how many
     # acronyms / club terms from the source the prompt asks to keep verbatim
     # (tuned on qwen3.5:9b, 2026-11-05).
