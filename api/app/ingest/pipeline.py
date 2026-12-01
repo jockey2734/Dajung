@@ -1,8 +1,12 @@
 """Ingest pipeline: scan → parse → chunk → header → embed → upsert (Dajung.md §8.9).
 
 ingest 파이프라인: 스캔 → 파싱 → 청킹 → 헤더 → 임베딩 → 업서트 (Dajung.md §8.9).
-Manifest-based idempotency; per-file errors never abort the run.
-매니페스트 기반 멱등성. 파일 단위 오류는 전체 실행을 멈추지 않는다.
+Manifest-based idempotency; per-file errors never abort the run, except the header
+backend rule (ADR-031): the run does not start when the header model cannot run, and
+stops after header_abort_after_failures files in a row fail on it.
+매니페스트 기반 멱등성. 파일 단위 오류는 전체 실행을 멈추지 않는다. 예외는 헤더
+백엔드 규칙(ADR-031)이다: 헤더 모델을 쓸 수 없으면 시작하지 않고, 연속
+header_abort_after_failures개 파일이 실패하면 멈춘다.
 """
 
 from __future__ import annotations
@@ -19,6 +23,7 @@ from api.app.core.logging import get_logger
 from api.app.ingest.chunker import chunk_document
 from api.app.ingest.context_header import header_for_chunk, summarize_document
 from api.app.ingest.exclude import is_excluded
+from api.app.ingest.header_backend import HeaderGenerationError, check_header_backend
 from api.app.ingest.metadata import (
     CsvRow,
     build_payload,
@@ -73,7 +78,13 @@ class IngestReport:
     skipped_manifest: int = 0
     excluded: Counter[str] = field(default_factory=Counter)
     upserted_chunks: int = 0
+    # Chunks indexed with the metadata-only header because the model part failed.
+    # 모델 부분이 실패해 메타데이터 헤더만으로 색인한 청크 수.
+    header_failures: int = 0
     errors: list[tuple[str, str]] = field(default_factory=list)
+    # Why the run stopped early; "" when it ran to the end.
+    # 실행이 일찍 멈춘 이유. 끝까지 돌았으면 "".
+    aborted: str = ""
 
     def summary(self) -> str:
         lines = [
@@ -81,9 +92,12 @@ class IngestReport:
             f"skipped (manifest): {self.skipped_manifest}",
             f"excluded: {dict(self.excluded)}",
             f"upserted chunks: {self.upserted_chunks}",
+            f"header failures: {self.header_failures}",
             f"errors: {len(self.errors)}",
         ]
         lines.extend(f"  {name}: {err}" for name, err in self.errors)
+        if self.aborted:
+            lines.append(f"aborted: {self.aborted}")
         return "\n".join(lines)
 
 
@@ -133,10 +147,16 @@ def _run_ingest_paths(paths: list[Path], *, rebuild: bool, dry_run: bool) -> Ing
     manifest = {} if rebuild else load_manifest()
 
     if not dry_run:
+        # Refuse to start when the header model cannot run (ADR-031).
+        # 헤더 모델을 쓸 수 없으면 시작하지 않는다 (ADR-031).
+        check_header_backend()
         from api.app.rag.qdrant_store import ensure_collection
 
         ensure_collection()
 
+    # Files in a row whose description failed on the header backend (ADR-031).
+    # 헤더 백엔드에서 문서 설명이 연속으로 실패한 파일 수 (ADR-031).
+    backend_failures = 0
     for path in paths:
         # The inventory sits inside data/ and .csv is a parseable format — it lists
         # every file name, so it must never become a document itself.
@@ -182,29 +202,36 @@ def _run_ingest_paths(paths: list[Path], *, rebuild: bool, dry_run: bool) -> Ing
 
             category = csv_row.category if csv_row else ""
             semester = infer_semester(path.name, csv_row.semester if csv_row else "")
-            doc_summary = summarize_document(parsed.text)
+            # No chunks, nothing to describe — skip the model call.
+            # 청크가 없으면 설명할 것도 없다 — 모델 호출을 건너뛴다.
+            doc_summary = ""
+            if chunks:
+                doc_summary = summarize_document(parsed.text)
+                backend_failures = 0
 
             payloads = []
             texts = []
             for chunk in chunks:
-                header = header_for_chunk(
+                result = header_for_chunk(
                     chunk,
                     source_file=path.name,
                     category=category,
                     semester=semester,
                     doc_summary=doc_summary,
                 )
+                if result.failed:
+                    report.header_failures += 1
                 payloads.append(
                     build_payload(
                         path,
                         csv_row,
                         chunk,
                         doc_hash,
-                        context_header=header,
+                        context_header=result.header,
                         frontmatter=frontmatter,
                     )
                 )
-                texts.append(f"{header}\n---\n{chunk.text}")
+                texts.append(f"{result.header}\n---\n{chunk.text}")
 
             from api.app.rag.qdrant_store import delete_doc, upsert_chunks
 
@@ -223,6 +250,19 @@ def _run_ingest_paths(paths: list[Path], *, rebuild: bool, dry_run: bool) -> Ing
         except ParserError as exc:
             report.errors.append((path.name, f"{type(exc).__name__}: {exc}"))
             log.warning("parse failed", file=path.name, error=str(exc))
+        except HeaderGenerationError as exc:
+            # Kept out of the manifest, so the next run retries this file.
+            # 매니페스트에 넣지 않으므로 다음 실행에서 이 파일을 다시 시도한다.
+            report.errors.append((path.name, f"{type(exc).__name__}: {exc}"))
+            log.warning("doc description failed", file=path.name, error=str(exc))
+            backend_failures += 1
+            if backend_failures >= settings.header_abort_after_failures:
+                report.aborted = (
+                    f"{backend_failures} files in a row failed on header backend "
+                    f"{settings.header_backend}"
+                )
+                log.error("ingest aborted", reason=report.aborted)
+                break
         except Exception as exc:
             report.errors.append((path.name, f"{type(exc).__name__}: {exc}"))
             log.error("ingest failed", file=path.name, error=str(exc))

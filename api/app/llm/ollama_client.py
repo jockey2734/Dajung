@@ -33,11 +33,12 @@ import httpx
 #   qwen3:8b     Qwen3(3.0) 8B. Q4 약 5GB. Ollama에서 바로 동작 확인됨.
 #   llama3.1:8b  Llama 3.1 8B. Q4 약 5GB. Llama 계열의 실행 가능 옵션.
 #
-# [최신이지만 주의 — 당장 도입 보류]
+# [ingest 헤더용 — 채택 (ADR-031, 2026-12)]
 #   qwen3.5:9b   Qwen 3.5 9B (2026-03, 소형군 최상위). Q4 약 6.6GB —
 #                8GB에서 KV 캐시 여유가 ~1.4GB로 빠듯(짧은 컨텍스트만).
-#                또한 현재 Qwen 3.5 GGUF는 Ollama 호환 이슈(비전 mmproj
-#                파일 분리)가 있다. Ollama 정식 지원 확인 후 도입한다.
+#                Ollama 0.31.2에서 동작 확인(2026-11-04 헤더 비교).
+#                thinking 기본 on → chat_once()가 think=False로 끈다.
+#                라우터도 이 모델로 옮기기로 결정(운하 2026-11-04, 별도 PR).
 #
 # [본 사양에서 구동 불가 — 참고]
 #   Llama 4 (Scout 109B MoE 등)  전부 대형 MoE, 60GB+ 필요. 8B 변형 없음.
@@ -124,3 +125,53 @@ class OllamaClient:
             resp.raise_for_status()
             names = {m["name"] for m in resp.json().get("models", [])}
             return any(n.startswith(model) for n in names)
+
+
+def _make_sync_client(timeout_s: float) -> httpx.Client:
+    """Blocking HTTP client for ingest — tests swap in a MockTransport here.
+
+    ingest용 동기 HTTP 클라이언트 — 테스트는 여기서 MockTransport로 바꾼다.
+    """
+    return httpx.Client(timeout=timeout_s)
+
+
+def chat_once(
+    host: str,
+    model: str,
+    prompt: str,
+    *,
+    max_tokens: int,
+    timeout_s: float,
+    keep_alive: str = "10m",
+) -> str:
+    """One blocking, deterministic, thinking-free chat call (ingest headers, ADR-031).
+
+    결정적·생각 없는 동기 채팅 호출 1회 (ingest 헤더, ADR-031).
+    qwen3.5 thinks by default and would spend num_predict on it, so think is off.
+    qwen3.5는 기본으로 생각하며 num_predict를 거기에 써 버리므로 think를 끈다.
+    """
+    body: dict[str, object] = {
+        "model": model,
+        "messages": [{"role": "user", "content": prompt}],
+        "stream": False,
+        "think": False,
+        "keep_alive": keep_alive,
+        "options": {"temperature": 0, "num_predict": max_tokens},
+    }
+    with _make_sync_client(timeout_s) as client:
+        resp = client.post(f"{host.rstrip('/')}/api/chat", json=body)
+        resp.raise_for_status()
+        content: str = resp.json()["message"]["content"]
+    return content
+
+
+def has_model(host: str, model: str, *, timeout_s: float) -> bool:
+    """Whether Ollama answers and has `model` pulled (exact tag, or `model:latest`).
+
+    Ollama가 응답하고 `model`이 pull돼 있는지 (정확한 태그 또는 `model:latest`).
+    """
+    with _make_sync_client(timeout_s) as client:
+        resp = client.get(f"{host.rstrip('/')}/api/tags")
+        resp.raise_for_status()
+        names = {str(item.get("name", "")) for item in resp.json().get("models", [])}
+    return model in names or f"{model}:latest" in names

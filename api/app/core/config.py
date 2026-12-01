@@ -79,6 +79,18 @@ class Settings(BaseSettings):
     header_context_max_chars: int = 100
     header_keep_max_acronyms: int = 5
     header_keep_max_terms: int = 3
+    # Which model writes ingest headers (ADR-031): "local" = Ollama header_model,
+    # "haiku" = model_haiku over the Anthropic API (set by hand only), "off" = no model.
+    # ingest 헤더를 쓰는 모델 (ADR-031): "local" = Ollama header_model,
+    # "haiku" = Anthropic API의 model_haiku (손으로 설정할 때만), "off" = 모델 없음.
+    header_backend: Literal["local", "haiku", "off"] = "local"
+    header_model: str = "qwen3.5:9b"
+    # One local header call; the first call also loads the model into VRAM (~14 s measured).
+    # 로컬 헤더 호출 1회 상한. 첫 호출은 모델을 VRAM에 올리는 시간도 포함한다 (실측 ~14초).
+    header_timeout_s: float = 60.0
+    # Stop the run once this many files in a row fail on the header backend.
+    # 헤더 백엔드 오류로 연속 이만큼 파일이 실패하면 실행을 멈춘다.
+    header_abort_after_failures: int = 3
 
     # --- ollama ---
     ollama_base_url: str = "http://localhost:11434"

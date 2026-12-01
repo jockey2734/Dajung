@@ -8,6 +8,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from pydantic import ValidationError
 
 from api.app.core.config import Settings
 
@@ -46,6 +47,12 @@ def test_defaults_match_spec() -> None:
     assert s.pdf_parser == "odl"
     assert s.pdf_odl_min_word_ratio == 0.85
     assert s.pdf_garbled_char_ratio == 0.05
+    # Ingest headers run on the local model by default (ADR-031).
+    # ingest 헤더는 기본으로 로컬 모델이 쓴다 (ADR-031).
+    assert s.header_backend == "local"
+    assert s.header_model == "qwen3.5:9b"
+    assert s.header_timeout_s == 60.0
+    assert s.header_abort_after_failures == 3
 
 
 def test_env_prefix_override(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -68,3 +75,19 @@ def test_secrets_default_empty() -> None:
 def test_pdf_parser_env_override(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("DAJUNG_PDF_PARSER", "pymupdf")
     assert Settings(_env_file=None).pdf_parser == "pymupdf"  # type: ignore[call-arg]
+
+
+def test_header_backend_env_override(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DAJUNG_HEADER_BACKEND", "off")
+    monkeypatch.setenv("DAJUNG_HEADER_MODEL", "qwen3.5:4b")
+    s = Settings(_env_file=None)  # type: ignore[call-arg]
+    assert s.header_backend == "off"
+    assert s.header_model == "qwen3.5:4b"
+
+
+def test_header_backend_rejects_unknown_value(monkeypatch: pytest.MonkeyPatch) -> None:
+    # A typo must stop startup, not silently pick a backend.
+    # 오타는 백엔드를 조용히 고르지 않고 시작을 막아야 한다.
+    monkeypatch.setenv("DAJUNG_HEADER_BACKEND", "gpt")
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None)  # type: ignore[call-arg]

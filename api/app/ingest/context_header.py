@@ -1,21 +1,27 @@
-"""Contextual Retrieval headers via Haiku (Dajung.md §8.7).
+"""Contextual Retrieval headers (Dajung.md §8.7, ADR-031).
 
-Haiku로 만드는 Contextual Retrieval 헤더 (Dajung.md §8.7).
+Contextual Retrieval 헤더 (Dajung.md §8.7, ADR-031).
 The model says what the document is and what role each chunk plays; it does not
 restate content. Output passes through the term list (prompts/terms.yaml).
 모델은 문서가 무엇인지, 청크가 어떤 역할인지 쓴다 — 내용을 다시 요약하지 않는다.
 출력은 용어 사전(prompts/terms.yaml)을 거친다.
-API failures degrade to a metadata-only header — ingest never aborts here.
-API 실패 시 메타데이터 헤더로 축소 — 여기서 ingest를 중단하지 않는다.
+Which model writes them is settings.header_backend (header_backend.py). A failed
+document description raises so the pipeline fails the file; a failed chunk header
+keeps the metadata line and is flagged.
+어느 모델이 쓰는지는 settings.header_backend가 정한다 (header_backend.py). 문서
+설명이 실패하면 예외를 내 파이프라인이 그 파일을 실패로 둔다. 청크 헤더가 실패하면
+메타데이터 줄을 남기고 실패로 표시한다.
 """
 
 from __future__ import annotations
 
+from typing import NamedTuple
+
 from api.app.core.config import settings
 from api.app.core.logging import get_logger
 from api.app.ingest.chunker import Chunk
+from api.app.ingest.header_backend import HeaderGenerationError, generate_text
 from api.app.ingest.terms import Terms, get_terms
-from api.app.llm.anthropic_client import complete
 
 log = get_logger(__name__)
 
@@ -54,6 +60,16 @@ _DOC_SUMMARY_MAX_CHARS = 6000
 _CHUNK_PROMPT_MAX_CHARS = 1500
 
 
+class HeaderResult(NamedTuple):
+    """A chunk header and whether its model-written part failed.
+
+    청크 헤더와, 모델이 쓰는 부분이 실패했는지 여부.
+    """
+
+    header: str
+    failed: bool
+
+
 def _term_line(terms: Terms, source: str) -> str:
     # Acronyms and club terms found in the source, named so the model keeps them as is.
     # 원문에서 찾은 약어·동아리 용어 — 이름을 짚어 줘야 모델이 그대로 쓴다.
@@ -66,22 +82,19 @@ def _term_line(terms: Terms, source: str) -> str:
 
 
 def summarize_document(text: str) -> str:
-    """One Haiku call per document — what the document is, empty on failure.
+    """One header-model call per document — what the document is.
 
-    문서당 Haiku 1회 — 어떤 문서인지 설명, 실패 시 빈 문자열.
+    문서당 헤더 모델 1회 — 어떤 문서인지 설명.
+    Returns "" when the backend is off; raises HeaderGenerationError on failure.
+    백엔드가 off면 빈 문자열, 실패하면 HeaderGenerationError를 낸다.
     """
+    if settings.header_backend == "off":
+        return ""
     terms = get_terms()
     body = text[:_DOC_SUMMARY_MAX_CHARS]
-    try:
-        summary = complete(
-            model=settings.model_haiku,
-            system_blocks=[],
-            user_text=_DOC_SUMMARY_PROMPT.format(term_list=_term_line(terms, body), body=body),
-            max_tokens=settings.max_tokens_header,
-        ).strip()
-    except Exception as exc:
-        log.warning("doc summary failed, using metadata-only headers", error=str(exc))
-        return ""
+    summary = generate_text(
+        _DOC_SUMMARY_PROMPT.format(term_list=_term_line(terms, body), body=body)
+    )
     return terms.unify(summary, source=body)
 
 
@@ -91,10 +104,10 @@ def header_for_chunk(
     category: str,
     semester: str | None,
     doc_summary: str,
-) -> str:
-    """Build '[문서: …]\\n[맥락: …]' header; context line dropped on failure.
+) -> HeaderResult:
+    """Build '[문서: …]\\n[맥락: …]'; on failure keep the first line and flag it.
 
-    '[문서: …]\\n[맥락: …]' 헤더 생성. 실패 시 맥락 줄은 생략한다.
+    '[문서: …]\\n[맥락: …]' 헤더 생성. 실패 시 첫 줄만 남기고 실패로 표시한다.
     """
     # The semester sits in the embedded first line so a question that names one
     # ("2025-1 인수인계") matches it in sparse search; retrieval never filters by it.
@@ -103,17 +116,15 @@ def header_for_chunk(
     semester_part = f" | 학기: {semester}" if semester else ""
     base = f"[문서: {source_file} | {chunk.locator} | 분류: {category or '미분류'}{semester_part}]"
     if not doc_summary:
-        return base
+        return HeaderResult(base, failed=False)
     terms = get_terms()
     chunk_text = chunk.text[:_CHUNK_PROMPT_MAX_CHARS]
     # Newlines keep words from different fields from gluing into one acronym.
     # 줄바꿈으로 구분해 서로 다른 필드의 글자가 붙어 약어처럼 보이지 않게 한다.
     source = "\n".join((chunk_text, source_file, category, semester or ""))
     try:
-        context = complete(
-            model=settings.model_haiku,
-            system_blocks=[],
-            user_text=_CHUNK_HEADER_PROMPT.format(
+        context = generate_text(
+            _CHUNK_HEADER_PROMPT.format(
                 source_file=source_file,
                 category=category or "미분류",
                 semester=semester or "학기 미상",
@@ -121,11 +132,10 @@ def header_for_chunk(
                 max_chars=settings.header_context_max_chars,
                 term_list=_term_line(terms, source),
                 chunk_text=chunk_text,
-            ),
-            max_tokens=settings.max_tokens_header,
-        ).strip()
-    except Exception as exc:
+            )
+        )
+    except HeaderGenerationError as exc:
         log.warning("chunk header failed", locator=chunk.locator, error=str(exc))
-        return base
+        return HeaderResult(base, failed=True)
     context = terms.unify(context, source=source)[: settings.header_context_max_chars].rstrip()
-    return f"{base}\n[맥락: {context}]" if context else base
+    return HeaderResult(f"{base}\n[맥락: {context}]" if context else base, failed=False)
