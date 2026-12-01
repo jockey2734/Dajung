@@ -76,3 +76,49 @@ def test_pptx_slide_markers() -> None:
     text = f"<!-- Slide number: 1 -->\n{slide}\n<!-- Slide number: 2 -->\n{slide}"
     chunks = chunk_document(_doc(text, kind="office"), ".pptx")
     assert [c.locator for c in chunks] == ["slide:1", "slide:2"]
+
+
+# --- leading small pieces (found 2026-12-02: 64 documents lost their opening) ---
+
+
+def _pdf_doc(pages: list[str]) -> ParsedDoc:
+    return _doc("\n\n".join(pages), kind="pdf", pages=pages)
+
+
+def test_leading_small_pages_are_kept_not_dropped() -> None:
+    # Title/agenda slides come first and are short; they used to vanish whenever a
+    # full-size page followed (a 14-page deck kept only its last page).
+    # 제목·목차 슬라이드는 앞에 있고 짧다. 뒤에 큰 쪽이 오면 사라졌다(14쪽 덱이 마지막
+    # 쪽만 남음).
+    big = "본문 문장입니다. " * 30
+    chunks = chunk_document(_pdf_doc(["표지 제목", "목차 한 줄", big]), ".pdf")
+    joined = "\n".join(c.text for c in chunks)
+    assert "표지 제목" in joined and "목차 한 줄" in joined
+    assert chunks[0].locator == "p.1"
+
+
+def test_leading_small_pages_become_their_own_chunk_once_big_enough() -> None:
+    small = "짧은 쪽 문장. " * 10  # ~90 chars each, under chunk_min_chars
+    big = "본문 문장입니다. " * 30
+    chunks = chunk_document(_pdf_doc([small, small, small, big]), ".pdf")
+    assert [c.locator for c in chunks] == ["p.1", "p.4"]
+    assert chunks[0].text.count("짧은 쪽 문장.") == 30
+
+
+def test_small_pieces_after_a_full_chunk_still_merge_backwards() -> None:
+    big = "본문 문장입니다. " * 30
+    chunks = chunk_document(_pdf_doc([big, "꼬리 한 줄"]), ".pdf")
+    assert len(chunks) == 1
+    assert chunks[0].text.endswith("꼬리 한 줄")
+
+
+def test_whole_document_under_min_is_still_one_chunk() -> None:
+    chunks = chunk_document(_pdf_doc(["한 줄", "두 줄"]), ".pdf")
+    assert [(c.locator, c.text) for c in chunks] == [("p.1", "한 줄\n\n두 줄")]
+
+
+def test_leading_small_markdown_section_is_kept() -> None:
+    body = "본문 문장입니다. " * 40
+    text = f"# 문서 제목\n\n한 줄 소개.\n\n## 본론\n\n{body}"
+    chunks = chunk_document(_doc(text), ".md")
+    assert "한 줄 소개." in chunks[0].text

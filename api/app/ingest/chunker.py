@@ -183,18 +183,36 @@ def _accumulate(paragraphs: list[str]) -> list[str]:
 
 
 def _merge_small(pieces: list[tuple[str, str]]) -> list[tuple[str, str]]:
-    """Merge under-min chunks into the previous one; drop a lone tiny head.
+    """Merge under-min chunks into the previous one; carry leading ones forward.
 
-    최소 크기 미만 청크는 앞 청크에 병합, 맨 앞의 외톨이는 버린다.
+    최소 크기 미만 청크는 앞 청크에 병합하고, 맨 앞의 작은 청크는 뒤로 넘긴다.
+    Leading small pieces (title slides, agendas, intro lines) have no previous chunk:
+    they are held and become their own chunk once they reach chunk_min_chars, or are
+    prepended to the first full-size piece. They used to be dropped — 64 of 198 real
+    documents lost their opening (2026-12-02).
+    맨 앞의 작은 조각(제목 슬라이드·목차·소개 줄)은 병합할 앞 청크가 없다: 모아 두었다가
+    chunk_min_chars에 이르면 독립 청크로, 아니면 첫 정상 크기 조각 앞에 붙인다. 예전에는
+    버렸다 — 실제 문서 198건 중 64건이 앞부분을 잃었다 (2026-12-02).
     """
     merged: list[tuple[str, str]] = []
+    held: list[tuple[str, str]] = []
     for loc, text in pieces:
-        if len(text.strip()) < settings.chunk_min_chars:
-            if merged:
-                prev_loc, prev_text = merged[-1]
-                merged[-1] = (prev_loc, prev_text + "\n\n" + text)
-            # else: drop — nothing to merge into · 병합 대상 없음, 버림
+        small = len(text.strip()) < settings.chunk_min_chars
+        if small and merged:
+            prev_loc, prev_text = merged[-1]
+            merged[-1] = (prev_loc, prev_text + "\n\n" + text)
             continue
+        if small:
+            held.append((loc, text))
+            if sum(len(t.strip()) for _, t in held) >= settings.chunk_min_chars:
+                merged.append((held[0][0], "\n\n".join(t for _, t in held)))
+                held = []
+            continue
+        if held:
+            # The chunk starts where its first held piece starts.
+            # 청크 위치는 처음 모아 둔 조각의 위치다.
+            loc, text = held[0][0], "\n\n".join([*(t for _, t in held), text])
+            held = []
         merged.append((loc, text))
     if not merged and pieces:
         # Whole document smaller than min — keep it as one chunk anyway.
