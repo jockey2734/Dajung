@@ -32,6 +32,21 @@ def test_tmp_extension_excluded() -> None:
     assert excluded and reason == "tempfile"
 
 
+@pytest.mark.parametrize(
+    "name", ["Thumbs.db", "thumbs.db", "THUMBS.DB", "desktop.ini", "Desktop.ini"]
+)
+def test_os_system_files_excluded(name: str) -> None:
+    # Windows writes these into copied folders; they hold no content and used to show
+    # up as parse errors on every ingest run.
+    # 윈도우가 복사한 폴더에 만드는 파일 — 내용이 없고, 매 ingest마다 파싱 오류로 보였다.
+    excluded, reason = is_excluded(Path("data/홍보/사진") / name)
+    assert excluded and reason == "system_file"
+
+
+def test_name_only_resembling_a_system_file_passes() -> None:
+    assert is_excluded(Path("data/운영/thumbs_db_정리.md")) == (False, "")
+
+
 def test_image_extension_excluded() -> None:
     for name in ("로고.png", "부스.JPG", "캡처.jfif"):
         excluded, reason = is_excluded(Path("data") / name)

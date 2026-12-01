@@ -24,6 +24,11 @@ _EXCLUDED_CATEGORIES = {"재정/영수증-증빙"}
 _EXCLUDED_NOTE_TAGS = {"PII-정제필요", "중복사본", "이미지-ingest제외", "원본hwp-파서미지원"}
 
 
+# Files Windows writes into copied folders (lowercased names) — no content to index.
+# 윈도우가 복사한 폴더에 만드는 파일 (소문자 이름) — 색인할 내용이 없다.
+_SYSTEM_FILE_NAMES = {"thumbs.db", "desktop.ini"}
+
+
 def _note_tags(note: str | None) -> set[str]:
     return {tag.strip() for tag in (note or "").split(";") if tag.strip()}
 
@@ -34,8 +39,8 @@ def is_excluded(
     """Decide whether a file must be skipped by ingest.
 
     ingest가 이 파일을 건너뛰어야 하는지 판정한다.
-    Returns (excluded, reason); reason is one of "incident" | "tempfile" | "image" |
-    "csv_category" | "csv_note" | "trash" | "hidden" | "".
+    Returns (excluded, reason); reason is one of "incident" | "tempfile" |
+    "system_file" | "image" | "csv_category" | "csv_note" | "trash" | "hidden" | "".
     (제외 여부, 사유)를 반환한다.
     """
     # Rule 1 — incident originals never enter the index (ADR-013).
@@ -47,6 +52,11 @@ def is_excluded(
     # 규칙 2 — 편집기 잠금·임시 파일.
     if path.name.startswith("~$") or path.suffix.lower() == ".tmp":
         return True, "tempfile"
+
+    # Rule 2b — OS system files (thumbnail caches, folder settings).
+    # 규칙 2b — OS 시스템 파일 (썸네일 캐시, 폴더 설정).
+    if path.name.lower() in _SYSTEM_FILE_NAMES:
+        return True, "system_file"
 
     # Rule 3 — image extensions (MVP1 policy).
     # 규칙 3 — 이미지 확장자 (MVP1 정책).
