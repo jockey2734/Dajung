@@ -1,13 +1,20 @@
-"""Handover retrieval node — multi doc_type + hint filters (§8.15.2).
+"""Handover retrieval node — handover document family + permission (§8.15.2).
 
-인수인계 검색 노드 — 다중 doc_type + 힌트 필터 (§8.15.2).
+인수인계 검색 노드 — 인수인계 문서군 + 권한 (§8.15.2).
+The semester hint is not a search condition: in Qdrant a `should` next to `must` is a
+required OR, and the router puts the current semester on most handover questions, so it
+cut every file from other semesters, with no semester, or with a year only. The hint
+goes to the answer step instead (generate_handover).
+학기 힌트는 검색 조건이 아니다: Qdrant에서 `must` 옆의 `should`는 필수 OR이고 라우터는
+인수인계 질문 대부분에 현재 학기를 넣으므로, 다른 학기·학기 없음·연도만인 파일을 전부
+잘라냈다. 힌트는 대신 답변 단계(generate_handover)로 간다.
 """
 
 from __future__ import annotations
 
 from typing import Any
 
-from qdrant_client.models import Condition, FieldCondition, Filter, MatchAny, MatchValue
+from qdrant_client.models import Condition, FieldCondition, Filter, MatchAny
 
 from api.app.core.config import settings
 from api.app.graph.state import State
@@ -18,10 +25,10 @@ from api.app.rag.qdrant_store import build_permission_filter, hybrid_search
 HANDOVER_DOC_TYPES = ["handover", "minutes", "budget", "checklist", "operation_rule", "admin_doc"]
 
 
-def build_handover_filter(user: dict[str, str], semester_hint: str | None) -> Filter:
-    """Permission AND doc_type must; semester as a soft should boost.
+def build_handover_filter(user: dict[str, str]) -> Filter:
+    """Handover document family AND the user's permission — every semester stays.
 
-    권한 AND doc_type은 must, semester는 가점(should)으로만.
+    인수인계 문서군 AND 사용자 권한 — 모든 학기가 남는다.
     """
     must: list[Condition | Filter] = [
         FieldCondition(key="doc_type", match=MatchAny(any=HANDOVER_DOC_TYPES))
@@ -29,12 +36,7 @@ def build_handover_filter(user: dict[str, str], semester_hint: str | None) -> Fi
     perm = build_permission_filter(user)
     if perm is not None:
         must.append(perm)
-    should: list[Condition | Filter] = []
-    if semester_hint:
-        # Soft boost only — old-semester docs stay useful for handover.
-        # 가점만 — 과거 학기 자료도 인수인계엔 유용하다.
-        should.append(FieldCondition(key="semester", match=MatchValue(value=semester_hint)))
-    return Filter(must=must, should=should or None)
+    return Filter(must=must)
 
 
 def retrieve_handover(state: State) -> dict[str, list[dict[str, Any]]]:
@@ -46,6 +48,6 @@ def retrieve_handover(state: State) -> dict[str, list[dict[str, Any]]]:
     from api.app.rag.embedder import Embedder
 
     embedded = Embedder().encode_query(state["query"])
-    flt = build_handover_filter(state["user"], state.get("semester_hint"))
+    flt = build_handover_filter(state["user"])
     hits = hybrid_search(embedded.dense, embedded.sparse, flt, settings.retrieve_limit)
     return {"candidates": [{"payload": h.payload, "score": h.score} for h in hits]}
