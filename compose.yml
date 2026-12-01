@@ -100,6 +100,9 @@ services:
       DAJUNG_MAX_RETRIES: ${DAJUNG_MAX_RETRIES:-2}
     volumes:
       - ./data:/app/data
+      # Downloaded BGE-M3 and reranker weights survive container recreates.
+      # 내려받은 BGE-M3·리랭커 가중치를 컨테이너 재생성 후에도 유지한다.
+      - hf_cache:/root/.cache/huggingface
     expose:
       - "8000"
     depends_on:
@@ -187,6 +190,7 @@ volumes:
   pgdata:
   qdrant_data:
   ollama_models:
+  hf_cache:
   caddy_data:
   caddy_config:
   caddy_logs:

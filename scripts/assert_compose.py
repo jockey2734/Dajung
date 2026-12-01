@@ -17,6 +17,10 @@ EXPECTED_QDRANT_TEST = [
     "CMD-SHELL",
     "bash -c ':> /dev/tcp/127.0.0.1/6333' || exit 1",
 ]
+# The api image runs as root, so huggingface_hub caches under /root/.cache.
+# api 이미지는 root로 실행되므로 huggingface_hub 캐시는 /root/.cache 아래에 생긴다.
+HF_CACHE_TARGET = "/root/.cache/huggingface"
+HF_CACHE_VOLUME = "hf_cache"
 EXPECTED_MAKE_COMMANDS = {
     "ingest": "docker compose exec api dajung ingest $(or $(DIR),data/knowledge)",
     "dry": "docker compose exec api dajung ingest $(or $(DIR),data) --dry-run",
@@ -93,6 +97,26 @@ def validate_s25(config: dict[str, Any]) -> None:
     require(not data_volume.get("read_only", False), "/app/data must be writable")
 
 
+def validate_model_cache(config: dict[str, Any]) -> None:
+    """Validate that the API keeps downloaded embedding/rerank models across recreates.
+
+    API가 내려받은 임베딩·리랭크 모델을 컨테이너 재생성 후에도 유지하는지 검증한다.
+    Without it every recreate re-downloads BGE-M3 (~4 GB) and the reranker on first use.
+    없으면 재생성할 때마다 첫 사용 시 BGE-M3(~4GB)와 리랭커를 다시 내려받는다.
+    """
+    cache_volumes = [
+        volume
+        for volume in config["services"]["api"].get("volumes", [])
+        if volume.get("target") == HF_CACHE_TARGET
+    ]
+    require(len(cache_volumes) == 1, f"api must mount exactly one {HF_CACHE_TARGET} volume")
+    require(
+        cache_volumes[0].get("type") == "volume",
+        f"{HF_CACHE_TARGET} must be a named volume, not a bind mount",
+    )
+    require(HF_CACHE_VOLUME in config.get("volumes", {}), f"missing named volume {HF_CACHE_VOLUME}")
+
+
 def validate_dev_ports(config: dict[str, Any]) -> None:
     """Validate that every development port is loopback-only.
 
@@ -131,6 +155,8 @@ def main() -> None:
     development = compose_config("compose.yml", "compose.dev.yml")
     validate_services(production)
     validate_s25(production)
+    validate_model_cache(production)
+    validate_model_cache(development)
     validate_dev_ports(development)
     validate_makefile()
     print("compose assertions passed")
