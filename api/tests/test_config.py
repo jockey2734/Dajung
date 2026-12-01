@@ -53,6 +53,14 @@ def test_defaults_match_spec() -> None:
     assert s.header_model == "qwen3.5:9b"
     assert s.header_timeout_s == 60.0
     assert s.header_abort_after_failures == 3
+    # Text-less PDFs are read page by page with the local vision model (ADR-030 revision).
+    # 텍스트 없는 PDF는 로컬 비전 모델이 쪽마다 판독한다 (ADR-030 개정).
+    assert s.pdf_ocr_backend == "local"
+    assert s.pdf_ocr_model == "qwen3.5:9b"
+    assert s.pdf_ocr_max_side_px == 1280
+    assert s.pdf_ocr_max_pages == 60
+    assert s.pdf_ocr_timeout_s == 120.0
+    assert s.max_tokens_ocr == 2048
 
 
 def test_env_prefix_override(monkeypatch: pytest.MonkeyPatch) -> None:

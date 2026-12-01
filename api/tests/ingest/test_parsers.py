@@ -15,8 +15,10 @@ import pytest
 
 from api.app.core.config import settings
 from api.app.ingest import parsers
+from api.app.ingest.ocr import OcrError
 from api.app.ingest.parsers import (
     ParserEmptyError,
+    ParserError,
     UnsupportedFormatError,
     _split_odl_pages,
     _text_chars,
@@ -312,3 +314,87 @@ def test_scan_check_counts_plain_text_exactly_as_before() -> None:
     # 이전과 같다 (실제 포스터 3건이 "A | B"를 쓴다, 2026-11-01).
     plain = "  가상 다회 | 2099-1 | 예시 건물 101호\n\n문의: 운영진  "
     assert _text_chars(plain) == len(plain.strip())
+
+
+# --- vision OCR fallback for text-less PDFs (ADR-030 revision, 2026-12-01) ---
+
+
+def _text_less_pdf(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
+    monkeypatch.setattr(settings, "pdf_parser", "pymupdf")
+    monkeypatch.setattr(parsers, "_parse_pdf_pymupdf", lambda path: ["", ""])
+    monkeypatch.setattr(parsers, "_parse_pdf_docling", lambda path: "")
+    return _real_pdf(tmp_path, ("", ""))
+
+
+def _never_ocr(path: Path) -> list[str]:
+    raise AssertionError("OCR must not run")
+
+
+def test_text_less_pdf_without_ocr_flag_still_raises_empty(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Default off: dry runs and chat attachments never reach the vision model.
+    # 기본은 꺼짐: dry-run과 대화 첨부는 비전 모델에 닿지 않는다.
+    target = _text_less_pdf(monkeypatch, tmp_path)
+    monkeypatch.setattr(parsers, "ocr_pdf_pages", _never_ocr)
+    with pytest.raises(ParserEmptyError):
+        parse_file(target)
+
+
+def test_text_less_pdf_with_ocr_returns_read_pages(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    target = _text_less_pdf(monkeypatch, tmp_path)
+    monkeypatch.setattr(parsers, "ocr_pdf_pages", lambda path: [_ACTIVITY, "둘째 쪽 판독"])
+    parsed = parse_file(target, ocr=True)
+    assert parsed.kind == "pdf_ocr"
+    assert parsed.pages == [_ACTIVITY, "둘째 쪽 판독"]
+    assert parsed.text == f"{_ACTIVITY}\n\n둘째 쪽 판독"
+
+
+def test_ocr_markers_alone_do_not_count_as_text(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    target = _text_less_pdf(monkeypatch, tmp_path)
+    monkeypatch.setattr(parsers, "ocr_pdf_pages", lambda path: ["[판독 불가] " * 10, ""])
+    with pytest.raises(ParserEmptyError):
+        parse_file(target, ocr=True)
+
+
+def test_ocr_failure_becomes_a_parser_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A plain ParserError: the file is not marked done, so the next run retries it.
+    # 일반 ParserError: 파일이 완료로 기록되지 않아 다음 실행에서 다시 시도한다.
+    target = _text_less_pdf(monkeypatch, tmp_path)
+
+    def failing(path: Path) -> list[str]:
+        raise OcrError("page 1 ocr call failed: ReadTimeout")
+
+    monkeypatch.setattr(parsers, "ocr_pdf_pages", failing)
+    with pytest.raises(ParserError, match="vision ocr failed on doc.pdf: page 1") as caught:
+        parse_file(target, ocr=True)
+    assert not isinstance(caught.value, ParserEmptyError)
+
+
+def test_pdf_with_text_is_never_ocr_read(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(settings, "pdf_parser", "pymupdf")
+    monkeypatch.setattr(parsers, "_parse_pdf_pymupdf", lambda path: [_ACTIVITY])
+    monkeypatch.setattr(parsers, "ocr_pdf_pages", _never_ocr)
+    assert parse_file(_real_pdf(tmp_path, ("x",)), ocr=True).kind == "pdf"
+
+
+def test_ocr_goes_to_the_vision_model_before_docling(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # docling's own OCR read a synthetic Korean slide as CJK noise ("２０９９ 和区 喜", 73
+    # chars — over the 50-char bar), which would have hidden the vision result (2026-12-01).
+    # docling 자체 OCR이 합성 한국어 슬라이드를 CJK 잡음으로 읽었다(73자 — 50자 기준
+    # 통과). 그대로면 비전 판독이 가려진다 (2026-12-01).
+    target = _text_less_pdf(monkeypatch, tmp_path)
+    monkeypatch.setattr(parsers, "_parse_pdf_docling", lambda path: "２０９９ 和区 喜 " * 10)
+    monkeypatch.setattr(parsers, "ocr_pdf_pages", lambda path: [_ACTIVITY, ""])
+    assert parse_file(target, ocr=True).kind == "pdf_ocr"
+    # Without OCR the old docling path is unchanged.
+    # OCR 없이는 기존 docling 경로 그대로다.
+    assert parse_file(target).kind == "pdf"

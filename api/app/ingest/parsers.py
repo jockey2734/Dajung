@@ -5,6 +5,10 @@ Office formats go through MarkItDown; PDFs through opendataloader-pdf local mode
 page-by-page with PyMuPDF (docling for scan-suspect files); plain text is read directly.
 오피스 포맷은 MarkItDown, PDF는 opendataloader-pdf 로컬 모드를 PyMuPDF와 페이지 단위로
 병합(스캔 의심 시 docling), 일반 텍스트는 직접 읽는다.
+A PDF that still has no text is read by the local vision model when the caller asks
+(ocr=True — real ingest runs only; ADR-030 revision, 2026-12-01).
+그래도 텍스트가 없는 PDF는 호출부가 요청하면(ocr=True — 실제 ingest 실행만) 로컬
+비전 모델이 판독한다 (ADR-030 개정, 2026-12-01).
 """
 
 from __future__ import annotations
@@ -18,6 +22,7 @@ from pathlib import Path
 
 from api.app.core.config import settings
 from api.app.core.logging import get_logger
+from api.app.ingest.ocr import OcrError, ocr_pdf_pages
 
 log = get_logger(__name__)
 
@@ -27,6 +32,9 @@ _TEXT_EXTS = {".md", ".txt", ".csv"}
 # Below this many chars a PDF is treated as a scan and retried with docling.
 # 이 글자 수 미만이면 스캔 PDF로 보고 docling으로 재시도한다.
 _PDF_MIN_CHARS = 50
+# What the OCR prompt asks the model to write for unreadable parts.
+# OCR 프롬프트가 읽을 수 없는 부분에 쓰라고 하는 표시.
+_OCR_UNREADABLE = "[판독 불가]"
 
 # Page marker handed to opendataloader-pdf; it is written before every page,
 # page 1 included, so splitting on it recovers the exact page list (ADR-030).
@@ -87,20 +95,24 @@ class ParserEmptyError(ParserError):
 class ParsedDoc:
     source_path: Path
     text: str
-    kind: str  # "office" | "pdf" | "text"
+    kind: str  # "office" | "pdf" | "pdf_ocr" | "text"
     pages: list[str] | None  # pdf only — per-page text · pdf만 페이지별 텍스트
 
 
-def parse_file(path: Path) -> ParsedDoc:
+def parse_file(path: Path, ocr: bool = False) -> ParsedDoc:
     """Parse one file into markdown-ish text.
 
     파일 하나를 마크다운형 텍스트로 파싱한다.
+    ocr: read a text-less PDF with the local vision model. Off by default so dry runs
+    and chat attachments never reach the GPU model.
+    ocr: 텍스트 없는 PDF를 로컬 비전 모델로 판독한다. 기본은 꺼짐 — dry-run과 대화
+    첨부는 GPU 모델에 닿지 않는다.
     """
     ext = path.suffix.lower()
     if ext in _OFFICE_EXTS:
         return _parse_office(path)
     if ext == ".pdf":
-        return _parse_pdf(path)
+        return _parse_pdf(path, ocr=ocr)
     if ext in _TEXT_EXTS:
         return _parse_text(path)
     raise UnsupportedFormatError(f"unsupported extension: {path.name}")
@@ -121,9 +133,15 @@ def _parse_office(path: Path) -> ParsedDoc:
     return ParsedDoc(source_path=path, text=text, kind="office", pages=None)
 
 
-def _parse_pdf(path: Path) -> ParsedDoc:
+def _parse_pdf(path: Path, *, ocr: bool) -> ParsedDoc:
     pages = _pdf_pages(path)
     if sum(_text_chars(p) for p in pages) < _PDF_MIN_CHARS:
+        if ocr:
+            # Vision model first: docling's own OCR read a synthetic Korean slide as
+            # CJK noise that still passed the 50-char bar (2026-12-01).
+            # 비전 모델 먼저: docling 자체 OCR이 합성 한국어 슬라이드를 50자 기준을
+            # 넘는 CJK 잡음으로 읽었다 (2026-12-01).
+            return _parse_pdf_ocr(path)
         # Scan-suspect: retry with docling before giving up (Dajung.md §8.3).
         # 스캔 의심: 포기 전에 docling으로 재시도한다 (Dajung.md §8.3).
         text = _parse_pdf_docling(path)
@@ -132,6 +150,26 @@ def _parse_pdf(path: Path) -> ParsedDoc:
         return ParsedDoc(source_path=path, text=text, kind="pdf", pages=None)
 
     return ParsedDoc(source_path=path, text="\n\n".join(pages), kind="pdf", pages=pages)
+
+
+def _parse_pdf_ocr(path: Path) -> ParsedDoc:
+    """Read a text-less PDF with the local vision model; pages keep their p.N locators.
+
+    텍스트 없는 PDF를 로컬 비전 모델로 판독한다. 쪽은 p.N 위치를 유지한다.
+    """
+    try:
+        pages = ocr_pdf_pages(path)
+    except OcrError as exc:
+        # Not ParserEmptyError: the file stays out of the manifest and is retried.
+        # ParserEmptyError가 아니다: 파일이 매니페스트에 들지 않아 다시 시도된다.
+        raise ParserError(f"vision ocr failed on {path.name}: {exc}") from exc
+    # Unreadable-part markers are not text.
+    # 판독 불가 표시는 본문이 아니다.
+    read = sum(len(page.replace(_OCR_UNREADABLE, "").strip()) for page in pages)
+    if read < _PDF_MIN_CHARS:
+        raise ParserEmptyError(f"empty pdf after vision ocr: {path.name}")
+    log.info("pdf_vision_ocr", file=path.name, pages=len(pages))
+    return ParsedDoc(source_path=path, text="\n\n".join(pages), kind="pdf_ocr", pages=pages)
 
 
 def _text_chars(page: str) -> int:

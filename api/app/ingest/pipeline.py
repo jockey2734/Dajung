@@ -81,6 +81,9 @@ class IngestReport:
     # Chunks indexed with the metadata-only header because the model part failed.
     # 모델 부분이 실패해 메타데이터 헤더만으로 색인한 청크 수.
     header_failures: int = 0
+    # PDFs with no text layer that the local vision model read (ADR-030 revision).
+    # 텍스트 층이 없어 로컬 비전 모델이 판독한 PDF 수 (ADR-030 개정).
+    ocr_files: int = 0
     errors: list[tuple[str, str]] = field(default_factory=list)
     # Why the run stopped early; "" when it ran to the end.
     # 실행이 일찍 멈춘 이유. 끝까지 돌았으면 "".
@@ -93,6 +96,7 @@ class IngestReport:
             f"excluded: {dict(self.excluded)}",
             f"upserted chunks: {self.upserted_chunks}",
             f"header failures: {self.header_failures}",
+            f"ocr files: {self.ocr_files}",
             f"errors: {len(self.errors)}",
         ]
         lines.extend(f"  {name}: {err}" for name, err in self.errors)
@@ -183,7 +187,10 @@ def _run_ingest_paths(paths: list[Path], *, rebuild: bool, dry_run: bool) -> Ing
                 report.skipped_manifest += 1
                 continue
 
-            parsed = parse_file(path)
+            # Vision OCR runs on real runs only — dry runs stay off the GPU.
+            # 비전 판독은 실제 실행에서만 — dry-run은 GPU를 쓰지 않는다.
+            parsed = parse_file(path, ocr=not dry_run)
+            ocr = parsed.kind == "pdf_ocr"
 
             # Curated markdown carries YAML frontmatter overrides.
             # 큐레이션 마크다운은 YAML frontmatter로 메타를 덮어쓴다.
@@ -218,6 +225,7 @@ def _run_ingest_paths(paths: list[Path], *, rebuild: bool, dry_run: bool) -> Ing
                     category=category,
                     semester=semester,
                     doc_summary=doc_summary,
+                    ocr=ocr,
                 )
                 if result.failed:
                     report.header_failures += 1
@@ -245,6 +253,7 @@ def _run_ingest_paths(paths: list[Path], *, rebuild: bool, dry_run: bool) -> Ing
 
             manifest[str(path)] = doc_hash
             flush_manifest(manifest)
+            report.ocr_files += ocr
             log.info("ingested", file=path.name, chunks=len(chunks))
 
         except ParserError as exc:

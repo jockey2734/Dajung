@@ -195,3 +195,19 @@ def test_first_line_carries_semester_when_known(
         _chunk("본문"), source_file="a.md", category="운영/회칙", semester=semester, doc_summary=""
     )
     assert result == HeaderResult(expected, failed=False)
+
+
+def test_first_line_marks_pages_read_by_ocr(model: _FakeModel) -> None:
+    # Vision OCR can misread; the marker reaches the reranker and the answer model.
+    # 비전 판독은 잘못 읽을 수 있다 — 표시가 리랭커와 답변 모델에 전달된다.
+    result = context_header.header_for_chunk(
+        _chunk("본문"),
+        source_file="a.pdf",
+        category="운영/회칙",
+        semester="2099-1",
+        doc_summary="",
+        ocr=True,
+    )
+    assert result == HeaderResult(
+        "[문서: a.pdf | sec:0 | 분류: 운영/회칙 | 학기: 2099-1 | OCR]", False
+    )
