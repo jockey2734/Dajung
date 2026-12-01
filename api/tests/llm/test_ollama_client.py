@@ -93,3 +93,20 @@ def test_has_model_raises_when_ollama_down(monkeypatch: pytest.MonkeyPatch) -> N
     _install(monkeypatch, refuse)
     with pytest.raises(httpx.ConnectError):
         ollama_client.has_model("http://ollama:11434", "qwen3.5:9b", timeout_s=2.0)
+
+
+def test_chat_once_attaches_images_to_the_message(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen = _install(
+        monkeypatch, lambda request: httpx.Response(200, json={"message": {"content": "판독."}})
+    )
+    out = ollama_client.chat_once(
+        "http://ollama:11434",
+        "qwen3.5:9b",
+        "옮겨 적으세요",
+        max_tokens=2048,
+        timeout_s=120.0,
+        images=["aW1n"],
+    )
+    assert out == "판독."
+    message = json.loads(seen[0].content)["messages"][0]
+    assert message == {"role": "user", "content": "옮겨 적으세요", "images": ["aW1n"]}

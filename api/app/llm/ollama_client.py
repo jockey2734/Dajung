@@ -143,16 +143,22 @@ def chat_once(
     max_tokens: int,
     timeout_s: float,
     keep_alive: str = "10m",
+    images: list[str] | None = None,
 ) -> str:
     """One blocking, deterministic, thinking-free chat call (ingest headers, ADR-031).
 
     결정적·생각 없는 동기 채팅 호출 1회 (ingest 헤더, ADR-031).
     qwen3.5 thinks by default and would spend num_predict on it, so think is off.
     qwen3.5는 기본으로 생각하며 num_predict를 거기에 써 버리므로 think를 끈다.
+    images: base64-encoded pictures for a vision model (scanned PDF pages).
+    images: 비전 모델용 base64 이미지 (스캔 PDF 쪽).
     """
+    message: dict[str, object] = {"role": "user", "content": prompt}
+    if images:
+        message["images"] = images
     body: dict[str, object] = {
         "model": model,
-        "messages": [{"role": "user", "content": prompt}],
+        "messages": [message],
         "stream": False,
         "think": False,
         "keep_alive": keep_alive,
