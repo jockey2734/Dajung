@@ -110,3 +110,50 @@ def test_chat_once_attaches_images_to_the_message(monkeypatch: pytest.MonkeyPatc
     assert out == "판독."
     message = json.loads(seen[0].content)["messages"][0]
     assert message == {"role": "user", "content": "옮겨 적으세요", "images": ["aW1n"]}
+
+
+def _install_async(monkeypatch: pytest.MonkeyPatch, handler: Handler) -> list[httpx.Request]:
+    seen: list[httpx.Request] = []
+    real_async_client = httpx.AsyncClient
+
+    def wrapped(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return handler(request)
+
+    monkeypatch.setattr(
+        httpx,
+        "AsyncClient",
+        lambda **kwargs: real_async_client(transport=httpx.MockTransport(wrapped)),
+    )
+    return seen
+
+
+async def test_async_chat_turns_thinking_off_when_asked(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen = _install_async(
+        monkeypatch, lambda request: httpx.Response(200, json={"message": {"content": "{}"}})
+    )
+    client = ollama_client.OllamaClient(host="http://ollama:11434")
+    out = await client.chat(
+        "qwen3.5:9b",
+        [{"role": "user", "content": "분류"}],
+        temperature=0.0,
+        format="json",
+        think=False,
+    )
+    assert out == "{}"
+    body = json.loads(seen[0].content)
+    assert body["think"] is False
+    assert body["format"] == "json"
+    assert body["options"] == {"temperature": 0.0}
+
+
+async def test_async_chat_leaves_thinking_to_the_model_by_default(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    seen = _install_async(
+        monkeypatch, lambda request: httpx.Response(200, json={"message": {"content": "답"}})
+    )
+    await ollama_client.OllamaClient(host="http://ollama:11434").chat(
+        "gemma4:e4b", [{"role": "user", "content": "질문"}]
+    )
+    assert "think" not in json.loads(seen[0].content)

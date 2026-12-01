@@ -24,7 +24,7 @@ import httpx
 #
 # [라우터 / 판정용 — 작고 빠른 모델]
 #   gemma4:e4b   Gemma 4 E4B. 총 8B / 유효 4.5B. Q4 약 5GB. 2026-04 출시.
-#                현재 기본 라우터(Gemma 2 9B)의 신형 대체로 권장.
+#                2026-12까지 기본 라우터 → qwen3.5:9b로 교체(아래).
 #   gemma4:e2b   더 작고 빠름 (총 5B / 유효 2B). 라우팅만이면 충분.
 #   qwen3:4b     Qwen3 4B. 빠른 대안.
 #
@@ -33,12 +33,12 @@ import httpx
 #   qwen3:8b     Qwen3(3.0) 8B. Q4 약 5GB. Ollama에서 바로 동작 확인됨.
 #   llama3.1:8b  Llama 3.1 8B. Q4 약 5GB. Llama 계열의 실행 가능 옵션.
 #
-# [ingest 헤더용 — 채택 (ADR-031, 2026-12)]
+# [ingest 헤더·OCR·라우터 — 채택 (ADR-031, 2026-12)]
 #   qwen3.5:9b   Qwen 3.5 9B (2026-03, 소형군 최상위). Q4 약 6.6GB —
 #                8GB에서 KV 캐시 여유가 ~1.4GB로 빠듯(짧은 컨텍스트만).
 #                Ollama 0.31.2에서 동작 확인(2026-11-04 헤더 비교).
 #                thinking 기본 on → chat_once()가 think=False로 끈다.
-#                라우터도 이 모델로 옮기기로 결정(운하 2026-11-04, 별도 PR).
+#                라우터 겸용(2026-12) — 헤더·OCR·라우터가 한 모델이라 GPU 교체 없음.
 #
 # [본 사양에서 구동 불가 — 참고]
 #   Llama 4 (Scout 109B MoE 등)  전부 대형 MoE, 60GB+ 필요. 8B 변형 없음.
@@ -47,14 +47,14 @@ import httpx
 #
 # [결론] 8B급 실험 3종: gemma4:e4b / qwen3:8b / llama3.1:8b.
 #        PoC에서 한국어 응답 품질·속도를 비교한 뒤 LOCAL_GEN_MODEL 확정.
-#        라우터는 gemma4:e4b 로 업그레이드 권장 (현 gemma2:9b 대비 신형·효율).
+#        라우터는 qwen3.5:9b (2026-12, 헤더·OCR과 같은 모델 — ADR-031).
 # ==========================================================================
 
 OLLAMA_HOST = os.environ.get("OLLAMA_HOST", "http://ollama:11434")
 
 # Default models — override via .env.
 # 기본 모델 — .env 로 덮어쓴다.
-ROUTER_MODEL = os.environ.get("ROUTER_MODEL", "gemma4:e4b")
+ROUTER_MODEL = os.environ.get("ROUTER_MODEL", "qwen3.5:9b")
 LOCAL_GEN_MODEL = os.environ.get("LOCAL_GEN_MODEL", "qwen3:8b")
 
 # 8B-class candidates — swap one at a time to compare in PoC.
@@ -79,6 +79,7 @@ class OllamaClient:
         temperature: float = 0.6,
         keep_alive: str = "5m",
         format: str | None = None,
+        think: bool | None = None,
     ) -> str:
         """Run a non-streaming chat completion on a local model.
 
@@ -87,6 +88,9 @@ class OllamaClient:
         keep_alive은 Ollama가 모델을 VRAM에 유지하는 시간을 정한다.
         format="json" forces structured output (router node).
         format="json"은 구조화 출력을 강제한다 (라우터 노드).
+        think=False turns thinking off on models that think by default (qwen3.5);
+        None leaves the model's default.
+        think=False는 기본으로 생각하는 모델(qwen3.5)의 생각을 끈다. None이면 모델 기본값.
         """
         body: dict[str, object] = {
             "model": model,
@@ -97,6 +101,8 @@ class OllamaClient:
         }
         if format is not None:
             body["format"] = format
+        if think is not None:
+            body["think"] = think
         async with httpx.AsyncClient(timeout=120.0) as client:
             resp = await client.post(f"{self._host}/api/chat", json=body)
             resp.raise_for_status()

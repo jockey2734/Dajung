@@ -10,6 +10,7 @@ from datetime import datetime
 import pytest
 
 from api.app.core.clock import KST
+from api.app.core.config import settings
 from api.app.graph.nodes import router as router_mod
 from api.app.graph.state import Route, State
 
@@ -127,3 +128,24 @@ async def test_router_prompt_includes_calculated_date_and_semester(
 def test_parse_router_json_pure() -> None:
     assert router_mod.parse_router_json('{"route": "unclear"}')["route"] == "unclear"
     assert router_mod.parse_router_json("garbage") == {}
+
+
+async def test_router_calls_the_router_model_deterministically_without_thinking(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # qwen3.5 thinks by default; thinking would eat the 20 s router budget. Temperature 0
+    # matches the 2026-11-04 router comparison (route 18/18, JSON 20/20).
+    # qwen3.5는 기본으로 생각한다 — 생각하면 라우터 20초 예산을 다 쓴다. temperature 0은
+    # 2026-11-04 라우터 비교(route 18/18, JSON 20/20)와 같은 조건이다.
+    captured: dict[str, object] = {}
+
+    async def fake_chat(*args: object, **kwargs: object) -> str:
+        captured.update(kwargs)
+        return '{"route": "knowledge_query"}'
+
+    monkeypatch.setattr(router_mod._client, "chat", fake_chat)
+    await router_mod.router_node(_state("개완 우리는 법"))
+    assert captured["model"] == settings.router_model
+    assert captured["think"] is False
+    assert captured["temperature"] == 0.0
+    assert captured["format"] == "json"
