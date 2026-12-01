@@ -1,22 +1,22 @@
 # Dajung Ark
 
-**EN** — A self-hosted knowledge & handover assistant for a university coffee/tea club ("Dajung", SKKU). Retrieval-augmented answers over the club's own documents, with a budget-drafting HITL agent planned next. Runs entirely on a home server; club data never leaves it.
+**EN** — A self-hosted knowledge & handover assistant for a university coffee/tea club ("Dajung", SKKU). Retrieval-augmented answers over the club's own documents, with a budget-drafting HITL agent planned next. Runs on a home server: indexing is fully local (parsing, scanned-page reading, context headers and embeddings never leave it), and at question time only the retrieved passages are sent to the Anthropic API to write the answer.
 
-**KO** — 성균관대 커피·차 동아리 '다정'의 자가호스팅 지식·인수인계 어시스턴트. 동아리 자료 기반 RAG 답변을 제공하며, 다음 단계로 예산안 작성 HITL 에이전트를 붙인다. 홈서버에서만 구동 — 동아리 자료는 서버 밖으로 나가지 않는다.
+**KO** — 성균관대 커피·차 동아리 '다정'의 자가호스팅 지식·인수인계 어시스턴트. 동아리 자료 기반 RAG 답변을 제공하며, 다음 단계로 예산안 작성 HITL 에이전트를 붙인다. 홈서버에서 구동한다: 색인은 전부 로컬(파싱·스캔 쪽 판독·맥락 헤더·임베딩이 서버 밖으로 나가지 않음)이고, 질문할 때만 검색된 단락이 답변 작성을 위해 Anthropic API로 전달된다.
 
 ## Status · 현재 상태
 
-**EN** — MVP1 web serving complete: SSE chat with cited RAG answers, session history context, a consent-gated web-search fallback, a three-tier admin surface (accounts, president transfer, invitations, semester rosters, document management), and PWA packaging. Next: MVP2 budget-drafting agent with human-in-the-loop approval.
+**EN** — MVP1 web serving complete: SSE chat with cited RAG answers, session history context, a consent-gated web-search fallback, a three-tier admin surface (accounts, president transfer, invitations, semester rosters, document management), and PWA packaging. The club archive is indexed with zero external calls: one local model (`qwen3.5:9b` on Ollama) routes questions, writes the contextual-retrieval headers ([ADR-031](docs/ADR/ADR-031-local-headers-and-document-graph.md)) and reads scanned PDFs page by page ([ADR-030](docs/ADR/ADR-030-pdf-parser-opendataloader.md)). Next: a reviewed-list document graph used as retrieval metadata (other names for the same thing, newest edition of a series — ADR-031), then the MVP2 budget-drafting agent with human-in-the-loop approval.
 
-**KO** — MVP1 웹 서빙 완료: 인용 포함 RAG 답변의 SSE 채팅, 세션 히스토리 맥락, 사용자 동의 기반 웹 검색 폴백, 3계층 관리자 기능(계정·회장 이양·통과번호·학기 명단·문서 관리), PWA 패키징. 다음: 운영진 승인 루프(HITL)를 갖춘 MVP2 예산안 에이전트.
+**KO** — MVP1 웹 서빙 완료: 인용 포함 RAG 답변의 SSE 채팅, 세션 히스토리 맥락, 사용자 동의 기반 웹 검색 폴백, 3계층 관리자 기능(계정·회장 이양·통과번호·학기 명단·문서 관리), PWA 패키징. 동아리 자료 색인은 외부 호출 0회로 끝났다: 로컬 모델 하나(Ollama의 `qwen3.5:9b`)가 질문 라우팅, Contextual Retrieval 헤더 작성([ADR-031](docs/ADR/ADR-031-local-headers-and-document-graph.md)), 스캔 PDF 쪽별 판독([ADR-030](docs/ADR/ADR-030-pdf-parser-opendataloader.md))을 맡는다. 다음: 사람이 검토한 목록 기반 문서 그래프를 검색 메타데이터로 도입(같은 대상의 다른 이름, 시리즈 문서의 최신 판 — ADR-031), 그다음 운영진 승인 루프(HITL)를 갖춘 MVP2 예산안 에이전트.
 
 ## Architecture · 아키텍처
 
 ### Service topology · 서비스 토폴로지
 
-**EN** — Only Caddy publishes ports; every other service stays on the internal network, and club data never leaves the server (the single external call is the Anthropic API).
+**EN** — Only Caddy publishes ports; every other service stays on the internal network. The single external call is the Anthropic API at answer time, which receives the question and the retrieved passages; embedding and rerank models run on the CPU and their weights persist in the `hf_cache` volume.
 
-**KO** — 포트는 Caddy만 공개한다. 나머지 서비스는 내부 네트워크 전용이며, 동아리 자료는 서버 밖으로 나가지 않는다(유일한 외부 호출은 Anthropic API).
+**KO** — 포트는 Caddy만 공개한다. 나머지 서비스는 내부 네트워크 전용이다. 유일한 외부 호출은 답변 시점의 Anthropic API이며 질문과 검색된 단락만 받는다. 임베딩·리랭크 모델은 CPU에서 돌고 가중치는 `hf_cache` 볼륨에 유지된다.
 
 ```mermaid
 flowchart LR
@@ -25,7 +25,7 @@ flowchart LR
     W --> A["FastAPI api"]
     A --> P[(PostgreSQL)]
     A --> Q[(Qdrant)]
-    A --> O["Ollama · gemma4:e4b router"]
+    A --> O["Ollama · qwen3.5:9b<br/>router · ingest headers · scan OCR"]
     A -.->|"generation + web search tool"| X["Anthropic API"]
 ```
 
@@ -38,7 +38,7 @@ flowchart LR
 ```mermaid
 flowchart TD
     IN["query + mode"] --> M{mode}
-    M -->|"rag (default)"| R["router · local gemma4:e4b"]
+    M -->|"rag (default)"| R["router · local qwen3.5:9b"]
     M -->|web| WG["web_generate · Anthropic web search"]
     M -->|plain| PG["plain_generate · no evidence"]
     R -->|knowledge_query| RK[retrieve_knowledge]
@@ -47,8 +47,8 @@ flowchart TD
     RK --> PF["permission · cut restricted"]
     RH --> PF
     PF --> RR[rerank]
-    RR -.->|"low score · 1 retry"| RK
-    RR -.->|"low score · 1 retry"| RH
+    RR -.->|"low score · retry (max 2)"| RK
+    RR -.->|"low score · retry (max 2)"| RH
     RR -->|"score ok"| G["generate / generate_handover"]
     RR -->|"retries exhausted + low"| OW["offer_web · consent prompt"]
     G --> CT["cite · citation markers"]
@@ -61,25 +61,25 @@ flowchart TD
 
 ### LangGraph — nodes & state channels · 노드·상태 상세
 
-**EN** — The same graph with every node annotated: what it reads from and writes to the shared `State` (a `TypedDict`; keys are set only when present). The router is the only local-LLM call; `clarify` and `offer_web` are deterministic (no LLM at all).
+**EN** — The same graph with every node annotated: what it reads from and writes to the shared `State` (a `TypedDict`; keys are set only when present). The router is the only local-LLM call at question time; `clarify` and `offer_web` are deterministic (no LLM at all).
 
-**KO** — 같은 그래프를 노드별로 주석화한 버전: 공유 `State`(`TypedDict`, 키는 있을 때만 설정)에서 무엇을 읽고 무엇을 쓰는지. 라우터만 로컬 LLM 호출이고, `clarify`·`offer_web`은 결정적 노드(LLM 없음)다.
+**KO** — 같은 그래프를 노드별로 주석화한 버전: 공유 `State`(`TypedDict`, 키는 있을 때만 설정)에서 무엇을 읽고 무엇을 쓰는지. 질문 시점의 로컬 LLM 호출은 라우터뿐이고, `clarify`·`offer_web`은 결정적 노드(LLM 없음)다.
 
 ```mermaid
 flowchart TD
     IN["State in · 입력<br/>query · user · mode<br/>+ history? · user_memory?"] --> M{"mode entry<br/>(no retrieval for web/plain)"}
-    M -->|rag| R["router — gemma4:e4b (local)<br/>reads: query, history(last user q)<br/>writes: route, retries=0,<br/>role_hint? · semester_hint? · topic_hint?"]
+    M -->|rag| R["router — qwen3.5:9b (local, no thinking)<br/>reads: query, history(last user q)<br/>writes: route, retries=0,<br/>role_hint? · semester_hint? · topic_hint?"]
     M -->|web| WG["web_generate — Sonnet + web_search tool<br/>reads: query, history, user_memory<br/>writes: answer(+disclaimer), citations kind:web"]
     M -->|plain| PG["plain_generate — Sonnet, no tools<br/>reads: query, history, user_memory<br/>writes: answer(+disclaimer), citations=[]"]
     R -->|knowledge_query| RK["retrieve_knowledge — Qdrant hybrid<br/>reads: query<br/>writes: candidates"]
-    R -->|handover_query| RH["retrieve_handover — Qdrant hybrid<br/>reads: query, user, semester_hint<br/>writes: candidates"]
+    R -->|handover_query| RH["retrieve_handover — Qdrant hybrid, handover doc types<br/>reads: query, user (never filters by semester)<br/>writes: candidates"]
     R -->|unclear| CL["clarify — deterministic re-ask<br/>writes: answer(fixed), citations=[]"]
     RK --> PF["permission — restricted cut, owner bypass<br/>reads: candidates, user<br/>writes: candidates(filtered)"]
     RH --> PF
     PF --> RR["rerank — bge-reranker-v2-m3 (CPU)<br/>reads: candidates, retries, route<br/>writes: reranked, route_after, retries"]
     RR -.->|"top < threshold ∧ retries left"| RK
     RR -.->|"top < threshold ∧ retries left"| RH
-    RR -->|"top ≥ threshold"| G["generate — Haiku/Sonnet by complexity<br/>generate_handover — Sonnet + role_hint<br/>reads: query, reranked, history, user_memory<br/>writes: answer, model_used"]
+    RR -->|"top ≥ threshold"| G["generate — Haiku/Sonnet by complexity<br/>generate_handover — Sonnet + role_hint, semester_hint<br/>reads: query, reranked, history, user_memory<br/>writes: answer, model_used"]
     RR -->|"exhausted ∧ top < threshold"| OW["offer_web — deterministic consent prompt<br/>writes: answer(fixed), offer=web_search"]
     G --> CT["cite — marker mapping<br/>reads: answer, reranked<br/>writes: citations kind:doc"]
     CT --> E((END))
@@ -87,6 +87,31 @@ flowchart TD
     OW --> E
     WG --> E
     PG --> E
+```
+
+### Ingest — how a document becomes chunks · 색인 파이프라인
+
+**EN** — `dajung ingest` runs fully on the server. Each chunk is embedded together with a two-line header: a metadata line (file, page or section, category, semester, and `OCR` when the text came from a scanned page) and one sentence from the local model saying what part of the document the chunk is. Failures are loud: the run refuses to start when the local model is missing, a file whose description fails is retried on the next run, and three such files in a row stop the run.
+
+**KO** — `dajung ingest`는 전부 서버 안에서 돈다. 청크마다 두 줄 헤더와 함께 임베딩한다: 메타데이터 줄(파일·쪽/절·분류·학기, 스캔 쪽에서 읽은 본문이면 `OCR`)과, 이 청크가 문서의 어느 부분인지 로컬 모델이 쓴 한 문장. 실패는 드러나게 한다: 로컬 모델이 없으면 시작하지 않고, 문서 설명이 실패한 파일은 다음 실행에서 다시 시도하며, 그런 파일이 연속 3개면 멈춘다.
+
+```mermaid
+flowchart TD
+    F["file under data/"] --> X{"exclude rules<br/>incidents · rosters · receipts · images · OS files"}
+    X -->|skip| S((skipped))
+    X --> P{parse}
+    P -->|"docx · xlsx · pptx"| MD["MarkItDown"]
+    P -->|pdf| ODL["opendataloader-pdf<br/>+ PyMuPDF page fallback"]
+    ODL -->|"no text layer"| OCR["local vision OCR · qwen3.5:9b<br/>page → PNG → text"]
+    P -->|"md · txt"| TXT["read as text"]
+    MD --> CH["chunk by format<br/>pages · slides · sections · row blocks"]
+    ODL --> CH
+    OCR --> CH
+    TXT --> CH
+    CH --> H["header · qwen3.5:9b<br/>doc description + chunk role, term list"]
+    H --> E["BGE-M3 dense + sparse (CPU)"]
+    E --> Q[(Qdrant)]
+    Q --> MF["manifest — content hash, done files skipped next run"]
 ```
 
 ### Chat turn — SSE event sequence · SSE 이벤트 순서
@@ -124,7 +149,7 @@ flowchart TD
     R["router (MVP2: +budget_query)"] -->|budget_query| BX["extract — parse ledgers/receipts<br/>지출·정산 기록 추출"]
     BX --> BC["categorize — spend categories<br/>지출 분류"]
     BC --> BA["analyze — per-semester patterns<br/>학기별 패턴 분석"]
-    BA --> BD["draft — Opus 5 budget proposal<br/>예산안 초안 생성"]
+    BA --> BD["draft — Opus 5.5 budget proposal<br/>예산안 초안 생성"]
     BD --> HI{{"interrupt · HITL<br/>운영진 검토"}}
     HI -->|"approve · 승인"| BF["finalize — versioned budget doc<br/>확정본 기록"]
     HI -->|"edit · 수정 지시"| BD
@@ -135,17 +160,19 @@ flowchart TD
 
 ## Stack · 스택
 
-- Python 3.12 · uv · typer CLI · LangGraph
-- Qdrant (hybrid dense+sparse) · BGE-M3 / bge-reranker-v2-m3 (CPU)
-- Ollama `gemma4:e4b` (local router) · Anthropic API (generation)
-- FastAPI + Next.js 15 (serving phase · 서빙 단계)
+- Python 3.12 · uv · typer CLI · LangGraph · FastAPI · PostgreSQL 16
+- Qdrant (hybrid dense + sparse, RRF) · BGE-M3 / bge-reranker-v2-m3 (CPU)
+- Parsers: MarkItDown (office) · opendataloader-pdf + PyMuPDF (PDF) · local vision OCR for scans
+- Ollama `qwen3.5:9b` (router, ingest headers, scan OCR) · Anthropic API — Haiku 5.5 / Sonnet 5.5 answers, Opus 5.5 planned for budgets
+- Next.js 15 PWA · Caddy · Docker Compose
 
 ## Layout · 구조
 
 ```
-api/app/    core/ ingest/ rag/ llm/ graph/   # Python package
+api/app/    core/ ingest/ rag/ llm/ graph/ db/ routes/ jobs/   # Python package
 api/tests/                                    # pytest only — no tests in source dirs
-prompts/    scripts/    docker/ compose/
+web/                                          # Next.js 15 PWA
+alembic/    prompts/    scripts/
 data/       # local only, gitignored — real club documents
 ```
 
@@ -153,7 +180,8 @@ data/       # local only, gitignored — real club documents
 
 ```sh
 uv sync
-uv run dajung ingest data/      # index local documents · 로컬 문서 인덱싱
+uv run dajung ingest data/      # index local documents (needs Ollama with qwen3.5:9b;
+                                # DAJUNG_HEADER_BACKEND=off skips the model) · 로컬 문서 인덱싱
 uv run dajung ask "질문"         # cited answer in terminal · 인용 포함 답변
 uv run pytest                   # quality gate (external services excluded)
 ```
@@ -164,6 +192,7 @@ uv run pytest                   # quality gate (external services excluded)
 cp .env.example .env              # fill secrets and PUBLIC_HOST before production
 docker compose config             # validate caddy-only public ports and env wiring
 docker compose up -d --build       # run on the server after docs/SECURITY.md §5.7 gates
+make router                        # pull qwen3.5:9b into Ollama once · 로컬 모델 1회 받기
 make dry DIR=data/knowledge        # parse without Qdrant upserts · Qdrant 업서트 없이 파싱
 make ingest DIR=data/knowledge     # index from inside the API container · API 컨테이너에서 인덱싱
 make stats                         # inspect the server index · 서버 인덱스 통계
@@ -184,24 +213,24 @@ API 재시작 후에도 호스트에 남는다. `make` RAG 명령은 Compose 스
 
 **EN** — On a fresh database, issue one invitation and complete web signup for the initial
 account. Then claim the one-time owner slot from the server shell. After that, invite the
-current president 서지선 and appoint that signed-up account as president. Replace the example
+current president and appoint that signed-up account as president. Replace the example
 emails below; never record the plaintext invitation codes in files or logs.
 
 **KO** — fresh DB에서는 통과번호 하나를 발급해 최초 계정의 웹 가입을 마친 뒤 서버 셸에서
-1회용 owner 자리를 승격한다. 이후 현 회장 서지선을 초대해 가입을 마치고 president로 임명한다.
+1회용 owner 자리를 승격한다. 이후 현 회장을 초대해 가입을 마치고 president로 임명한다.
 아래 이메일은 실제 가입 이메일로 바꾸며, 통과번호 평문은 파일이나 로그에 기록하지 않는다.
 
 ```sh
-docker compose exec api dajung invite create --note "운하"
+docker compose exec api dajung invite create --note "owner"
 # Complete web signup as owner@example.com. · owner@example.com으로 웹 가입 완료
 docker compose exec api dajung owner claim owner@example.com
-docker compose exec api dajung invite create --note "서지선"
+docker compose exec api dajung invite create --note "president"
 # Complete web signup as president@example.com. · president@example.com으로 웹 가입 완료
 docker compose exec api dajung president set president@example.com
 ```
 
 ## Notes · 참고
 
-**EN** — Internal design docs and all club data are intentionally not in this repository. Permission filtering is enforced at retrieval time and re-checked in process; the regression suite (`api/tests/test_permission.py`) gates every merge.
+**EN** — Internal design docs and all club data are intentionally not in this repository; selected architecture decisions are published under `docs/ADR/`. Permission filtering is enforced at retrieval time and re-checked in process; the regression suite (`api/tests/test_permission.py`) gates every merge.
 
-**KO** — 내부 설계 문서와 동아리 자료는 의도적으로 리포에 없다. 권한 필터링은 검색 단계에서 강제되고 프로세스 내에서 재검사되며, 회귀 테스트(`api/tests/test_permission.py`)가 모든 머지를 게이트한다.
+**KO** — 내부 설계 문서와 동아리 자료는 의도적으로 리포에 없다. 일부 아키텍처 결정은 `docs/ADR/`에 공개한다. 권한 필터링은 검색 단계에서 강제되고 프로세스 내에서 재검사되며, 회귀 테스트(`api/tests/test_permission.py`)가 모든 머지를 게이트한다.
