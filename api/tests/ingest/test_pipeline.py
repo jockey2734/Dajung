@@ -16,6 +16,7 @@ from api.app.ingest import pipeline
 from api.app.ingest.chunker import Chunk
 from api.app.ingest.context_header import HeaderResult
 from api.app.ingest.header_backend import HeaderBackendUnavailableError, HeaderGenerationError
+from api.app.ingest.parsers import ParsedDoc, parse_file
 from api.app.ingest.pipeline import InventoryMissingError, run_ingest, run_ingest_file
 
 
@@ -335,3 +336,43 @@ def test_file_without_chunks_is_not_described(live: Path, monkeypatch: pytest.Mo
     report = run_ingest(live)
     assert calls == []
     assert report.errors == []
+
+
+def test_dry_run_never_asks_for_ocr(live: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _write(live, "a.md")
+    seen: list[bool] = []
+
+    def spy(path: Path, ocr: bool = False) -> ParsedDoc:
+        seen.append(ocr)
+        return parse_file(path, ocr=ocr)
+
+    monkeypatch.setattr(pipeline, "parse_file", spy)
+    run_ingest(live, dry_run=True)
+    assert seen == [False]
+
+
+def test_real_run_asks_for_ocr_and_marks_ocr_documents(
+    live: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _write(live, "a.md")
+    seen: list[bool] = []
+    header_ocr: list[object] = []
+
+    def spy(path: Path, ocr: bool = False) -> ParsedDoc:
+        seen.append(ocr)
+        parsed = parse_file(path, ocr=ocr)
+        parsed.kind = "pdf_ocr"
+        return parsed
+
+    def header(chunk: Chunk, **kwargs: object) -> HeaderResult:
+        header_ocr.append(kwargs.get("ocr"))
+        return HeaderResult("[문서: 합성 | OCR]", failed=False)
+
+    monkeypatch.setattr(pipeline, "parse_file", spy)
+    monkeypatch.setattr(pipeline, "header_for_chunk", header)
+    monkeypatch.setattr(pipeline, "summarize_document", _describe(set(), []))
+    report = run_ingest(live)
+    assert seen == [True]
+    assert header_ocr and all(flag is True for flag in header_ocr)
+    assert report.ocr_files == 1
+    assert "ocr files: 1" in report.summary()

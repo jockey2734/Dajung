@@ -104,17 +104,24 @@ def header_for_chunk(
     category: str,
     semester: str | None,
     doc_summary: str,
+    ocr: bool = False,
 ) -> HeaderResult:
     """Build '[문서: …]\\n[맥락: …]'; on failure keep the first line and flag it.
 
     '[문서: …]\\n[맥락: …]' 헤더 생성. 실패 시 첫 줄만 남기고 실패로 표시한다.
+    ocr: the text came from vision OCR — the first line says so (it can be misread).
+    ocr: 본문이 비전 판독에서 왔다 — 첫 줄에 표시한다 (잘못 읽었을 수 있다).
     """
     # The semester sits in the embedded first line so a question that names one
     # ("2025-1 인수인계") matches it in sparse search; retrieval never filters by it.
     # 학기를 임베딩되는 첫 줄에 넣어, 학기를 직접 말한 질문("2025-1 인수인계")이 sparse
     # 검색에서 맞도록 한다. 검색은 학기로 거르지 않는다.
     semester_part = f" | 학기: {semester}" if semester else ""
-    base = f"[문서: {source_file} | {chunk.locator} | 분류: {category or '미분류'}{semester_part}]"
+    ocr_part = " | OCR" if ocr else ""
+    base = (
+        f"[문서: {source_file} | {chunk.locator} | 분류: {category or '미분류'}"
+        f"{semester_part}{ocr_part}]"
+    )
     if not doc_summary:
         return HeaderResult(base, failed=False)
     terms = get_terms()
