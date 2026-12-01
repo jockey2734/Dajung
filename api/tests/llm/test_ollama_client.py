@@ -1,0 +1,95 @@
+"""Blocking Ollama calls used by ingest headers. Every exchange goes through MockTransport.
+
+ingest 헤더용 동기 Ollama 호출. 모든 교환은 MockTransport를 거친다.
+"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Callable
+
+import httpx
+import pytest
+
+from api.app.llm import ollama_client
+
+Handler = Callable[[httpx.Request], httpx.Response]
+
+
+def _install(monkeypatch: pytest.MonkeyPatch, handler: Handler) -> list[httpx.Request]:
+    seen: list[httpx.Request] = []
+
+    def wrapped(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return handler(request)
+
+    monkeypatch.setattr(
+        ollama_client,
+        "_make_sync_client",
+        lambda timeout_s: httpx.Client(transport=httpx.MockTransport(wrapped)),
+    )
+    return seen
+
+
+def test_chat_once_sends_thinking_free_deterministic_request(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    seen = _install(
+        monkeypatch, lambda request: httpx.Response(200, json={"message": {"content": "설명."}})
+    )
+    out = ollama_client.chat_once(
+        "http://ollama:11434/", "qwen3.5:9b", "프롬프트", max_tokens=200, timeout_s=60.0
+    )
+    assert out == "설명."
+    assert str(seen[0].url) == "http://ollama:11434/api/chat"
+    assert json.loads(seen[0].content) == {
+        "model": "qwen3.5:9b",
+        "messages": [{"role": "user", "content": "프롬프트"}],
+        "stream": False,
+        "think": False,
+        "keep_alive": "10m",
+        "options": {"temperature": 0, "num_predict": 200},
+    }
+
+
+def test_chat_once_raises_on_http_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    _install(monkeypatch, lambda request: httpx.Response(500))
+    with pytest.raises(httpx.HTTPStatusError):
+        ollama_client.chat_once("http://ollama:11434", "m", "p", max_tokens=10, timeout_s=1.0)
+
+
+def test_sync_client_uses_given_timeout() -> None:
+    with ollama_client._make_sync_client(42.0) as client:
+        assert client.timeout.read == 42.0
+
+
+@pytest.mark.parametrize(
+    ("listed", "model", "expected"),
+    [
+        (["qwen3.5:9b", "gemma4:e4b"], "qwen3.5:9b", True),
+        (["bge-m3:latest"], "bge-m3", True),
+        (["qwen3.5:9b-q8_0"], "qwen3.5:9b", False),
+        (["qwen3.5:latest"], "qwen3.5:9b", False),
+        ([], "qwen3.5:9b", False),
+    ],
+)
+def test_has_model_needs_exact_tag(
+    monkeypatch: pytest.MonkeyPatch, listed: list[str], model: str, expected: bool
+) -> None:
+    # A prefix match would accept a different quantization than the one benchmarked.
+    # 앞부분만 맞춰 보면 비교에 쓴 것과 다른 양자화 모델도 통과시킨다.
+    seen = _install(
+        monkeypatch,
+        lambda request: httpx.Response(200, json={"models": [{"name": n} for n in listed]}),
+    )
+    assert ollama_client.has_model("http://ollama:11434", model, timeout_s=2.0) is expected
+    assert str(seen[0].url) == "http://ollama:11434/api/tags"
+
+
+def test_has_model_raises_when_ollama_down(monkeypatch: pytest.MonkeyPatch) -> None:
+    def refuse(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("connection refused", request=request)
+
+    _install(monkeypatch, refuse)
+    with pytest.raises(httpx.ConnectError):
+        ollama_client.has_model("http://ollama:11434", "qwen3.5:9b", timeout_s=2.0)
