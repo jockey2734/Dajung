@@ -109,6 +109,15 @@ def test_to_keep_empty_when_nothing_found(terms: Terms) -> None:
     assert terms.to_keep("차 우리는 온도 안내.", max_acronyms=5, max_terms=3) == []
 
 
+def test_words_are_standard_terms_and_keep_terms(terms: Terms) -> None:
+    # The document graph lists these as name nodes (ADR-031).
+    # 문서 그래프가 이 단어들을 name 노드로 등록한다 (ADR-031).
+    assert terms.canonical == ("동아리방",)
+    assert terms.words() == frozenset(
+        {"동아리방", "집행부", "동비", "연합다회", "다회", "홈커밍데이"}
+    )
+
+
 # --- validation ---
 
 
