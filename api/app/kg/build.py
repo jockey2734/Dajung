@@ -213,6 +213,11 @@ async def apply_plan(session: AsyncSession, plan: GraphPlan) -> store.GraphCount
             node.label, node.attrs = spec.label, spec.attrs
             node.source, node.status = spec.source, "approved"
         ids[key] = node.id
+    # Nodes must exist before edges point at them: without relationship() the unit of
+    # work does not order the inserts, and Postgres enforces the foreign keys.
+    # 엣지가 가리키기 전에 노드가 있어야 한다: relationship()이 없으면 작업 단위가
+    # INSERT 순서를 정하지 않고, Postgres는 외래키를 검사한다.
+    await session.flush()
     session.add_all(
         KgEdge(
             id=uuid.uuid4(),
