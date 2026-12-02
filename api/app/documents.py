@@ -16,6 +16,7 @@ from api.app.ingest.pipeline import (
     load_manifest,
     run_ingest_file,
 )
+from api.app.kg.build import refresh_after_change
 from api.app.rag.qdrant_store import delete_doc
 
 log = get_logger(__name__)
@@ -67,6 +68,9 @@ def available_document_folders() -> set[str]:
         and not path.is_symlink()
         and not path.name.startswith(".")
         and path.name != "사건사고"
+        # The reviewed graph lists are not an upload target (ADR-031).
+        # 문서 그래프 검토 목록은 업로드 대상이 아니다 (ADR-031).
+        and path.resolve() != settings.kg_seeds_path.parent.resolve()
     }
 
 
@@ -167,3 +171,6 @@ def delete_document(doc_id: str) -> None:
         manifest[key] = stored_hash
         flush_manifest(manifest)
         raise DocumentInfrastructureError(doc_id) from exc
+    # The graph drops the deleted document; a failure only logs (ADR-031).
+    # 그래프에서 삭제된 문서를 뺀다. 실패해도 로그만 남긴다 (ADR-031).
+    refresh_after_change()

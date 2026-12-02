@@ -162,6 +162,24 @@ async def test_list_document_folders_returns_sorted_safe_directories(
     assert response.json() == ["alpha", "knowledge", "zeta"]
 
 
+async def test_graph_list_folder_is_not_an_upload_target(
+    api_harness: ApiHarness,
+    document_paths: tuple[Path, Path],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The reviewed graph lists sit under data/ but are not a document folder (ADR-031).
+    # 문서 그래프 검토 목록은 data/ 아래에 있지만 문서 폴더가 아니다 (ADR-031).
+    client, factory, _ = api_harness
+    headers = await _owner_headers(factory)
+    data_dir = document_paths[0]
+    (data_dir / "graph").mkdir()
+    monkeypatch.setattr(settings, "kg_seeds_path", data_dir / "graph" / "seeds.yaml")
+
+    response = await client.get("/admin/docs/folders", headers=headers)
+
+    assert response.json() == ["knowledge"]
+
+
 async def test_upload_stores_and_dispatches_one_file(
     api_harness: ApiHarness,
     document_paths: tuple[Path, Path],
@@ -226,6 +244,13 @@ async def test_delete_moves_to_trash_removes_manifest_and_files_listing(
         ]
 
     monkeypatch.setattr(documents, "delete_doc", fake_delete)
+    refreshed: list[bool] = []
+
+    def fake_refresh() -> str:
+        refreshed.append(True)
+        return "rebuilt (0 nodes, 0 edges)"
+
+    monkeypatch.setattr(documents, "refresh_after_change", fake_refresh)
     monkeypatch.setattr(files_routes, "_scan_files", fake_scan)
     assert len((await client.get("/files", headers=headers)).json()["files"]) == 1
 
@@ -238,6 +263,7 @@ async def test_delete_moves_to_trash_removes_manifest_and_files_listing(
     assert trash_files[0].read_text(encoding="utf-8") == "synthetic"
     assert json.loads(manifest_path.read_text(encoding="utf-8")) == {}
     assert (await client.get("/files", headers=headers)).json()["files"] == []
+    assert refreshed == [True]
 
 
 async def test_delete_restores_file_and_manifest_when_qdrant_fails(
@@ -257,12 +283,20 @@ async def test_delete_restores_file_and_manifest_when_qdrant_fails(
         raise ConnectionError("synthetic qdrant failure")
 
     monkeypatch.setattr(documents, "delete_doc", fail_delete)
+    refreshed: list[bool] = []
+
+    def fake_refresh() -> str:
+        refreshed.append(True)
+        return "rebuilt (0 nodes, 0 edges)"
+
+    monkeypatch.setattr(documents, "refresh_after_change", fake_refresh)
     response = await client.delete(f"/admin/docs/{doc_id_for(str(source))}", headers=headers)
 
     assert response.status_code == 503
     assert source.read_text(encoding="utf-8") == "synthetic"
     assert json.loads(manifest_path.read_text(encoding="utf-8")) == manifest
     assert list((data_dir / ".trash").iterdir()) == []
+    assert refreshed == []
 
 
 async def test_document_routes_require_admin(

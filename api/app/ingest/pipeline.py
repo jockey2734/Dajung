@@ -88,6 +88,9 @@ class IngestReport:
     # Why the run stopped early; "" when it ran to the end.
     # 실행이 일찍 멈춘 이유. 끝까지 돌았으면 "".
     aborted: str = ""
+    # Document-graph refresh status after a real run (ADR-031); "" on dry runs.
+    # 실제 실행 뒤 문서 그래프 재구성 상태 (ADR-031). dry-run이면 "".
+    graph: str = ""
 
     def summary(self) -> str:
         lines = [
@@ -100,6 +103,8 @@ class IngestReport:
             f"errors: {len(self.errors)}",
         ]
         lines.extend(f"  {name}: {err}" for name, err in self.errors)
+        if self.graph:
+            lines.append(f"graph: {self.graph}")
         if self.aborted:
             lines.append(f"aborted: {self.aborted}")
         return "\n".join(lines)
@@ -148,6 +153,9 @@ def _run_ingest_paths(paths: list[Path], *, rebuild: bool, dry_run: bool) -> Ing
             "refusing to ingest under data/ without it"
         )
     inventory = settings.csv_path.resolve()
+    # The reviewed graph lists live under data/ but are not documents (ADR-031).
+    # 문서 그래프 검토 목록은 data/ 아래에 있지만 문서가 아니다 (ADR-031).
+    graph_lists = settings.kg_seeds_path.parent.resolve()
     manifest = {} if rebuild else load_manifest()
 
     if not dry_run:
@@ -168,6 +176,9 @@ def _run_ingest_paths(paths: list[Path], *, rebuild: bool, dry_run: bool) -> Ing
         # 있으므로 그 자체가 문서로 색인되면 안 된다.
         if path.resolve() == inventory:
             report.excluded["inventory"] += 1
+            continue
+        if path.resolve().is_relative_to(graph_lists):
+            report.excluded["graph_lists"] += 1
             continue
         csv_row: CsvRow | None = csv_row_for(csv_index, path, settings.data_dir)
         excluded, reason = is_excluded(
@@ -276,4 +287,10 @@ def _run_ingest_paths(paths: list[Path], *, rebuild: bool, dry_run: bool) -> Ing
             report.errors.append((path.name, f"{type(exc).__name__}: {exc}"))
             log.error("ingest failed", file=path.name, error=str(exc))
 
+    if not dry_run:
+        # Lazy import: kg.build reads the manifest through this module.
+        # 지연 임포트: kg.build가 이 모듈로 매니페스트를 읽는다.
+        from api.app.kg.build import refresh_after_change
+
+        report.graph = refresh_after_change()
     return report

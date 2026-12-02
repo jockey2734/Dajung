@@ -376,3 +376,35 @@ def test_real_run_asks_for_ocr_and_marks_ocr_documents(
     assert header_ocr and all(flag is True for flag in header_ocr)
     assert report.ocr_files == 1
     assert "ocr files: 1" in report.summary()
+
+
+def test_real_run_refreshes_the_graph(live: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from api.app.kg import build
+
+    _write(live, "a.md")
+    monkeypatch.setattr(pipeline, "summarize_document", _describe(set(), []))
+    monkeypatch.setattr(build, "refresh_after_change", lambda: "rebuilt (5 nodes, 1 edges)")
+    report = run_ingest(live)
+    assert report.graph == "rebuilt (5 nodes, 1 edges)"
+    assert "graph: rebuilt (5 nodes, 1 edges)" in report.summary()
+
+
+def test_dry_run_leaves_the_graph_alone(live: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from api.app.kg import build
+
+    def never() -> str:
+        raise AssertionError("dry run must not touch the graph")
+
+    _write(live, "a.md")
+    monkeypatch.setattr(build, "refresh_after_change", never)
+    assert run_ingest(live, dry_run=True).graph == ""
+
+
+def test_graph_list_folder_is_never_ingested(live: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    graph_dir = live / "graph"
+    graph_dir.mkdir()
+    (graph_dir / "seeds.yaml").write_text("roles: [가상부]\n", encoding="utf-8")
+    monkeypatch.setattr(config.settings, "kg_seeds_path", graph_dir / "seeds.yaml")
+    report = run_ingest(live, dry_run=True)
+    assert report.excluded["graph_lists"] == 1
+    assert report.errors == []
