@@ -389,3 +389,64 @@ class InvitationCode(Base):
     used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     used_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+_KG_SOURCE_CHECK = "source IN ('seed', 'code', 'model')"
+_KG_STATUS_CHECK = "status IN ('approved', 'suggested')"
+
+
+class KgNode(Base):
+    """Document-graph node: a document, a listed word, or a series (ADR-031).
+
+    문서 그래프 노드: 문서, 목록 단어, 시리즈 (ADR-031).
+    Holds real file names — the same data class as data/.
+    실제 파일명을 담는다 — data/와 같은 등급.
+    """
+
+    __tablename__ = "kg_nodes"
+    __table_args__ = (
+        UniqueConstraint("kind", "key", name="uq_kg_nodes_kind_key"),
+        CheckConstraint(
+            "kind IN ('document', 'name', 'role', 'event', 'series', 'item', 'supplier')",
+            name="ck_kg_nodes_kind",
+        ),
+        CheckConstraint(_KG_SOURCE_CHECK, name="ck_kg_nodes_source"),
+        CheckConstraint(_KG_STATUS_CHECK, name="ck_kg_nodes_status"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True, default=uuid.uuid4)
+    kind: Mapped[str] = mapped_column(String(20))
+    key: Mapped[str] = mapped_column(String(512))
+    label: Mapped[str] = mapped_column(String(512))
+    attrs: Mapped[dict[str, Any]] = mapped_column(PortableJSON, default=dict)
+    source: Mapped[str] = mapped_column(String(10))
+    status: Mapped[str] = mapped_column(String(10), default="approved")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
+class KgEdge(Base):
+    """Document-graph edge between two nodes (ADR-031).
+
+    두 노드 사이의 문서 그래프 엣지 (ADR-031).
+    """
+
+    __tablename__ = "kg_edges"
+    __table_args__ = (
+        CheckConstraint(
+            "kind IN ('other_name', 'in_series', 'about', 'mentions')", name="ck_kg_edges_kind"
+        ),
+        CheckConstraint(_KG_SOURCE_CHECK, name="ck_kg_edges_source"),
+        CheckConstraint(_KG_STATUS_CHECK, name="ck_kg_edges_status"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True, default=uuid.uuid4)
+    src_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("kg_nodes.id"), index=True)
+    dst_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("kg_nodes.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(20))
+    attrs: Mapped[dict[str, Any]] = mapped_column(PortableJSON, default=dict)
+    source: Mapped[str] = mapped_column(String(10))
+    status: Mapped[str] = mapped_column(String(10), default="approved")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

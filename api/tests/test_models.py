@@ -82,3 +82,31 @@ def test_admin_core_tables_link_to_users() -> None:
         and constraint.name == "uq_staff_semesters_semester_member"
         for constraint in semesters.constraints
     )
+
+
+def test_kg_tables_have_unique_node_key_and_value_checks() -> None:
+    nodes = Base.metadata.tables["kg_nodes"]
+    edges = Base.metadata.tables["kg_edges"]
+    unique = {
+        tuple(c.name for c in constraint.columns)
+        for constraint in nodes.constraints
+        if isinstance(constraint, UniqueConstraint)
+    }
+    assert ("kind", "key") in unique
+    checks = {c.name for t in (nodes, edges) for c in t.constraints if c.name}
+    assert {
+        "ck_kg_nodes_kind",
+        "ck_kg_nodes_source",
+        "ck_kg_nodes_status",
+        "ck_kg_edges_kind",
+        "ck_kg_edges_source",
+        "ck_kg_edges_status",
+    } <= checks
+
+
+def test_kg_edges_point_at_nodes_and_are_indexed() -> None:
+    edges = Base.metadata.tables["kg_edges"]
+    targets = {fk.column.table.name for fk in edges.foreign_keys}
+    assert targets == {"kg_nodes"}
+    indexed = {tuple(c.name for c in index.columns) for index in edges.indexes}
+    assert {("src_id",), ("dst_id",)} <= indexed
