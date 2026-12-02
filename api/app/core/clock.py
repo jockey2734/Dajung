@@ -49,6 +49,19 @@ def semester_label(now: datetime) -> str:
     return f"{year}-{term}"
 
 
+def previous_semester_label(now: datetime) -> str:
+    """Return the semester before the current one as a YYYY-N label.
+
+    현재 학기 바로 앞 학기를 YYYY-N 문자열로 반환한다.
+    Computed here because the router model got it wrong ("지난 학기" in 2026-2
+    became 2025-1, 2026-12-02).
+    라우터 모델이 틀렸기 때문에 여기서 계산한다(2026-2의 "지난 학기"를 2025-1로,
+    2026-12-02).
+    """
+    year, term = current_semester(now)
+    return f"{year}-1" if term == 2 else f"{year - 1}-2"
+
+
 def academic_phase(now: datetime) -> str:
     """Return the fixed month-based academic phase.
 

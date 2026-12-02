@@ -122,7 +122,10 @@ async def test_router_prompt_includes_calculated_date_and_semester(
 
     assert "현재: 2026년 7월 26일 (학기 2026-1)" in captured["prompt"]
     assert '"이번 학기"는 2026-1' in captured["prompt"]
-    assert '"지난 학기"는 그 직전 학기' in captured["prompt"]
+    # The code computes the previous semester; the model only copies it.
+    # 직전 학기는 코드가 계산하고 모델은 옮겨 쓰기만 한다.
+    assert '"지난 학기"는 2025-2' in captured["prompt"]
+    assert "직전 학기로 해석" not in captured["prompt"]
 
 
 def test_parse_router_json_pure() -> None:

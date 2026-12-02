@@ -14,6 +14,7 @@ from api.app.core.clock import (
     academic_phase,
     current_semester,
     date_context,
+    previous_semester_label,
     semester_label,
 )
 
@@ -30,6 +31,24 @@ from api.app.core.clock import (
 def test_current_semester_boundaries(moment: datetime, expected: tuple[int, int]) -> None:
     assert current_semester(moment) == expected
     assert semester_label(moment) == f"{expected[0]}-{expected[1]}"
+
+
+@pytest.mark.parametrize(
+    ("moment", "expected"),
+    [
+        # 2nd semester → 1st of the same year (the router got this wrong: "2025-1").
+        # 2학기 → 같은 해 1학기 (라우터 모델이 "2025-1"로 틀렸던 경우).
+        (datetime(2026, 12, 2, tzinfo=KST), "2026-1"),
+        # January still belongs to the previous year's 2nd semester.
+        # 1월은 아직 전년도 2학기다.
+        (datetime(2027, 1, 15, tzinfo=KST), "2026-1"),
+        (datetime(2026, 3, 1, tzinfo=KST), "2025-2"),
+        (datetime(2026, 8, 31, tzinfo=KST), "2025-2"),
+        (datetime(2026, 9, 1, tzinfo=KST), "2026-1"),
+    ],
+)
+def test_previous_semester_label(moment: datetime, expected: str) -> None:
+    assert previous_semester_label(moment) == expected
 
 
 @pytest.mark.parametrize(

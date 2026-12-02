@@ -13,7 +13,7 @@ import re
 import time
 from typing import Any
 
-from api.app.core.clock import now_kst, semester_label
+from api.app.core.clock import now_kst, previous_semester_label, semester_label
 from api.app.core.config import settings
 from api.app.core.logging import get_logger
 from api.app.graph.history import latest_user_question
@@ -46,7 +46,8 @@ JSON 형식으로 응답:
 - unclear: 위 둘 다 확신 없음 → 시스템이 되묻는다
 
 현재: {today} (학기 {semester})
-"이번 학기"는 {semester}, "지난 학기"는 그 직전 학기로 해석해 semester_hint에 넣으세요.
+"이번 학기"는 {semester}, "지난 학기"는 {previous_semester}입니다.
+질문에 나오면 이 값을 semester_hint에 그대로 넣으세요.
 
 {previous_question_line}질문: {query}
 """
@@ -103,6 +104,9 @@ async def router_node(state: State) -> dict[str, Any]:
         current = now_kst()
         today = f"{current.year}년 {current.month}월 {current.day}일"
         semester = semester_label(current)
+        # The code supplies the previous semester; the model only copies it.
+        # 직전 학기는 코드가 주고 모델은 옮겨 쓰기만 한다.
+        previous_semester = previous_semester_label(current)
         previous_question = latest_user_question(state.get("history", []))
         previous_question_line = (
             f"직전 질문: {previous_question}\n" if previous_question is not None else ""
@@ -119,6 +123,7 @@ async def router_node(state: State) -> dict[str, Any]:
                                 previous_question_line=previous_question_line,
                                 today=today,
                                 semester=semester,
+                                previous_semester=previous_semester,
                             ),
                         }
                     ],
