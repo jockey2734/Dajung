@@ -10,12 +10,40 @@ source가 "seed"/"code"인 행만 다시 쓰고 모델이 만든 행(2단계)은
 
 from __future__ import annotations
 
+import asyncio
+import uuid
+from collections import Counter
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
-from api.app.ingest.metadata import csv_key
-from api.app.ingest.terms import Terms
-from api.app.kg.seeds import SeedsFile
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.pool import NullPool
+
+from api.app.core.config import settings
+from api.app.core.logging import get_logger
+from api.app.db.models import KgEdge, KgNode
+from api.app.ingest.metadata import (
+    csv_key,
+    csv_row_for,
+    doc_id_for,
+    infer_semester,
+    load_csv_index,
+)
+from api.app.ingest.pipeline import load_manifest
+from api.app.ingest.terms import Terms, get_terms
+from api.app.kg import store
+from api.app.kg.seeds import SeedsFile, load_seeds
+
+log = get_logger(__name__)
+
+# How a report says the private lists were absent (fresh checkout, nothing reviewed yet).
+# 비공개 목록이 없을 때(새 체크아웃, 아직 검토 전) 보고에 쓰는 문구.
+_NO_SEEDS = "missing — words and documents only"
+
+# Rows this module owns and rewrites; "model" rows (phase 2) are never touched.
+# 이 모듈이 소유하고 다시 쓰는 행. "model" 행(2단계)은 건드리지 않는다.
+_OWNED = ("seed", "code")
 
 NodeKey = tuple[str, str]
 
@@ -127,3 +155,177 @@ def _other_name_edges(
             )
         )
     return edges
+
+
+@dataclass(frozen=True)
+class RebuildReport:
+    counts: store.GraphCounts
+    seeds_found: bool
+    missing_series_files: int
+
+    def summary(self) -> str:
+        """Counts only — never words or file names.
+
+        수치만 — 단어·파일명은 넣지 않는다.
+        """
+        return "\n".join(
+            [
+                f"nodes: {dict(sorted(self.counts.nodes.items()))}",
+                f"edges: {dict(sorted(self.counts.edges.items()))}",
+                f"seeds file: {'found' if self.seeds_found else _NO_SEEDS}",
+                f"series files not indexed: {self.missing_series_files}",
+                f"suggestions waiting: {self.counts.suggested}",
+            ]
+        )
+
+    def short(self) -> str:
+        nodes, edges = sum(self.counts.nodes.values()), sum(self.counts.edges.values())
+        return f"rebuilt ({nodes} nodes, {edges} edges)"
+
+
+async def apply_plan(session: AsyncSession, plan: GraphPlan) -> store.GraphCounts:
+    """Upsert wanted nodes, drop stale seed/code nodes, rewrite seed/code edges.
+
+    원하는 노드 upsert, 사라진 seed/code 노드 삭제, seed/code 엣지 재작성.
+    The caller owns the transaction, so a failure here writes nothing.
+    트랜잭션은 호출부가 소유하므로 여기서 실패하면 아무것도 쓰이지 않는다.
+    """
+    existing = await store.load_nodes(session)
+    wanted = {(spec.kind, spec.key): spec for spec in plan.nodes}
+    await store.delete_edges_from(session, _OWNED)
+    stale = [n.id for key, n in existing.items() if n.source in _OWNED and key not in wanted]
+    await store.delete_nodes(session, stale)
+    ids: dict[NodeKey, uuid.UUID] = {}
+    for key, spec in wanted.items():
+        node = existing.get(key)
+        if node is None:
+            node = KgNode(
+                id=uuid.uuid4(),
+                kind=spec.kind,
+                key=spec.key,
+                label=spec.label,
+                attrs=spec.attrs,
+                source=spec.source,
+                status="approved",
+            )
+            session.add(node)
+        else:
+            node.label, node.attrs = spec.label, spec.attrs
+            node.source, node.status = spec.source, "approved"
+        ids[key] = node.id
+    session.add_all(
+        KgEdge(
+            id=uuid.uuid4(),
+            src_id=ids[edge.src],
+            dst_id=ids[edge.dst],
+            kind=edge.kind,
+            attrs=edge.attrs,
+            source=edge.source,
+            status="approved",
+        )
+        for edge in plan.edges
+    )
+    await session.flush()
+    return await store.counts(session)
+
+
+def indexed_documents() -> list[DocumentInfo]:
+    """Documents in the ingest manifest with their CSV category and semester.
+
+    ingest 매니페스트의 문서와 CSV 분류·학기.
+    """
+    index = load_csv_index(settings.csv_path)
+    data_dir = settings.data_dir.resolve()
+    documents: list[DocumentInfo] = []
+    for key in sorted(load_manifest()):
+        path = Path(key)
+        try:
+            rel = csv_key(path.resolve().relative_to(data_dir).as_posix())
+        except ValueError:
+            rel = csv_key(path.as_posix())
+        row = csv_row_for(index, path, settings.data_dir)
+        documents.append(
+            DocumentInfo(
+                rel_path=rel,
+                doc_id=doc_id_for(key),
+                label=path.name,
+                category=row.category if row else "",
+                semester=infer_semester(path.name, row.semester if row else ""),
+            )
+        )
+    return documents
+
+
+def _load_plan() -> tuple[GraphPlan, bool]:
+    # Bad lists raise ValueError here, before any database work.
+    # 잘못된 목록은 DB 작업 전에 여기서 ValueError를 낸다.
+    terms = get_terms()
+    seeds = load_seeds(settings.kg_seeds_path, terms.words())
+    if seeds is None:
+        log.warning("graph lists missing — words and documents only")
+    return plan_graph(terms, seeds, indexed_documents()), seeds is not None
+
+
+async def rebuild(session: AsyncSession) -> RebuildReport:
+    """Rebuild the graph in one transaction.
+
+    한 트랜잭션으로 그래프를 다시 만든다.
+    """
+    plan, seeds_found = _load_plan()
+    async with session.begin():
+        counts = await apply_plan(session, plan)
+    return RebuildReport(counts, seeds_found, plan.missing_series_files)
+
+
+def rebuild_sync() -> RebuildReport:
+    """Rebuild from sync code (ingest, document delete) on a private engine.
+
+    동기 코드(ingest·문서 삭제)에서 전용 엔진으로 다시 만든다.
+    The app's pooled engine belongs to the server event loop; a new loop needs its own.
+    앱의 풀 엔진은 서버 이벤트 루프 소속이라, 새 루프에는 전용 엔진이 필요하다.
+    """
+
+    async def run() -> RebuildReport:
+        engine = create_async_engine(settings.database_url, poolclass=NullPool)
+        try:
+            factory = async_sessionmaker(engine, expire_on_commit=False)
+            async with factory() as session:
+                return await rebuild(session)
+        finally:
+            await engine.dispose()
+
+    return asyncio.run(run())
+
+
+def refresh_after_change() -> str:
+    """Rebuild after an ingest run or a document delete; never raises.
+
+    ingest 실행이나 문서 삭제 뒤 다시 만든다. 예외를 내지 않는다.
+    On failure the previous graph stays until the next `dajung graph load`.
+    실패하면 다음 `dajung graph load`까지 이전 그래프가 남는다.
+    """
+    if not settings.kg_enabled:
+        return "skipped (kg disabled)"
+    try:
+        return rebuild_sync().short()
+    except Exception as exc:
+        log.warning("graph rebuild failed, previous graph kept", error=type(exc).__name__)
+        return f"failed ({type(exc).__name__}) — previous graph kept"
+
+
+def preview() -> str:
+    """What a load would write — validates the lists, reads no database.
+
+    적재하면 쓰일 내용 — 목록을 검증하고 DB는 읽지 않는다.
+    """
+    plan, seeds_found = _load_plan()
+    nodes = dict(sorted(Counter(spec.kind for spec in plan.nodes).items()))
+    edges = dict(sorted(Counter(spec.kind for spec in plan.edges).items()))
+    return "\n".join(
+        [
+            f"planned nodes: {nodes}",
+            f"planned edges: {edges}",
+            f"seeds file: {'found' if seeds_found else _NO_SEEDS}",
+            f"series files not indexed: {plan.missing_series_files}",
+        ]
+    )
