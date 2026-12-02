@@ -18,7 +18,7 @@ runner = CliRunner()
 def test_help_lists_commands() -> None:
     result = runner.invoke(app, ["--help"])
     assert result.exit_code == 0
-    for command in ("ingest", "ask", "stats", "invite", "owner", "president"):
+    for command in ("ingest", "ask", "stats", "invite", "owner", "president", "graph"):
         assert command in result.output
 
 
@@ -91,3 +91,36 @@ def test_ingest_exits_nonzero_when_run_aborts(
 
     assert result.exit_code == 1
     assert "aborted: 3 files in a row" in result.output
+
+
+def test_graph_load_prints_counts(monkeypatch: pytest.MonkeyPatch) -> None:
+    from api.app.kg import build, store
+
+    async def fake_rebuild(session: object) -> build.RebuildReport:
+        return build.RebuildReport(store.GraphCounts({"document": 2}, {"in_series": 1}, 0), True, 0)
+
+    monkeypatch.setattr(build, "rebuild", fake_rebuild)
+    result = runner.invoke(app, ["graph", "load"])
+    assert result.exit_code == 0
+    assert "nodes: {'document': 2}" in result.output
+
+
+def test_graph_load_stops_on_bad_lists(monkeypatch: pytest.MonkeyPatch) -> None:
+    from api.app.kg import build
+
+    async def bad(session: object) -> object:
+        raise ValueError("invalid graph list seeds.yaml: series '규칙': file #2 is listed twice")
+
+    monkeypatch.setattr(build, "rebuild", bad)
+    result = runner.invoke(app, ["graph", "load"])
+    assert result.exit_code == 1
+    assert "중단: invalid graph list seeds.yaml" in result.output
+
+
+def test_graph_check_shows_the_preview(monkeypatch: pytest.MonkeyPatch) -> None:
+    from api.app.kg import build
+
+    monkeypatch.setattr(build, "preview", lambda: "planned nodes: {'name': 1}")
+    result = runner.invoke(app, ["graph", "check"])
+    assert result.exit_code == 0
+    assert "planned nodes" in result.output
