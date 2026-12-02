@@ -51,6 +51,17 @@ async def api_harness(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[ApiHarne
     await engine.dispose()
 
 
+@pytest.fixture(autouse=True)
+def _no_graph_writes(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep every test off the document-graph database unless it opts in.
+
+    테스트가 직접 켜지 않는 한 문서 그래프 DB에 닿지 않게 한다.
+    """
+    from api.app.core.config import settings
+
+    monkeypatch.setattr(settings, "kg_enabled", False)
+
+
 @pytest.fixture
 def fake_user_staff() -> dict[str, str]:
     return {"id": "user-staff-1", "email": "staff@test.local", "role": "staff"}

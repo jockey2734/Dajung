@@ -63,6 +63,10 @@ def test_defaults_match_spec() -> None:
     assert s.pdf_ocr_max_pages == 60
     assert s.pdf_ocr_timeout_s == 120.0
     assert s.max_tokens_ocr == 2048
+    # Document graph metadata (ADR-031); the real lists stay under data/ (never committed).
+    # 문서 그래프 메타데이터 (ADR-031). 실제 목록은 data/ 아래(커밋 금지)에 둔다.
+    assert s.kg_enabled is True
+    assert s.kg_seeds_path == Path("data/graph/seeds.yaml")
 
 
 def test_env_prefix_override(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -101,3 +105,8 @@ def test_header_backend_rejects_unknown_value(monkeypatch: pytest.MonkeyPatch) -
     monkeypatch.setenv("DAJUNG_HEADER_BACKEND", "gpt")
     with pytest.raises(ValidationError):
         Settings(_env_file=None)  # type: ignore[call-arg]
+
+
+def test_kg_can_be_turned_off_by_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DAJUNG_KG_ENABLED", "false")
+    assert Settings(_env_file=None).kg_enabled is False  # type: ignore[call-arg]
