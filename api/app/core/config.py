@@ -186,6 +186,14 @@ class Settings(BaseSettings):
     # 개발용 기본값 — 운영 URL은 .env(DAJUNG_DATABASE_URL)에서 주입한다.
     database_url: str = "postgresql+asyncpg://dajung:dajung@localhost:5432/dajung"
 
+    # --- document graph (ADR-031) ---
+    # Reviewed-list graph used as retrieval metadata; False = no graph writes at all.
+    # 검색 메타데이터로 쓰는 검토 목록 그래프. False면 그래프를 전혀 쓰지 않는다.
+    kg_enabled: bool = True
+    # Private lists with real file paths — under data/, never committed.
+    # 실제 파일 경로가 든 비공개 목록 — data/ 아래, 커밋 금지.
+    kg_seeds_path: Path = Path("data/graph/seeds.yaml")
+
     # --- qdrant ---
     qdrant_url: str = "http://localhost:6333"
     qdrant_api_key: str = ""

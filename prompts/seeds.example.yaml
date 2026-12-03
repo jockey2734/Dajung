@@ -1,0 +1,31 @@
+# 문서 그래프 목록 예시 — 형식만 보여 주는 지어낸 값이다 (ADR-031).
+# 실제 목록은 data/graph/seeds.yaml(비공개, git 밖)에 둔다. 형식 확인:
+#   uv run pytest api/tests/kg/test_seeds.py
+# 단어 kind: roles(직책·부서) / events(행사) / names(그 밖의 이름).
+# prompts/terms.yaml의 표준어·유지 용어는 자동으로 name이 되고, 여기 적으면 이 kind가 우선한다.
+roles: [가상부, 예시단]
+events: [예시행사]
+names: [예시공간]
+
+# 다른 이름 — 검색에만 쓰고 절대 치환하지 않는다.
+# relation: former(옛 이름 → 지금 이름) | parallel(함께 쓰이는 두 이름)
+# from/to: 그 이름이 쓰인 기간(선택, 2099-1 형식), note: 답변 모델에 줄 한 줄 설명(선택)
+other_names:
+  - word: 옛가상부
+    of: 가상부
+    relation: former
+    from: 2098-1
+    to: 2098-2
+    note: "2098년 문서의 옛가상부는 지금의 가상부를 가리킨다."
+  - word: 예시단
+    of: 가상부
+    relation: parallel
+
+# 시리즈 — 같은 문서의 판들, 오래된 것 → 최신 순. data/ 기준 상대경로.
+# history: true면 최신 외 파일은 지난 판(회칙 등), false면 최신 판만 앞세운다(인수인계 등).
+series:
+  - name: 예시규칙
+    history: true
+    files:
+      - 예시폴더/예시규칙_2098.pdf
+      - 예시폴더/예시규칙_2099.pdf

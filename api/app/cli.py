@@ -49,6 +49,8 @@ president_app = typer.Typer(no_args_is_help=True, add_completion=False)
 app.add_typer(invite_app, name="invite", help="통과번호 관리")
 app.add_typer(owner_app, name="owner", help="최초 owner 설정")
 app.add_typer(president_app, name="president", help="회장 권한 관리")
+graph_app = typer.Typer(no_args_is_help=True, add_completion=False)
+app.add_typer(graph_app, name="graph", help="문서 그래프 — 목록 적재·확인 (ADR-031)")
 
 # Default CLI identity until serving-phase auth exists (Dajung.md §8.8).
 # 서빙 단계 인증이 생기기 전까지의 CLI 기본 신원 (Dajung.md §8.8).
@@ -346,3 +348,42 @@ def stats() -> None:
 
 if __name__ == "__main__":
     app()
+
+
+@graph_app.command("load")
+def graph_load() -> None:
+    """Rebuild the document graph from the lists and the ingest manifest.
+
+    목록과 ingest 매니페스트로 문서 그래프를 다시 만든다.
+    """
+    from api.app.kg import build
+
+    async def run() -> str:
+        async with _session_factory()() as session:
+            return (await build.rebuild(session)).summary()
+
+    try:
+        typer.echo(asyncio.run(run()))
+    except ValueError as exc:
+        typer.echo(f"중단: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
+    except Exception as exc:
+        # Unreachable database: one line, no traceback; the previous graph stays.
+        # DB에 못 닿으면 트레이스백 없이 한 줄. 이전 그래프는 그대로다.
+        typer.echo(f"중단: 그래프 DB에 쓰지 못했습니다 ({type(exc).__name__})", err=True)
+        raise typer.Exit(code=1) from exc
+
+
+@graph_app.command("check")
+def graph_check() -> None:
+    """Validate the lists and show what a load would write — nothing is written.
+
+    목록을 검증하고 적재 결과를 미리 보여 준다 — 아무것도 쓰지 않는다.
+    """
+    from api.app.kg import build
+
+    try:
+        typer.echo(build.preview())
+    except ValueError as exc:
+        typer.echo(f"중단: {exc}", err=True)
+        raise typer.Exit(code=1) from exc

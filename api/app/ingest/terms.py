@@ -83,6 +83,7 @@ class Terms:
     """
 
     keep: tuple[str, ...]
+    canonical: tuple[str, ...]
     _canonical: dict[str, str]
     _alias: re.Pattern[str]
     _rules: tuple[_Rule, ...]
@@ -110,6 +111,13 @@ class Terms:
         standalone = [t for t in found if _stands_alone(t, found, source)]
         return acronyms + sorted(set(standalone))[:max_terms]
 
+    def words(self) -> frozenset[str]:
+        """Standard terms and keep-list terms — the words the document graph lists.
+
+        표준어와 유지 용어 — 문서 그래프가 목록 단어로 등록하는 단어.
+        """
+        return frozenset(self.canonical) | frozenset(self.keep)
+
 
 def _stands_alone(term: str, found: list[str], source: str) -> bool:
     # A term seen only inside a longer found term (다회 in 연합다회) is not listed.
@@ -129,6 +137,7 @@ def parse_terms(raw: Any) -> Terms:
     canonical = {a: c for c, aliases in spec.unify.items() for a in aliases}
     return Terms(
         keep=tuple(spec.keep),
+        canonical=tuple(spec.unify),
         _canonical=canonical,
         _alias=_shielded(spec.protect + list(spec.unify), list(canonical)),
         _rules=tuple(
