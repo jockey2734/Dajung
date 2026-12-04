@@ -20,7 +20,9 @@ def retrieve_knowledge(state: State) -> dict[str, list[dict[str, Any]]]:
     assert "query" in state and "user" in state
     from api.app.rag.embedder import Embedder
 
-    embedded = Embedder().encode_query(state["query"])
+    # kg_expand may add other-name words; the question itself is never rewritten.
+    # kg_expand가 다른 이름 단어를 더했을 수 있다. 질문 자체는 고치지 않는다.
+    embedded = Embedder().encode_query(state.get("search_query") or state["query"])
     flt = build_permission_filter(state["user"])
     hits = hybrid_search(embedded.dense, embedded.sparse, flt, settings.retrieve_limit)
     # Normalize to plain dicts — every downstream node speaks dicts only.

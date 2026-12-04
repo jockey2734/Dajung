@@ -7,9 +7,12 @@ Red here must block any merge to main.
 
 from __future__ import annotations
 
+import sys
+import types
 from typing import Any
 
-from qdrant_client.models import FieldCondition, MatchAny, MatchValue
+import pytest
+from qdrant_client.models import FieldCondition, Filter, MatchAny, MatchValue
 
 from api.app.graph.nodes.permission import permission_node
 from api.app.graph.state import State
@@ -95,3 +98,36 @@ def test_other_staff_not_leaked_by_whitelist(fake_chunks: list[dict[str, Any]]) 
     other = {"id": "user-staff-2", "email": "other@test.local", "role": "staff"}
     doc_ids = {c["payload"]["doc_id"] for c in _run_node(other, fake_chunks)}
     assert doc_ids == {"doc-0", "doc-1", "doc-5"}
+
+
+def test_search_words_never_change_the_permission_filter(
+    monkeypatch: pytest.MonkeyPatch, fake_user_staff: dict[str, str]
+) -> None:
+    # kg_expand changes only the search text (design §9.3); the filter stays the user's.
+    # kg_expand는 검색 문장만 바꾼다 (설계 §9.3). 필터는 사용자 것 그대로다.
+    from api.app.graph.nodes import retrieve_knowledge as knowledge_mod
+
+    class _Vector:
+        dense = [1.0]
+        sparse: dict[int, float] = {}
+
+    class _Embedder:
+        def encode_query(self, query: str) -> _Vector:
+            return _Vector()
+
+    module = types.ModuleType("api.app.rag.embedder")
+    module.Embedder = _Embedder  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "api.app.rag.embedder", module)
+    filters: list[Filter | None] = []
+
+    def capture(
+        dense: list[float], sparse: dict[int, float], flt: Filter | None, limit: int
+    ) -> list[Any]:
+        filters.append(flt)
+        return []
+
+    monkeypatch.setattr(knowledge_mod, "hybrid_search", capture)
+    knowledge_mod.retrieve_knowledge(
+        {"query": "q", "search_query": "q\n관련 용어: 가상부", "user": fake_user_staff}
+    )
+    assert filters == [build_permission_filter(fake_user_staff)]
