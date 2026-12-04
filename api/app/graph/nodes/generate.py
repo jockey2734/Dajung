@@ -10,6 +10,7 @@ from typing import Any
 from api.app.core.config import settings
 from api.app.graph.history import prepend_history
 from api.app.graph.nodes.fx_context import prepend_fx_block
+from api.app.graph.nodes.kg_expand import prepend_kg_block
 from api.app.graph.state import State
 from api.app.llm.anthropic_client import (
     REFUSAL_ANSWER,
@@ -35,7 +36,12 @@ def generate_node(state: State) -> dict[str, Any]:
         return {"answer": _NO_SOURCE_ANSWER, "model_used": "none"}
 
     model = pick_model("knowledge", state["query"], len(reranked))
-    material = prepend_fx_block(f"자료:\n{build_context(reranked)}", state.get("fx_block"))
+    # Order: rate block, term notes, then the 자료 material (design §9.1).
+    # 순서: 환율 블록, 용어 메모, 그다음 자료 (설계 §9.1).
+    material = prepend_fx_block(
+        prepend_kg_block(f"자료:\n{build_context(reranked)}", state.get("kg_block")),
+        state.get("fx_block"),
+    )
     user_text = f"질문: {state['query']}\n\n{material}"
     try:
         answer = complete(

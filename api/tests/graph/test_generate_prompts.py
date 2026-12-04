@@ -281,3 +281,52 @@ def test_generate_handover_names_the_question_semester(monkeypatch: pytest.Monke
 
     handover_mod.generate_handover({"query": "인수인계 질문", "reranked": _reranked()})
     assert "질문 기준 학기" not in captured["user_text"]
+
+
+def _capture_user_text(monkeypatch: pytest.MonkeyPatch, module: Any) -> dict[str, str]:
+    captured: dict[str, str] = {}
+
+    def fake_complete(
+        model: str,
+        system_blocks: list[dict[str, Any]],
+        user_text: str,
+        max_tokens: int,
+        effort: str | None = None,
+    ) -> str:
+        captured["user_text"] = user_text
+        return "답변 [1]"
+
+    monkeypatch.setattr(module, "complete", fake_complete)
+    return captured
+
+
+def test_generate_node_puts_term_notes_before_material(monkeypatch: pytest.MonkeyPatch) -> None:
+    captured = _capture_user_text(monkeypatch, generate_mod)
+    generate_mod.generate_node(
+        {"query": "질문", "reranked": _reranked(), "kg_block": "## 용어 메모\n- 메모"}
+    )
+    assert "## 용어 메모\n- 메모\n\n자료:\n" in captured["user_text"]
+
+
+def test_generate_handover_puts_term_notes_before_material(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    captured = _capture_user_text(monkeypatch, handover_mod)
+    handover_mod.generate_handover(
+        {"query": "질문", "reranked": _reranked(), "kg_block": "## 용어 메모\n- 메모"}
+    )
+    assert "## 용어 메모\n- 메모\n\n자료:\n" in captured["user_text"]
+
+
+def test_rate_block_then_term_notes_then_material(monkeypatch: pytest.MonkeyPatch) -> None:
+    captured = _capture_user_text(monkeypatch, generate_mod)
+    generate_mod.generate_node(
+        {
+            "query": "질문",
+            "reranked": _reranked(),
+            "fx_block": "## 환율",
+            "kg_block": "## 용어 메모\n- 메모",
+        }
+    )
+    text = captured["user_text"]
+    assert text.index("## 환율") < text.index("## 용어 메모") < text.index("자료:\n")
