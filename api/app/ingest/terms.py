@@ -3,12 +3,15 @@
 생성되는 헤더 문구용 동아리 용어 사전 (prompts/terms.yaml).
 Applies only to model output (headers, document descriptions), never to source text.
 모델 출력(헤더·문서 설명)에만 적용하고 원문은 바꾸지 않는다.
+find()/standard() also read questions for the search step (kg_expand) — read only.
+find()/standard()는 검색 단계(kg_expand)에서 질문을 읽는 데도 쓴다 — 읽기 전용.
 """
 
 from __future__ import annotations
 
 import functools
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated, Any
@@ -87,6 +90,7 @@ class Terms:
     _canonical: dict[str, str]
     _alias: re.Pattern[str]
     _rules: tuple[_Rule, ...]
+    _protect: tuple[str, ...]
 
     def unify(self, text: str, source: str) -> str:
         """Rewrite aliases to canonical terms; apply conditional fixes checked on source.
@@ -110,6 +114,26 @@ class Terms:
         found = [t for t in self.keep if t in source]
         standalone = [t for t in found if _stands_alone(t, found, source)]
         return acronyms + sorted(set(standalone))[:max_terms]
+
+    def find(self, text: str, extra: Iterable[str] = ()) -> list[str]:
+        """Listed words in text, each once, in order of first appearance.
+
+        텍스트에 나온 목록 단어를 처음 나온 순서대로 한 번씩 돌려준다.
+        Same matching as unify: a longer word wins over its own prefix, and nothing
+        inside a protected word counts. `extra` adds words such as other names.
+        unify와 같은 매칭: 긴 단어가 접두어를 이기고 보호 단어 안은 세지 않는다.
+        `extra`로 다른 이름 같은 단어를 더한다.
+        """
+        words = [*self._canonical, *self.canonical, *self.keep, *extra]
+        pattern = _shielded(list(self._protect), words)
+        return list(dict.fromkeys(m.group(2) for m in pattern.finditer(text) if m.group(2)))
+
+    def standard(self, word: str) -> str:
+        """The standard term for an alias; other words come back unchanged.
+
+        별칭이면 표준어를, 아니면 그 단어를 그대로 돌려준다.
+        """
+        return self._canonical.get(word, word)
 
     def words(self) -> frozenset[str]:
         """Standard terms and keep-list terms — the words the document graph lists.
@@ -144,6 +168,7 @@ def parse_terms(raw: Any) -> Terms:
             _Rule(r.wrong, r.right, _shielded(spec.protect, r.when_source_has))
             for r in spec.conditional
         ),
+        _protect=tuple(spec.protect),
     )
 
 

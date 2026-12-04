@@ -17,6 +17,7 @@ from api.app.graph.nodes.clarify import clarify_node
 from api.app.graph.nodes.fx_context import fx_context_node
 from api.app.graph.nodes.generate import generate_node
 from api.app.graph.nodes.generate_handover import generate_handover
+from api.app.graph.nodes.kg_expand import kg_expand_node
 from api.app.graph.nodes.offer_web import offer_web_node
 from api.app.graph.nodes.permission import permission_node
 from api.app.graph.nodes.plain_generate import plain_generate_node
@@ -59,6 +60,7 @@ def build_graph() -> Any:
     graph.add_node("web_generate", web_generate_node)
     graph.add_node("plain_generate", plain_generate_node)
     graph.add_node("fx_context", fx_context_node)
+    graph.add_node("kg_expand", kg_expand_node)
 
     graph.set_conditional_entry_point(
         route_graph_entry,
@@ -68,13 +70,23 @@ def build_graph() -> Any:
             "plain_generate": "plain_generate",
         },
     )
+    # RAG routes widen the search with other names first (ADR-031); unclear does not search.
+    # RAG 라우트는 먼저 다른 이름으로 검색을 넓힌다 (ADR-031). unclear는 검색하지 않는다.
     graph.add_conditional_edges(
         "router",
         lambda s: s["route"],
         {
+            Route.KNOWLEDGE_QUERY: "kg_expand",
+            Route.HANDOVER_QUERY: "kg_expand",
+            Route.UNCLEAR: "clarify",
+        },
+    )
+    graph.add_conditional_edges(
+        "kg_expand",
+        lambda s: s["route"],
+        {
             Route.KNOWLEDGE_QUERY: "retrieve_knowledge",
             Route.HANDOVER_QUERY: "retrieve_handover",
-            Route.UNCLEAR: "clarify",
         },
     )
 

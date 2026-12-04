@@ -48,3 +48,9 @@ class State(TypedDict, total=False):
     # Finished exchange-rate prompt block from fx_context (webapp-spec S30) — never raw numbers.
     # fx_context가 완성한 환율 프롬프트 블록 (webapp-spec S30) — 숫자를 따로 담지 않는다.
     fx_block: str | None
+    # Question plus other-name words from kg_expand (ADR-031); None = search with query.
+    # kg_expand가 만든 질문 + 다른 이름 단어 (ADR-031). None이면 query로 검색한다.
+    search_query: str | None
+    # Finished term-note prompt block from kg_expand — list words and notes only.
+    # kg_expand가 완성한 용어 메모 프롬프트 블록 — 목록 단어와 메모만.
+    kg_block: str | None

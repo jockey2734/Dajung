@@ -170,3 +170,28 @@ def test_shipped_terms_file_loads_with_expected_rules() -> None:
     assert terms.unify("사무실", source="동방 정리") == "동아리방"
     assert terms.unify("사무실", source="정규활동") == "사무실"
     assert "집행부" in terms.keep
+
+
+# --- reading questions (kg_expand) ---
+
+_FIND = parse_terms(
+    {
+        "unify": {"예시공간": ["예공"]},
+        "protect": ["예공미인"],
+        "keep": ["가상부", "다회", "연합다회"],
+    }
+)
+
+
+def test_find_lists_each_word_once_in_order_with_extra_words() -> None:
+    found = _FIND.find("가상부와 예공, 다시 가상부. 옛가상부도", ["옛가상부"])
+    assert found == ["가상부", "예공", "옛가상부"]
+
+
+def test_find_prefers_longer_words_and_skips_protected_words() -> None:
+    assert _FIND.find("연합다회 때 예공미인을 마셨다") == ["연합다회"]
+
+
+def test_standard_maps_aliases_only() -> None:
+    assert _FIND.standard("예공") == "예시공간"
+    assert _FIND.standard("가상부") == "가상부"

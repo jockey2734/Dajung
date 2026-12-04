@@ -31,7 +31,7 @@ def rerank_node(state: State) -> dict[str, Any]:
     후보를 리랭크하고 결정한다: 원 필터 유지 재검색 1회 또는 생성.
     """
     assert "candidates" in state and "query" in state and "route" in state
-    reranked = rerank(state["query"], state["candidates"])
+    reranked = rerank(state.get("search_query") or state["query"], state["candidates"])
     retries = state.get("retries", 0)
     route = state["route"]
 
