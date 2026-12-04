@@ -193,6 +193,9 @@ class Settings(BaseSettings):
     # Private lists with real file paths — under data/, never committed.
     # 실제 파일 경로가 든 비공개 목록 — data/ 아래, 커밋 금지.
     kg_seeds_path: Path = Path("data/graph/seeds.yaml")
+    # Cap on words kg_expand adds to the search text, and on term notes it writes.
+    # kg_expand가 검색 문장에 더하는 단어 수, 그리고 쓰는 용어 메모 수의 상한.
+    kg_expand_max_terms: int = 6
 
     # --- qdrant ---
     qdrant_url: str = "http://localhost:6333"

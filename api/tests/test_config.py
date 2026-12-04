@@ -67,6 +67,7 @@ def test_defaults_match_spec() -> None:
     # 문서 그래프 메타데이터 (ADR-031). 실제 목록은 data/ 아래(커밋 금지)에 둔다.
     assert s.kg_enabled is True
     assert s.kg_seeds_path == Path("data/graph/seeds.yaml")
+    assert s.kg_expand_max_terms == 6
 
 
 def test_env_prefix_override(monkeypatch: pytest.MonkeyPatch) -> None:
