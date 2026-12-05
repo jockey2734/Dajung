@@ -65,3 +65,34 @@ describe("PantryCardList sort toggle (webapp-spec S17)", () => {
     expect(screen.getByRole("button", { name: /^오름차순/ })).toBeInTheDocument();
   });
 });
+
+describe("PantryCardList weight for every kind", () => {
+  const tea: PantryItemOut = {
+    ...items[0],
+    id: "t1",
+    name: "예시녹차",
+    kind: "tea",
+    remaining_pct: 50,
+    capacity_g: 200,
+    estimated_g: 100,
+  };
+
+  it("shows a tea card's estimate and lets its edit form change the weight", async () => {
+    const user = userEvent.setup();
+    render(
+      <PantryCardList
+        items={[tea]}
+        sort="updated_at"
+        order="desc"
+        onSortChange={vi.fn()}
+        onUpdate={vi.fn()}
+        onDelete={vi.fn()}
+        onAdd={vi.fn()}
+      />,
+    );
+    expect(screen.getByText("100g")).toBeInTheDocument();
+
+    await user.click(screen.getByText("예시녹차"));
+    expect(await screen.findByDisplayValue("200")).toBeEnabled();
+  });
+});
