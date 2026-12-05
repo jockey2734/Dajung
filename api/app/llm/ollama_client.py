@@ -150,6 +150,8 @@ def chat_once(
     timeout_s: float,
     keep_alive: str = "10m",
     images: list[str] | None = None,
+    system: str | None = None,
+    temperature: float = 0,
 ) -> str:
     """One blocking, deterministic, thinking-free chat call (ingest headers, ADR-031).
 
@@ -158,17 +160,24 @@ def chat_once(
     qwen3.5는 기본으로 생각하며 num_predict를 거기에 써 버리므로 think를 끈다.
     images: base64-encoded pictures for a vision model (scanned PDF pages).
     images: 비전 모델용 base64 이미지 (스캔 PDF 쪽).
+    system / temperature: local chat replies send their rules as a system message and
+    sample a little; ingest keeps the defaults (no system message, temperature 0).
+    system / temperature: 로컬 채팅 응답은 규칙을 system 메시지로 보내고 약간 샘플링한다.
+    ingest는 기본값(system 없음, 온도 0)을 쓴다.
     """
     message: dict[str, object] = {"role": "user", "content": prompt}
     if images:
         message["images"] = images
+    messages: list[dict[str, object]] = [message]
+    if system:
+        messages.insert(0, {"role": "system", "content": system})
     body: dict[str, object] = {
         "model": model,
-        "messages": [message],
+        "messages": messages,
         "stream": False,
         "think": False,
         "keep_alive": keep_alive,
-        "options": {"temperature": 0, "num_predict": max_tokens},
+        "options": {"temperature": temperature, "num_predict": max_tokens},
     }
     with _make_sync_client(timeout_s) as client:
         resp = client.post(f"{host.rstrip('/')}/api/chat", json=body)
