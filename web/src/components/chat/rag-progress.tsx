@@ -2,14 +2,45 @@
 
 import { useEffect, useState } from "react";
 import Image from "next/image";
+import { WaitCards } from "@/components/chat/wait-cards";
+import { RAG_STAGES, type RagStage } from "@/lib/chat-types";
 import { cn } from "@/lib/utils";
+import { formatElapsed } from "@/lib/wait-cards";
 
 // webapp-spec S4: dots cycle 1->2->3, 400ms interval, sand->espresso.
 // webapp-spec S4: 점 1→2→3 순환, 400ms 간격, sand→espresso.
 const DOT_INTERVAL_MS = 400;
 
-export function RagProgress({ label }: { label: string }) {
+const STAGE_NAMES: Record<RagStage, string> = {
+  routing: "분류",
+  retrieving: "검색",
+  generating: "정리",
+};
+
+function StageSteps({ stage }: { stage: RagStage }) {
+  const current = RAG_STAGES.indexOf(stage);
+  return (
+    <ol aria-label="진행 단계" className="flex items-center gap-1.5 text-micro">
+      {RAG_STAGES.map((step, i) => (
+        <li
+          key={step}
+          aria-current={i === current ? "step" : undefined}
+          className={cn(
+            i < current && "text-taupe",
+            i === current && "font-medium text-espresso",
+            i > current && "text-sand",
+          )}
+        >
+          {i < current ? `✓ ${STAGE_NAMES[step]}` : STAGE_NAMES[step]}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+export function RagProgress({ label, stage = null }: { label: string; stage?: RagStage | null }) {
   const [activeDots, setActiveDots] = useState(1);
+  const [elapsed, setElapsed] = useState(0);
 
   useEffect(() => {
     const id = setInterval(() => {
@@ -18,27 +49,43 @@ export function RagProgress({ label }: { label: string }) {
     return () => clearInterval(id);
   }, []);
 
+  useEffect(() => {
+    const id = setInterval(() => setElapsed((s) => s + 1), 1000);
+    return () => clearInterval(id);
+  }, []);
+
   return (
-    <div className="flex items-center gap-3 py-2" role="status" aria-live="polite">
-      {/* unoptimized — see top-bar.tsx: no sharp in the standalone image, and
-          this fixed-size source needs no transform. */}
-      {/* unoptimized — top-bar.tsx 참고: standalone 이미지에 sharp 없고, 고정
-          크기 원본이라 변환이 불필요. */}
-      <Image src="/icons/mascot-192.png" alt="다정 마스코트" width={32} height={32} unoptimized />
-      <div className="flex flex-col gap-1.5">
-        <p className="text-body-sm text-taupe">{label}</p>
-        <div className="flex gap-1">
-          {[1, 2, 3].map((dot) => (
-            <span
-              key={dot}
-              className={cn(
-                "size-1.5 rounded-full transition-colors duration-200",
-                dot <= activeDots ? "bg-espresso" : "bg-sand",
-              )}
-            />
-          ))}
+    <div className="flex flex-col gap-3 py-2">
+      <div className="flex items-center gap-3">
+        {/* unoptimized — see top-bar.tsx: no sharp in the standalone image, and
+            this fixed-size source needs no transform. */}
+        {/* unoptimized — top-bar.tsx 참고: standalone 이미지에 sharp 없고, 고정
+            크기 원본이라 변환이 불필요. */}
+        <Image src="/icons/mascot-192.png" alt="다정 마스코트" width={32} height={32} unoptimized />
+        <div className="flex flex-col gap-1.5">
+          {/* Only the label is a live region — a ticking timer would be read out every second. */}
+          {/* 라벨만 라이브 영역 — 초마다 바뀌는 타이머까지 넣으면 매초 읽힌다. */}
+          <p className="text-body-sm text-taupe" role="status" aria-live="polite">
+            {label}
+          </p>
+          <div className="flex items-center gap-3">
+            <div className="flex gap-1">
+              {[1, 2, 3].map((dot) => (
+                <span
+                  key={dot}
+                  className={cn(
+                    "size-1.5 rounded-full transition-colors duration-200",
+                    dot <= activeDots ? "bg-espresso" : "bg-sand",
+                  )}
+                />
+              ))}
+            </div>
+            {stage && <StageSteps stage={stage} />}
+            {elapsed >= 1 && <span className="text-micro tabular-nums text-sand">{formatElapsed(elapsed)}</span>}
+          </div>
         </div>
       </div>
+      <WaitCards />
     </div>
   );
 }

@@ -13,6 +13,7 @@ export default function ChatPage() {
     activeSessionId,
     messages,
     ragLabel,
+    ragStage,
     attachments,
     remaining,
     isStreaming,
@@ -86,6 +87,7 @@ export default function ChatPage() {
             <MessageList
               messages={messages}
               ragLabel={ragLabel}
+              ragStage={ragStage}
               onRetry={retry}
               onFeedback={setFeedback}
               onAcceptOffer={acceptOffer}

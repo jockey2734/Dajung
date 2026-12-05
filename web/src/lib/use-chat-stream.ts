@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { readChatSSEStream } from "@/lib/sse-parser";
-import type { AttachmentChip, ChatMessage, Citation, FallbackMode, SessionSummary } from "@/lib/chat-types";
-import { isPersistedMessageId } from "@/lib/chat-types";
+import type { AttachmentChip, ChatMessage, Citation, FallbackMode, RagStage, SessionSummary } from "@/lib/chat-types";
+import { isPersistedMessageId, isRagStage } from "@/lib/chat-types";
 
 // Mode turns skip router/rerank so no route event and no per-stage status
 // updates arrive (webapp-spec S27 stream-contract note) — show one fixed
@@ -78,6 +78,7 @@ export function useChatStream() {
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [ragLabel, setRagLabel] = useState<string | null>(null);
+  const [ragStage, setRagStage] = useState<RagStage | null>(null);
   const [attachments, setAttachments] = useState<AttachmentChip[]>([]);
   const [remaining, setRemaining] = useState(DAILY_CHAT_LIMIT);
   const [isStreaming, setIsStreaming] = useState(false);
@@ -220,6 +221,7 @@ export function useChatStream() {
         },
       ]);
       setRagLabel(mode ? MODE_LABELS[mode] : "질문을 분류하고 있어요");
+      setRagStage(mode ? null : "routing");
       setIsStreaming(true);
 
       const patchAssistant = (patch: Partial<ChatMessage>) =>
@@ -264,7 +266,10 @@ export function useChatStream() {
               // instead (webapp-spec S27 "진행표시 간소화").
               // mode 턴은 router를 건너뛰는데도 범용 "routing" status만 오므로
               // 고정 mode 라벨을 유지한다 (webapp-spec S27 "진행표시 간소화").
-              if (!mode) setRagLabel(event.label);
+              if (!mode) {
+                setRagLabel(event.label);
+                if (isRagStage(event.stage)) setRagStage(event.stage);
+              }
               break;
             case "route":
               patchAssistant({ route: event.route });
@@ -295,6 +300,7 @@ export function useChatStream() {
         });
       } finally {
         setRagLabel(null);
+        setRagStage(null);
         setIsStreaming(false);
       }
     },
@@ -382,6 +388,7 @@ export function useChatStream() {
     activeSessionId,
     messages,
     ragLabel,
+    ragStage,
     attachments,
     remaining,
     isStreaming,

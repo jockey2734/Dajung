@@ -13,6 +13,7 @@ import {
   type ChatMessage,
   type Citation,
   type FallbackMode,
+  type RagStage,
   type WebCitation,
 } from "@/lib/chat-types";
 
@@ -184,6 +185,7 @@ function ErrorCard({ message, onRetry }: { message: string; onRetry?: () => void
 export function MessageList({
   messages,
   ragLabel,
+  ragStage = null,
   onRetry,
   onFeedback,
   onAcceptOffer,
@@ -191,6 +193,7 @@ export function MessageList({
 }: {
   messages: ChatMessage[];
   ragLabel?: string | null;
+  ragStage?: RagStage | null;
   onRetry?: (messageId: string) => void;
   onFeedback?: (messageId: string, rating: -1 | 1) => void;
   onAcceptOffer?: (messageId: string, mode: FallbackMode) => void;
@@ -226,7 +229,7 @@ export function MessageList({
         if (message.status === "streaming" && message.content === "") {
           return (
             <div key={message.id} className="flex justify-start">
-              <RagProgress label={ragLabel ?? "질문을 분류하고 있어요"} />
+              <RagProgress label={ragLabel ?? "질문을 분류하고 있어요"} stage={ragStage} />
             </div>
           );
         }
