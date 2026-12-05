@@ -161,6 +161,13 @@ class Settings(BaseSettings):
     # SSE pseudo-token chunk size in chars (whole answers re-chunked).
     # SSE 유사 토큰 조각 크기(문자) — 통째 답변을 재분할한다.
     sse_chunk_chars: int = 60
+    # An answer row still "streaming" after this many seconds will never finish: the
+    # longest turn (rerank retries + a local answer + its repair) stays well under it.
+    # Such a row no longer blocks its session and reads as failed (2026-12-05).
+    # 이 초가 지나도 "streaming"인 답변 행은 끝나지 않는다. 가장 긴 턴(리랭크 재시도 +
+    # 로컬 답변 + 수리)도 이보다 훨씬 짧다. 그런 행은 세션을 막지 않고 실패로 읽힌다
+    # (2026-12-05).
+    chat_turn_stale_s: int = 900
     # Health-probe timeout for qdrant/ollama.
     # qdrant/ollama 헬스 프로브 타임아웃.
     health_probe_timeout_s: float = 2.0

@@ -12,12 +12,13 @@ from datetime import UTC, datetime
 from typing import Literal, cast
 
 from fastapi import APIRouter
-from sqlalchemy import and_, select
+from sqlalchemy import Select, and_, select
 
 from api.app.core.deps import CurrentUser, SessionDep
 from api.app.core.errors import ApiError
+from api.app.core.quota import remaining_today
 from api.app.db.models import ChatSession, Feedback, Message
-from api.app.routes.chat import remaining_today
+from api.app.jobs.answer_turn import stale_before
 from api.app.schemas.chat import (
     MessageOut,
     SessionDetailResponse,
@@ -41,6 +42,26 @@ async def _owned_session(
     return chat
 
 
+def _live_answers() -> Select[tuple[uuid.UUID, uuid.UUID]]:
+    """Answer rows still being written: streaming and not yet stale.
+
+    아직 작성 중인 답변 행: streaming이면서 오래되지 않은 것.
+    """
+    return select(Message.session_id, Message.id).where(
+        Message.role == "assistant",
+        Message.status == "streaming",
+        Message.created_at >= stale_before(),
+    )
+
+
+def _shown_status(message: Message, live: set[uuid.UUID]) -> str:
+    # A stale streaming row will never finish; the page should offer a retry.
+    # 오래된 streaming 행은 끝나지 않는다. 화면은 다시 묻기를 보여 줘야 한다.
+    if message.status == "streaming" and message.id not in live:
+        return "failed"
+    return message.status
+
+
 @router.get("")
 async def list_sessions(current: CurrentUser, session: SessionDep) -> SessionListResponse:
     rows = (
@@ -54,6 +75,9 @@ async def list_sessions(current: CurrentUser, session: SessionDep) -> SessionLis
         .scalars()
         .all()
     )
+    ids = [row.id for row in rows]
+    live = await session.execute(_live_answers().where(Message.session_id.in_(ids)))
+    answering = {session_id for session_id, _ in live.all()}
     return SessionListResponse(
         remaining=await remaining_today(session, current),
         sessions=[
@@ -62,6 +86,7 @@ async def list_sessions(current: CurrentUser, session: SessionDep) -> SessionLis
                 title=row.title,
                 last_message_at=row.last_message_at,
                 message_count=row.message_count,
+                answering=row.id in answering,
             )
             for row in rows
         ],
@@ -87,6 +112,8 @@ async def get_session_detail(
             .order_by(Message.sequence_no)
         )
     ).all()
+    live_rows = await session.execute(_live_answers().where(Message.session_id == chat.id))
+    live = {message_id for _, message_id in live_rows.all()}
     return SessionDetailResponse(
         id=chat.id,
         title=chat.title,
@@ -95,6 +122,7 @@ async def get_session_detail(
                 id=message.id,
                 role=message.role,
                 content=message.content,
+                status=_shown_status(message, live),
                 metadata=message.meta,
                 created_at=message.created_at,
                 my_feedback=cast(Literal[-1, 1] | None, my_feedback),

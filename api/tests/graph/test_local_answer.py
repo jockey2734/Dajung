@@ -15,10 +15,10 @@ from api.app.graph.nodes import generate as generate_mod
 from api.app.graph.nodes import generate_handover as handover_mod
 from api.app.graph.nodes import plain_generate as plain_mod
 from api.app.graph.state import State
+from api.app.jobs import answer_turn
 from api.app.jobs import memory as memory_mod
 from api.app.llm import chat_backend
 from api.app.rag import answer as answer_mod
-from api.app.routes import chat as chat_mod
 
 
 def _reranked() -> list[dict[str, Any]]:
@@ -86,5 +86,5 @@ async def test_session_title_uses_the_backend_switch(monkeypatch: pytest.MonkeyP
         return '"개완 사용법"'
 
     monkeypatch.setattr(chat_backend, "complete", fake_complete)
-    assert await chat_mod._haiku_title("개완 어떻게 써?", "이렇게 씁니다.") == "개완 사용법"
+    assert await answer_turn._haiku_title("개완 어떻게 써?", "이렇게 씁니다.") == "개완 사용법"
     assert len(seen) == 1

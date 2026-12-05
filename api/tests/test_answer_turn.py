@@ -1,0 +1,236 @@
+"""Answer turns run on their own, so a dropped connection loses nothing.
+
+답변 턴은 연결과 따로 돌아서, 연결이 끊겨도 잃는 것이 없다.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import uuid
+from collections.abc import AsyncIterator
+from typing import Any
+
+import pytest
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from api.app.core.security import hash_password
+from api.app.db.models import ChatSession, Message, User
+from api.app.jobs import answer_turn
+from api.tests.conftest import ApiHarness
+
+_HAPPY: tuple[dict[str, Any], ...] = (
+    {"router": {"route": "knowledge_query", "retries": 0}},
+    {"rerank": {"reranked": [], "route_after": "generate"}},
+    {"generate": {"answer": "개완은 이렇게 씁니다 [1].", "model_used": "qwen3.5:9b"}},
+    {"cite": {"answer": "개완은 이렇게 씁니다 [1].", "citations": [{"marker": 1}]}},
+)
+
+
+@pytest.fixture(autouse=True)
+def _no_title_llm(monkeypatch: pytest.MonkeyPatch) -> None:
+    async def fake_title(question: str, answer: str) -> str:
+        return ""
+
+    monkeypatch.setattr(answer_turn, "_haiku_title", fake_title)
+
+
+class FakeGraph:
+    def __init__(self, *updates: dict[str, Any]) -> None:
+        self._updates = updates
+
+    async def astream(
+        self, state: Any, config: Any, stream_mode: str
+    ) -> AsyncIterator[dict[str, Any]]:
+        for update in self._updates:
+            yield update
+
+
+async def _seed_turn(factory: async_sessionmaker[AsyncSession]) -> answer_turn.Turn:
+    """A session whose question was saved with an empty answer row still being written.
+
+    질문이 저장되고 빈 답변 행이 작성 중인 세션.
+    """
+    async with factory() as session:
+        user = User(
+            email="staff@test.local",
+            password_hash=hash_password("pw12345678"),
+            name="스태프",
+            role="staff",
+            status="active",
+            profile={},
+        )
+        session.add(user)
+        await session.flush()
+        chat = ChatSession(user_id=user.id, title="합성", status="active", meta={})
+        session.add(chat)
+        await session.flush()
+        session.add(
+            Message(session_id=chat.id, user_id=user.id, role="user", content="q", sequence_no=1)
+        )
+        answer = Message(
+            session_id=chat.id,
+            user_id=None,
+            role="assistant",
+            content="",
+            sequence_no=2,
+            status="streaming",
+            meta={"route": "auto", "stage": "routing"},
+        )
+        session.add(answer)
+        chat.message_count = 2
+        await session.commit()
+        return answer_turn.Turn(
+            session_id=chat.id,
+            message_id=answer.id,
+            user_id=user.id,
+            question="q",
+            mode="rag",
+            route="auto",
+            is_new=False,
+            state={"query": "q", "question": "q", "mode": "rag"},
+        )
+
+
+async def _row(factory: async_sessionmaker[AsyncSession], message_id: uuid.UUID) -> Message:
+    async with factory() as session:
+        row = await session.get(Message, message_id)
+        assert row is not None
+        return row
+
+
+async def _drain(feed: answer_turn.Feed) -> list[str]:
+    kinds: list[str] = []
+    while (event := await feed.get()) is not None:
+        kinds.append(event["event"])
+    return kinds
+
+
+async def test_answer_is_saved_when_no_one_reads_the_stream(api_harness: ApiHarness) -> None:
+    # A refresh drops the connection; the answer must still be written and saved.
+    # 새로고침하면 연결이 끊긴다. 그래도 답은 끝까지 쓰여 저장돼야 한다.
+    _, factory, _ = api_harness
+    turn = await _seed_turn(factory)
+    answer_turn.start_turn(turn, FakeGraph(*_HAPPY), factory)
+    await answer_turn.wait_for_turns()
+
+    row = await _row(factory, turn.message_id)
+    assert row.status == "completed"
+    assert row.content == "개완은 이렇게 씁니다 [1]."
+    assert row.meta["route"] == "knowledge_query"
+    assert row.meta["citations"] == [{"marker": 1}]
+    assert "stage" not in row.meta
+
+
+async def test_stage_is_saved_on_the_answer_row_as_it_moves(api_harness: ApiHarness) -> None:
+    # After a refresh the page reads the stage from the row to show its progress steps.
+    # 새로고침 뒤 화면은 행의 단계를 읽어 진행 단계를 보여 준다.
+    _, factory, _ = api_harness
+    turn = await _seed_turn(factory)
+    seen: list[tuple[str, str | None]] = []
+
+    async def probe() -> None:
+        row = await _row(factory, turn.message_id)
+        seen.append((row.status, row.meta.get("stage")))
+
+    class ProbingGraph:
+        async def astream(
+            self, state: Any, config: Any, stream_mode: str
+        ) -> AsyncIterator[dict[str, Any]]:
+            for update in _HAPPY[:3]:
+                await probe()
+                yield update
+
+    feed = answer_turn.start_turn(turn, ProbingGraph(), factory)
+    kinds = await _drain(feed)
+    assert seen == [
+        ("streaming", "routing"),
+        ("streaming", "retrieving"),
+        ("streaming", "generating"),
+    ]
+    assert kinds[0] == "status" and kinds[-1] == "done"
+
+
+async def test_graph_error_marks_the_answer_row_failed(api_harness: ApiHarness) -> None:
+    _, factory, _ = api_harness
+    turn = await _seed_turn(factory)
+
+    class ExplodingGraph:
+        async def astream(
+            self, state: Any, config: Any, stream_mode: str
+        ) -> AsyncIterator[dict[str, Any]]:
+            raise RuntimeError("model exploded")
+            yield {}
+
+    feed = answer_turn.start_turn(turn, ExplodingGraph(), factory)
+    assert (await _drain(feed))[-1] == "error"
+    row = await _row(factory, turn.message_id)
+    assert row.status == "failed"
+    assert row.error_code == "llm_down"
+    async with factory() as session:
+        chat = await session.get(ChatSession, turn.session_id)
+        assert chat is not None and chat.message_count == 2
+
+
+async def test_cancelled_turn_leaves_the_row_for_startup_cleanup(
+    api_harness: ApiHarness,
+) -> None:
+    # A server restart cancels running turns; the next start marks them failed.
+    # 서버가 재시작되면 돌던 턴이 취소되고, 다음 시작 때 실패로 표시한다.
+    _, factory, _ = api_harness
+    turn = await _seed_turn(factory)
+    release = asyncio.Event()
+
+    class HangingGraph:
+        async def astream(
+            self, state: Any, config: Any, stream_mode: str
+        ) -> AsyncIterator[dict[str, Any]]:
+            await release.wait()
+            yield {}
+
+    feed = answer_turn.start_turn(turn, HangingGraph(), factory)
+    assert (await feed.get()) is not None
+    await answer_turn.cancel_turns()
+    assert (await _row(factory, turn.message_id)).status == "streaming"
+
+    assert await answer_turn.fail_unfinished_answers(factory) == 1
+    row = await _row(factory, turn.message_id)
+    assert row.status == "failed"
+    assert row.error_code == "interrupted"
+    assert await answer_turn.fail_unfinished_answers(factory) == 0
+
+
+async def test_server_start_and_stop_clean_up_answer_turns(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Start: rows left "streaming" by the last process are failed. Stop: running
+    # turns are cancelled instead of being destroyed mid-write.
+    # 시작: 지난 프로세스가 남긴 "streaming" 행을 실패로. 종료: 돌던 턴을 쓰는 도중
+    # 버려지게 두지 않고 취소한다.
+    from fastapi import FastAPI
+
+    from api.app import main
+    from api.app.core.config import settings
+
+    calls: list[str] = []
+
+    class Scheduler:
+        def start(self) -> None:
+            calls.append("scheduler")
+
+        def shutdown(self, wait: bool) -> None:
+            calls.append("scheduler-stop")
+
+    async def fake_fail(factory: Any) -> int:
+        calls.append("fail-unfinished")
+        return 0
+
+    async def fake_cancel() -> None:
+        calls.append("cancel-turns")
+
+    monkeypatch.setattr(main, "create_memory_scheduler", Scheduler)
+    monkeypatch.setattr(main, "fail_unfinished_answers", fake_fail)
+    monkeypatch.setattr(main, "cancel_turns", fake_cancel)
+    monkeypatch.setattr(settings, "database_url", "sqlite+aiosqlite://")
+    async with main.lifespan(FastAPI()):
+        assert calls == ["scheduler", "fail-unfinished"]
+    assert calls[2:] == ["cancel-turns", "scheduler-stop"]

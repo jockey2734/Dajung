@@ -31,6 +31,9 @@ def test_defaults_match_spec() -> None:
     # 이 아래면 답하지 않는 하한. 무관한 질문은 0.004 이하였다 (2026-12-05 실측).
     assert s.rerank_threshold == 0.2
     assert s.rerank_confident == 0.5
+    # An answer row still "streaming" after this long will never finish (2026-12-05).
+    # 이만큼 지나도 "streaming"인 답변 행은 끝나지 않는다 (2026-12-05).
+    assert s.chat_turn_stale_s == 900
     assert s.retrieve_limit == 20
     assert s.rerank_top_k == 5
     assert s.max_retries == 2

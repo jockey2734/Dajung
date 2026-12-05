@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 import uuid
 from collections.abc import AsyncIterator
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from api.app.core.config import settings
 from api.app.core.security import create_access_token, hash_password
 from api.app.db.models import ChatSession, Message, ModelRun, RetrievalEvent, User, UserMemory
+from api.app.jobs import answer_turn
 from api.app.routes import chat as chat_mod
 from api.tests.conftest import ApiHarness
 
@@ -32,7 +33,7 @@ def _no_title_llm(monkeypatch: pytest.MonkeyPatch) -> None:
     async def fake_title(question: str, answer: str) -> str:
         return ""
 
-    monkeypatch.setattr(chat_mod, "_haiku_title", fake_title)
+    monkeypatch.setattr(answer_turn, "_haiku_title", fake_title)
 
 
 async def _seed_user(
@@ -105,6 +106,7 @@ async def _seed_chat_session(
                     sequence_no=sequence_no,
                     status=str(values.get("status", "completed")),
                     deleted_at=values.get("deleted_at"),
+                    **({"created_at": values["created_at"]} if "created_at" in values else {}),
                 )
             )
         chat.message_count = len(messages)
@@ -128,6 +130,11 @@ _HAPPY = (
         }
     },
 )
+
+
+# Older than settings.chat_turn_stale_s: an answer row that will never finish.
+# settings.chat_turn_stale_s보다 오래됨: 끝나지 않을 답변 행.
+_STALE = datetime.now(UTC) - timedelta(hours=2)
 
 
 def _events(sse_text: str) -> list[tuple[str, dict[str, Any]]]:
@@ -165,7 +172,7 @@ async def test_event_sequence_and_persistence(
     streamed_answer = "".join(data["text"] for event, data in events if event == "token")
     assert "010-1234-5678" not in streamed_answer
     assert "[전화]" in streamed_answer
-    assert {"stage": "routing", "label": chat_mod._STATUS_LABELS["routing"]} == next(
+    assert {"stage": "routing", "label": answer_turn._STATUS_LABELS["routing"]} == next(
         d for e, d in events if e == "status"
     )
 
@@ -317,7 +324,12 @@ async def test_history_excludes_other_session_deleted_and_incomplete_assistant(
                 "content": "drop-deleted",
                 "deleted_at": datetime.now(UTC),
             },
-            {"role": "assistant", "content": "drop-streaming", "status": "streaming"},
+            {
+                "role": "assistant",
+                "content": "drop-streaming",
+                "status": "streaming",
+                "created_at": _STALE,
+            },
         ],
     )
     await _seed_chat_session(factory, user, [{"role": "user", "content": "drop-other"}])
@@ -589,8 +601,88 @@ async def test_graph_error_logs_failed_turn(
             (await s.execute(select(Message).where(Message.status == "failed"))).scalars().all()
         )
     assert len(failed) == 1 and failed[0].error_code == "llm_down"
+    assert failed[0].sequence_no == 2
 
 
 async def test_requires_auth(api_harness: ApiHarness) -> None:
     client, *_ = api_harness
     assert (await client.post("/chat/stream", json={"query": "q"})).status_code == 401
+
+
+async def test_answer_row_is_saved_before_the_graph_runs(api_harness: ApiHarness) -> None:
+    # The page can show an answer in progress after a refresh only if the row exists.
+    # 행이 있어야 새로고침 뒤에도 화면이 작성 중인 답을 보여 줄 수 있다.
+    client, factory, app = api_harness
+    _, headers = await _seed_user(factory)
+    seen: list[list[tuple[str, str, str]]] = []
+
+    class ProbingGraph(FakeGraph):
+        async def astream(
+            self, state: Any, config: Any, stream_mode: str
+        ) -> AsyncIterator[dict[str, Any]]:
+            async with factory() as s:
+                rows = (
+                    (await s.execute(select(Message).order_by(Message.sequence_no))).scalars().all()
+                )
+                seen.append([(r.role, r.status, str(r.meta.get("stage"))) for r in rows])
+            async for update in super().astream(state, config, stream_mode):
+                yield update
+
+    app.dependency_overrides[chat_mod.get_graph] = lambda: ProbingGraph(*_HAPPY)
+    resp = await client.post("/chat/stream", json={"query": "개완 사용법"}, headers=headers)
+    assert resp.status_code == 200
+    assert seen == [[("user", "completed", "None"), ("assistant", "streaming", "routing")]]
+
+
+async def test_question_while_the_session_is_answering_is_409(api_harness: ApiHarness) -> None:
+    # One answer at a time per session: two runs would share one graph thread.
+    # 세션마다 답은 한 번에 하나: 두 실행이 그래프 스레드 하나를 같이 쓰게 된다.
+    client, factory, app = api_harness
+    user, headers = await _seed_user(factory)
+    session_id = await _seed_chat_session(
+        factory,
+        user,
+        [
+            {"role": "user", "content": "q"},
+            {"role": "assistant", "content": "", "status": "streaming"},
+        ],
+    )
+    _override_graph(app, *_HAPPY)
+
+    resp = await client.post(
+        "/chat/stream", json={"query": "또", "session_id": str(session_id)}, headers=headers
+    )
+    assert resp.status_code == 409
+    assert resp.json()["error"]["code"] == "answer_in_progress"
+    async with factory() as s:
+        chat = await s.get(ChatSession, session_id)
+        assert chat is not None and chat.message_count == 2
+
+
+async def test_stale_answer_in_progress_does_not_block_the_session(
+    api_harness: ApiHarness,
+) -> None:
+    client, factory, app = api_harness
+    user, headers = await _seed_user(factory)
+    session_id = await _seed_chat_session(
+        factory,
+        user,
+        [
+            {"role": "user", "content": "q"},
+            {"role": "assistant", "content": "", "status": "streaming", "created_at": _STALE},
+        ],
+    )
+    _override_graph(app, *_HAPPY)
+
+    resp = await client.post(
+        "/chat/stream", json={"query": "또", "session_id": str(session_id)}, headers=headers
+    )
+    assert resp.status_code == 200
+    async with factory() as s:
+        rows = (await s.execute(select(Message).order_by(Message.sequence_no))).scalars().all()
+    assert [(r.status, r.error_code) for r in rows] == [
+        ("completed", None),
+        ("failed", "interrupted"),
+        ("completed", None),
+        ("completed", None),
+    ]

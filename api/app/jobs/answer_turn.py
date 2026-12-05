@@ -1,0 +1,371 @@
+"""Answer turns that run apart from the connection that asked for them.
+
+질문한 연결과 따로 도는 답변 턴.
+Before 2026-12-05 the graph ran inside the SSE response: a refresh or a closed tab
+cancelled it and the answer was never saved (2 of 17 questions had none). Now the
+route saves an empty answer row ("streaming") and starts a turn here; the turn writes
+its events to a feed the SSE response relays, keeps the row's stage current, and
+saves the answer as completed or failed whether or not anyone is still reading.
+2026-12-05 전에는 그래프가 SSE 응답 안에서 돌아, 새로고침하거나 탭을 닫으면 취소되고
+답이 저장되지 않았다(질문 17개 중 2개가 답 없음). 이제 라우트가 빈 답변 행("streaming")을
+저장하고 여기서 턴을 시작한다. 턴은 SSE 응답이 전달할 피드에 이벤트를 쓰고, 행의 단계를
+갱신하고, 읽는 쪽이 남아 있든 없든 답을 completed 또는 failed로 저장한다.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import time
+import uuid
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+from sqlalchemy import update
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from api.app.core.config import settings
+from api.app.core.logging import get_logger
+from api.app.core.pii import mask_pii
+from api.app.core.quota import remaining_today
+from api.app.db.models import ChatSession, Message, ModelRun, RetrievalEvent, User
+from api.app.graph.state import State
+from api.app.llm.chat_backend import provider_of
+
+log = get_logger(__name__)
+
+# One SSE event as sse-starlette takes it; None closes the feed.
+# sse-starlette가 받는 SSE 이벤트 하나. None은 피드를 닫는다.
+Feed = asyncio.Queue[dict[str, str] | None]
+
+# Initial title = first 30 chars of the first question; upgraded to a
+# Haiku-generated short title after the first answer (webapp-plan §4.2).
+# 초기 제목 = 첫 질문 앞 30자. 첫 응답 후 Haiku 짧은 제목으로 교체
+# (webapp-plan §4.2).
+TITLE_CHARS = 30
+
+_STATUS_LABELS = {
+    "routing": "질문을 분류하고 있어요",
+    "retrieving": "자료를 검색하고 있어요",
+    "generating": "답변을 정리하고 있어요",
+}
+
+_ANSWER_NODES = (
+    "generate",
+    "generate_handover",
+    "clarify",
+    "offer_web",
+    "web_generate",
+    "plain_generate",
+)
+
+# Strong references: the event loop keeps only weak ones to running tasks.
+# 강한 참조: 이벤트 루프는 실행 중인 태스크를 약하게만 참조한다.
+_RUNNING: set[asyncio.Task[None]] = set()
+
+
+@dataclass(frozen=True)
+class Turn:
+    """One question whose answer row is already saved as "streaming".
+
+    답변 행이 이미 "streaming"으로 저장된 질문 하나.
+    """
+
+    session_id: uuid.UUID
+    message_id: uuid.UUID
+    user_id: uuid.UUID
+    question: str
+    mode: str
+    route: str
+    is_new: bool
+    state: State
+
+
+def stale_before() -> datetime:
+    """Answer rows still streaming from before this time will never finish.
+
+    이 시각 전부터 streaming인 답변 행은 끝나지 않는다.
+    """
+    return datetime.now(UTC) - timedelta(seconds=settings.chat_turn_stale_s)
+
+
+def start_turn(turn: Turn, graph: Any, factory: async_sessionmaker[AsyncSession]) -> Feed:
+    """Run the turn in the background and return the feed of its SSE events.
+
+    턴을 백그라운드에서 돌리고 그 SSE 이벤트 피드를 돌려준다.
+    """
+    feed: Feed = asyncio.Queue()
+    task = asyncio.create_task(run_turn(turn, graph, factory, feed))
+    _RUNNING.add(task)
+    task.add_done_callback(_RUNNING.discard)
+    return feed
+
+
+async def wait_for_turns() -> None:
+    """Wait until every running turn has finished.
+
+    실행 중인 턴이 모두 끝날 때까지 기다린다.
+    """
+    await asyncio.gather(*_RUNNING, return_exceptions=True)
+
+
+async def cancel_turns() -> None:
+    """Cancel every running turn (shutdown); startup cleanup marks their rows failed.
+
+    실행 중인 턴을 모두 취소한다(종료 시). 그 행은 시작 정리가 실패로 표시한다.
+    """
+    for task in list(_RUNNING):
+        task.cancel()
+    await wait_for_turns()
+
+
+async def fail_unfinished_answers(factory: async_sessionmaker[AsyncSession]) -> int:
+    """Mark answer rows left "streaming" by a stopped server as failed; return the count.
+
+    멈춘 서버가 "streaming"으로 남긴 답변 행을 실패로 표시하고 개수를 돌려준다.
+    Runs at startup, before any turn exists — the api runs one process.
+    시작할 때, 턴이 생기기 전에 돈다 — api는 프로세스 하나로 돈다.
+    """
+    async with factory() as session:
+        result = await session.execute(
+            update(Message)
+            .where(Message.role == "assistant", Message.status == "streaming")
+            .values(status="failed", error_code="interrupted")
+        )
+        await session.commit()
+    return int(getattr(result, "rowcount", 0) or 0)
+
+
+def _sse(event: str, payload: dict[str, Any]) -> dict[str, str]:
+    return {"event": event, "data": json.dumps(payload, ensure_ascii=False)}
+
+
+def _status(stage: str) -> dict[str, str]:
+    return _sse("status", {"stage": stage, "label": _STATUS_LABELS[stage]})
+
+
+def _chunk_text(text: str, size: int) -> list[str]:
+    return [text[i : i + size] for i in range(0, len(text), size)] or [""]
+
+
+async def _haiku_title(question: str, answer: str) -> str:
+    """Six-word-ish session title via Haiku; empty string on any failure.
+
+    Haiku로 만드는 6단어 내외 세션 제목. 실패 시 빈 문자열.
+    """
+    from starlette.concurrency import run_in_threadpool
+
+    from api.app.llm.chat_backend import complete
+
+    prompt = (
+        "다음 대화의 제목을 한국어 6단어 이내로 지어라. 제목만 출력.\n\n"
+        f"질문: {question[:300]}\n답변: {answer[:300]}"
+    )
+    try:
+        title = await run_in_threadpool(
+            complete, settings.model_haiku, [], prompt, settings.max_tokens_header
+        )
+        return str(title).strip().strip('"')
+    except Exception:
+        return ""
+
+
+async def _set_stage(
+    factory: async_sessionmaker[AsyncSession], message_id: uuid.UUID, stage: str
+) -> None:
+    async with factory() as session:
+        row = await session.get(Message, message_id)
+        if row is not None:
+            row.meta = {**row.meta, "stage": stage}
+            await session.commit()
+
+
+@dataclass
+class _Outcome:
+    """What the graph produced, gathered while relaying its updates.
+
+    그래프 결과 — 업데이트를 전달하면서 모은다.
+    """
+
+    route: str
+    answer: str = ""
+    model_used: str = ""
+    offer: str = ""
+    citations: list[dict[str, Any]] | None = None
+    reranked: list[dict[str, Any]] | None = None
+
+
+async def run_turn(
+    turn: Turn, graph: Any, factory: async_sessionmaker[AsyncSession], feed: Feed
+) -> None:
+    """Run the graph, relay its events to `feed`, and save the answer row.
+
+    그래프를 돌리고 이벤트를 `feed`에 전달하고 답변 행을 저장한다.
+    Event order (webapp-plan §7): status* → route → token* → citations → done, or
+    error. The route sends `session` itself before relaying.
+    이벤트 순서 (webapp-plan §7): status* → route → token* → citations → done, 오류 시
+    error. `session`은 라우트가 전달 전에 직접 보낸다.
+    """
+    started = time.monotonic()
+    outcome = _Outcome(route=turn.route)
+    try:
+        await feed.put(_status("routing"))
+        config = {"configurable": {"thread_id": str(turn.session_id)}}
+        async for step in graph.astream(turn.state, config, stream_mode="updates"):
+            for node, out in step.items():
+                await _relay(node, out, outcome, turn, factory, feed)
+        latency_ms = int((time.monotonic() - started) * 1000)
+        remaining = await _save_answer(turn, outcome, latency_ms, factory)
+        done: dict[str, Any] = {
+            "latency_ms": latency_ms,
+            "model_used": outcome.model_used,
+            "session_id": str(turn.session_id),
+            "remaining": remaining,
+        }
+        if outcome.offer:
+            done["offer"] = outcome.offer
+        await feed.put(_sse("done", done))
+    except Exception as exc:
+        # Never leak a traceback into the stream — map to §3 codes.
+        # 스트림에 트레이스백을 흘리지 않는다 — §3 코드로 매핑.
+        code = "qdrant_down" if "qdrant" in type(exc).__module__.lower() else "llm_down"
+        log.error("chat turn failed", error=str(exc), code=code)
+        await _save_failure(turn, outcome.route, code, factory)
+        await feed.put(
+            _sse("error", {"error": {"code": code, "message": "응답 생성 중 오류가 발생했습니다."}})
+        )
+    finally:
+        feed.put_nowait(None)
+
+
+async def _relay(
+    node: str,
+    out: dict[str, Any],
+    outcome: _Outcome,
+    turn: Turn,
+    factory: async_sessionmaker[AsyncSession],
+    feed: Feed,
+) -> None:
+    if node == "router":
+        outcome.route = str(out.get("route", ""))
+        await feed.put(_sse("route", {"route": outcome.route}))
+        await _set_stage(factory, turn.message_id, "retrieving")
+        await feed.put(_status("retrieving"))
+    elif node == "rerank":
+        outcome.reranked = list(out.get("reranked", []))
+        await _set_stage(factory, turn.message_id, "generating")
+        await feed.put(_status("generating"))
+    elif node in _ANSWER_NODES:
+        outcome.answer = mask_pii(str(out.get("answer", "")))
+        outcome.model_used = str(out.get("model_used", ""))
+        outcome.offer = str(out.get("offer", outcome.offer))
+        # Pseudo token stream — whole answers re-chunked; true token streaming
+        # lands with a streaming generate node.
+        # 유사 토큰 스트림 — 통째 답변 재분할. 진짜 스트리밍은 generate 노드
+        # 스트리밍 전환 때.
+        for piece in _chunk_text(outcome.answer, settings.sse_chunk_chars):
+            await feed.put(_sse("token", {"text": piece}))
+        if node == "web_generate":
+            outcome.citations = list(out.get("citations", []))
+            await feed.put(_sse("citations", {"citations": outcome.citations}))
+    elif node == "cite":
+        outcome.answer = mask_pii(str(out.get("answer", outcome.answer)))
+        outcome.citations = list(out.get("citations", []))
+        await feed.put(_sse("citations", {"citations": outcome.citations}))
+
+
+async def _save_answer(
+    turn: Turn,
+    outcome: _Outcome,
+    latency_ms: int,
+    factory: async_sessionmaker[AsyncSession],
+) -> int | None:
+    """Complete the answer row with its run records; return today's remaining questions.
+
+    답변 행을 실행 기록과 함께 완료하고, 오늘 남은 질문 수를 돌려준다.
+    """
+    async with factory() as session:
+        row = await session.get(Message, turn.message_id)
+        chat = await session.get(ChatSession, turn.session_id)
+        user = await session.get(User, turn.user_id)
+        assert row is not None and chat is not None and user is not None
+        meta: dict[str, Any] = {
+            "route": outcome.route,
+            "model_used": outcome.model_used,
+            "citations": outcome.citations or [],
+            "latency_ms": latency_ms,
+        }
+        if outcome.offer:
+            meta["offer"] = outcome.offer
+        row.content = outcome.answer
+        row.status = "completed"
+        row.meta = meta
+        model_run = ModelRun(
+            message_id=row.id,
+            session_id=turn.session_id,
+            model_provider=provider_of(outcome.model_used),
+            model_name=outcome.model_used or "none",
+            prompt_version="answer_rules_v1",
+            input_tokens=0,
+            output_tokens=0,
+            total_tokens=0,
+            latency_ms=latency_ms,
+            cost_usd=None,
+            finish_reason=None,
+            params={},
+            error_message=None,
+        )
+        session.add(model_run)
+        await session.flush()
+        if turn.mode == "rag":
+            session.add(_retrieval_event(turn, outcome, row.id, model_run.id))
+        chat.last_message_at = datetime.now(UTC)
+        if turn.is_new and outcome.answer:
+            # Haiku short title after the first answer (webapp-plan §4.2); keep the
+            # truncated title on any failure.
+            # 첫 응답 후 Haiku 짧은 제목 (webapp-plan §4.2). 실패 시 잘라낸 제목 유지.
+            new_title = await _haiku_title(turn.question, outcome.answer)
+            if new_title:
+                chat.title = new_title[:TITLE_CHARS]
+        await session.commit()
+        return await remaining_today(session, user)
+
+
+def _retrieval_event(
+    turn: Turn, outcome: _Outcome, message_id: uuid.UUID, model_run_id: uuid.UUID
+) -> RetrievalEvent:
+    return RetrievalEvent(
+        message_id=message_id,
+        model_run_id=model_run_id,
+        query_text=turn.question,
+        filters={"route": outcome.route},
+        top_k=len(outcome.reranked or []),
+        chunks=[
+            {
+                "doc_id": item.get("payload", {}).get("doc_id"),
+                "chunk_id": item.get("payload", {}).get("chunk_index"),
+                "score": item.get("rerank_score"),
+                "rank": index + 1,
+                "cited": False,
+            }
+            for index, item in enumerate(outcome.reranked or [])
+        ],
+        latency_ms=None,
+    )
+
+
+async def _save_failure(
+    turn: Turn, route: str, code: str, factory: async_sessionmaker[AsyncSession]
+) -> None:
+    try:
+        async with factory() as session:
+            row = await session.get(Message, turn.message_id)
+            if row is not None:
+                row.content = ""
+                row.status = "failed"
+                row.error_code = code
+                row.meta = {"route": route}
+                await session.commit()
+    except Exception:
+        log.error("failed-turn logging also failed", session_id=str(turn.session_id))

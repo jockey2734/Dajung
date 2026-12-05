@@ -46,3 +46,11 @@ async def get_session() -> AsyncIterator[AsyncSession]:
     """
     async with SessionLocal() as session:
         yield session
+
+
+def get_session_factory() -> async_sessionmaker[AsyncSession]:
+    """The session factory, for work that outlives its request (answer turns).
+
+    요청보다 오래 사는 작업(답변 턴)용 세션 팩토리.
+    """
+    return SessionLocal

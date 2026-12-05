@@ -159,3 +159,57 @@ async def test_soft_delete_hides_from_list(api_harness: ApiHarness) -> None:
 async def test_requires_auth(api_harness: ApiHarness) -> None:
     client, *_ = api_harness
     assert (await client.get("/sessions")).status_code == 401
+
+
+async def _add_answer_in_progress(
+    factory: async_sessionmaker[AsyncSession], chat: ChatSession, minutes_ago: int = 0
+) -> None:
+    async with factory() as session:
+        session.add(
+            Message(
+                session_id=chat.id,
+                user_id=None,
+                role="assistant",
+                content="",
+                sequence_no=chat.message_count + 1,
+                status="streaming",
+                meta={"route": "auto", "stage": "retrieving"},
+                created_at=datetime.now(UTC) - timedelta(minutes=minutes_ago),
+            )
+        )
+        await session.commit()
+
+
+async def test_list_marks_sessions_still_answering(api_harness: ApiHarness) -> None:
+    # The sidebar shows which chats are still being answered.
+    # 사이드바가 아직 답하는 중인 대화를 표시한다.
+    client, factory, _ = api_harness
+    user, headers = await _seed_user(factory)
+    busy = await _seed_session(factory, user, "답변 중", n_messages=1)
+    await _add_answer_in_progress(factory, busy)
+    stuck = await _seed_session(factory, user, "멈춘 답", n_messages=1)
+    await _add_answer_in_progress(factory, stuck, minutes_ago=120)
+    await _seed_session(factory, user, "끝난 대화")
+
+    body = (await client.get("/sessions", headers=headers)).json()
+    answering = {item["title"]: item["answering"] for item in body["sessions"]}
+    assert answering == {"답변 중": True, "멈춘 답": False, "끝난 대화": False}
+
+
+async def test_detail_reports_each_message_status(api_harness: ApiHarness) -> None:
+    # A reloaded page needs the status to show the progress, not an empty bubble.
+    # 다시 불러온 화면은 빈 말풍선이 아니라 진행 상태를 보여 주려면 status가 필요하다.
+    client, factory, _ = api_harness
+    user, headers = await _seed_user(factory)
+    busy = await _seed_session(factory, user, "답변 중", n_messages=1)
+    await _add_answer_in_progress(factory, busy)
+    stuck = await _seed_session(factory, user, "멈춘 답", n_messages=1)
+    await _add_answer_in_progress(factory, stuck, minutes_ago=120)
+
+    busy_body = (await client.get(f"/sessions/{busy.id}", headers=headers)).json()
+    assert [m["status"] for m in busy_body["messages"]] == ["completed", "streaming"]
+    assert busy_body["messages"][1]["metadata"]["stage"] == "retrieving"
+    # Past the stale limit the answer will never finish: report it failed.
+    # 오래된 한도를 넘긴 답은 끝나지 않는다: 실패로 알린다.
+    stuck_body = (await client.get(f"/sessions/{stuck.id}", headers=headers)).json()
+    assert [m["status"] for m in stuck_body["messages"]] == ["completed", "failed"]
