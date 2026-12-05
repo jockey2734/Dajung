@@ -491,4 +491,75 @@ describe("useChatStream", () => {
 
     expect(result.current.messages[0].offer).toBeUndefined();
   });
+
+  // The waiting card's progress steps follow the stream's status stages (CRLF, as the API sends).
+  // 대기 카드의 진행 단계는 스트림 status 단계를 따른다 (API처럼 CRLF).
+  it("tracks the stream's stage for the progress steps and clears it when the turn ends", async () => {
+    const encoder = new TextEncoder();
+    let controller!: ReadableStreamDefaultController<Uint8Array>;
+    const body = new ReadableStream<Uint8Array>({
+      start(c) {
+        controller = c;
+      },
+    });
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    fetchMock
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ sessions: [] }) })
+      .mockResolvedValueOnce(new Response(body, { headers: { "content-type": "text/event-stream" } }))
+      .mockResolvedValue({ ok: true, json: async () => ({ sessions: [], id: "s1", title: "t", messages: [] }) });
+
+    const { result } = renderHook(() => useChatStream());
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/sessions"));
+
+    await act(async () => {
+      void result.current.sendMessage("질문");
+    });
+    expect(result.current.ragStage).toBe("routing");
+
+    controller.enqueue(
+      encoder.encode('event: status\r\ndata: {"stage":"retrieving","label":"자료를 검색하고 있어요"}\r\n\r\n'),
+    );
+    await waitFor(() => expect(result.current.ragStage).toBe("retrieving"));
+
+    controller.enqueue(
+      encoder.encode(
+        'event: done\r\ndata: {"latency_ms":40,"model_used":"qwen3.5:9b","session_id":"s1","remaining":12}\r\n\r\n',
+      ),
+    );
+    controller.close();
+    await waitFor(() => expect(result.current.ragStage).toBeNull());
+  });
+
+  it("has no stage for mode turns, which skip routing", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    offerTurnMocks(fetchMock);
+
+    const { result } = renderHook(() => useChatStream());
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/sessions"));
+    await act(async () => {
+      result.current.sendMessage("원래 질문");
+    });
+    await waitFor(() =>
+      expect(result.current.messages.find((m) => m.id === "real-a1")?.offer).toBe("web_search"),
+    );
+
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    fetchMock.mockImplementationOnce(async () => {
+      await gate;
+      return streamResponse('event: error\ndata: {"error":{"code":"llm_down","message":"오류"}}\n\n');
+    });
+
+    await act(async () => {
+      result.current.acceptOffer("real-a1", "web");
+    });
+    expect(result.current.isStreaming).toBe(true);
+    expect(result.current.ragStage).toBeNull();
+    release();
+    await waitFor(() => expect(result.current.isStreaming).toBe(false));
+  });
 });

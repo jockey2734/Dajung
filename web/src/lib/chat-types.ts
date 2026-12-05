@@ -8,6 +8,17 @@ export type { Citation, DocCitation, WebCitation };
 // 기본값이라 여기서 보낼 일이 없다.
 export type FallbackMode = "web" | "plain";
 
+// Server status stages of a normal turn, in order (api routes/chat.py
+// _STATUS_LABELS). Mode turns skip routing, so they have no stage.
+// 일반 턴의 서버 status 단계, 순서대로 (api routes/chat.py _STATUS_LABELS).
+// mode 턴은 routing을 건너뛰어 단계가 없다.
+export const RAG_STAGES = ["routing", "retrieving", "generating"] as const;
+export type RagStage = (typeof RAG_STAGES)[number];
+
+export function isRagStage(value: string): value is RagStage {
+  return (RAG_STAGES as readonly string[]).includes(value);
+}
+
 export interface ChatMessage {
   id: string;
   role: "user" | "assistant";

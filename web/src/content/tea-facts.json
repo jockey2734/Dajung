@@ -1,0 +1,508 @@
+[
+  {
+    "topic": "tea",
+    "text": "녹차·홍차·우롱차·백차는 모두 같은 차나무(Camellia sinensis) 잎으로 만든다. 맛과 색을 가르는 건 가공법이다.",
+    "source": "Wikipedia (en) 'Camellia sinensis'"
+  },
+  {
+    "topic": "tea",
+    "text": "차는 산화 정도와 가공법에 따라 녹차·백차·황차·청차(우롱)·홍차·흑차, 6대 다류로 나눈다.",
+    "source": "Wikipedia (en) 'Chinese tea'"
+  },
+  {
+    "topic": "tea",
+    "text": "홍차를 '발효차'라 부르지만, 실은 미생물이 아니라 찻잎 속 효소가 공기와 만나 일으키는 산화다.",
+    "source": "Wikipedia (en) 'Tea processing'"
+  },
+  {
+    "topic": "tea",
+    "text": "보이차 같은 흑차는 미생물이 관여하는 진짜 발효, '후발효'를 거친다.",
+    "source": "Wikipedia (en) 'Fermented tea'"
+  },
+  {
+    "topic": "tea",
+    "text": "녹차는 찻잎을 덖거나 쪄서 효소를 멈추는 '살청'으로 산화를 막아 초록빛을 지킨다.",
+    "source": "Wikipedia (en) 'Green tea'"
+  },
+  {
+    "topic": "tea",
+    "text": "바닷길로 차를 받아들인 나라는 푸젠 발음 'te' 계열(tea, thé), 육로로 받아들인 나라는 'cha' 계열(chai, çay) 이름을 많이 쓴다.",
+    "source": "Wikipedia (en) 'Etymology of tea'"
+  },
+  {
+    "topic": "tea",
+    "text": "'차'와 '다'는 같은 한자 茶의 두 가지 읽는 법이다. 그래서 '녹차'와 '다도'가 나란히 쓰인다.",
+    "source": "위키백과 (ko) '차'"
+  },
+  {
+    "topic": "tea",
+    "text": "차나무는 잎이 작은 중국종(var. sinensis)과 잎이 큰 아삼종(var. assamica)으로 크게 나뉜다.",
+    "source": "Wikipedia (en) 'Camellia sinensis'"
+  },
+  {
+    "topic": "tea",
+    "text": "차의 감칠맛은 주로 L-테아닌이라는 아미노산에서 나온다.",
+    "source": "Wikipedia (en) 'Theanine'"
+  },
+  {
+    "topic": "tea",
+    "text": "햇빛을 가려 기른 찻잎은 테아닌이 카테킨으로 덜 바뀌어 감칠맛이 진하다. 교쿠로와 말차가 이렇게 자란다.",
+    "source": "Wikipedia (en) 'Gyokuro'"
+  },
+  {
+    "topic": "tea",
+    "text": "녹차의 떫은맛은 주로 카테킨, 그중에서도 EGCG에서 나온다.",
+    "source": "Wikipedia (en) 'Epigallocatechin gallate'"
+  },
+  {
+    "topic": "tea",
+    "text": "차의 카페인을 예전엔 '테인'이라 따로 불렀지만, 커피의 카페인과 같은 물질이다.",
+    "source": "Wikipedia (en) 'Caffeine'"
+  },
+  {
+    "topic": "tea",
+    "text": "녹차는 끓은 물을 70~80℃ 정도로 식혀 우리면 쓴맛과 떫은맛이 덜하다.",
+    "source": "Wikipedia (en) 'Green tea'"
+  },
+  {
+    "topic": "tea",
+    "text": "센물(경수)로 우린 홍차에는 표면에 얇은 막이 잘 생긴다. 물속 칼슘 등이 차 성분과 만나 생기는 '티 스컴'이다.",
+    "source": "Wikipedia (en) 'Tea' (확인 필요: 전용 출처 없음)",
+    "check": true
+  },
+  {
+    "topic": "tea",
+    "text": "작은 다관에 찻잎을 넉넉히 넣고 짧게 여러 번 우리는 방식을 '공부차(工夫茶)'라 한다. 우롱차·보이차와 잘 맞는다.",
+    "source": "Wikipedia (en) 'Gongfu tea ceremony'"
+  },
+  {
+    "topic": "tea",
+    "text": "이싱(宜興) 자사호는 유약을 바르지 않아 차 향이 배어든다. 그래서 한 주전자에 한 종류 차만 우리기도 한다.",
+    "source": "Wikipedia (en) 'Yixing clay teapot'"
+  },
+  {
+    "topic": "tea",
+    "text": "찻잎은 습기·빛·냄새를 잘 빨아들인다. 밀폐 용기에 담아 서늘하고 어두운 곳에 두자.",
+    "source": "일반 보관 수칙"
+  },
+  {
+    "topic": "tea",
+    "text": "녹차는 개봉 뒤 향이 빨리 날아가 몇 달 안에 마시는 게 좋다. 반대로 보이차는 시간이 맛을 만든다.",
+    "source": "Wikipedia (en) 'Pu'er tea'"
+  },
+  {
+    "topic": "tea",
+    "text": "차를 마신 뒤 목에서 올라오는 은은한 단맛을 중국어로 '회감(回甘)'이라 한다.",
+    "source": "중국 차 시음 용어"
+  },
+  {
+    "topic": "tea",
+    "text": "차 한 잔의 카페인은 대체로 커피 한 잔의 절반 이하다. 차 종류와 우리는 시간에 따라 다르다.",
+    "source": "Wikipedia (en) 'Caffeine'"
+  },
+  {
+    "topic": "tea",
+    "text": "한국 녹차의 대표 산지는 전남 보성, 경남 하동, 그리고 제주다.",
+    "source": "위키백과 (ko) '녹차'"
+  },
+  {
+    "topic": "tea",
+    "text": "『삼국사기』에는 828년 대렴이 당에서 차 씨앗을 가져와 지리산에 심었다는 기록이 있다. 하동 화개는 이를 근거로 '차 시배지'를 내세운다.",
+    "source": "위키백과 (ko) '대렴'"
+  },
+  {
+    "topic": "tea",
+    "text": "한국 녹차는 따는 시기로 등급을 나눈다. 곡우(4월 20일 무렵) 전 '우전', 그 뒤 '세작'·'중작'·'대작' 순이다.",
+    "source": "위키백과 (ko) '우전' (확인 필요: 등급 경계)",
+    "check": true
+  },
+  {
+    "topic": "tea",
+    "text": "한국 녹차는 가마솥에 덖는 덖음차가 많고, 일본 녹차는 증기로 찌는 증제차가 많다.",
+    "source": "Wikipedia (en) 'Korean tea'"
+  },
+  {
+    "topic": "tea",
+    "text": "조선 후기 초의선사는 우리 차를 노래한 『동다송』을 지어 '다성(茶聖)'으로 불린다.",
+    "source": "위키백과 (ko) '초의선사'"
+  },
+  {
+    "topic": "tea",
+    "text": "추사 김정희와 초의선사는 차로 오랜 우정을 나눴다. 추사가 초의에게 써 준 '명선(茗禪)' 글씨가 전한다.",
+    "source": "위키백과 (ko) '김정희' (확인 필요)",
+    "check": true
+  },
+  {
+    "topic": "tea",
+    "text": "정약용이 유배 시절 머문 강진 만덕산은 차나무가 많아 '다산(茶山)'이라 불렸고, 그의 호가 여기서 나왔다.",
+    "source": "위키백과 (ko) '정약용' (확인 필요)",
+    "check": true
+  },
+  {
+    "topic": "tea",
+    "text": "명절의 '차례(茶禮)'는 본래 차를 올리는 예식이라는 뜻이다.",
+    "source": "위키백과 (ko) '차례'"
+  },
+  {
+    "topic": "tea",
+    "text": "보성녹차는 2002년 한국 지리적 표시 제1호로 등록됐다.",
+    "source": "위키백과 (ko) '보성녹차' (확인 필요: 연도)",
+    "check": true
+  },
+  {
+    "topic": "tea",
+    "text": "룽징(용정, 龍井)은 항저우 서호 일대의 대표 녹차로, 납작하게 눌러 덖은 잎 모양이 특징이다.",
+    "source": "Wikipedia (en) 'Longjing tea'"
+  },
+  {
+    "topic": "tea",
+    "text": "백차는 비비거나 덖지 않고 시들려 말리기만 한다. 백호은침은 하얀 솜털 싹으로만 만든다.",
+    "source": "Wikipedia (en) 'White tea'"
+  },
+  {
+    "topic": "tea",
+    "text": "황차는 덖은 찻잎을 젖은 채로 쌓아 두는 '민황(悶黃)'을 거쳐 노란빛이 돈다.",
+    "source": "Wikipedia (en) 'Yellow tea'"
+  },
+  {
+    "topic": "tea",
+    "text": "우롱차(청차)는 잎을 일부만 산화시켜 녹차와 홍차 사이의 맛을 낸다. 산화 정도의 폭이 아주 넓다.",
+    "source": "Wikipedia (en) 'Oolong'"
+  },
+  {
+    "topic": "tea",
+    "text": "철관음은 푸젠 안시(安溪)에서 나는 우롱차로, 관음보살의 이름을 땄다.",
+    "source": "Wikipedia (en) 'Tieguanyin'"
+  },
+  {
+    "topic": "tea",
+    "text": "대홍포는 우이산 암차의 대표다. 바위 절벽 위 몇 그루 모수(母樹)에서 시작됐다는 이야기가 전한다.",
+    "source": "Wikipedia (en) 'Da Hong Pao'"
+  },
+  {
+    "topic": "tea",
+    "text": "시중의 대홍포는 모수에서 꺾꽂이로 번식한 품종으로 만들거나, 여러 암차를 섞은 블렌드다.",
+    "source": "Wikipedia (en) 'Da Hong Pao'"
+  },
+  {
+    "topic": "tea",
+    "text": "동방미인은 대만 우롱차로, 작은 매미충이 잎을 빨아 먹은 뒤 생기는 꿀 같은 향이 특징이다.",
+    "source": "Wikipedia (en) 'Oriental Beauty tea'"
+  },
+  {
+    "topic": "tea",
+    "text": "동방미인은 싹에 흰 솜털이 많아 '백호오룡(白毫烏龍)'이라고도 부른다.",
+    "source": "Wikipedia (en) 'Oriental Beauty tea'"
+  },
+  {
+    "topic": "tea",
+    "text": "정산소종(랍상소총)은 소나무 장작 연기에 말려 스모키한 향이 나는 푸젠 우이산 홍차다.",
+    "source": "Wikipedia (en) 'Lapsang souchong'"
+  },
+  {
+    "topic": "tea",
+    "text": "보이차는 윈난성 푸얼(普洱)에서 이름을 딴 흑차로, 시간이 지나며 맛이 변한다.",
+    "source": "Wikipedia (en) 'Pu'er tea'"
+  },
+  {
+    "topic": "tea",
+    "text": "보이차는 자연스럽게 익히는 '생차'와, 1970년대에 개발된 악퇴 공정으로 빨리 익힌 '숙차'로 나뉜다.",
+    "source": "Wikipedia (en) 'Pu'er tea'"
+  },
+  {
+    "topic": "tea",
+    "text": "둥근 떡 모양으로 눌러 만든 보이차를 '병차'라 한다. 흔히 한 편이 357g이고, 일곱 편 묶음을 '칠자병'이라 한다.",
+    "source": "Wikipedia (en) 'Pu'er tea'"
+  },
+  {
+    "topic": "tea",
+    "text": "재스민차는 차에 재스민 꽃을 섞어 향을 여러 번 입힌 화차다. 꽃은 대부분 걸러 낸다.",
+    "source": "Wikipedia (en) 'Jasmine tea'"
+  },
+  {
+    "topic": "tea",
+    "text": "당나라 육우는 세계 최초의 차 전문서 『다경(茶經)』을 썼다.",
+    "source": "Wikipedia (en) 'The Classic of Tea'"
+  },
+  {
+    "topic": "tea",
+    "text": "신농씨가 끓이던 물에 찻잎이 떨어져 차가 시작됐다는 전설이 있다.",
+    "source": "Wikipedia (en) 'History of tea'"
+  },
+  {
+    "topic": "tea",
+    "text": "당나라는 굳힌 차를 갈아 끓여 마셨고, 송나라는 가루차에 거품을 냈다. 잎을 우려 마시는 방식은 명나라 때 널리 퍼졌다.",
+    "source": "Wikipedia (en) 'History of tea in China'"
+  },
+  {
+    "topic": "tea",
+    "text": "말차는 그늘에서 기른 찻잎(덴차)을 맷돌로 곱게 간 가루차다. 잎을 통째로 마시는 셈이다.",
+    "source": "Wikipedia (en) 'Matcha'"
+  },
+  {
+    "topic": "tea",
+    "text": "호지차는 녹차를 갈색이 나도록 강하게 볶은 차로, 구수하고 떫은맛이 적다.",
+    "source": "Wikipedia (en) 'Hōjicha'"
+  },
+  {
+    "topic": "tea",
+    "text": "겐마이차는 녹차에 볶은 현미를 섞은 차다. 톡 터진 쌀알이 섞여 있기도 하다.",
+    "source": "Wikipedia (en) 'Genmaicha'"
+  },
+  {
+    "topic": "tea",
+    "text": "일본 다도의 정신은 센노 리큐가 다듬은 '화경청적(和敬淸寂)' 네 글자로 요약된다.",
+    "source": "Wikipedia (en) 'Sen no Rikyū'"
+  },
+  {
+    "topic": "tea",
+    "text": "다르질링은 인도 히말라야 기슭의 홍차 산지로, '홍차의 샴페인'이라 불린다.",
+    "source": "Wikipedia (en) 'Darjeeling tea'"
+  },
+  {
+    "topic": "tea",
+    "text": "'실론티'는 스리랑카의 옛 이름 실론에서 왔다. 원래 커피 산지였지만 19세기 커피녹병으로 농장이 무너진 뒤 차밭이 됐다.",
+    "source": "Wikipedia (en) 'Ceylon tea'"
+  },
+  {
+    "topic": "tea",
+    "text": "홍차 등급의 'OP(오렌지 페코)'는 오렌지 향이 아니라 잎의 크기·모양을 뜻한다.",
+    "source": "Wikipedia (en) 'Orange pekoe'"
+  },
+  {
+    "topic": "tea",
+    "text": "CTC는 찻잎을 부수고(Crush) 찢고(Tear) 말아(Curl) 알갱이로 만드는 방식이다. 빨리 진하게 우러나 티백에 많이 쓴다.",
+    "source": "Wikipedia (en) 'Crush, tear, curl'"
+  },
+  {
+    "topic": "tea",
+    "text": "영국의 애프터눈 티는 19세기 베드퍼드 공작부인 안나가 저녁 전 허기를 달래려 시작했다고 전한다.",
+    "source": "Wikipedia (en) 'Tea (meal)'"
+  },
+  {
+    "topic": "tea",
+    "text": "1773년 보스턴 차 사건 때 시위대는 동인도회사의 차 342상자를 바다에 던졌다.",
+    "source": "Wikipedia (en) 'Boston Tea Party'"
+  },
+  {
+    "topic": "tea",
+    "text": "식물학자 로버트 포춘은 1840년대 말 중국에서 차나무와 제다 기술을 인도로 빼냈다.",
+    "source": "Wikipedia (en) 'Robert Fortune'"
+  },
+  {
+    "topic": "tea",
+    "text": "티백은 1900년대 초 미국 차 상인이 비단 주머니에 샘플을 담아 보낸 데서 퍼졌다는 이야기가 유명하다.",
+    "source": "Wikipedia (en) 'Tea bag'"
+  },
+  {
+    "topic": "tea",
+    "text": "마살라 차이는 홍차에 우유·설탕과 생강·카다멈 같은 향신료를 넣고 끓이는 인도 음료다.",
+    "source": "Wikipedia (en) 'Masala chai'"
+  },
+  {
+    "topic": "tea",
+    "text": "버블티(쩐주나이차)는 1980년대 대만에서 시작됐다.",
+    "source": "Wikipedia (en) 'Bubble tea'"
+  },
+  {
+    "topic": "tea",
+    "text": "티베트의 수유차는 차에 야크 버터와 소금을 넣고 휘저어 만든다.",
+    "source": "Wikipedia (en) 'Butter tea'"
+  },
+  {
+    "topic": "tea",
+    "text": "튀르키예는 1인당 차 소비가 세계 최고 수준이다. 2단 주전자 '차이단륵'에 진하게 우린다.",
+    "source": "Wikipedia (en) 'Turkish tea'"
+  },
+  {
+    "topic": "tea",
+    "text": "모로코 민트티는 녹차에 생민트와 설탕을 넣고, 높은 곳에서 따라 거품을 낸다.",
+    "source": "Wikipedia (en) 'Maghrebi mint tea'"
+  },
+  {
+    "topic": "tea",
+    "text": "루이보스·캐모마일·페퍼민트 '차'는 차나무 잎이 아닌 허브티로, 대부분 카페인이 없다.",
+    "source": "Wikipedia (en) 'Herbal tea'"
+  },
+  {
+    "topic": "coffee",
+    "text": "커피 원두는 커피나무의 빨간 열매(커피 체리) 속 씨앗이다. 커피나무는 꼭두서니과 식물이다.",
+    "source": "Wikipedia (en) 'Coffea'"
+  },
+  {
+    "topic": "coffee",
+    "text": "세계에서 거래되는 커피는 대부분 아라비카와 로부스타(카네포라) 두 종이다.",
+    "source": "Wikipedia (en) 'Coffee'"
+  },
+  {
+    "topic": "coffee",
+    "text": "로부스타는 아라비카보다 카페인이 두 배 가까이 많고 병충해에 강하다. 쓴맛이 강해 인스턴트·에스프레소 블렌드에 많이 쓴다.",
+    "source": "Wikipedia (en) 'Coffea canephora'"
+  },
+  {
+    "topic": "coffee",
+    "text": "아라비카는 로부스타와 다른 커피종(Coffea eugenioides)이 자연 교잡해 생긴 종이다.",
+    "source": "Wikipedia (en) 'Coffea arabica'"
+  },
+  {
+    "topic": "coffee",
+    "text": "에티오피아 목동 칼디가 커피 열매를 먹은 염소들이 날뛰는 것을 보고 커피를 알게 됐다는 전설이 있다.",
+    "source": "Wikipedia (en) 'History of coffee'"
+  },
+  {
+    "topic": "coffee",
+    "text": "커피를 음료로 마셨다는 확실한 기록은 15세기 예멘의 수피 수도자들에게서 처음 나온다.",
+    "source": "Wikipedia (en) 'History of coffee'"
+  },
+  {
+    "topic": "coffee",
+    "text": "'모카'는 커피를 수출하던 예멘의 항구 도시 모카(알모카)에서 온 이름이다.",
+    "source": "Wikipedia (en) 'Mocha, Yemen'"
+  },
+  {
+    "topic": "coffee",
+    "text": "'Coffee'는 아랍어 '카흐와(qahwa)'가 튀르키예어 '카흐베', 네덜란드어 '코피'를 거쳐 영어로 들어온 말이다.",
+    "source": "Wikipedia (en) 'Coffee'"
+  },
+  {
+    "topic": "coffee",
+    "text": "한국에는 19세기 말 커피가 들어와 '가배'·'양탕국'이라 불렸다. 고종이 커피를 즐겼다는 이야기가 유명하다.",
+    "source": "위키백과 (ko) '커피' (확인 필요)",
+    "check": true
+  },
+  {
+    "topic": "coffee",
+    "text": "커피 생두는 초록빛이다. 볶는 동안 마이야르 반응과 캐러멜화로 갈색과 향이 생긴다.",
+    "source": "Wikipedia (en) 'Coffee roasting'"
+  },
+  {
+    "topic": "coffee",
+    "text": "볶는 도중 원두가 '탁' 하고 터지는 소리를 1차 크랙, 더 볶으면 나는 잔잔한 소리를 2차 크랙이라 한다.",
+    "source": "Wikipedia (en) 'Coffee roasting'"
+  },
+  {
+    "topic": "coffee",
+    "text": "흔한 믿음과 달리, 강하게 볶은 원두라고 카페인이 훨씬 많지는 않다. 무게로 재면 거의 비슷하다.",
+    "source": "Wikipedia (en) 'Coffee roasting'"
+  },
+  {
+    "topic": "coffee",
+    "text": "커피 가공은 과육을 벗겨 씻는 워시드, 열매째 말리는 내추럴, 그 중간의 허니로 나뉜다. 내추럴은 과일 향이 진한 편이다.",
+    "source": "Wikipedia (en) 'Coffee production'"
+  },
+  {
+    "topic": "coffee",
+    "text": "디카페인 커피에도 카페인이 조금 남아 있다. 얼마나 빼야 디카페인인지는 나라마다 기준이 다르다.",
+    "source": "Wikipedia (en) 'Decaffeination'"
+  },
+  {
+    "topic": "coffee",
+    "text": "최초의 상업적 디카페인 공정은 1900년대 초 독일 커피 상인 루트비히 로젤리우스가 만들었다.",
+    "source": "Wikipedia (en) 'Decaffeination'"
+  },
+  {
+    "topic": "coffee",
+    "text": "에스프레소는 약 9기압의 압력으로 25~30초쯤 짧게 뽑아낸 진한 커피다.",
+    "source": "Wikipedia (en) 'Espresso'"
+  },
+  {
+    "topic": "coffee",
+    "text": "에스프레소 위 황갈색 거품 '크레마'는 압력으로 녹아든 이산화탄소와 커피 기름이 만든다.",
+    "source": "Wikipedia (en) 'Espresso'"
+  },
+  {
+    "topic": "coffee",
+    "text": "카푸치노라는 이름은 갈색 수도복을 입은 카푸친 수도회에서 왔다는 설이 유력하다.",
+    "source": "Wikipedia (en) 'Cappuccino'"
+  },
+  {
+    "topic": "coffee",
+    "text": "아포가토는 이탈리아어로 '잠긴'이라는 뜻이다. 아이스크림을 에스프레소에 잠기게 하는 디저트다.",
+    "source": "Wikipedia (en) 'Affogato'"
+  },
+  {
+    "topic": "coffee",
+    "text": "콜드 브루는 찬물에 12시간 넘게 천천히 우려 산미와 쓴맛이 부드럽다.",
+    "source": "Wikipedia (en) 'Cold brew coffee'"
+  },
+  {
+    "topic": "coffee",
+    "text": "핸드드립 전 물을 조금 붓고 기다리는 '뜸 들이기'는 원두 속 이산화탄소를 빼 고르게 추출되게 한다. 갓 볶은 원두일수록 크게 부푼다.",
+    "source": "Wikipedia (en) 'Coffee preparation'"
+  },
+  {
+    "topic": "coffee",
+    "text": "원두는 갈면 향이 빨리 날아가니 내리기 직전에 간다. 에스프레소는 아주 곱게, 프렌치프레스는 굵게.",
+    "source": "Wikipedia (en) 'Coffee preparation'"
+  },
+  {
+    "topic": "coffee",
+    "text": "프렌치프레스는 종이 필터를 쓰지 않아 커피 기름이 그대로 남아 바디감이 묵직하다.",
+    "source": "Wikipedia (en) 'French press'"
+  },
+  {
+    "topic": "coffee",
+    "text": "튀르키예 커피는 아주 곱게 간 커피를 '제즈베'에 물과 함께 끓여 가루째 따른다. 유네스코 인류무형문화유산이다.",
+    "source": "Wikipedia (en) 'Turkish coffee'"
+  },
+  {
+    "topic": "coffee",
+    "text": "에티오피아에는 생두를 그 자리에서 볶아 '제베나' 주전자로 끓여 내는 커피 의식이 있다.",
+    "source": "Wikipedia (en) 'Coffee ceremony'"
+  },
+  {
+    "topic": "coffee",
+    "text": "코피 루왁은 사향고양이가 먹고 배설한 커피 열매로 만든다. 동물 학대 논란이 크다.",
+    "source": "Wikipedia (en) 'Kopi luwak'"
+  },
+  {
+    "topic": "coffee",
+    "text": "자메이카 블루마운틴, 하와이 코나처럼 산지 이름 자체가 고급 커피의 대명사가 된 경우도 있다.",
+    "source": "Wikipedia (en) 'Jamaican Blue Mountain coffee'"
+  },
+  {
+    "topic": "coffee",
+    "text": "게이샤 품종은 에티오피아 게샤 마을 이름에서 왔고, 파나마에서 꽃 같은 향으로 유명해졌다.",
+    "source": "Wikipedia (en) 'Coffea arabica' (품종)"
+  },
+  {
+    "topic": "coffee",
+    "text": "브라질은 세계 최대 커피 생산국이고, 베트남은 로부스타를 가장 많이 생산한다.",
+    "source": "Wikipedia (en) 'Coffee production in Vietnam'"
+  },
+  {
+    "topic": "coffee",
+    "text": "드립 커피 한 잔(약 240ml)의 카페인은 대략 95mg 안팎이다.",
+    "source": "Wikipedia (en) 'Caffeine'"
+  },
+  {
+    "topic": "coffee",
+    "text": "식약처가 권하는 성인 하루 카페인 최대 섭취량은 400mg이다.",
+    "source": "식품의약품안전처 카페인 섭취 권고"
+  },
+  {
+    "topic": "coffee",
+    "text": "카페인은 '피곤하다'는 신호를 보내는 아데노신이 수용체에 붙지 못하게 막아 잠을 깨운다.",
+    "source": "Wikipedia (en) 'Caffeine'"
+  },
+  {
+    "topic": "coffee",
+    "text": "카페인 반감기는 성인에서 대략 5시간 안팎이다. 오후 늦게 마신 커피가 밤잠을 방해할 수 있다.",
+    "source": "Wikipedia (en) 'Caffeine'"
+  },
+  {
+    "topic": "coffee",
+    "text": "카페인은 식물이 벌레를 쫓으려고 만드는 천연 살충 성분이기도 하다.",
+    "source": "Wikipedia (en) 'Caffeine'"
+  },
+  {
+    "topic": "coffee",
+    "text": "17세기 런던 커피하우스는 '페니 대학'이라 불렸다. 커피 한 잔 값 1페니로 온갖 토론을 들을 수 있었기 때문이다.",
+    "source": "Wikipedia (en) 'English coffeehouses in the 17th and 18th centuries'"
+  },
+  {
+    "topic": "coffee",
+    "text": "세계적 보험 시장 로이즈는 에드워드 로이드가 런던에서 운영한 커피하우스에서 시작됐다.",
+    "source": "Wikipedia (en) 'Lloyd's of London'"
+  }
+]
