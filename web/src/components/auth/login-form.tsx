@@ -7,6 +7,7 @@ import { signIn } from "next-auth/react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { safeCallbackPath } from "@/lib/callback-path";
 
 // serving-plan §3 error codes for /auth/signin, rendered verbatim in Korean.
 // /auth/signin의 serving-plan §3 에러 코드 — 한국어 메시지 그대로 렌더링.
@@ -42,7 +43,7 @@ export function LoginForm() {
         setError((result.code && ERROR_MESSAGES[result.code]) ?? DEFAULT_ERROR_MESSAGE);
         return;
       }
-      router.push(searchParams.get("callbackUrl") ?? "/chat");
+      router.push(safeCallbackPath(searchParams.get("callbackUrl")));
       router.refresh();
     });
   }
