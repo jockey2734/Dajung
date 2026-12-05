@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import uuid
 from collections.abc import AsyncIterator
 from typing import Any
@@ -234,3 +235,48 @@ async def test_server_start_and_stop_clean_up_answer_turns(
     async with main.lifespan(FastAPI()):
         assert calls == ["scheduler", "fail-unfinished"]
     assert calls[2:] == ["cancel-turns", "scheduler-stop"]
+
+
+async def test_first_answer_titles_the_session(
+    api_harness: ApiHarness, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _, factory, _ = api_harness
+
+    async def fake_title(question: str, answer: str) -> str:
+        return "개완 쓰는 법"
+
+    monkeypatch.setattr(answer_turn, "_haiku_title", fake_title)
+    turn = dataclasses.replace(await _seed_turn(factory), is_new=True)
+    answer_turn.start_turn(turn, FakeGraph(*_HAPPY), factory)
+    await answer_turn.wait_for_turns()
+    async with factory() as session:
+        chat = await session.get(ChatSession, turn.session_id)
+        assert chat is not None and chat.title == "개완 쓰는 법"
+        assert chat.last_message_at is not None
+
+
+async def test_auto_title_keeps_a_name_the_user_gave_while_answering(
+    api_harness: ApiHarness, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The user renames the chat while the title is being made; their name wins.
+    # 제목을 만드는 동안 사용자가 이름을 바꾸면 사용자 이름이 남는다.
+    _, factory, _ = api_harness
+    turn = dataclasses.replace(await _seed_turn(factory), is_new=True)
+
+    async def rename_then_title(question: str, answer: str) -> str:
+        async with factory() as session:
+            chat = await session.get(ChatSession, turn.session_id)
+            assert chat is not None
+            chat.title = "내가 지은 이름"
+            chat.meta = {**chat.meta, "title_by": "user"}
+            await session.commit()
+        return "개완 쓰는 법"
+
+    monkeypatch.setattr(answer_turn, "_haiku_title", rename_then_title)
+    answer_turn.start_turn(turn, FakeGraph(*_HAPPY), factory)
+    await answer_turn.wait_for_turns()
+    async with factory() as session:
+        chat = await session.get(ChatSession, turn.session_id)
+        assert chat is not None and chat.title == "내가 지은 이름"
+        row = await session.get(Message, turn.message_id)
+        assert row is not None and row.status == "completed"

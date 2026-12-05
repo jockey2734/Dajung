@@ -20,6 +20,7 @@ export default function ChatPage() {
     selectSession,
     newChat,
     deleteSession,
+    renameSession,
     uploadFiles,
     removeAttachment,
     sendMessage,
@@ -64,6 +65,7 @@ export default function ChatPage() {
         onSelect={(id) => void selectSession(id)}
         onNewChat={newChat}
         onDelete={(id) => void deleteSession(id)}
+        onRename={(id, title) => void renameSession(id, title)}
       />
       <div
         className="relative flex flex-1 flex-col"

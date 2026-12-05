@@ -17,7 +17,7 @@ afterEach(() => {
 describe("SessionSidebar collapse persistence (webapp-spec S4: localStorage `dajung.sidebar`)", () => {
   it("starts expanded when localStorage has no saved preference", () => {
     render(
-      <SessionSidebar sessions={SESSIONS} activeSessionId={null} onSelect={noop} onNewChat={noop} onDelete={noop} />,
+      <SessionSidebar sessions={SESSIONS} activeSessionId={null} onSelect={noop} onNewChat={noop} onDelete={noop} onRename={noop} />,
     );
     expect(screen.getByText("새 채팅")).toBeInTheDocument();
   });
@@ -25,7 +25,7 @@ describe("SessionSidebar collapse persistence (webapp-spec S4: localStorage `daj
   it("collapses on toggle click and writes the preference to localStorage", async () => {
     const user = userEvent.setup();
     render(
-      <SessionSidebar sessions={SESSIONS} activeSessionId={null} onSelect={noop} onNewChat={noop} onDelete={noop} />,
+      <SessionSidebar sessions={SESSIONS} activeSessionId={null} onSelect={noop} onNewChat={noop} onDelete={noop} onRename={noop} />,
     );
     await user.click(screen.getByLabelText("세션 사이드바 접기"));
     expect(screen.queryByText("새 채팅")).not.toBeInTheDocument();
@@ -35,7 +35,7 @@ describe("SessionSidebar collapse persistence (webapp-spec S4: localStorage `daj
   it("starts collapsed when localStorage already says collapsed", () => {
     window.localStorage.setItem("dajung.sidebar", "collapsed");
     render(
-      <SessionSidebar sessions={SESSIONS} activeSessionId={null} onSelect={noop} onNewChat={noop} onDelete={noop} />,
+      <SessionSidebar sessions={SESSIONS} activeSessionId={null} onSelect={noop} onNewChat={noop} onDelete={noop} onRename={noop} />,
     );
     expect(screen.queryByText("새 채팅")).not.toBeInTheDocument();
     expect(screen.getByLabelText("세션 사이드바 펼치기")).toBeInTheDocument();
@@ -45,7 +45,7 @@ describe("SessionSidebar collapse persistence (webapp-spec S4: localStorage `daj
     window.localStorage.setItem("dajung.sidebar", "collapsed");
     const user = userEvent.setup();
     render(
-      <SessionSidebar sessions={SESSIONS} activeSessionId={null} onSelect={noop} onNewChat={noop} onDelete={noop} />,
+      <SessionSidebar sessions={SESSIONS} activeSessionId={null} onSelect={noop} onNewChat={noop} onDelete={noop} onRename={noop} />,
     );
     await user.click(screen.getByLabelText("세션 사이드바 펼치기"));
     expect(screen.getByText("새 채팅")).toBeInTheDocument();
@@ -68,6 +68,7 @@ describe("SessionSidebar interactions", () => {
         onSelect={noop}
         onNewChat={noop}
         onDelete={noop}
+        onRename={noop}
       />,
     );
     expect(screen.getAllByText("답변 중")).toHaveLength(1);
@@ -84,6 +85,7 @@ describe("SessionSidebar interactions", () => {
         onSelect={onSelect}
         onNewChat={noop}
         onDelete={noop}
+        onRename={noop}
       />,
     );
     await user.click(screen.getByText("25-1 예산안 문의"));
@@ -100,9 +102,77 @@ describe("SessionSidebar interactions", () => {
         onSelect={noop}
         onNewChat={onNewChat}
         onDelete={noop}
+        onRename={noop}
       />,
     );
     await user.click(screen.getByText("새 채팅"));
     expect(onNewChat).toHaveBeenCalled();
+  });
+});
+
+// 운하, 2026-12-05: a chat can be renamed from its menu.
+// 운하 2026-12-05: 대화 메뉴에서 이름을 바꿀 수 있다.
+describe("SessionSidebar rename", () => {
+  function renderSidebar(onRename = vi.fn()) {
+    render(
+      <SessionSidebar
+        sessions={SESSIONS}
+        activeSessionId="s1"
+        onSelect={noop}
+        onNewChat={noop}
+        onDelete={noop}
+        onRename={onRename}
+      />,
+    );
+    return onRename;
+  }
+
+  async function startRename(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(screen.getByLabelText("25-1 예산안 문의 메뉴"));
+    await user.click(await screen.findByRole("menuitem", { name: "이름 바꾸기" }));
+    return screen.findByLabelText("대화 이름");
+  }
+
+  it("saves a new name on Enter", async () => {
+    const user = userEvent.setup();
+    const onRename = renderSidebar();
+    const input = await startRename(user);
+    expect(input).toHaveValue("25-1 예산안 문의");
+    await user.clear(input);
+    await user.type(input, "  예산 질문 모음  {Enter}");
+    expect(onRename).toHaveBeenCalledTimes(1);
+    expect(onRename).toHaveBeenCalledWith("s1", "예산 질문 모음");
+    expect(screen.queryByLabelText("대화 이름")).not.toBeInTheDocument();
+  });
+
+  it("saves when the field loses focus", async () => {
+    const user = userEvent.setup();
+    const onRename = renderSidebar();
+    const input = await startRename(user);
+    await user.clear(input);
+    await user.type(input, "새 이름");
+    await user.click(screen.getByText("새 채팅"));
+    expect(onRename).toHaveBeenCalledWith("s1", "새 이름");
+  });
+
+  it("cancels on Escape", async () => {
+    const user = userEvent.setup();
+    const onRename = renderSidebar();
+    const input = await startRename(user);
+    await user.type(input, "바뀐 이름{Escape}");
+    expect(onRename).not.toHaveBeenCalled();
+    expect(screen.getByText("25-1 예산안 문의")).toBeInTheDocument();
+  });
+
+  it("does not send a blank or unchanged name", async () => {
+    const user = userEvent.setup();
+    const onRename = renderSidebar();
+    let input = await startRename(user);
+    await user.clear(input);
+    await user.type(input, "   {Enter}");
+    input = await startRename(user);
+    await user.type(input, "{Enter}");
+    expect(onRename).not.toHaveBeenCalled();
+    expect(screen.getByText("25-1 예산안 문의")).toBeInTheDocument();
   });
 });

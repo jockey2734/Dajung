@@ -9,9 +9,9 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints
 
 
 class ChatStreamRequest(BaseModel):
@@ -34,6 +34,22 @@ class SessionSummary(BaseModel):
     # An answer in this session is still being written (sidebar mark).
     # 이 세션의 답이 아직 작성 중이다 (사이드바 표시).
     answering: bool = False
+
+
+# The session title column holds 100 characters.
+# 세션 제목 열은 100자까지다.
+SESSION_TITLE_MAX = 100
+
+
+class SessionRename(BaseModel):
+    title: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=SESSION_TITLE_MAX)
+    ]
+
+
+class SessionTitleOut(BaseModel):
+    id: uuid.UUID
+    title: str
 
 
 class SessionListResponse(BaseModel):

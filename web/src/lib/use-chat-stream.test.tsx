@@ -862,4 +862,51 @@ describe("useChatStream", () => {
       expect(fetchMock).toHaveBeenCalledTimes(2);
     });
   });
+
+  // 운하, 2026-12-05: rename a chat from the sidebar; the list shows the new name at once.
+  // 운하 2026-12-05: 사이드바에서 대화 이름을 바꾸면 목록에 바로 보인다.
+  describe("renameSession", () => {
+    const list = {
+      sessions: [{ id: "s1", title: "자동 제목", last_message_at: null, message_count: 2 }],
+    };
+
+    it("sends the new name and shows the saved one", async () => {
+      const fetchMock = vi.fn();
+      vi.stubGlobal("fetch", fetchMock);
+      fetchMock
+        .mockResolvedValueOnce({ ok: true, json: async () => list })
+        .mockResolvedValueOnce({ ok: true, json: async () => ({ id: "s1", title: "회비 정리" }) });
+
+      const { result } = renderHook(() => useChatStream());
+      await waitFor(() => expect(result.current.sessions[0]?.title).toBe("자동 제목"));
+
+      await act(async () => {
+        await result.current.renameSession("s1", "회비 정리");
+      });
+
+      expect(fetchMock).toHaveBeenLastCalledWith("/api/sessions/s1", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title: "회비 정리" }),
+      });
+      expect(result.current.sessions[0]?.title).toBe("회비 정리");
+    });
+
+    it("puts the old name back when saving fails", async () => {
+      const fetchMock = vi.fn();
+      vi.stubGlobal("fetch", fetchMock);
+      fetchMock
+        .mockResolvedValueOnce({ ok: true, json: async () => list })
+        .mockResolvedValueOnce({ ok: false, json: async () => ({}) });
+
+      const { result } = renderHook(() => useChatStream());
+      await waitFor(() => expect(result.current.sessions[0]?.title).toBe("자동 제목"));
+
+      await act(async () => {
+        await result.current.renameSession("s1", "회비 정리");
+      });
+
+      expect(result.current.sessions[0]?.title).toBe("자동 제목");
+    });
+  });
 });
