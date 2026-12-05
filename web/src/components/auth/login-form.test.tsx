@@ -7,9 +7,10 @@ vi.mock("next-auth/react", () => ({ signIn: (...args: unknown[]) => signInMock(.
 
 const pushMock = vi.fn();
 const refreshMock = vi.fn();
+let searchParams = new URLSearchParams();
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: pushMock, refresh: refreshMock }),
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => searchParams,
 }));
 
 const { LoginForm } = await import("@/components/auth/login-form");
@@ -19,6 +20,7 @@ afterEach(() => {
   signInMock.mockReset();
   pushMock.mockReset();
   refreshMock.mockReset();
+  searchParams = new URLSearchParams();
 });
 
 async function fillAndSubmit(email: string, password: string) {
@@ -71,5 +73,16 @@ describe("LoginForm", () => {
     await waitFor(() => expect(pushMock).toHaveBeenCalledWith("/chat"));
     expect(refreshMock).toHaveBeenCalled();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("returns to the page that sent the user to login, on this site only", async () => {
+    // The middleware's callbackUrl carries the dev server's 0.0.0.0 origin.
+    // 미들웨어의 callbackUrl에는 dev 서버의 0.0.0.0 주소가 붙는다.
+    searchParams = new URLSearchParams({ callbackUrl: "http://0.0.0.0:3000/admin" });
+    signInMock.mockResolvedValue({ error: undefined, status: 200, ok: true, url: "/admin" });
+
+    await fillAndSubmit("a@b.com", "correct-password");
+
+    await waitFor(() => expect(pushMock).toHaveBeenCalledWith("/admin"));
   });
 });
