@@ -1,6 +1,6 @@
-"""Session history endpoints — sidebar list, detail, soft delete.
+"""Session history endpoints — sidebar list, detail, rename, soft delete.
 
-세션 이력 엔드포인트 — 사이드바 목록·상세·soft delete.
+세션 이력 엔드포인트 — 사이드바 목록·상세·이름 바꾸기·soft delete.
 Contract: webapp-plan §7. Others' resources → 404 (serving-plan §9).
 계약: webapp-plan §7. 타인 자원 → 404 (serving-plan §9).
 """
@@ -23,7 +23,9 @@ from api.app.schemas.chat import (
     MessageOut,
     SessionDetailResponse,
     SessionListResponse,
+    SessionRename,
     SessionSummary,
+    SessionTitleOut,
 )
 
 router = APIRouter(prefix="/sessions", tags=["sessions"])
@@ -131,6 +133,20 @@ async def get_session_detail(
             if message.role in ("user", "assistant")
         ],
     )
+
+
+@router.patch("/{session_id}")
+async def rename_session(
+    session_id: uuid.UUID, body: SessionRename, current: CurrentUser, session: SessionDep
+) -> SessionTitleOut:
+    chat = await _owned_session(session_id, current, session)
+    chat.title = body.title
+    # Marks the name as the user's, so the first answer's auto title leaves it alone.
+    # 사용자가 지은 이름이라고 표시해, 첫 답의 자동 제목이 덮어쓰지 않게 한다.
+    chat.meta = {**chat.meta, "title_by": "user"}
+    chat.updated_at = datetime.now(UTC)
+    await session.commit()
+    return SessionTitleOut(id=chat.id, title=chat.title)
 
 
 @router.delete("/{session_id}", status_code=204)

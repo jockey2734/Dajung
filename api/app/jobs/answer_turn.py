@@ -326,7 +326,11 @@ async def _save_answer(
             # truncated title on any failure.
             # 첫 응답 후 Haiku 짧은 제목 (webapp-plan §4.2). 실패 시 잘라낸 제목 유지.
             new_title = await _haiku_title(turn.question, outcome.answer)
-            if new_title:
+            # The user may have renamed the chat while the answer or title was being made;
+            # read the flag again right before writing.
+            # 답이나 제목을 만드는 동안 사용자가 이름을 바꿨을 수 있어, 쓰기 직전에 다시 읽는다.
+            await session.refresh(chat, ["meta"])
+            if new_title and chat.meta.get("title_by") != "user":
                 chat.title = new_title[:TITLE_CHARS]
         await session.commit()
         return await remaining_today(session, user)

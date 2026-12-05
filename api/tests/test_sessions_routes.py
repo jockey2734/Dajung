@@ -213,3 +213,46 @@ async def test_detail_reports_each_message_status(api_harness: ApiHarness) -> No
     # 오래된 한도를 넘긴 답은 끝나지 않는다: 실패로 알린다.
     stuck_body = (await client.get(f"/sessions/{stuck.id}", headers=headers)).json()
     assert [m["status"] for m in stuck_body["messages"]] == ["completed", "failed"]
+
+
+# 운하, 2026-12-05: sessions can be renamed from the sidebar.
+# 운하 2026-12-05: 사이드바에서 대화 이름을 바꿀 수 있다.
+async def test_rename_sets_a_trimmed_title(api_harness: ApiHarness) -> None:
+    client, factory, _ = api_harness
+    user, headers = await _seed_user(factory)
+    chat = await _seed_session(factory, user, "자동 제목")
+
+    resp = await client.patch(
+        f"/sessions/{chat.id}", json={"title": "  회비 정리  "}, headers=headers
+    )
+    assert resp.status_code == 200
+    assert resp.json() == {"id": str(chat.id), "title": "회비 정리"}
+    listed = (await client.get("/sessions", headers=headers)).json()["sessions"]
+    assert [s["title"] for s in listed] == ["회비 정리"]
+    async with factory() as session:
+        saved = await session.get(ChatSession, chat.id)
+        assert saved is not None and saved.meta.get("title_by") == "user"
+
+
+async def test_rename_rejects_blank_and_too_long_titles(api_harness: ApiHarness) -> None:
+    client, factory, _ = api_harness
+    user, headers = await _seed_user(factory)
+    chat = await _seed_session(factory, user, "자동 제목")
+    for bad in ("", "   ", "가" * 101):
+        resp = await client.patch(f"/sessions/{chat.id}", json={"title": bad}, headers=headers)
+        assert resp.status_code == 422, bad
+    resp = await client.get(f"/sessions/{chat.id}", headers=headers)
+    assert resp.json()["title"] == "자동 제목"
+
+
+async def test_rename_of_foreign_or_deleted_session_is_404(api_harness: ApiHarness) -> None:
+    client, factory, _ = api_harness
+    owner_user, owner_headers = await _seed_user(factory, "a@test.local")
+    _, other_headers = await _seed_user(factory, "b@test.local")
+    chat = await _seed_session(factory, owner_user, "남의 대화")
+
+    resp = await client.patch(f"/sessions/{chat.id}", json={"title": "x"}, headers=other_headers)
+    assert resp.status_code == 404
+    await client.delete(f"/sessions/{chat.id}", headers=owner_headers)
+    resp = await client.patch(f"/sessions/{chat.id}", json={"title": "x"}, headers=owner_headers)
+    assert resp.status_code == 404
