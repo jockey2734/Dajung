@@ -15,7 +15,7 @@ export function ChatComposer({
   onAttach,
   onRemoveAttachment,
   remaining,
-  disabled,
+  busy,
   onSend,
   prefill,
 }: {
@@ -25,7 +25,11 @@ export function ChatComposer({
   // null = no daily cap (owner account).
   // null = 일일 한도 없음 (owner 계정).
   remaining: number | null;
-  disabled?: boolean;
+  // This chat's answer is still being written: typing stays open, sending waits
+  // (one answer at a time per chat; other chats and a new chat are free).
+  // 이 대화의 답을 아직 쓰는 중: 입력은 열어 두고 보내기만 기다린다 (대화마다 답은
+  // 한 번에 하나, 다른 대화와 새 채팅은 자유).
+  busy?: boolean;
   onSend: (text: string) => void;
   // webapp-spec S12: example-card click fills the composer + focuses it
   // without sending. A fresh object reference per pick (even for repeated
@@ -44,7 +48,7 @@ export function ChatComposer({
 
   function handleSend() {
     const text = value.trim();
-    if (!text || disabled) return;
+    if (!text || busy) return;
     onSend(text);
     setValue("");
   }
@@ -109,17 +113,17 @@ export function ChatComposer({
           value={value}
           onChange={(event) => setValue(event.target.value)}
           onKeyDown={handleKeyDown}
-          disabled={disabled}
           rows={1}
           placeholder="질문을 입력하세요"
           className="max-h-40 flex-1 resize-none bg-transparent text-body text-ink outline-none placeholder:text-taupe"
         />
-        <Button type="button" size="icon" aria-label="전송" disabled={disabled || !value.trim()} onClick={handleSend}>
+        <Button type="button" size="icon" aria-label="전송" disabled={busy || !value.trim()} onClick={handleSend}>
           <Send className="size-4" />
         </Button>
       </div>
       <p className="text-micro text-taupe">
         {remaining === null ? "질문 제한 없음" : `오늘 남은 질문 ${remaining}회`}
+        {busy && " · 앞 질문에 답하는 중이에요. 새 채팅이나 다른 대화는 바로 쓸 수 있어요."}
       </p>
     </div>
   );

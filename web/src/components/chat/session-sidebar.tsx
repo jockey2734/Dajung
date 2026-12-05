@@ -83,8 +83,15 @@ export function SessionSidebar({
               className="flex min-w-0 flex-1 flex-col items-start text-left"
             >
               <span className="w-full truncate">{session.title}</span>
-              {session.lastMessageAt && (
-                <span className="text-micro text-taupe">{formatRelativeTime(session.lastMessageAt)}</span>
+              {session.answering ? (
+                <span className="flex items-center gap-1 text-micro text-primary">
+                  <span aria-hidden className="size-1.5 animate-pulse rounded-full bg-primary" />
+                  답변 중
+                </span>
+              ) : (
+                session.lastMessageAt && (
+                  <span className="text-micro text-taupe">{formatRelativeTime(session.lastMessageAt)}</span>
+                )
               )}
             </button>
             <DropdownMenu>

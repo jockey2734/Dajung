@@ -19,6 +19,15 @@ export function isRagStage(value: string): value is RagStage {
   return (RAG_STAGES as readonly string[]).includes(value);
 }
 
+// Same labels the api streams with each stage; used when a page restores an answer
+// still being written from its saved stage.
+// api가 단계마다 보내는 것과 같은 라벨. 작성 중인 답을 저장된 단계로 복원할 때 쓴다.
+export const STAGE_LABELS: Record<RagStage, string> = {
+  routing: "질문을 분류하고 있어요",
+  retrieving: "자료를 검색하고 있어요",
+  generating: "답변을 정리하고 있어요",
+};
+
 export interface ChatMessage {
   id: string;
   role: "user" | "assistant";
@@ -84,4 +93,7 @@ export interface SessionSummary {
   title: string;
   lastMessageAt: string | null;
   messageCount: number;
+  // An answer in this chat is still being written (server keeps going without the page).
+  // 이 대화의 답을 아직 쓰는 중 (화면이 없어도 서버는 계속 쓴다).
+  answering?: boolean;
 }

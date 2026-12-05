@@ -47,6 +47,16 @@ describe("RagProgress", () => {
     act(() => vi.advanceTimersByTime(64_000));
     expect(screen.getByText("1분 5초")).toBeInTheDocument();
   });
+
+  // After a refresh the answer has already been running; count from when it started.
+  // 새로고침 뒤에는 답이 이미 돌고 있었다. 시작한 때부터 센다.
+  it("counts from startedAt when the answer began before this page", () => {
+    vi.setSystemTime(new Date("2026-12-05T06:01:15Z"));
+    render(<RagProgress label="자료를 검색하고 있어요" stage="retrieving" startedAt="2026-12-05T06:00:00.000Z" />);
+    expect(screen.getByText("1분 15초")).toBeInTheDocument();
+    act(() => vi.advanceTimersByTime(1000));
+    expect(screen.getByText("1분 16초")).toBeInTheDocument();
+  });
 });
 
 describe("WaitCards", () => {

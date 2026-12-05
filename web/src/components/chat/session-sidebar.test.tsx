@@ -54,6 +54,26 @@ describe("SessionSidebar collapse persistence (webapp-spec S4: localStorage `daj
 });
 
 describe("SessionSidebar interactions", () => {
+  // A chat whose answer is still being written is marked, so the user can leave it and
+  // come back.
+  // 답을 아직 쓰는 대화를 표시해, 다른 곳에 갔다가 돌아올 수 있게 한다.
+  it("marks sessions whose answer is still being written", () => {
+    render(
+      <SessionSidebar
+        sessions={[
+          { ...SESSIONS[0], answering: true },
+          { id: "s2", title: "끝난 대화", lastMessageAt: null, messageCount: 2 },
+        ]}
+        activeSessionId={null}
+        onSelect={noop}
+        onNewChat={noop}
+        onDelete={noop}
+      />,
+    );
+    expect(screen.getAllByText("답변 중")).toHaveLength(1);
+    expect(screen.getByText("25-1 예산안 문의").closest("button")).toHaveTextContent("답변 중");
+  });
+
   it("calls onSelect with the session id when a row is clicked", async () => {
     const user = userEvent.setup();
     const onSelect = vi.fn();

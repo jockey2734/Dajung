@@ -229,7 +229,11 @@ export function MessageList({
         if (message.status === "streaming" && message.content === "") {
           return (
             <div key={message.id} className="flex justify-start">
-              <RagProgress label={ragLabel ?? "질문을 분류하고 있어요"} stage={ragStage} />
+              <RagProgress
+                label={ragLabel ?? "질문을 분류하고 있어요"}
+                stage={ragStage}
+                startedAt={message.createdAt}
+              />
             </div>
           );
         }
