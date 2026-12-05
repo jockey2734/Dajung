@@ -111,3 +111,28 @@ def test_header_backend_rejects_unknown_value(monkeypatch: pytest.MonkeyPatch) -
 def test_kg_can_be_turned_off_by_env(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("DAJUNG_KG_ENABLED", "false")
     assert Settings(_env_file=None).kg_enabled is False  # type: ignore[call-arg]
+
+
+def test_answer_backend_defaults_to_anthropic() -> None:
+    # The local switch is opt-in; docs keep Claude as the answer model.
+    # 로컬 전환은 직접 켤 때만. 문서상 답변 모델은 Claude다.
+    s = Settings(_env_file=None)  # type: ignore[call-arg]
+    assert s.answer_backend == "anthropic"
+    assert s.local_answer_model == "qwen3.5:9b"
+    assert s.local_answer_timeout_s == 180.0
+    assert s.local_answer_temperature == 0.3
+    assert s.local_answer_max_prompt_chars == 20000
+
+
+def test_answer_backend_env_override(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DAJUNG_ANSWER_BACKEND", "local")
+    monkeypatch.setenv("DAJUNG_LOCAL_ANSWER_MODEL", "qwen3.5:4b")
+    s = Settings(_env_file=None)  # type: ignore[call-arg]
+    assert s.answer_backend == "local"
+    assert s.local_answer_model == "qwen3.5:4b"
+
+
+def test_answer_backend_rejects_unknown_value(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DAJUNG_ANSWER_BACKEND", "qwen")
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None)  # type: ignore[call-arg]
