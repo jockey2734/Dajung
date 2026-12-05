@@ -30,8 +30,10 @@ COFFEE_ALERT_THRESHOLD_G = 500
 
 
 def _build_item_out(item: PantryItem, user: User) -> PantryItemOut:
+    # Any kind may carry a weight; the low-stock banner below still counts coffee only.
+    # 어떤 종류든 무게를 적을 수 있다. 아래 부족 배너는 여전히 커피만 센다.
     estimated_g = None
-    if item.kind == "coffee" and item.capacity_g is not None:
+    if item.capacity_g is not None:
         estimated_g = item.capacity_g * item.remaining_pct // 100
 
     return PantryItemOut(
