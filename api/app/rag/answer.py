@@ -34,6 +34,24 @@ _HANDOVER_FORMAT = (
 )
 
 
+# Prepended to the material when the top rerank score is between the floor and the
+# confident line (rerank_borderline).
+# 리랭크 1위가 하한~확신선 사이일 때(rerank_borderline) 자료 앞에 붙인다.
+BORDERLINE_NOTE = (
+    "## 자료 주의\n"
+    "아래 자료는 질문과 일부만 맞을 수 있다. 자료에 있는 내용만 답하고, 질문 가운데 "
+    '자료에 없는 부분은 "자료에 없다"고 분명히 말한다. 없는 내용을 추측으로 채우지 않는다.'
+)
+
+
+def prepend_borderline_note(material: str, borderline: bool | None) -> str:
+    """Put the caution note ahead of the material on a borderline turn.
+
+    경계 점수 턴이면 주의 문구를 자료 앞에 붙인다.
+    """
+    return f"{BORDERLINE_NOTE}\n\n{material}" if borderline else material
+
+
 def pick_route(question: str, forced: str) -> str:
     """Serial-mode route: forced flag or keyword shortcut (no Ollama yet).
 

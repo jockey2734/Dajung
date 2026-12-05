@@ -27,7 +27,10 @@ def test_defaults_match_spec() -> None:
     assert s.sonnet_effort_complex == "high"
     assert s.sonnet_effort_other == "low"
     assert s.anthropic_fallbacks is True
-    assert s.rerank_threshold == 0.5
+    # Floor below which nothing is answered; off-topic questions scored <= 0.004 (2026-12-05).
+    # 이 아래면 답하지 않는 하한. 무관한 질문은 0.004 이하였다 (2026-12-05 실측).
+    assert s.rerank_threshold == 0.2
+    assert s.rerank_confident == 0.5
     assert s.retrieve_limit == 20
     assert s.rerank_top_k == 5
     assert s.max_retries == 2

@@ -15,6 +15,7 @@ from api.app.llm.anthropic_client import (
     answer_system_blocks,
     fallback_system_blocks,
 )
+from api.app.rag.answer import BORDERLINE_NOTE
 
 
 def _reranked() -> list[dict[str, Any]]:
@@ -330,3 +331,29 @@ def test_rate_block_then_term_notes_then_material(monkeypatch: pytest.MonkeyPatc
     )
     text = captured["user_text"]
     assert text.index("## 환율") < text.index("## 용어 메모") < text.index("자료:\n")
+
+
+@pytest.mark.parametrize("module", [generate_mod, handover_mod])
+def test_borderline_turn_gets_the_caution_note_before_the_material(
+    monkeypatch: pytest.MonkeyPatch, module: Any
+) -> None:
+    captured = _capture_user_text(monkeypatch, module)
+    node = generate_mod.generate_node if module is generate_mod else handover_mod.generate_handover
+    node(
+        {
+            "query": "질문",
+            "reranked": _reranked(),
+            "kg_block": "## 용어 메모\n- 메모",
+            "rerank_borderline": True,
+        }
+    )
+    text = captured["user_text"]
+    assert f"## 용어 메모\n- 메모\n\n{BORDERLINE_NOTE}\n\n자료:\n" in text
+
+
+@pytest.mark.parametrize("module", [generate_mod, handover_mod])
+def test_confident_turn_has_no_caution_note(monkeypatch: pytest.MonkeyPatch, module: Any) -> None:
+    captured = _capture_user_text(monkeypatch, module)
+    node = generate_mod.generate_node if module is generate_mod else handover_mod.generate_handover
+    node({"query": "질문", "reranked": _reranked(), "rerank_borderline": False})
+    assert BORDERLINE_NOTE not in captured["user_text"]

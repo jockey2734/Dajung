@@ -18,7 +18,7 @@ from api.app.llm.anthropic_client import (
     answer_system_blocks,
 )
 from api.app.llm.chat_backend import answer_model, complete
-from api.app.rag.answer import build_context, pick_effort, pick_model
+from api.app.rag.answer import build_context, pick_effort, pick_model, prepend_borderline_note
 
 _NO_SOURCE_ANSWER = (
     "관련 자료를 찾지 못했습니다. 인덱싱된 자료가 있는지 `dajung stats`로 확인하세요."
@@ -39,7 +39,12 @@ def generate_node(state: State) -> dict[str, Any]:
     # Order: rate block, term notes, then the 자료 material (design §9.1).
     # 순서: 환율 블록, 용어 메모, 그다음 자료 (설계 §9.1).
     material = prepend_fx_block(
-        prepend_kg_block(f"자료:\n{build_context(reranked)}", state.get("kg_block")),
+        prepend_kg_block(
+            prepend_borderline_note(
+                f"자료:\n{build_context(reranked)}", state.get("rerank_borderline")
+            ),
+            state.get("kg_block"),
+        ),
         state.get("fx_block"),
     )
     user_text = f"질문: {state['query']}\n\n{material}"
