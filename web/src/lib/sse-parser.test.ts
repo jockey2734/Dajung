@@ -46,6 +46,34 @@ describe("parseSSEChunk", () => {
     const { events } = parseSSEChunk("event: ping\n\n");
     expect(events).toEqual([]);
   });
+  // sse-starlette (the API) ends every line with CRLF: "event: token\r\ndata: x\r\n\r\n".
+  // API(sse-starlette)는 모든 줄을 CRLF로 끝낸다.
+  it("parses CRLF-separated events as the API sends them", () => {
+    const { events, remainder } = parseSSEChunk(
+      'event: route\r\ndata: {"route":"knowledge_query"}\r\n\r\nevent: token\r\ndata: {"text":"hi"}\r\n\r\n',
+    );
+    expect(events).toEqual([
+      { event: "route", data: '{"route":"knowledge_query"}' },
+      { event: "token", data: '{"text":"hi"}' },
+    ]);
+    expect(remainder).toBe("");
+  });
+
+  it("accepts bare CR line endings too (SSE spec)", () => {
+    const { events, remainder } = parseSSEChunk('event: token\rdata: {"text":"hi"}\r\revent: to');
+    expect(events).toEqual([{ event: "token", data: '{"text":"hi"}' }]);
+    expect(remainder).toBe("event: to");
+  });
+
+  it("keeps a trailing CR until its LF arrives in the next chunk", () => {
+    const first = parseSSEChunk('event: token\r\ndata: {"text":"hi"}\r\n\r');
+    expect(first.events).toEqual([]);
+    const second = parseSSEChunk(first.remainder + '\nevent: token\r\ndata: {"text":"yo"}\r\n\r\n');
+    expect(second.events).toEqual([
+      { event: "token", data: '{"text":"hi"}' },
+      { event: "token", data: '{"text":"yo"}' },
+    ]);
+  });
 });
 
 describe("toChatSSEEvent", () => {
@@ -150,6 +178,21 @@ describe("readChatSSEStream", () => {
       { type: "session", session_id: "s1" },
       { type: "status", stage: "routing", label: "질문을 분류하고 있어요" },
       { type: "done", latency_ms: 50, model_used: "claude-haiku-4-5", session_id: "s1", remaining: 13 },
+    ]);
+  });
+
+  it("yields the done event from a CRLF stream split inside the CRLF pair", async () => {
+    const chunks = [
+      'event: session\r\ndata: {"session_id":"s1"}\r\n\r',
+      '\nevent: done\r\ndata: {"latency_ms":50,"model_used":"qwen3.5:9b","session_id":"s1","remaining":13}\r\n\r\n',
+    ];
+    const received = [];
+    for await (const event of readChatSSEStream(streamFrom(chunks))) {
+      received.push(event);
+    }
+    expect(received).toEqual([
+      { type: "session", session_id: "s1" },
+      { type: "done", latency_ms: 50, model_used: "qwen3.5:9b", session_id: "s1", remaining: 13 },
     ]);
   });
 });

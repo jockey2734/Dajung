@@ -26,8 +26,15 @@ interface ParseResult {
 // 조인한다(sse_starlette는 이렇게 안 보내지만, 스펙에 충실한 파서는 이를
 // 가정하면 안 된다).
 export function parseSSEChunk(buffer: string): ParseResult {
-  const blocks = buffer.split("\n\n");
-  const remainder = blocks.pop() ?? "";
+  // SSE lines may end in CRLF, LF or CR, and the API (sse-starlette) sends CRLF —
+  // normalize to LF before splitting on blank lines. A trailing CR stays raw: its
+  // LF may arrive in the next chunk.
+  // SSE 줄 끝은 CRLF·LF·CR 모두 가능하고, API(sse-starlette)는 CRLF를 보낸다 — 빈 줄로
+  // 나누기 전에 LF로 맞춘다. 끝의 CR은 그대로 둔다: 짝인 LF가 다음 조각에 올 수 있다.
+  const pendingCR = buffer.endsWith("\r");
+  const text = (pendingCR ? buffer.slice(0, -1) : buffer).replace(/\r\n?/g, "\n");
+  const blocks = text.split("\n\n");
+  const remainder = (blocks.pop() ?? "") + (pendingCR ? "\r" : "");
   const events: RawSSEEvent[] = [];
 
   for (const block of blocks) {
