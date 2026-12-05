@@ -14,11 +14,33 @@ export interface PantryItemOut {
   kind: PantryKind;
   remaining_pct: PantryRemainingPct;
   capacity_g: number | null;
+  // Packs or tins; remaining_pct is the open one. estimated_g = full packs + the open one.
+  // 봉지·통 수. remaining_pct는 연 한 개. estimated_g = 꽉 찬 봉지 + 연 봉지.
+  quantity: number;
   estimated_g: number | null;
   note: string | null;
   updated_by: PantryUserOut;
   created_at: string;
   updated_at: string;
+}
+
+export interface NewPantryItem {
+  name: string;
+  kind: PantryKind;
+  remaining_pct: PantryRemainingPct;
+  capacity_g: number | null;
+  quantity: number;
+  note: string | null;
+}
+
+export const MAX_PANTRY_QUANTITY = 999;
+
+// A typed 수량, or null when it is not a whole number from 0 to 999.
+// 입력한 수량. 0~999 정수가 아니면 null.
+export function parseQuantity(value: string): number | null {
+  if (!/^\d+$/.test(value.trim())) return null;
+  const n = Number(value);
+  return n <= MAX_PANTRY_QUANTITY ? n : null;
 }
 
 export interface CoffeeAlertOut {

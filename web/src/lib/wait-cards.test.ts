@@ -56,6 +56,7 @@ describe("pantryCard", () => {
     kind: "coffee",
     remaining_pct: 25,
     capacity_g: 1000,
+    quantity: 1,
     estimated_g: 250,
     note: null,
     updated_by: { id: "u1", name: "운영진" },

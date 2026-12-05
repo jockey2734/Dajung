@@ -22,6 +22,9 @@ class PantryItemCreate(BaseModel):
     kind: Literal["tea", "coffee", "other"]
     remaining_pct: Literal[0, 25, 50, 75, 100]
     capacity_g: int | None = None
+    # Packs or tins; remaining_pct is the open one. 0 = none left.
+    # 봉지·통 수. remaining_pct는 연 한 개의 잔량. 0 = 남은 것 없음.
+    quantity: int = Field(1, ge=0, le=999)
     note: str | None = None
 
 
@@ -30,6 +33,7 @@ class PantryItemUpdate(BaseModel):
     kind: Literal["tea", "coffee", "other"] | None = None
     remaining_pct: Literal[0, 25, 50, 75, 100] | None = None
     capacity_g: int | None = None
+    quantity: int | None = Field(None, ge=0, le=999)
     note: str | None = None
 
 
@@ -41,6 +45,7 @@ class PantryItemOut(BaseModel):
     kind: Literal["tea", "coffee", "other"]
     remaining_pct: Literal[0, 25, 50, 75, 100]
     capacity_g: int | None
+    quantity: int
     estimated_g: int | None
     note: str | None
     updated_by: PantryUserOut

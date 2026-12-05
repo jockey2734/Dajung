@@ -9,6 +9,7 @@ const mockItem: PantryItemOut = {
   kind: "coffee",
   remaining_pct: 100,
   capacity_g: 200,
+  quantity: 1,
   estimated_g: 200,
   note: null,
   updated_by: { id: "u1", name: "User" },

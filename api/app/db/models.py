@@ -323,6 +323,7 @@ class PantryItem(Base):
         CheckConstraint(
             "remaining_pct IN (0, 25, 50, 75, 100)", name="ck_pantry_items_remaining_pct"
         ),
+        CheckConstraint("quantity >= 0", name="ck_pantry_items_quantity"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True, default=uuid.uuid4)
@@ -330,6 +331,9 @@ class PantryItem(Base):
     kind: Mapped[str] = mapped_column(String(10))
     remaining_pct: Mapped[int] = mapped_column(Integer())
     capacity_g: Mapped[int | None] = mapped_column(Integer())
+    # Packs or tins of this item; remaining_pct is the open one (운하, 2026-12-05).
+    # 이 품목의 봉지·통 수. remaining_pct는 연 한 개의 잔량이다 (운하, 2026-12-05).
+    quantity: Mapped[int] = mapped_column(Integer(), default=1, server_default="1")
     note: Mapped[str | None] = mapped_column(Text)
     updated_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
