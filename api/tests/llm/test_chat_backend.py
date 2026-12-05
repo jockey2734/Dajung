@@ -7,10 +7,12 @@ from __future__ import annotations
 
 from typing import Any
 
+import httpx
 import pytest
 
 from api.app.core.config import settings
 from api.app.llm import anthropic_client, chat_backend, ollama_client
+from api.app.llm.stray_words import LANGUAGE_RULE
 
 _BLOCKS: list[dict[str, Any]] = [
     {"type": "text", "text": "톤", "cache_control": {"type": "ephemeral"}},
@@ -61,7 +63,7 @@ def test_local_backend_sends_rules_as_system_to_the_local_model(
             "host": settings.ollama_base_url,
             "model": settings.local_answer_model,
             "prompt": "질문",
-            "system": "톤\n\n규칙",
+            "system": f"톤\n\n규칙\n\n{LANGUAGE_RULE}",
             "max_tokens": 200,
             "timeout_s": settings.local_answer_timeout_s,
             "temperature": settings.local_answer_temperature,
@@ -69,23 +71,24 @@ def test_local_backend_sends_rules_as_system_to_the_local_model(
     ]
 
 
-def test_local_backend_without_system_blocks_sends_no_system(
+def test_local_backend_without_system_blocks_sends_the_language_rule_alone(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     calls = _local(monkeypatch)
     chat_backend.complete("claude-haiku-5-5", [], "제목 지어줘", 200)
-    assert calls[0]["system"] is None
+    assert calls[0]["system"] == LANGUAGE_RULE
 
 
 def test_local_prompt_over_the_cap_loses_its_tail(monkeypatch: pytest.MonkeyPatch) -> None:
     # Sources come last in the prompt and are ranked, so the tail is the cheapest to lose.
     # 자료는 프롬프트 끝에 순위대로 붙으므로 끝부분을 잃는 것이 가장 덜 아프다.
     calls = _local(monkeypatch)
-    monkeypatch.setattr(settings, "local_answer_max_prompt_chars", 100)
+    cap = 100 + len(LANGUAGE_RULE)
+    monkeypatch.setattr(settings, "local_answer_max_prompt_chars", cap)
     blocks = [{"type": "text", "text": "규" * 20}]
     chat_backend.complete("m", blocks, "질" * 30 + "자" * 200, 100)
     prompt = calls[0]["prompt"]
-    assert len(calls[0]["system"]) + len(prompt) <= 100
+    assert len(calls[0]["system"]) + len(prompt) <= cap
     assert prompt.startswith("질" * 30)
     assert prompt.endswith(chat_backend.TRIMMED_NOTE)
 
@@ -119,3 +122,74 @@ def test_web_search_needs_the_anthropic_backend(monkeypatch: pytest.MonkeyPatch)
     assert chat_backend.web_search_available() is True
     monkeypatch.setattr(settings, "answer_backend", "local")
     assert chat_backend.web_search_available() is False
+
+
+def _local_replies(monkeypatch: pytest.MonkeyPatch, *replies: str) -> list[dict[str, Any]]:
+    """Local backend whose model answers `replies` in order.
+
+    모델이 `replies`를 차례로 답하는 로컬 백엔드.
+    """
+    calls: list[dict[str, Any]] = []
+    queue = list(replies)
+
+    def fake_chat_once(host: str, model: str, prompt: str, **kwargs: Any) -> str:
+        calls.append({"prompt": prompt, **kwargs})
+        return queue.pop(0)
+
+    monkeypatch.setattr(settings, "answer_backend", "local")
+    monkeypatch.setattr(ollama_client, "chat_once", fake_chat_once)
+    return calls
+
+
+_SOURCES = "자료:\n[1] 커피 우림법은 동아리방 벽면에 있다."
+
+
+def test_local_answer_with_a_chinese_word_is_repaired(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Live, 2026-12-05: qwen3.5:9b wrote "커피冲泡 시" in a Korean answer.
+    # 2026-12-05 실제: qwen3.5:9b가 한국어 답에 "커피冲泡 시"라고 썼다.
+    calls = _local_replies(
+        monkeypatch, "커피冲泡 시 벽면을 보세요 [1].", "커피를 우릴 때 벽면을 보세요 [1]."
+    )
+    out = chat_backend.complete("m", _BLOCKS, _SOURCES, 300)
+    assert out == "커피를 우릴 때 벽면을 보세요 [1]."
+    assert len(calls) == 2
+    repair = calls[1]
+    assert "커피冲泡" in repair["prompt"]
+    assert repair["prompt"].endswith("커피冲泡 시 벽면을 보세요 [1].")
+    assert repair["temperature"] == 0
+    assert repair["max_tokens"] == 300
+
+
+def test_clean_local_answer_is_not_sent_back(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = _local_replies(monkeypatch, "벽면 안내를 따르세요 [1].")
+    assert chat_backend.complete("m", _BLOCKS, _SOURCES, 300) == "벽면 안내를 따르세요 [1]."
+    assert len(calls) == 1
+
+
+def test_repair_that_drops_a_marker_is_thrown_away(monkeypatch: pytest.MonkeyPatch) -> None:
+    original = "커피冲泡 시 벽면을 보세요 [1]."
+    _local_replies(monkeypatch, original, "커피를 우릴 때 벽면을 보세요.")
+    assert chat_backend.complete("m", _BLOCKS, _SOURCES, 300) == original
+
+
+def test_failed_repair_keeps_the_answer(monkeypatch: pytest.MonkeyPatch) -> None:
+    # The answer is already written; a repair timeout must not fail the turn.
+    # 답은 이미 나왔다. 수리 시간 초과로 턴을 실패시키지 않는다.
+    original = "커피冲泡 시 벽면을 보세요 [1]."
+    replies = iter([original])
+
+    def fake_chat_once(host: str, model: str, prompt: str, **kwargs: Any) -> str:
+        try:
+            return next(replies)
+        except StopIteration:
+            raise httpx.ReadTimeout("slow") from None
+
+    monkeypatch.setattr(settings, "answer_backend", "local")
+    monkeypatch.setattr(ollama_client, "chat_once", fake_chat_once)
+    assert chat_backend.complete("m", _BLOCKS, _SOURCES, 300) == original
+
+
+def test_anthropic_answers_are_never_checked(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(anthropic_client, "complete", lambda *args: "茶情 그대로.")
+    monkeypatch.setattr(ollama_client, "chat_once", _never)
+    assert chat_backend.complete("claude-sonnet-5-5", _BLOCKS, "질문", 100) == "茶情 그대로."
