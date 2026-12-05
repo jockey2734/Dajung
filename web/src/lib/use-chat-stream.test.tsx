@@ -562,4 +562,24 @@ describe("useChatStream", () => {
     release();
     await waitFor(() => expect(result.current.isStreaming).toBe(false));
   });
+
+  // The session list carries today's count, so the composer is right before any answer.
+  // 세션 목록이 오늘 남은 수를 함께 줘서, 답변 전에도 입력창 표시가 맞다.
+  it("takes the remaining count from the session list on load, including null for no cap", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    fetchMock.mockResolvedValueOnce({ ok: true, json: async () => ({ sessions: [], remaining: null }) });
+
+    const { result } = renderHook(() => useChatStream());
+    await waitFor(() => expect(result.current.remaining).toBeNull());
+  });
+
+  it("shows the server's count for a capped account on load", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    fetchMock.mockResolvedValueOnce({ ok: true, json: async () => ({ sessions: [], remaining: 7 }) });
+
+    const { result } = renderHook(() => useChatStream());
+    await waitFor(() => expect(result.current.remaining).toBe(7));
+  });
 });

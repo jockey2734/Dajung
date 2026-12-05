@@ -17,6 +17,14 @@ describe("ChatComposer", () => {
     expect(screen.getByText("오늘 남은 질문 7회")).toBeInTheDocument();
   });
 
+  it("says there is no limit when remaining is null (owner account)", () => {
+    render(
+      <ChatComposer attachments={[]} onAttach={noop} onRemoveAttachment={noop} remaining={null} onSend={noop} />,
+    );
+    expect(screen.getByText("질문 제한 없음")).toBeInTheDocument();
+    expect(screen.queryByText(/오늘 남은 질문/)).not.toBeInTheDocument();
+  });
+
   it("sends trimmed text and clears the input on Enter", async () => {
     const user = userEvent.setup();
     const onSend = vi.fn();
