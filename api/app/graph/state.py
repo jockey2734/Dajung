@@ -50,6 +50,8 @@ class State(TypedDict, total=False):
     fx_block: str | None
     # Question plus other-name words from kg_expand (ADR-031); None = search with query.
     # kg_expand가 만든 질문 + 다른 이름 단어 (ADR-031). None이면 query로 검색한다.
+    # Search only — rerank scores the bare question (measured: the added words hurt it).
+    # 검색 전용 — 리랭크는 원 질문으로 점수를 매긴다 (실측: 더한 단어가 해롭다).
     search_query: str | None
     # Finished term-note prompt block from kg_expand — list words and notes only.
     # kg_expand가 완성한 용어 메모 프롬프트 블록 — 목록 단어와 메모만.

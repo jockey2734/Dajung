@@ -3,13 +3,14 @@
 다른 이름 확장을 검색·리랭크로 잰다 (설계 §9.4, ADR-031).
 No answer model, no Anthropic call. Prints numbers only — question text, file names
 and chunk text never leave this script. Per expanded question (search / rerank text):
-A = question / question, B = search_query / search_query (design),
-C = search_query / question. Per variant: top rerank score, low (top below the
-threshold), hit / own (top chunks holding an added word / a word the user typed) and
-new (documents not in A's top).
+A = question / question, B = search_query / search_query (first design),
+C = search_query / question (live since the rerank fix). Per variant: top rerank
+score, low (top below the threshold), hit / own (top chunks holding an added word /
+a word the user typed) and new (documents not in A's top).
 답변 모델·Anthropic 호출 없음. 수치만 출력한다 — 질문 원문·파일명·청크 본문은 이
 스크립트 밖으로 나가지 않는다. 확장된 질문마다 (검색 / 리랭크 문장):
-A = 질문 / 질문, B = search_query / search_query (설계), C = search_query / 질문.
+A = 질문 / 질문, B = search_query / search_query (첫 설계),
+C = search_query / 질문 (리랭크 수정 후 실제).
 변형마다: 1위 리랭크 점수, low(1위가 임계값 미만), hit / own(상위 청크 중 더한 단어 /
 사용자가 쓴 단어가 든 수), new(A 상위에 없던 문서 수).
 Run where Qdrant, Postgres and the models are (the api container):
