@@ -30,10 +30,10 @@ def _qdrant_ok(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture(autouse=True)
 def _no_title_llm(monkeypatch: pytest.MonkeyPatch) -> None:
-    async def fake_title(question: str, answer: str) -> str:
+    async def fake_title(question: str) -> str:
         return ""
 
-    monkeypatch.setattr(answer_turn, "_haiku_title", fake_title)
+    monkeypatch.setattr(answer_turn, "_auto_title", fake_title)
 
 
 async def _seed_user(

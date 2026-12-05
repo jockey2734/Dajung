@@ -86,5 +86,5 @@ async def test_session_title_uses_the_backend_switch(monkeypatch: pytest.MonkeyP
         return '"개완 사용법"'
 
     monkeypatch.setattr(chat_backend, "complete", fake_complete)
-    assert await answer_turn._haiku_title("개완 어떻게 써?", "이렇게 씁니다.") == "개완 사용법"
+    assert await answer_turn._auto_title("개완 어떻게 써?") == "개완 사용법"
     assert len(seen) == 1

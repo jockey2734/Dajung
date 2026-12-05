@@ -29,10 +29,10 @@ _HAPPY: tuple[dict[str, Any], ...] = (
 
 @pytest.fixture(autouse=True)
 def _no_title_llm(monkeypatch: pytest.MonkeyPatch) -> None:
-    async def fake_title(question: str, answer: str) -> str:
+    async def fake_title(question: str) -> str:
         return ""
 
-    monkeypatch.setattr(answer_turn, "_haiku_title", fake_title)
+    monkeypatch.setattr(answer_turn, "_auto_title", fake_title)
 
 
 class FakeGraph:
@@ -242,10 +242,10 @@ async def test_first_answer_titles_the_session(
 ) -> None:
     _, factory, _ = api_harness
 
-    async def fake_title(question: str, answer: str) -> str:
+    async def fake_title(question: str) -> str:
         return "개완 쓰는 법"
 
-    monkeypatch.setattr(answer_turn, "_haiku_title", fake_title)
+    monkeypatch.setattr(answer_turn, "_auto_title", fake_title)
     turn = dataclasses.replace(await _seed_turn(factory), is_new=True)
     answer_turn.start_turn(turn, FakeGraph(*_HAPPY), factory)
     await answer_turn.wait_for_turns()
@@ -263,7 +263,7 @@ async def test_auto_title_keeps_a_name_the_user_gave_while_answering(
     _, factory, _ = api_harness
     turn = dataclasses.replace(await _seed_turn(factory), is_new=True)
 
-    async def rename_then_title(question: str, answer: str) -> str:
+    async def rename_then_title(question: str) -> str:
         async with factory() as session:
             chat = await session.get(ChatSession, turn.session_id)
             assert chat is not None
@@ -272,7 +272,7 @@ async def test_auto_title_keeps_a_name_the_user_gave_while_answering(
             await session.commit()
         return "개완 쓰는 법"
 
-    monkeypatch.setattr(answer_turn, "_haiku_title", rename_then_title)
+    monkeypatch.setattr(answer_turn, "_auto_title", rename_then_title)
     answer_turn.start_turn(turn, FakeGraph(*_HAPPY), factory)
     await answer_turn.wait_for_turns()
     async with factory() as session:
