@@ -16,6 +16,7 @@ from typing import Any
 from api.app.core.config import Effort, settings
 from api.app.core.logging import get_logger
 from api.app.llm import anthropic_client, ollama_client
+from api.app.llm.stray_words import LANGUAGE_RULE, accept_repair, repair_prompt, stray_words
 
 log = get_logger(__name__)
 
@@ -62,19 +63,53 @@ def complete(
     `effort` are ignored (thinking stays off) and refusals do not exist.
     anthropic_client.complete와 같은 시그니처. 로컬 백엔드에서는 `model`·`effort`를
     무시하고(생각은 끈다) 거절도 없다.
+    Local replies end their system prompt with the Korean-only rule, and stray
+    Chinese/English words get one repair call (stray_words).
+    로컬 응답은 system 끝에 한국어 전용 규칙을 붙이고, 잘못 섞인 중국어·영어 단어는
+    수리 호출을 한 번 한다 (stray_words).
     """
     if settings.answer_backend == "anthropic":
         return anthropic_client.complete(model, system_blocks, user_text, max_tokens, effort)
-    system = "\n\n".join(block["text"] for block in system_blocks if block.get("text"))
+    texts = [block["text"] for block in system_blocks if block.get("text")]
+    system = "\n\n".join([*texts, LANGUAGE_RULE])
+    prompt = _fit(system, user_text)
+    answer = _local_chat(system, prompt, max_tokens, settings.local_answer_temperature)
+    return _repair_stray_words(answer, system, prompt, max_tokens)
+
+
+def _local_chat(system: str, prompt: str, max_tokens: int, temperature: float) -> str:
     return ollama_client.chat_once(
         settings.ollama_base_url,
         settings.local_answer_model,
-        _fit(system, user_text),
-        system=system or None,
+        prompt,
+        system=system,
         max_tokens=max_tokens,
         timeout_s=settings.local_answer_timeout_s,
-        temperature=settings.local_answer_temperature,
+        temperature=temperature,
     )
+
+
+def _repair_stray_words(answer: str, system: str, prompt: str, max_tokens: int) -> str:
+    """One more local call to put stray Chinese/English words into Korean, if any.
+
+    잘못 섞인 중국어·영어 단어가 있으면 로컬 호출을 한 번 더 해 한국어로 바꾼다.
+    The answer is already written, so any failure keeps it as is. Only counts are
+    logged — the words come from answers about club documents.
+    답은 이미 나왔으므로 실패하면 그대로 둔다. 단어가 동아리 문서에 관한 답에서 나오므로
+    개수만 로그에 남긴다.
+    """
+    allowed = f"{system}\n{prompt}"
+    words = stray_words(answer, allowed)
+    if not words:
+        return answer
+    try:
+        repaired = _local_chat(LANGUAGE_RULE, repair_prompt(answer, words), max_tokens, 0)
+    except Exception as exc:
+        log.warning("stray-word repair failed", words=len(words), error=type(exc).__name__)
+        return answer
+    kept = accept_repair(answer, repaired, allowed)
+    log.info("stray-word repair", words=len(words), accepted=kept is not answer)
+    return kept
 
 
 def _fit(system: str, user_text: str) -> str:
