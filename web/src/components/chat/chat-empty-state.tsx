@@ -9,8 +9,17 @@ interface ExampleQuestion {
   text: string;
 }
 
+// Each example must be answerable from the club's own material: a card that ends
+// in "관련 자료를 찾지 못했습니다" is the first thing a new user sees. Checked live
+// on 2026-12-05 (router + search + rerank, member permissions): top rerank scores
+// 0.981 / 0.602 / 0.999, all above the 0.2 cutoff. The old espresso-grinder card
+// scored 0.003 because no material covers it. Re-check after a big re-ingest.
+// 예시마다 동아리 자료로 답할 수 있어야 한다: "관련 자료를 찾지 못했습니다"로 끝나는
+// 카드가 새 사용자의 첫 화면이 된다. 2026-12-05 라이브 확인(라우터+검색+리랭크, 일반
+// 회원 권한): 최고 리랭크 점수 0.981 / 0.602 / 0.999, 모두 0.2 컷 위. 예전 에스프레소
+// 그라인더 카드는 다룬 자료가 없어 0.003이었다. 큰 재적재 뒤에는 다시 확인한다.
 const EXAMPLES: ExampleQuestion[] = [
-  { route: "knowledge_query", text: "에스프레소 그라인더 청소는 얼마나 자주 해요?" },
+  { route: "knowledge_query", text: "녹차는 몇 도 물에 우려요?" },
   { route: "handover_query", text: "총무 인수인계 때 계좌·비품 뭘 넘겨야 해요?" },
   { route: "unclear", text: "다정은 어떤 동아리예요?" },
 ];
