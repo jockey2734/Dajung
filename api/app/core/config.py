@@ -247,7 +247,17 @@ class Settings(BaseSettings):
     # 동아리 질문 0.21~0.99.
     rerank_threshold: float = 0.2
     rerank_confident: float = 0.5
+    # Retry budget after a low rerank score. A retry only runs when it searches something
+    # new — a follow-up message plus the question it follows — so in practice it runs once.
+    # 리랭크 점수가 낮을 때의 재시도 한도. 새로 검색할 것(후속 메시지 + 그 앞 질문)이
+    # 있을 때만 재시도하므로 실제로는 한 번 돈다.
     max_retries: int = 2
+    # A message this short (or one starting with 그럼·아까…) reads as a follow-up of the
+    # chat's earlier question. Live 2026-12-06: "더 자세히 길게 설명해봐" (13 chars) scored
+    # 0.006 alone and 0.986 searched with the question before it.
+    # 이만큼 짧은 메시지(또는 그럼·아까…로 시작)는 앞 질문의 후속으로 본다. 2026-12-06
+    # 실측: "더 자세히 길게 설명해봐"(13자)는 혼자 0.006, 앞 질문과 함께 0.986.
+    followup_max_chars: int = 20
 
     # --- chunking (chars, not tokens — 한국어 기준 근사) ---
     chunk_max_chars: int = 1600

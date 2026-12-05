@@ -47,9 +47,12 @@ def retrieve_handover(state: State) -> dict[str, list[dict[str, Any]]]:
     assert "query" in state and "user" in state
     from api.app.rag.embedder import Embedder
 
-    # kg_expand may add other-name words; the question itself is never rewritten.
-    # kg_expand가 다른 이름 단어를 더했을 수 있다. 질문 자체는 고치지 않는다.
-    embedded = Embedder().encode_query(state.get("search_query") or state["query"])
+    # A follow-up retry searches with the earlier question (rerank node); otherwise
+    # kg_expand may have added other-name words. The question itself is never rewritten.
+    # 후속 재시도는 앞 질문과 함께 검색한다(리랭크 노드). 아니면 kg_expand가 다른 이름
+    # 단어를 더했을 수 있다. 질문 자체는 고치지 않는다.
+    text = state.get("followup_query") or state.get("search_query") or state["query"]
+    embedded = Embedder().encode_query(text)
     flt = build_handover_filter(state["user"])
     hits = hybrid_search(embedded.dense, embedded.sparse, flt, settings.retrieve_limit)
     return {"candidates": [{"payload": h.payload, "score": h.score} for h in hits]}

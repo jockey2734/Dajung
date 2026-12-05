@@ -53,6 +53,12 @@ class State(TypedDict, total=False):
     # Search only — rerank scores the bare question (measured: the added words hurt it).
     # 검색 전용 — 리랭크는 원 질문으로 점수를 매긴다 (실측: 더한 단어가 해롭다).
     search_query: str | None
+    # A follow-up message plus the question it follows, set by rerank_node for its one
+    # retry (graph/followup.py). Searched and reranked in place of the message; the router
+    # clears it every turn.
+    # 후속 메시지 + 그 앞 질문. rerank_node가 한 번의 재시도용으로 기록한다
+    # (graph/followup.py). 메시지 대신 검색·리랭크하며, 라우터가 매 턴 지운다.
+    followup_query: str | None
     # Finished term-note prompt block from kg_expand — list words and notes only.
     # kg_expand가 완성한 용어 메모 프롬프트 블록 — 목록 단어와 메모만.
     kg_block: str | None

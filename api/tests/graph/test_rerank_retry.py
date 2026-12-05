@@ -29,20 +29,74 @@ def _thresholds(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(settings, "rerank_confident", 0.5)
 
 
-def _state(route: Route, retries: int) -> State:
-    return {
-        "query": "q",
+_EARLIER = [
+    {"role": "user", "content": "다정은 어떤 동아리예요?"},
+    {"role": "assistant", "content": "답변 [1]"},
+]
+
+
+def _state(
+    route: Route,
+    retries: int,
+    question: str = "q",
+    history: list[dict[str, str]] | None = None,
+) -> State:
+    state: State = {
+        "query": question,
         "route": route,
         "retries": retries,
         "candidates": [{"payload": {}, "score": 1.0}],
     }
+    if history is not None:
+        state["history"] = history
+    return state
 
 
-def test_low_score_first_try_retries_same_route(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_low_score_follow_up_searches_again_with_the_previous_question(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     _patch_scores(monkeypatch, [0.1])
-    out = rerank_mod.rerank_node(_state(Route.HANDOVER_QUERY, 0))
+    out = rerank_mod.rerank_node(_state(Route.HANDOVER_QUERY, 0, "더 자세히 설명해봐", _EARLIER))
     assert out["route_after"] == "retrieve_handover"
     assert out["retries"] == 1
+    assert out["followup_query"] == "다정은 어떤 동아리예요? 더 자세히 설명해봐"
+
+
+def test_low_score_without_an_earlier_question_gives_up_at_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Search is deterministic: running the same search again finds the same chunks, and
+    # each pass costs about 46 seconds of CPU reranking (live, 2026-12-06).
+    # 검색은 결정적이다: 같은 검색을 다시 해도 같은 청크가 나오고, 한 번에 CPU 리랭크
+    # 약 46초가 든다 (2026-12-06 실측).
+    _patch_scores(monkeypatch, [0.1])
+    out = rerank_mod.rerank_node(_state(Route.KNOWLEDGE_QUERY, 0, "더 자세히 설명해봐"))
+    assert out["route_after"] == "offer_web"
+    assert "retries" not in out
+
+
+def test_low_score_standalone_question_does_not_borrow_the_previous_one(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _patch_scores(monkeypatch, [0.1])
+    question = "에스프레소 그라인더 청소는 얼마나 자주 해요?"
+    out = rerank_mod.rerank_node(_state(Route.KNOWLEDGE_QUERY, 0, question, _EARLIER))
+    assert out["route_after"] == "offer_web"
+
+
+def test_the_follow_up_search_is_tried_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    _patch_scores(monkeypatch, [0.1])
+    state = _state(Route.KNOWLEDGE_QUERY, 1, "더 자세히 설명해봐", _EARLIER)
+    state["followup_query"] = "다정은 어떤 동아리예요? 더 자세히 설명해봐"
+    out = rerank_mod.rerank_node(state)
+    assert out["route_after"] == "offer_web"
+
+
+def test_no_retry_budget_means_no_follow_up_search(monkeypatch: pytest.MonkeyPatch) -> None:
+    _patch_scores(monkeypatch, [0.1])
+    monkeypatch.setattr(settings, "max_retries", 0)
+    out = rerank_mod.rerank_node(_state(Route.KNOWLEDGE_QUERY, 0, "더 자세히", _EARLIER))
+    assert out["route_after"] == "offer_web"
 
 
 def test_low_score_after_retry_offers_web(monkeypatch: pytest.MonkeyPatch) -> None:
