@@ -5,6 +5,9 @@ ANSWER_RULES 정책 보장 (2026-07-07 결정 반영).
 
 from __future__ import annotations
 
+import pytest
+
+from api.app.core.config import settings
 from api.app.llm.anthropic_client import (
     ANSWER_RULES,
     ATTACHMENT_RULE,
@@ -52,3 +55,23 @@ def test_fallback_rules_preserve_mode_boundaries_and_memory() -> None:
     assert any("동아리 내부 사실" in text and "단정" in text for text in plain)
     assert any(text == "## 사용자 컨텍스트\n- 회장 업무" for text in web)
     assert any(text == "## 사용자 컨텍스트\n- 회장 업무" for text in plain)
+
+
+def _rules_text() -> str:
+    return "\n".join(block["text"] for block in answer_system_blocks())
+
+
+def test_claude_may_add_labelled_general_knowledge() -> None:
+    assert '"(일반 지식)"이라고 표시한다' in _rules_text()
+
+
+def test_local_model_adds_no_general_knowledge(monkeypatch: pytest.MonkeyPatch) -> None:
+    # qwen3.5:9b used "(일반 지식)" to invent club rules ("동기는 회비를 뜻하기도",
+    # 2026-12-05); 운하 decided local answers get none, Claude keeps rule 4.
+    # qwen3.5:9b가 "(일반 지식)"으로 동아리 규칙을 지어냈다(2026-12-05). 운하 결정:
+    # 로컬 답변은 금지, Claude는 규칙 4 유지.
+    monkeypatch.setattr(settings, "answer_backend", "local")
+    text = _rules_text()
+    assert "일반 상식이라도 덧붙이지 않는다" in text
+    assert "보조적으로 쓸 때는" not in text
+    assert "근거해서만" in text and "[번호]" in text and "재구성하지 않는다" in text
