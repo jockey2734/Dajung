@@ -303,3 +303,78 @@ async def test_pantry_requires_auth(api_harness: ApiHarness) -> None:
     assert (await client.post("/pantry", json={})).status_code == 401
     assert (await client.patch("/pantry/123", json={})).status_code == 401
     assert (await client.delete("/pantry/123")).status_code == 401
+
+
+async def test_quantity_counts_full_packs_plus_the_open_one(api_harness: ApiHarness) -> None:
+    # 운하, 2026-12-05: 수량 = packs; 잔량% applies only to the one that is open.
+    # 200 g x 3 at 50% -> 200 x 2 + 200 x 50% = 500 g.
+    # 운하 2026-12-05: 수량 = 봉지 수. 잔량%는 연 한 봉지에만 적용한다.
+    client, factory, _ = api_harness
+    headers, _ = await _headers_and_user(factory)
+    response = await client.post(
+        "/pantry",
+        json={
+            "name": "예시원두",
+            "kind": "coffee",
+            "remaining_pct": 50,
+            "capacity_g": 200,
+            "quantity": 3,
+        },
+        headers=headers,
+    )
+    assert response.status_code == 201
+    item = response.json()["item"]
+    assert (item["quantity"], item["estimated_g"]) == (3, 500)
+    assert response.json()["coffee_alert"] == {
+        "alert": False,
+        "total_estimated_g": 500,
+        "threshold_g": 500,
+    }
+
+    patched = await client.patch(f"/pantry/{item['id']}", json={"quantity": 1}, headers=headers)
+    assert (patched.json()["item"]["quantity"], patched.json()["item"]["estimated_g"]) == (1, 100)
+    assert patched.json()["coffee_alert"]["alert"] is True
+
+
+async def test_quantity_defaults_to_one_pack(api_harness: ApiHarness) -> None:
+    # Items made before 수량 existed, and new ones that omit it, are one pack.
+    # 수량 이전에 만든 항목과 수량을 빼고 만든 새 항목은 한 봉지다.
+    client, factory, _ = api_harness
+    headers, _ = await _headers_and_user(factory)
+    item_id = await _create_coffee(client, headers, capacity_g=1000, remaining_pct=50)
+    items = (await client.get("/pantry", headers=headers)).json()["items"]
+    assert [(i["id"], i["quantity"], i["estimated_g"]) for i in items] == [(item_id, 1, 500)]
+
+
+async def test_counted_items_need_no_weight(api_harness: ApiHarness) -> None:
+    # Tea bags: 20개, no weight, so no gram estimate.
+    # 티백: 20개, 무게 없음, 그래서 그램 추정도 없음.
+    client, factory, _ = api_harness
+    headers, _ = await _headers_and_user(factory)
+    response = await client.post(
+        "/pantry",
+        json={"name": "예시티백", "kind": "tea", "remaining_pct": 100, "quantity": 20},
+        headers=headers,
+    )
+    assert response.status_code == 201
+    item = response.json()["item"]
+    assert (item["quantity"], item["capacity_g"], item["estimated_g"]) == (20, None, None)
+
+
+async def test_zero_quantity_means_nothing_left(api_harness: ApiHarness) -> None:
+    client, factory, _ = api_harness
+    headers, _ = await _headers_and_user(factory)
+    item_id = await _create_coffee(client, headers, capacity_g=200, remaining_pct=100)
+    patched = await client.patch(f"/pantry/{item_id}", json={"quantity": 0}, headers=headers)
+    assert patched.status_code == 200
+    assert patched.json()["item"]["estimated_g"] == 0
+    assert patched.json()["coffee_alert"]["total_estimated_g"] == 0
+
+
+async def test_quantity_out_of_range_is_rejected(api_harness: ApiHarness) -> None:
+    client, factory, _ = api_harness
+    headers, _ = await _headers_and_user(factory)
+    item_id = await _create_coffee(client, headers)
+    for bad in (-1, 1000):
+        response = await client.patch(f"/pantry/{item_id}", json={"quantity": bad}, headers=headers)
+        assert response.status_code == 422

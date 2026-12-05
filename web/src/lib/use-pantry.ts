@@ -4,8 +4,7 @@ import { useState, useEffect, useCallback } from "react";
 import type { 
   PantryItemOut, 
   CoffeeAlertOut, 
-  PantryKind, 
-  PantryRemainingPct,
+  NewPantryItem,
   SortField,
   OrderField,
 } from "@/types/pantry";
@@ -65,7 +64,7 @@ export function usePantry() {
     }
   };
 
-  const addItem = async (newItem: { name: string; kind: PantryKind; remaining_pct: PantryRemainingPct; capacity_g: number | null; note: string | null }) => {
+  const addItem = async (newItem: NewPantryItem) => {
     try {
       const res = await fetch("/api/pantry", {
         method: "POST",

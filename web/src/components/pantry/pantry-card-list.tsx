@@ -15,7 +15,8 @@ import {
 } from "@/components/ui/dialog";
 import { formatRelativeTime } from "@/lib/relative-time";
 
-import type { OrderField, PantryItemOut, PantryKind, PantryRemainingPct, SortField } from "@/types/pantry";
+import { parseQuantity } from "@/types/pantry";
+import type { NewPantryItem, OrderField, PantryItemOut, PantryKind, PantryRemainingPct, SortField } from "@/types/pantry";
 
 function RemainingSegmentBar({ pct, isCoffee }: { pct: PantryRemainingPct, isCoffee: boolean }) {
   const blocks = pct / 25;
@@ -58,7 +59,7 @@ interface PantryCardListProps {
   onSortChange: (field: SortField) => void;
   onUpdate: (id: string, updates: Partial<PantryItemOut>) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
-  onAdd: (item: { name: string; kind: PantryKind; remaining_pct: PantryRemainingPct; capacity_g: number | null; note: string | null }) => Promise<void>;
+  onAdd: (item: NewPantryItem) => Promise<void>;
 }
 
 export function PantryCardList({ items, sort, order, onSortChange, onUpdate, onDelete, onAdd }: PantryCardListProps) {
@@ -71,6 +72,7 @@ export function PantryCardList({ items, sort, order, onSortChange, onUpdate, onD
   const [formKind, setFormKind] = useState<PantryKind>("coffee");
   const [formPct, setFormPct] = useState<PantryRemainingPct>(100);
   const [formCapacity, setFormCapacity] = useState("");
+  const [formQuantity, setFormQuantity] = useState("1");
   const [formNote, setFormNote] = useState("");
 
   const openEdit = (item: PantryItemOut) => {
@@ -79,6 +81,7 @@ export function PantryCardList({ items, sort, order, onSortChange, onUpdate, onD
     setFormKind(item.kind);
     setFormPct(item.remaining_pct);
     setFormCapacity(item.capacity_g?.toString() || "");
+    setFormQuantity(item.quantity.toString());
     setFormNote(item.note || "");
   };
 
@@ -88,6 +91,7 @@ export function PantryCardList({ items, sort, order, onSortChange, onUpdate, onD
     setFormKind("coffee");
     setFormPct(100);
     setFormCapacity("");
+    setFormQuantity("1");
     setFormNote("");
   };
 
@@ -95,6 +99,9 @@ export function PantryCardList({ items, sort, order, onSortChange, onUpdate, onD
     if (!formName.trim()) return;
     
     const capacity_g = formCapacity ? parseInt(formCapacity, 10) : null;
+    // An unreadable 수량 keeps the saved count (or one pack for a new item).
+    // 읽을 수 없는 수량은 저장된 수(새 항목은 한 봉지)를 쓴다.
+    const quantity = parseQuantity(formQuantity) ?? editingItem?.quantity ?? 1;
     
     if (editingItem) {
       await onUpdate(editingItem.id, {
@@ -102,6 +109,7 @@ export function PantryCardList({ items, sort, order, onSortChange, onUpdate, onD
         kind: formKind,
         remaining_pct: formPct,
         capacity_g,
+        quantity,
         note: formNote || null
       });
       setEditingItem(null);
@@ -111,6 +119,7 @@ export function PantryCardList({ items, sort, order, onSortChange, onUpdate, onD
         kind: formKind,
         remaining_pct: formPct,
         capacity_g,
+        quantity,
         note: formNote || null
       });
       setAdding(false);
@@ -159,6 +168,7 @@ export function PantryCardList({ items, sort, order, onSortChange, onUpdate, onD
                 <KindBadge kind={item.kind} />
               </div>
               <div className="flex items-center gap-2">
+                <span className="text-sm text-taupe">{item.quantity}개</span>
                 <RemainingSegmentBar pct={item.remaining_pct} isCoffee={item.kind === "coffee"} />
                 <span className="text-sm font-mono text-taupe">{item.remaining_pct}%</span>
                 {item.estimated_g !== null && (
@@ -209,7 +219,9 @@ export function PantryCardList({ items, sort, order, onSortChange, onUpdate, onD
               </select>
             </div>
             <div className="grid grid-cols-4 items-center gap-4">
-              <label className="text-right text-sm font-medium">잔량</label>
+              {/* With several packs, 잔량 is the open one (운하, 2026-12-05). */}
+              {/* 여러 봉지면 잔량은 연 한 개 기준 (운하, 2026-12-05). */}
+              <label className="text-right text-sm font-medium">잔량(연 것)</label>
               <select 
                 value={formPct} 
                 onChange={e => setFormPct(parseInt(e.target.value) as PantryRemainingPct)}
@@ -221,6 +233,18 @@ export function PantryCardList({ items, sort, order, onSortChange, onUpdate, onD
                 <option value={25}>25%</option>
                 <option value={0}>0%</option>
               </select>
+            </div>
+            <div className="grid grid-cols-4 items-center gap-4">
+              <label className="text-right text-sm font-medium">수량</label>
+              <Input
+                value={formQuantity}
+                onChange={e => setFormQuantity(e.target.value)}
+                aria-label="수량"
+                className="col-span-3"
+                type="number"
+                min={0}
+                max={999}
+              />
             </div>
             <div className="grid grid-cols-4 items-center gap-4">
               <label className="text-right text-sm font-medium">용량(g)</label>

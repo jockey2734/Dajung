@@ -15,6 +15,7 @@ const items: PantryItemOut[] = [
     kind: "coffee",
     remaining_pct: 75,
     capacity_g: 200,
+    quantity: 1,
     estimated_g: 150,
     note: null,
     updated_by: { id: "u1", name: "운하" },
@@ -74,6 +75,7 @@ describe("PantryCardList weight for every kind", () => {
     kind: "tea",
     remaining_pct: 50,
     capacity_g: 200,
+    quantity: 1,
     estimated_g: 100,
   };
 
@@ -94,5 +96,67 @@ describe("PantryCardList weight for every kind", () => {
 
     await user.click(screen.getByText("예시녹차"));
     expect(await screen.findByDisplayValue("200")).toBeEnabled();
+  });
+});
+
+describe("PantryCardList 수량", () => {
+  const beans: PantryItemOut = {
+    ...items[0],
+    id: "b1",
+    name: "예시원두",
+    remaining_pct: 50,
+    capacity_g: 200,
+    quantity: 3,
+    estimated_g: 500,
+  };
+  const bags: PantryItemOut = {
+    ...items[0],
+    id: "b2",
+    name: "예시티백",
+    kind: "tea",
+    remaining_pct: 100,
+    capacity_g: null,
+    quantity: 20,
+    estimated_g: null,
+  };
+
+  it("shows packs with the total, and a plain count for unweighed items", () => {
+    render(
+      <PantryCardList
+        items={[beans, bags]}
+        sort="updated_at"
+        order="desc"
+        onSortChange={vi.fn()}
+        onUpdate={vi.fn()}
+        onDelete={vi.fn()}
+        onAdd={vi.fn()}
+      />,
+    );
+    expect(screen.getByText("3개")).toBeInTheDocument();
+    expect(screen.getByText("500g")).toBeInTheDocument();
+    expect(screen.getByText("20개")).toBeInTheDocument();
+  });
+
+  it("edits 수량 in the card form", async () => {
+    const user = userEvent.setup();
+    const onUpdate = vi.fn().mockResolvedValue(undefined);
+    render(
+      <PantryCardList
+        items={[beans]}
+        sort="updated_at"
+        order="desc"
+        onSortChange={vi.fn()}
+        onUpdate={onUpdate}
+        onDelete={vi.fn()}
+        onAdd={vi.fn()}
+      />,
+    );
+    await user.click(screen.getByText("예시원두"));
+    const quantity = await screen.findByLabelText("수량");
+    expect(quantity).toHaveValue(3);
+    await user.clear(quantity);
+    await user.type(quantity, "2");
+    await user.click(screen.getByRole("button", { name: "저장" }));
+    expect(onUpdate).toHaveBeenCalledWith("b1", expect.objectContaining({ quantity: 2 }));
   });
 });

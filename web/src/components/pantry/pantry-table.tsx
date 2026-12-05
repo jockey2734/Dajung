@@ -28,7 +28,8 @@ import {
 } from "@/components/ui/dialog";
 import { formatRelativeTime } from "@/lib/relative-time";
 
-import type { PantryItemOut, PantryKind, PantryRemainingPct, SortField, OrderField } from "@/types/pantry";
+import { parseQuantity } from "@/types/pantry";
+import type { NewPantryItem, PantryItemOut, PantryKind, PantryRemainingPct, SortField, OrderField } from "@/types/pantry";
 
 function RemainingSegmentBar({ pct, isCoffee }: { pct: PantryRemainingPct, isCoffee: boolean }) {
   const blocks = pct / 25;
@@ -60,7 +61,7 @@ interface PantryTableProps {
   onSortChange: (field: SortField) => void;
   onUpdate: (id: string, updates: Partial<PantryItemOut>) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
-  onAdd: (item: { name: string; kind: PantryKind; remaining_pct: PantryRemainingPct; capacity_g: number | null; note: string | null }) => Promise<void>;
+  onAdd: (item: NewPantryItem) => Promise<void>;
 }
 
 export function PantryTable({ items, sort, order, onSortChange, onUpdate, onDelete, onAdd }: PantryTableProps) {
@@ -72,6 +73,7 @@ export function PantryTable({ items, sort, order, onSortChange, onUpdate, onDele
   const [newKind, setNewKind] = useState<PantryKind>("coffee");
   const [newPct, setNewPct] = useState<PantryRemainingPct>(100);
   const [newCapacity, setNewCapacity] = useState<string>("");
+  const [newQuantity, setNewQuantity] = useState("1");
   const [newNote, setNewNote] = useState("");
 
   const SortIcon = ({ field }: { field: SortField }) => {
@@ -86,11 +88,13 @@ export function PantryTable({ items, sort, order, onSortChange, onUpdate, onDele
       kind: newKind,
       remaining_pct: newPct,
       capacity_g: newCapacity ? parseInt(newCapacity, 10) : null,
+      quantity: parseQuantity(newQuantity) ?? 1,
       note: newNote || null,
     });
     setAdding(false);
     setNewName("");
     setNewCapacity("");
+    setNewQuantity("1");
     setNewNote("");
   };
 
@@ -114,6 +118,7 @@ export function PantryTable({ items, sort, order, onSortChange, onUpdate, onDele
                 이름 <SortIcon field="name" />
               </th>
               <th className="px-4 py-3">종류</th>
+              <th className="px-4 py-3" title="봉지·통 수. 남은 양(%)은 연 한 개 기준">수량</th>
               <th 
                 className="px-4 py-3 cursor-pointer hover:bg-surface-soft"
                 onClick={() => onSortChange("remaining_pct")}
@@ -164,6 +169,17 @@ export function PantryTable({ items, sort, order, onSortChange, onUpdate, onDele
                   </select>
                 </td>
                 <td className="px-4 py-2">
+                  <Input
+                    value={newQuantity}
+                    onChange={e => setNewQuantity(e.target.value)}
+                    aria-label="새 항목 수량"
+                    type="number"
+                    min={0}
+                    max={999}
+                    className="h-8 w-16"
+                  />
+                </td>
+                <td className="px-4 py-2">
                   <select 
                     value={newPct} 
                     onChange={e => setNewPct(parseInt(e.target.value) as PantryRemainingPct)}
@@ -196,8 +212,8 @@ export function PantryTable({ items, sort, order, onSortChange, onUpdate, onDele
                 <td className="px-4 py-2 text-taupe text-caption">저장 대기</td>
                 <td className="px-4 py-2">
                   <div className="flex gap-1">
-                    <Button variant="ghost" size="icon" className="h-6 w-6 text-semantic-success" onClick={handleAddSubmit}><Check className="w-4 h-4"/></Button>
-                    <Button variant="ghost" size="icon" className="h-6 w-6 text-taupe" onClick={() => setAdding(false)}><X className="w-4 h-4"/></Button>
+                    <Button variant="ghost" size="icon" aria-label="새 항목 저장" className="h-6 w-6 text-semantic-success" onClick={handleAddSubmit}><Check className="w-4 h-4"/></Button>
+                    <Button variant="ghost" size="icon" aria-label="새 항목 취소" className="h-6 w-6 text-taupe" onClick={() => setAdding(false)}><X className="w-4 h-4"/></Button>
                   </div>
                 </td>
               </tr>
@@ -244,6 +260,18 @@ function EditableRow({
   const [name, setName] = useState(item.name);
   const [note, setNote] = useState(item.note || "");
   const [capacity, setCapacity] = useState(item.capacity_g?.toString() || "");
+  const [quantity, setQuantity] = useState(item.quantity.toString());
+
+  // An empty or out-of-range 수량 is not sent; the field goes back to the saved count.
+  // 비었거나 범위 밖인 수량은 보내지 않고, 칸은 저장된 수로 되돌린다.
+  const handleQuantityBlur = () => {
+    const next = parseQuantity(quantity);
+    if (next === null) {
+      setQuantity(item.quantity.toString());
+      return;
+    }
+    if (next !== item.quantity) onUpdate({ quantity: next });
+  };
 
   const handleBlur = (
     field: "name" | "capacity_g" | "note",
@@ -276,6 +304,21 @@ function EditableRow({
           <option value="tea">차</option>
           <option value="other">기타</option>
         </select>
+      </td>
+      <td className="px-4 py-2">
+        <div className="flex items-center gap-1">
+          <Input
+            value={quantity}
+            onChange={e => setQuantity(e.target.value)}
+            onBlur={handleQuantityBlur}
+            aria-label={`${item.name} 수량`}
+            type="number"
+            min={0}
+            max={999}
+            className="h-8 w-16 border-transparent bg-transparent hover:border-input focus:bg-canvas"
+          />
+          <span className="text-caption text-taupe">개</span>
+        </div>
       </td>
       <td className="px-4 py-2">
         <div className="flex items-center gap-2">

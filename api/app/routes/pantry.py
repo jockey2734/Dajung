@@ -29,20 +29,31 @@ router = APIRouter(prefix="/pantry", tags=["pantry"])
 COFFEE_ALERT_THRESHOLD_G = 500
 
 
+def estimated_grams(item: PantryItem) -> int | None:
+    """Grams left: full packs plus the open one at remaining_pct; None without a weight.
+
+    남은 그램: 꽉 찬 봉지들 + remaining_pct만큼 남은 연 봉지. 무게가 없으면 None.
+    운하, 2026-12-05: 잔량% applies only to the one open pack — 200 g x 3 at 50% = 500 g.
+    운하 2026-12-05: 잔량%는 연 한 봉지에만 적용 — 200g x 3, 50%면 500g.
+    """
+    if item.capacity_g is None:
+        return None
+    if item.quantity <= 0:
+        return 0
+    return item.capacity_g * (item.quantity - 1) + item.capacity_g * item.remaining_pct // 100
+
+
 def _build_item_out(item: PantryItem, user: User) -> PantryItemOut:
     # Any kind may carry a weight; the low-stock banner below still counts coffee only.
     # 어떤 종류든 무게를 적을 수 있다. 아래 부족 배너는 여전히 커피만 센다.
-    estimated_g = None
-    if item.capacity_g is not None:
-        estimated_g = item.capacity_g * item.remaining_pct // 100
-
     return PantryItemOut(
         id=item.id,
         name=item.name,
         kind=cast(Literal["tea", "coffee", "other"], item.kind),
         remaining_pct=cast(Literal[0, 25, 50, 75, 100], item.remaining_pct),
         capacity_g=item.capacity_g,
-        estimated_g=estimated_g,
+        quantity=item.quantity,
+        estimated_g=estimated_grams(item),
         note=item.note,
         updated_by=PantryUserOut(id=user.id, name=user.name),
         created_at=item.created_at,
@@ -51,10 +62,7 @@ def _build_item_out(item: PantryItem, user: User) -> PantryItemOut:
 
 
 def _calculate_coffee_alert(items: list[PantryItem]) -> CoffeeAlertOut:
-    total = 0
-    for item in items:
-        if item.kind == "coffee" and item.capacity_g is not None:
-            total += item.capacity_g * item.remaining_pct // 100
+    total = sum(estimated_grams(item) or 0 for item in items if item.kind == "coffee")
     return CoffeeAlertOut(
         alert=total < COFFEE_ALERT_THRESHOLD_G,
         total_estimated_g=total,
@@ -100,6 +108,7 @@ async def create_pantry_item(
         kind=req.kind,
         remaining_pct=req.remaining_pct,
         capacity_g=req.capacity_g,
+        quantity=req.quantity,
         note=req.note,
         updated_by=current_user.id,
     )
@@ -139,6 +148,8 @@ async def update_pantry_item(
         item.remaining_pct = req.remaining_pct
     if "capacity_g" in req.model_fields_set:
         item.capacity_g = req.capacity_g
+    if req.quantity is not None:
+        item.quantity = req.quantity
     if "note" in req.model_fields_set:
         item.note = req.note
 
