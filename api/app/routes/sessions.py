@@ -17,6 +17,7 @@ from sqlalchemy import and_, select
 from api.app.core.deps import CurrentUser, SessionDep
 from api.app.core.errors import ApiError
 from api.app.db.models import ChatSession, Feedback, Message
+from api.app.routes.chat import remaining_today
 from api.app.schemas.chat import (
     MessageOut,
     SessionDetailResponse,
@@ -54,6 +55,7 @@ async def list_sessions(current: CurrentUser, session: SessionDep) -> SessionLis
         .all()
     )
     return SessionListResponse(
+        remaining=await remaining_today(session, current),
         sessions=[
             SessionSummary(
                 id=row.id,
@@ -62,7 +64,7 @@ async def list_sessions(current: CurrentUser, session: SessionDep) -> SessionLis
                 message_count=row.message_count,
             )
             for row in rows
-        ]
+        ],
     )
 
 

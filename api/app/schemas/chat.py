@@ -35,6 +35,9 @@ class SessionSummary(BaseModel):
 
 class SessionListResponse(BaseModel):
     sessions: list[SessionSummary]
+    # Questions left today (the composer's counter); null = no cap (owner).
+    # 오늘 남은 질문 수 (입력창 표시). null = 한도 없음 (owner).
+    remaining: int | None
 
 
 class MessageOut(BaseModel):
