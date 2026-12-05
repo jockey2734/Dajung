@@ -18,7 +18,7 @@ from api.app.llm.anthropic_client import (
     answer_system_blocks,
 )
 from api.app.llm.chat_backend import answer_model, complete
-from api.app.rag.answer import build_context
+from api.app.rag.answer import build_context, prepend_borderline_note
 
 _FORMAT = (
     "다음 4개 섹션으로 답하라: ## 해야 할 일 / ## 주의할 일 / "
@@ -52,7 +52,12 @@ def generate_handover(state: State) -> dict[str, Any]:
     # Order: rate block, term notes, then the 자료 material (design §9.1).
     # 순서: 환율 블록, 용어 메모, 그다음 자료 (설계 §9.1).
     material = prepend_fx_block(
-        prepend_kg_block(f"자료:\n{build_context(reranked)}", state.get("kg_block")),
+        prepend_kg_block(
+            prepend_borderline_note(
+                f"자료:\n{build_context(reranked)}", state.get("rerank_borderline")
+            ),
+            state.get("kg_block"),
+        ),
         state.get("fx_block"),
     )
     user_text = f"{_FORMAT}\n\n{role_line}{semester_line}질문: {state['query']}\n\n{material}"

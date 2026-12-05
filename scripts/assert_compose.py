@@ -29,6 +29,11 @@ HF_CACHE_VOLUME = "hf_cache"
 # 이 값에 맞춰져 있다.
 OLLAMA_CONTEXT_LENGTH = "16384"
 ANSWER_ENV = ("DAJUNG_ANSWER_BACKEND", "DAJUNG_LOCAL_ANSWER_MODEL")
+# Must match Settings.rerank_threshold / rerank_confident: compose passes these to the
+# api, so a stale value here silently overrides the code default.
+# Settings.rerank_threshold / rerank_confident와 같아야 한다: compose가 api에 넘기므로
+# 여기 값이 낡으면 코드 기본값을 조용히 덮어쓴다.
+RERANK_ENV = {"DAJUNG_RERANK_THRESHOLD": "0.2", "DAJUNG_RERANK_CONFIDENT": "0.5"}
 EXPECTED_MAKE_COMMANDS = {
     "ingest": "docker compose exec api dajung ingest $(or $(DIR),data/knowledge)",
     "dry": "docker compose exec api dajung ingest $(or $(DIR),data) --dry-run",
@@ -141,6 +146,16 @@ def validate_local_answer(config: dict[str, Any]) -> None:
     require(not missing, f"api environment is missing {missing}")
 
 
+def validate_rerank(config: dict[str, Any]) -> None:
+    """Validate the rerank floor and confident line passed to the api.
+
+    api에 넘기는 리랭크 하한·확신선을 검증한다.
+    """
+    api_env = config["services"]["api"].get("environment") or {}
+    for name, expected in RERANK_ENV.items():
+        require(api_env.get(name) == expected, f"api must set {name}={expected}")
+
+
 def validate_dev_ports(config: dict[str, Any]) -> None:
     """Validate that every development port is loopback-only.
 
@@ -183,6 +198,8 @@ def main() -> None:
     validate_model_cache(development)
     validate_local_answer(production)
     validate_local_answer(development)
+    validate_rerank(production)
+    validate_rerank(development)
     validate_dev_ports(development)
     validate_makefile()
     print("compose assertions passed")

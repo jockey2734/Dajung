@@ -105,3 +105,10 @@ def test_rerank_scores_the_bare_question_without_attachment_blocks(
         },
     )
     assert seen == ["옛가상부 회의록"]
+
+
+def test_rerank_scores_the_question_without_its_request_phrase(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    seen = _rerank_seen(monkeypatch, {"query": "회비 관련 자료 알려줘"})
+    assert seen == ["회비"]

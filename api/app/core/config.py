@@ -231,7 +231,15 @@ class Settings(BaseSettings):
     # --- retrieval tuning ---
     retrieve_limit: int = 20
     rerank_top_k: int = 5
-    rerank_threshold: float = 0.5
+    # Top rerank score below the floor: no answer ("관련 자료를 찾지 못했습니다").
+    # Between the floor and the confident line: answer with a caution note that tells
+    # the model to say what the material lacks. Measured 2026-12-05 on the live index:
+    # off-topic questions <= 0.004, club questions 0.21-0.99.
+    # 리랭크 1위가 하한 미만이면 답하지 않는다. 하한~확신선 사이면 "자료에 없는 부분은
+    # 없다고 말하라"는 주의 문구를 붙여 답한다. 2026-12-05 실측: 무관한 질문 0.004 이하,
+    # 동아리 질문 0.21~0.99.
+    rerank_threshold: float = 0.2
+    rerank_confident: float = 0.5
     max_retries: int = 2
 
     # --- chunking (chars, not tokens — 한국어 기준 근사) ---

@@ -56,3 +56,8 @@ class State(TypedDict, total=False):
     # Finished term-note prompt block from kg_expand — list words and notes only.
     # kg_expand가 완성한 용어 메모 프롬프트 블록 — 목록 단어와 메모만.
     kg_block: str | None
+    # Top rerank score cleared the floor but not the confident line — generation adds
+    # a caution note (rerank node writes it on every pass).
+    # 리랭크 1위가 하한은 넘었지만 확신선 미만 — 생성이 주의 문구를 붙인다 (리랭크 노드가
+    # 매번 기록한다).
+    rerank_borderline: bool
