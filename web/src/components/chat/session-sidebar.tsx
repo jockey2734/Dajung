@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { MoreHorizontal, PanelLeft, Plus, Trash2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { MoreHorizontal, PanelLeft, Pencil, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -15,6 +15,9 @@ import type { SessionSummary } from "@/lib/chat-types";
 
 // webapp-spec S4: exact key so a saved preference survives across sessions.
 const SIDEBAR_STORAGE_KEY = "dajung.sidebar";
+// Matches the API's session title limit (SESSION_TITLE_MAX).
+// API 세션 제목 한도(SESSION_TITLE_MAX)와 같다.
+const SESSION_TITLE_MAX = 100;
 
 export function SessionSidebar({
   sessions,
@@ -22,12 +25,14 @@ export function SessionSidebar({
   onSelect,
   onNewChat,
   onDelete,
+  onRename,
 }: {
   sessions: SessionSummary[];
   activeSessionId: string | null;
   onSelect: (id: string) => void;
   onNewChat: () => void;
   onDelete: (id: string) => void;
+  onRename: (id: string, title: string) => void;
 }) {
   // Defaults to expanded on the server render; the effect below reconciles
   // with localStorage right after mount (avoids an SSR/client markup
@@ -35,6 +40,32 @@ export function SessionSidebar({
   // 서버 렌더는 펼침 기본값으로 시작하고, 마운트 직후 effect가 localStorage와
   // 맞춘다(localStorage가 서버엔 없어 SSR/클라이언트 마크업 불일치 방지).
   const [collapsed, setCollapsed] = useState(false);
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [draft, setDraft] = useState("");
+  // Enter or Escape closes the field, and its blur must not act a second time.
+  // Enter나 Escape로 칸을 닫은 뒤 blur가 한 번 더 처리하지 않게 한다.
+  const renameDoneRef = useRef(false);
+  // The menu item only marks the row; the field opens once the menu has closed, so the
+  // closing menu does not pull focus away and blur the field.
+  // 메뉴 항목은 행만 표시하고, 칸은 메뉴가 닫힌 뒤 연다 — 닫히는 메뉴가 포커스를 가져가
+  // 칸이 blur되지 않게.
+  const pendingRenameRef = useRef<SessionSummary | null>(null);
+
+  function startRename(session: SessionSummary) {
+    renameDoneRef.current = false;
+    setDraft(session.title);
+    setRenamingId(session.id);
+  }
+
+  // A blank or unchanged name changes nothing.
+  // 비었거나 그대로인 이름은 아무것도 바꾸지 않는다.
+  function finishRename(session: SessionSummary, save: boolean) {
+    if (renameDoneRef.current) return;
+    renameDoneRef.current = true;
+    const title = draft.trim();
+    if (save && title && title !== session.title) onRename(session.id, title);
+    setRenamingId(null);
+  }
 
   useEffect(() => {
     setCollapsed(window.localStorage.getItem(SIDEBAR_STORAGE_KEY) === "collapsed");
@@ -77,23 +108,45 @@ export function SessionSidebar({
               session.id === activeSessionId && "bg-primary-soft",
             )}
           >
-            <button
-              type="button"
-              onClick={() => onSelect(session.id)}
-              className="flex min-w-0 flex-1 flex-col items-start text-left"
-            >
-              <span className="w-full truncate">{session.title}</span>
-              {session.answering ? (
-                <span className="flex items-center gap-1 text-micro text-primary">
-                  <span aria-hidden className="size-1.5 animate-pulse rounded-full bg-primary" />
-                  답변 중
-                </span>
-              ) : (
-                session.lastMessageAt && (
-                  <span className="text-micro text-taupe">{formatRelativeTime(session.lastMessageAt)}</span>
-                )
-              )}
-            </button>
+            {session.id === renamingId ? (
+              <input
+                aria-label="대화 이름"
+                value={draft}
+                maxLength={SESSION_TITLE_MAX}
+                autoFocus
+                onFocus={(event) => event.currentTarget.select()}
+                onChange={(event) => setDraft(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    finishRename(session, true);
+                  } else if (event.key === "Escape") {
+                    event.preventDefault();
+                    finishRename(session, false);
+                  }
+                }}
+                onBlur={() => finishRename(session, true)}
+                className="min-w-0 flex-1 rounded-sm border border-input bg-canvas px-1.5 py-1 text-body-sm text-ink outline-none focus:ring-1 focus:ring-ring"
+              />
+            ) : (
+              <button
+                type="button"
+                onClick={() => onSelect(session.id)}
+                className="flex min-w-0 flex-1 flex-col items-start text-left"
+              >
+                <span className="w-full truncate">{session.title}</span>
+                {session.answering ? (
+                  <span className="flex items-center gap-1 text-micro text-primary">
+                    <span aria-hidden className="size-1.5 animate-pulse rounded-full bg-primary" />
+                    답변 중
+                  </span>
+                ) : (
+                  session.lastMessageAt && (
+                    <span className="text-micro text-taupe">{formatRelativeTime(session.lastMessageAt)}</span>
+                  )
+                )}
+              </button>
+            )}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button
@@ -105,7 +158,26 @@ export function SessionSidebar({
                   <MoreHorizontal className="size-4" />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
+              {/* After 이름 바꾸기, focus goes to the name field instead of the menu button. */}
+              {/* 이름 바꾸기 뒤에는 포커스가 메뉴 버튼 대신 이름 칸으로 간다. */}
+              <DropdownMenuContent
+                align="end"
+                onCloseAutoFocus={(event) => {
+                  const pending = pendingRenameRef.current;
+                  if (!pending) return;
+                  event.preventDefault();
+                  pendingRenameRef.current = null;
+                  startRename(pending);
+                }}
+              >
+                <DropdownMenuItem
+                  onSelect={() => {
+                    pendingRenameRef.current = session;
+                  }}
+                >
+                  <Pencil />
+                  이름 바꾸기
+                </DropdownMenuItem>
                 <DropdownMenuItem variant="destructive" onSelect={() => onDelete(session.id)}>
                   <Trash2 />
                   삭제

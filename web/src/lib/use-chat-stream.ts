@@ -169,6 +169,10 @@ export function useChatStream() {
   // identity로 여러 렌더에 걸쳐 들고 있는다.
   const activeSessionIdRef = useRef<string | null>(null);
   activeSessionIdRef.current = activeSessionId;
+  // Latest list for callbacks that need the value before an update (rename rollback).
+  // 갱신 전 값이 필요한 콜백용 최신 목록 (이름 바꾸기 되돌리기).
+  const sessionsRef = useRef<SessionSummary[]>([]);
+  sessionsRef.current = sessions;
   // Read once, before the effect below clears the key for the empty first render.
   // 아래 effect가 빈 첫 렌더 때문에 키를 지우기 전에 한 번 읽는다.
   const restoreIdRef = useRef<string | null>(storedSessionId());
@@ -344,6 +348,26 @@ export function useChatStream() {
     },
     [newChat],
   );
+
+  // Shows the new name at once and puts the old one back if saving fails.
+  // 새 이름을 바로 보여 주고, 저장에 실패하면 예전 이름으로 되돌린다.
+  const renameSession = useCallback(async (id: string, title: string) => {
+    const setTitle = (next: string) =>
+      setSessions((prev) => prev.map((s) => (s.id === id ? { ...s, title: next } : s)));
+    const previous = sessionsRef.current.find((s) => s.id === id)?.title;
+    setTitle(title);
+    const res = await fetch(`/api/sessions/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title }),
+    }).catch(() => null);
+    if (res?.ok) {
+      const body = (await res.json()) as { title: string };
+      setTitle(body.title);
+    } else if (previous !== undefined) {
+      setTitle(previous);
+    }
+  }, []);
 
   const uploadFiles = useCallback(async (files: FileList) => {
     const form = new FormData();
@@ -587,6 +611,7 @@ export function useChatStream() {
     selectSession,
     newChat,
     deleteSession,
+    renameSession,
     uploadFiles,
     removeAttachment,
     sendMessage: sendWithAttachments,
