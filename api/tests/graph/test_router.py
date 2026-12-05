@@ -39,6 +39,18 @@ async def test_valid_json_parsed(monkeypatch: pytest.MonkeyPatch) -> None:
     assert out["role_hint"] == "president"
     assert out["semester_hint"] == "2025-1"
     assert out["retries"] == 0
+    # The checkpointer keeps State across turns: the last turn's follow-up search text
+    # must not leak into this one.
+    # 체크포인터가 턴 간 State를 보존한다: 직전 턴의 후속 검색 문장이 새지 않아야 한다.
+    assert out["followup_query"] is None
+
+
+async def test_forced_route_also_clears_the_follow_up_search() -> None:
+    state = _state("총무 인수인계")
+    state["route"] = Route.HANDOVER_QUERY
+    state["followup_query"] = "이전 턴 문장"
+    out = await router_mod.router_node(state)
+    assert out["followup_query"] is None
 
 
 async def test_broken_json_defaults_knowledge(monkeypatch: pytest.MonkeyPatch) -> None:

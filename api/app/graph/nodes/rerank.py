@@ -12,6 +12,7 @@ from __future__ import annotations
 from typing import Any
 
 from api.app.core.config import settings
+from api.app.graph.followup import followup_search_text
 from api.app.graph.state import Route, State
 from api.app.rag.rerank_text import strip_request_phrase
 from api.app.rag.reranker import rerank
@@ -27,9 +28,9 @@ _GENERATE_FOR = {
 
 
 def rerank_node(state: State) -> dict[str, Any]:
-    """Rerank candidates and decide: one retry with original filters, or generate.
+    """Rerank candidates and decide: a follow-up retry, generate, or no answer.
 
-    후보를 리랭크하고 결정한다: 원 필터 유지 재검색 1회 또는 생성.
+    후보를 리랭크하고 결정한다: 후속 질문 재검색, 생성, 또는 답 없음.
     """
     assert "candidates" in state and "query" in state and "route" in state
     # Score against the user's own question, minus a trailing request phrase.
@@ -39,18 +40,23 @@ def rerank_node(state: State) -> dict[str, Any]:
     # 검색을 넓히지만 리랭크 점수를 끌어내리고(실측, 설계 PR 3 후속), `query`에는 첨부
     # 블록이 붙을 수 있다.
     question = state.get("question") or state["query"]
-    reranked = rerank(strip_request_phrase(question), state["candidates"])
+    # On the follow-up retry, score against what was searched: the earlier question too.
+    # 후속 재시도에서는 검색한 문장(앞 질문 포함)으로 점수를 매긴다.
+    scored = state.get("followup_query") or question
+    reranked = rerank(strip_request_phrase(scored), state["candidates"])
     retries = state.get("retries", 0)
     route = state["route"]
 
     top = float(reranked[0]["rerank_score"]) if reranked else 0.0
     if top < settings.rerank_threshold:
-        if retries < settings.max_retries:
+        followup = _followup_retry(state, question, retries)
+        if followup is not None:
             # Retry via the ORIGINAL route's retrieve node — keeps its filters.
             # 원래 route의 retrieve로 재시도 — 필터가 유지된다.
             return {
                 "reranked": reranked,
                 "retries": retries + 1,
+                "followup_query": followup,
                 "route_after": _RETRIEVE_FOR.get(route, "retrieve_knowledge"),
             }
         if route in _GENERATE_FOR:
@@ -60,6 +66,21 @@ def rerank_node(state: State) -> dict[str, Any]:
         "rerank_borderline": top < settings.rerank_confident,
         "route_after": _GENERATE_FOR.get(route, "generate"),
     }
+
+
+def _followup_retry(state: State, question: str, retries: int) -> str | None:
+    """Search text for the one retry, or None when a retry would search the same thing.
+
+    한 번의 재시도용 검색 문장. 재시도해도 같은 것을 검색하게 되면 None.
+    Search is deterministic, so re-running it finds the same chunks and only costs time
+    (about 46 seconds of CPU reranking per pass, live 2026-12-06). The only new search
+    is a follow-up message with the question it follows, and it is tried once.
+    검색은 결정적이라 다시 돌려도 같은 청크만 나오고 시간만 든다 (2026-12-06 실측, 한 번에
+    CPU 리랭크 약 46초). 새로운 검색은 후속 메시지 + 그 앞 질문뿐이고, 한 번만 시도한다.
+    """
+    if retries >= settings.max_retries or state.get("followup_query"):
+        return None
+    return followup_search_text(question, state.get("history", []))
 
 
 def route_after_rerank(state: State) -> str:

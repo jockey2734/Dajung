@@ -96,7 +96,7 @@ async def router_node(state: State) -> dict[str, Any]:
     # CLI --route 플래그가 라우트를 선지정하면 Ollama를 건너뛴다 (§8.2).
     if "route" in state:
         log.info("router", route=str(state["route"]), backend="forced", latency_ms=0)
-        return {"route": state["route"], "retries": 0}
+        return {"route": state["route"], "retries": 0, "followup_query": None}
     started = time.monotonic()
     backend = "local"
 
@@ -156,4 +156,4 @@ async def router_node(state: State) -> dict[str, Any]:
         backend=backend,
         latency_ms=int((time.monotonic() - started) * 1000),
     )
-    return {"route": route, "retries": 0, **hints}
+    return {"route": route, "retries": 0, "followup_query": None, **hints}

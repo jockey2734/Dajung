@@ -61,6 +61,27 @@ def test_retrieval_embeds_the_search_query(
     assert encoded == [_EXTENDED]
 
 
+@pytest.mark.parametrize("node", [knowledge_mod.retrieve_knowledge, handover_mod.retrieve_handover])
+def test_follow_up_retry_embeds_the_follow_up_search_text(
+    encoded: list[str], node: Callable[[State], dict[str, Any]]
+) -> None:
+    followup = "다정은 어떤 동아리예요? 더 자세히"
+    node(
+        {"query": "더 자세히", "search_query": _EXTENDED, "followup_query": followup, "user": _USER}
+    )
+    assert encoded == [followup]
+
+
+def test_rerank_scores_the_follow_up_search_text_on_the_retry(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    followup = "다정은 어떤 동아리예요? 더 자세히"
+    seen = _rerank_seen(
+        monkeypatch, {"query": "더 자세히", "question": "더 자세히", "followup_query": followup}
+    )
+    assert seen == [followup]
+
+
 def test_retrieval_uses_the_query_when_nothing_was_added(encoded: list[str]) -> None:
     knowledge_mod.retrieve_knowledge({"query": "차 우리는 법", "search_query": None, "user": _USER})
     assert encoded == ["차 우리는 법"]
