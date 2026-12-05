@@ -21,6 +21,14 @@ EXPECTED_QDRANT_TEST = [
 # api 이미지는 root로 실행되므로 huggingface_hub 캐시는 /root/.cache 아래에 생긴다.
 HF_CACHE_TARGET = "/root/.cache/huggingface"
 HF_CACHE_VOLUME = "hf_cache"
+# One context length for every Ollama caller: a per-call num_ctx would reload the model
+# (5-7 s) whenever the router and a local reply alternate. local_answer_max_prompt_chars
+# is sized for it.
+# 모든 Ollama 호출이 같은 컨텍스트 길이를 쓴다: 호출마다 num_ctx가 다르면 라우터와 로컬
+# 응답이 번갈아 올 때마다 모델을 다시 올린다(5-7초). local_answer_max_prompt_chars가
+# 이 값에 맞춰져 있다.
+OLLAMA_CONTEXT_LENGTH = "16384"
+ANSWER_ENV = ("DAJUNG_ANSWER_BACKEND", "DAJUNG_LOCAL_ANSWER_MODEL")
 EXPECTED_MAKE_COMMANDS = {
     "ingest": "docker compose exec api dajung ingest $(or $(DIR),data/knowledge)",
     "dry": "docker compose exec api dajung ingest $(or $(DIR),data) --dry-run",
@@ -117,6 +125,22 @@ def validate_model_cache(config: dict[str, Any]) -> None:
     require(HF_CACHE_VOLUME in config.get("volumes", {}), f"missing named volume {HF_CACHE_VOLUME}")
 
 
+def validate_local_answer(config: dict[str, Any]) -> None:
+    """Validate the local reply backend wiring: Ollama context and the api switch.
+
+    로컬 응답 백엔드 배선 검증: Ollama 컨텍스트와 api 전환 설정.
+    """
+    services = config["services"]
+    ollama_env = services["ollama"].get("environment") or {}
+    require(
+        ollama_env.get("OLLAMA_CONTEXT_LENGTH") == OLLAMA_CONTEXT_LENGTH,
+        f"ollama must set OLLAMA_CONTEXT_LENGTH={OLLAMA_CONTEXT_LENGTH}",
+    )
+    api_env = services["api"].get("environment") or {}
+    missing = [name for name in ANSWER_ENV if name not in api_env]
+    require(not missing, f"api environment is missing {missing}")
+
+
 def validate_dev_ports(config: dict[str, Any]) -> None:
     """Validate that every development port is loopback-only.
 
@@ -157,6 +181,8 @@ def main() -> None:
     validate_s25(production)
     validate_model_cache(production)
     validate_model_cache(development)
+    validate_local_answer(production)
+    validate_local_answer(development)
     validate_dev_ports(development)
     validate_makefile()
     print("compose assertions passed")
