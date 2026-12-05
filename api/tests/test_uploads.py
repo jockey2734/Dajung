@@ -19,6 +19,7 @@ from api.app.core.config import settings
 from api.app.core.security import create_access_token, hash_password
 from api.app.db.models import Attachment, ChatSession, User
 from api.app.ingest.parsers import ParsedDoc
+from api.app.jobs import answer_turn
 from api.app.routes import chat as chat_mod
 from api.app.routes import uploads as uploads_mod
 from api.tests.conftest import ApiHarness
@@ -61,7 +62,7 @@ def _chat_dependencies_ok(monkeypatch: pytest.MonkeyPatch) -> None:
     async def fake_title(question: str, answer: str) -> str:
         return ""
 
-    monkeypatch.setattr(chat_mod, "_haiku_title", fake_title)
+    monkeypatch.setattr(answer_turn, "_haiku_title", fake_title)
 
 
 async def test_upload_success(

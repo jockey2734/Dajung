@@ -23,7 +23,10 @@ from api.app.core.config import settings
 from api.app.core.deps import SessionDep
 from api.app.core.errors import ApiError
 from api.app.core.lockout import LoginLockout
+from api.app.core.logging import get_logger
 from api.app.core.ratelimit import limiter
+from api.app.db.base import SessionLocal
+from api.app.jobs.answer_turn import cancel_turns, fail_unfinished_answers
 from api.app.jobs.memory import create_memory_scheduler
 from api.app.routes import (
     admin,
@@ -41,6 +44,22 @@ from api.app.routes import (
     uploads,
 )
 
+log = get_logger(__name__)
+
+
+async def _fail_unfinished_answers() -> None:
+    """Mark answers the last process left half-written as failed; never block startup.
+
+    지난 프로세스가 쓰다 만 답을 실패로 표시한다. 시작을 막지는 않는다.
+    """
+    try:
+        count = await fail_unfinished_answers(SessionLocal)
+    except Exception as exc:
+        log.warning("unfinished-answer cleanup failed", error=type(exc).__name__)
+        return
+    if count:
+        log.info("unfinished answers marked failed", count=count)
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -51,6 +70,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.checkpointer = None
     app.state.memory_scheduler = create_memory_scheduler()
     app.state.memory_scheduler.start()
+    await _fail_unfinished_answers()
     try:
         if settings.database_url.startswith("postgresql"):
             checkpoint_url = settings.database_url.replace("postgresql+asyncpg://", "postgresql://")
@@ -61,6 +81,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         else:
             yield
     finally:
+        await cancel_turns()
         app.state.memory_scheduler.shutdown(wait=False)
         app.state.memory_scheduler = None
 

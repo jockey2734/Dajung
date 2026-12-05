@@ -31,6 +31,9 @@ class SessionSummary(BaseModel):
     title: str
     last_message_at: datetime | None
     message_count: int
+    # An answer in this session is still being written (sidebar mark).
+    # 이 세션의 답이 아직 작성 중이다 (사이드바 표시).
+    answering: bool = False
 
 
 class SessionListResponse(BaseModel):
@@ -44,6 +47,9 @@ class MessageOut(BaseModel):
     id: uuid.UUID
     role: str
     content: str
+    # completed | streaming (answer still being written) | failed.
+    # completed | streaming (답 작성 중) | failed.
+    status: str = "completed"
     metadata: dict[str, Any]
     created_at: datetime
     my_feedback: Literal[-1, 1] | None = None

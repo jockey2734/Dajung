@@ -5,58 +5,39 @@ Event order (webapp-plan §7): session? → status* → route → token* →
 citations → done, or error then close.
 이벤트 순서 (webapp-plan §7): session? → status* → route → token* →
 citations → done, 오류 시 error 후 종단.
+The answer runs in jobs/answer_turn apart from this response, so a dropped
+connection still gets its answer saved (2026-12-05).
+답변은 이 응답과 따로 jobs/answer_turn에서 돌아, 연결이 끊겨도 답이 저장된다
+(2026-12-05).
 """
 
 from __future__ import annotations
 
 import json
-import time
 import uuid
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 from html import escape
 from typing import Annotated, Any
-from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends
-from sqlalchemy import func, or_, select
+from sqlalchemy import or_, select, update
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sse_starlette.sse import EventSourceResponse
 
 from api.app.core.config import settings
 from api.app.core.deps import CurrentUser, SessionDep
 from api.app.core.errors import ApiError
-from api.app.core.logging import get_logger
 from api.app.core.pii import mask_pii
-from api.app.db.models import (
-    Attachment,
-    ChatSession,
-    Message,
-    ModelRun,
-    RetrievalEvent,
-    User,
-    UserMemory,
-)
+from api.app.core.quota import remaining_today
+from api.app.db.base import get_session_factory
+from api.app.db.models import Attachment, ChatSession, Message, UserMemory
 from api.app.graph.history import truncate_history
 from api.app.graph.state import Route, State
-from api.app.llm.chat_backend import provider_of
+from api.app.jobs.answer_turn import TITLE_CHARS, Turn, stale_before, start_turn
 from api.app.schemas.chat import ChatStreamRequest
 
 router = APIRouter(tags=["chat"])
-log = get_logger(__name__)
-
-# Initial title = first 30 chars of the first question; upgraded to a
-# Haiku-generated short title after the first answer (webapp-plan §4.2).
-# 초기 제목 = 첫 질문 앞 30자. 첫 응답 후 Haiku 짧은 제목으로 교체
-# (webapp-plan §4.2).
-_TITLE_CHARS = 30
-
-_STATUS_LABELS = {
-    "routing": "질문을 분류하고 있어요",
-    "retrieving": "자료를 검색하고 있어요",
-    "generating": "답변을 정리하고 있어요",
-}
-
-_KST = ZoneInfo("Asia/Seoul")
 
 
 def get_graph() -> Any:
@@ -70,6 +51,7 @@ def get_graph() -> Any:
 
 
 GraphDep = Annotated[Any, Depends(get_graph)]
+SessionFactoryDep = Annotated[async_sessionmaker[AsyncSession], Depends(get_session_factory)]
 
 
 def _qdrant_ready() -> bool:
@@ -83,62 +65,6 @@ def _qdrant_ready() -> bool:
         return bool(get_client().collection_exists(settings.collection))
     except Exception:
         return False
-
-
-def _chunk_text(text: str, size: int) -> list[str]:
-    return [text[i : i + size] for i in range(0, len(text), size)] or [""]
-
-
-async def _haiku_title(question: str, answer: str) -> str:
-    """Six-word-ish session title via Haiku; empty string on any failure.
-
-    Haiku로 만드는 6단어 내외 세션 제목. 실패 시 빈 문자열.
-    """
-    from starlette.concurrency import run_in_threadpool
-
-    from api.app.llm.chat_backend import complete
-
-    prompt = (
-        "다음 대화의 제목을 한국어 6단어 이내로 지어라. 제목만 출력.\n\n"
-        f"질문: {question[:300]}\n답변: {answer[:300]}"
-    )
-    try:
-        title = await run_in_threadpool(
-            complete, settings.model_haiku, [], prompt, settings.max_tokens_header
-        )
-        return str(title).strip().strip('"')
-    except Exception:
-        return ""
-
-
-def _sse(event: str, payload: dict[str, Any]) -> dict[str, str]:
-    return {"event": event, "data": json.dumps(payload, ensure_ascii=False)}
-
-
-async def _today_user_count(session: Any, user_id: uuid.UUID) -> int:
-    day_start = (
-        datetime.now(_KST).replace(hour=0, minute=0, second=0, microsecond=0).astimezone(UTC)
-    )
-    result = await session.execute(
-        select(func.count())
-        .select_from(Message)
-        .where(
-            Message.user_id == user_id,
-            Message.role == "user",
-            Message.created_at >= day_start,
-        )
-    )
-    return int(result.scalar_one())
-
-
-async def remaining_today(session: Any, user: User) -> int | None:
-    """Questions the user has left today; None for the owner, who has no cap.
-
-    오늘 남은 질문 수. owner는 한도가 없어 None (2026-12-05 owner 요청).
-    """
-    if user.role == "owner":
-        return None
-    return max(0, settings.daily_chat_limit - await _today_user_count(session, user.id))
 
 
 def _unique_attachment_ids(ids: list[uuid.UUID]) -> list[uuid.UUID]:
@@ -202,6 +128,41 @@ async def _load_history(
     )
 
 
+async def _ensure_not_answering(session: Any, session_id: uuid.UUID) -> None:
+    """Refuse a question while this session's last one is still being answered.
+
+    이 세션의 앞 질문에 아직 답하는 중이면 새 질문을 거절한다.
+    Two turns at once would share one graph thread. A row streaming for longer than
+    settings.chat_turn_stale_s will never finish: mark it failed and go on.
+    동시에 두 턴이 돌면 그래프 스레드 하나를 같이 쓴다. settings.chat_turn_stale_s보다
+    오래 streaming인 행은 끝나지 않으므로 실패로 표시하고 진행한다.
+    """
+    answering = (
+        select(Message.id)
+        .where(
+            Message.session_id == session_id,
+            Message.role == "assistant",
+            Message.status == "streaming",
+        )
+        .limit(1)
+    )
+    if (await session.execute(answering.where(Message.created_at >= stale_before()))).first():
+        raise ApiError(
+            409,
+            "answer_in_progress",
+            "앞 질문에 아직 답하고 있어요. 답이 끝난 뒤 보내 주세요.",
+        )
+    await session.execute(
+        update(Message)
+        .where(
+            Message.session_id == session_id,
+            Message.role == "assistant",
+            Message.status == "streaming",
+        )
+        .values(status="failed", error_code="interrupted")
+    )
+
+
 def _attachment_context(attachments: list[Attachment]) -> str:
     if not attachments:
         return ""
@@ -215,7 +176,11 @@ def _attachment_context(attachments: list[Attachment]) -> str:
 
 @router.post("/chat/stream")
 async def chat_stream(
-    body: ChatStreamRequest, current: CurrentUser, session: SessionDep, graph: GraphDep
+    body: ChatStreamRequest,
+    current: CurrentUser,
+    session: SessionDep,
+    graph: GraphDep,
+    factory: SessionFactoryDep,
 ) -> EventSourceResponse:
     # Daily budget first — cheap DB count (KST day, 2026-07-07: 20/day).
     # 일일 한도 먼저 — 값싼 DB 카운트 (KST 기준일, 2026-07-07 결정: 20회).
@@ -241,17 +206,21 @@ async def chat_stream(
         # 타인·삭제·미존재 전부 404 — 존재 비노출 (§9).
         if chat is None or chat.status == "deleted" or chat.user_id != current.id:
             raise ApiError(404, "not_found", "세션을 찾을 수 없습니다.")
+        await _ensure_not_answering(session, chat.id)
     else:
         chat = ChatSession(
-            user_id=current.id, title=body.query[:_TITLE_CHARS], status="active", meta={}
+            user_id=current.id, title=body.query[:TITLE_CHARS], status="active", meta={}
         )
         session.add(chat)
         await session.flush()
 
-    # Log the user turn up front — masked, counters in the same transaction.
-    # user 턴을 먼저 기록 — 마스킹 적용, 카운터는 같은 트랜잭션에서.
+    # Log the user turn and an empty answer row up front — the row shows the answer
+    # in progress after a refresh. Masked, counters in the same transaction.
+    # user 턴과 빈 답변 행을 먼저 기록 — 새로고침 뒤에도 행이 작성 중인 답을
+    # 보여 준다. 마스킹 적용, 카운터는 같은 트랜잭션에서.
     now = datetime.now(UTC)
     user_seq = chat.message_count + 1
+    route_value: str = body.route if body.mode == "rag" else body.mode
     user_message = Message(
         session_id=chat.id,
         user_id=current.id,
@@ -259,12 +228,25 @@ async def chat_stream(
         content=mask_pii(body.query),
         sequence_no=user_seq,
     )
-    session.add(user_message)
+    answer_row = Message(
+        session_id=chat.id,
+        user_id=None,
+        role="assistant",
+        content="",
+        sequence_no=user_seq + 1,
+        status="streaming",
+        # Mode turns skip the router and rerank, so they have no stages.
+        # mode 턴은 router·rerank를 건너뛰어 단계가 없다.
+        meta={"route": route_value, "stage": "routing"}
+        if body.mode == "rag"
+        else {"route": route_value},
+    )
+    session.add_all([user_message, answer_row])
     await session.flush()
     for attachment in attachments:
         attachment.session_id = chat.id
         attachment.message_id = user_message.id
-    chat.message_count = user_seq
+    chat.message_count = user_seq + 1
     chat.attachment_count += len(attachments)
     chat.last_message_at = now
     await session.commit()
@@ -285,171 +267,24 @@ async def chat_stream(
     if body.mode == "rag" and body.route != "auto":
         state["route"] = Route(f"{body.route}_query")
 
-    session_id = chat.id
+    turn = Turn(
+        session_id=chat.id,
+        message_id=answer_row.id,
+        user_id=current.id,
+        question=body.query,
+        mode=body.mode,
+        route=route_value,
+        is_new=is_new,
+        state=state,
+    )
+    feed = start_turn(turn, graph, factory)
 
     async def events() -> AsyncIterator[dict[str, str]]:
-        started = time.monotonic()
-        answer = ""
-        model_used = ""
-        route_value: str = body.route if body.mode == "rag" else body.mode
-        citations: list[dict[str, Any]] = []
-        reranked: list[dict[str, Any]] = []
-        offer = ""
+        # Relay only: if the client goes away this stops, and the turn goes on.
+        # 전달만 한다: 클라이언트가 떠나면 이것만 멈추고 턴은 계속된다.
         if is_new:
-            yield _sse("session", {"session_id": str(session_id)})
-        yield _sse("status", {"stage": "routing", "label": _STATUS_LABELS["routing"]})
-        try:
-            config = {"configurable": {"thread_id": str(session_id)}}
-            async for update in graph.astream(state, config, stream_mode="updates"):
-                for node, out in update.items():
-                    if node == "router":
-                        route_value = str(out.get("route", ""))
-                        yield _sse("route", {"route": route_value})
-                        yield _sse(
-                            "status",
-                            {"stage": "retrieving", "label": _STATUS_LABELS["retrieving"]},
-                        )
-                    elif node == "rerank":
-                        reranked = list(out.get("reranked", []))
-                        yield _sse(
-                            "status",
-                            {"stage": "generating", "label": _STATUS_LABELS["generating"]},
-                        )
-                    elif node in (
-                        "generate",
-                        "generate_handover",
-                        "clarify",
-                        "offer_web",
-                        "web_generate",
-                        "plain_generate",
-                    ):
-                        answer = mask_pii(str(out.get("answer", "")))
-                        model_used = str(out.get("model_used", ""))
-                        offer = str(out.get("offer", offer))
-                        # Pseudo token stream — whole answers re-chunked; true
-                        # token streaming lands with a streaming generate node.
-                        # 유사 토큰 스트림 — 통째 답변 재분할. 진짜 스트리밍은
-                        # generate 노드 스트리밍 전환 때.
-                        for piece in _chunk_text(answer, settings.sse_chunk_chars):
-                            yield _sse("token", {"text": piece})
-                        if node == "web_generate":
-                            citations = list(out.get("citations", []))
-                            yield _sse("citations", {"citations": citations})
-                    elif node == "cite":
-                        answer = mask_pii(str(out.get("answer", answer)))
-                        citations = list(out.get("citations", []))
-                        yield _sse("citations", {"citations": citations})
-
-            latency_ms = int((time.monotonic() - started) * 1000)
-            chat_row = await session.get(ChatSession, session_id)
-            assert chat_row is not None
-            seq = chat_row.message_count + 1
-            assistant_meta: dict[str, Any] = {
-                "route": route_value,
-                "model_used": model_used,
-                "citations": citations,
-                "latency_ms": latency_ms,
-            }
-            if offer:
-                assistant_meta["offer"] = offer
-            assistant = Message(
-                session_id=session_id,
-                user_id=None,
-                role="assistant",
-                content=answer,
-                sequence_no=seq,
-                status="completed",
-                meta=assistant_meta,
-            )
-            session.add(assistant)
-            await session.flush()
-            model_run = ModelRun(
-                message_id=assistant.id,
-                session_id=session_id,
-                model_provider=provider_of(model_used),
-                model_name=model_used or "none",
-                prompt_version="answer_rules_v1",
-                input_tokens=0,
-                output_tokens=0,
-                total_tokens=0,
-                latency_ms=latency_ms,
-                cost_usd=None,
-                finish_reason=None,
-                params={},
-                error_message=None,
-            )
-            session.add(model_run)
-            await session.flush()
-            if body.mode == "rag":
-                session.add(
-                    RetrievalEvent(
-                        message_id=assistant.id,
-                        model_run_id=model_run.id,
-                        query_text=body.query,
-                        filters={"route": route_value},
-                        top_k=len(reranked),
-                        chunks=[
-                            {
-                                "doc_id": item.get("payload", {}).get("doc_id"),
-                                "chunk_id": item.get("payload", {}).get("chunk_index"),
-                                "score": item.get("rerank_score"),
-                                "rank": index + 1,
-                                "cited": False,
-                            }
-                            for index, item in enumerate(reranked)
-                        ],
-                        latency_ms=None,
-                    )
-                )
-            chat_row.message_count = seq
-            chat_row.last_message_at = datetime.now(UTC)
-            if is_new and answer:
-                # Haiku short title after the first answer (webapp-plan §4.2);
-                # keep the truncated title on any failure.
-                # 첫 응답 후 Haiku 짧은 제목 (webapp-plan §4.2). 실패 시
-                # 잘라낸 제목 유지.
-                new_title = await _haiku_title(body.query, answer)
-                if new_title:
-                    chat_row.title = new_title[:_TITLE_CHARS]
-            await session.commit()
-            remaining = await remaining_today(session, current)
-            done_payload: dict[str, Any] = {
-                "latency_ms": latency_ms,
-                "model_used": model_used,
-                "session_id": str(session_id),
-                "remaining": remaining,
-            }
-            if offer:
-                done_payload["offer"] = offer
-            yield _sse("done", done_payload)
-        except Exception as exc:
-            # Never leak a traceback into the stream — map to §3 codes.
-            # 스트림에 트레이스백을 흘리지 않는다 — §3 코드로 매핑.
-            code = "qdrant_down" if "qdrant" in type(exc).__module__.lower() else "llm_down"
-            log.error("chat stream failed", error=str(exc), code=code)
-            try:
-                chat_row = await session.get(ChatSession, session_id)
-                if chat_row is not None:
-                    seq = chat_row.message_count + 1
-                    session.add(
-                        Message(
-                            session_id=session_id,
-                            user_id=None,
-                            role="assistant",
-                            content="",
-                            sequence_no=seq,
-                            status="failed",
-                            error_code=code,
-                            meta={"route": route_value},
-                        )
-                    )
-                    chat_row.message_count = seq
-                    await session.commit()
-            except Exception:
-                log.error("failed-turn logging also failed", session_id=str(session_id))
-            yield _sse(
-                "error",
-                {"error": {"code": code, "message": "응답 생성 중 오류가 발생했습니다."}},
-            )
+            yield {"event": "session", "data": json.dumps({"session_id": str(turn.session_id)})}
+        while (event := await feed.get()) is not None:
+            yield event
 
     return EventSourceResponse(events())

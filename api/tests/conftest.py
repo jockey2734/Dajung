@@ -25,7 +25,7 @@ async def api_harness(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[ApiHarne
     """
     from api.app.core.config import settings
     from api.app.core.ratelimit import limiter
-    from api.app.db.base import Base, get_session
+    from api.app.db.base import Base, get_session, get_session_factory
     from api.app.main import create_app
 
     monkeypatch.setattr(settings, "bcrypt_rounds", 4)
@@ -43,11 +43,17 @@ async def api_harness(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[ApiHarne
             yield session
 
     app.dependency_overrides[get_session] = _override
+    app.dependency_overrides[get_session_factory] = lambda: factory
     limiter.reset()
 
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         yield client, factory, app
+    # Answer turns outlive their request; none may touch the next test's database.
+    # 답변 턴은 요청보다 오래 산다. 다음 테스트의 DB에 닿으면 안 된다.
+    from api.app.jobs.answer_turn import cancel_turns
+
+    await cancel_turns()
     await engine.dispose()
 
 
