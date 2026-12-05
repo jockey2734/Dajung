@@ -161,6 +161,9 @@ export function PantryCardList({ items, sort, order, onSortChange, onUpdate, onD
               <div className="flex items-center gap-2">
                 <RemainingSegmentBar pct={item.remaining_pct} isCoffee={item.kind === "coffee"} />
                 <span className="text-sm font-mono text-taupe">{item.remaining_pct}%</span>
+                {item.estimated_g !== null && (
+                  <span className="text-caption text-taupe">{item.estimated_g}g</span>
+                )}
               </div>
             </div>
             
@@ -226,8 +229,7 @@ export function PantryCardList({ items, sort, order, onSortChange, onUpdate, onD
                 onChange={e => setFormCapacity(e.target.value)} 
                 className="col-span-3" 
                 type="number"
-                disabled={formKind !== "coffee"}
-                placeholder="커피만 입력"
+                placeholder="예: 250"
               />
             </div>
             <div className="grid grid-cols-4 items-center gap-4">

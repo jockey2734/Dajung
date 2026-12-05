@@ -195,6 +195,29 @@ async def test_pantry_banner_calculation(api_harness: ApiHarness) -> None:
     assert data["coffee_alert"]["alert"] is False
 
 
+async def test_tea_weight_gets_an_estimate_but_not_the_coffee_banner(
+    api_harness: ApiHarness,
+) -> None:
+    # Every kind can carry a weight; only coffee counts toward the low-stock banner.
+    # 모든 종류에 무게를 적을 수 있고, 부족 배너에는 커피만 들어간다.
+    client, factory, _ = api_harness
+    headers, _ = await _headers_and_user(factory)
+    response = await client.post(
+        "/pantry",
+        json={"name": "예시녹차", "kind": "tea", "remaining_pct": 50, "capacity_g": 200},
+        headers=headers,
+    )
+    assert response.status_code == 201
+    item = response.json()["item"]
+    assert (item["capacity_g"], item["estimated_g"]) == (200, 100)
+    assert response.json()["coffee_alert"]["total_estimated_g"] == 0
+
+    patched = await client.patch(
+        f"/pantry/{item['id']}", json={"remaining_pct": 25}, headers=headers
+    )
+    assert patched.json()["item"]["estimated_g"] == 50
+
+
 async def test_pantry_rejects_invalid_sort_and_order(api_harness: ApiHarness) -> None:
     client, factory, _ = api_harness
     headers, _ = await _headers_and_user(factory)

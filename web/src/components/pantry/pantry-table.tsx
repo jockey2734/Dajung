@@ -183,7 +183,6 @@ export function PantryTable({ items, sort, order, onSortChange, onUpdate, onDele
                     placeholder="ex: 250" 
                     type="number"
                     className="h-8 w-20"
-                    disabled={newKind !== "coffee"}
                   />
                 </td>
                 <td className="px-4 py-2">
@@ -292,7 +291,7 @@ function EditableRow({
             <option value={25}>25%</option>
             <option value={0}>0%</option>
           </select>
-          {item.kind === "coffee" && item.estimated_g !== null && (
+          {item.estimated_g !== null && (
             <span className="text-caption text-taupe ml-1">{item.estimated_g}g</span>
           )}
         </div>
@@ -303,7 +302,6 @@ function EditableRow({
           onChange={e => setCapacity(e.target.value)}
           onBlur={() => handleBlur("capacity_g", capacity ? parseInt(capacity, 10) : null)}
           className="h-8 w-20 border-transparent bg-transparent hover:border-input focus:bg-canvas"
-          disabled={item.kind !== "coffee"}
           type="number"
         />
       </td>
