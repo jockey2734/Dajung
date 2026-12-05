@@ -27,7 +27,15 @@ from api.app.core.deps import CurrentUser, SessionDep
 from api.app.core.errors import ApiError
 from api.app.core.logging import get_logger
 from api.app.core.pii import mask_pii
-from api.app.db.models import Attachment, ChatSession, Message, ModelRun, RetrievalEvent, UserMemory
+from api.app.db.models import (
+    Attachment,
+    ChatSession,
+    Message,
+    ModelRun,
+    RetrievalEvent,
+    User,
+    UserMemory,
+)
 from api.app.graph.history import truncate_history
 from api.app.graph.state import Route, State
 from api.app.llm.chat_backend import provider_of
@@ -123,6 +131,16 @@ async def _today_user_count(session: Any, user_id: uuid.UUID) -> int:
     return int(result.scalar_one())
 
 
+async def remaining_today(session: Any, user: User) -> int | None:
+    """Questions the user has left today; None for the owner, who has no cap.
+
+    오늘 남은 질문 수. owner는 한도가 없어 None (2026-12-05 owner 요청).
+    """
+    if user.role == "owner":
+        return None
+    return max(0, settings.daily_chat_limit - await _today_user_count(session, user.id))
+
+
 def _unique_attachment_ids(ids: list[uuid.UUID]) -> list[uuid.UUID]:
     seen: set[uuid.UUID] = set()
     out: list[uuid.UUID] = []
@@ -201,7 +219,7 @@ async def chat_stream(
 ) -> EventSourceResponse:
     # Daily budget first — cheap DB count (KST day, 2026-07-07: 20/day).
     # 일일 한도 먼저 — 값싼 DB 카운트 (KST 기준일, 2026-07-07 결정: 20회).
-    if await _today_user_count(session, current.id) >= settings.daily_chat_limit:
+    if await remaining_today(session, current) == 0:
         raise ApiError(
             429,
             "daily_limit",
@@ -394,10 +412,7 @@ async def chat_stream(
                 if new_title:
                     chat_row.title = new_title[:_TITLE_CHARS]
             await session.commit()
-            remaining = max(
-                0,
-                settings.daily_chat_limit - await _today_user_count(session, current.id),
-            )
+            remaining = await remaining_today(session, current)
             done_payload: dict[str, Any] = {
                 "latency_ms": latency_ms,
                 "model_used": model_used,

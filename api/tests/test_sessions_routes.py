@@ -8,22 +8,26 @@ from __future__ import annotations
 import uuid
 from datetime import UTC, datetime, timedelta
 
+import pytest
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from api.app.core.config import settings
 from api.app.core.security import create_access_token, hash_password
 from api.app.db.models import ChatSession, Message, User
 from api.tests.conftest import ApiHarness
 
 
 async def _seed_user(
-    factory: async_sessionmaker[AsyncSession], email: str = "staff@test.local"
+    factory: async_sessionmaker[AsyncSession],
+    email: str = "staff@test.local",
+    role: str = "staff",
 ) -> tuple[User, dict[str, str]]:
     async with factory() as session:
         user = User(
             email=email,
             password_hash=hash_password("pw12345678"),
             name="스태프",
-            role="staff",
+            role=role,
             status="active",
             profile={},
         )
@@ -79,6 +83,30 @@ async def test_list_orders_by_recent(api_harness: ApiHarness) -> None:
     assert resp.status_code == 200
     titles = [s["title"] for s in resp.json()["sessions"]]
     assert titles == ["최신 대화", "오래된 대화"]
+
+
+# The list carries today's remaining questions so the composer is right on page load,
+# not only after the first answer.
+# 목록이 오늘 남은 질문 수를 함께 줘서, 입력창이 첫 답변 뒤가 아니라 처음부터 맞다.
+async def test_list_reports_todays_remaining_questions(
+    api_harness: ApiHarness, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client, factory, _ = api_harness
+    monkeypatch.setattr(settings, "daily_chat_limit", 5)
+    user, headers = await _seed_user(factory)
+    await _seed_session(factory, user, "오늘 대화", n_messages=4)
+
+    resp = await client.get("/sessions", headers=headers)
+    assert resp.json()["remaining"] == 3
+
+
+async def test_list_reports_no_cap_for_the_owner(api_harness: ApiHarness) -> None:
+    client, factory, _ = api_harness
+    _, headers = await _seed_user(factory, email="owner@test.local", role="owner")
+
+    resp = await client.get("/sessions", headers=headers)
+    assert resp.status_code == 200
+    assert resp.json()["remaining"] is None
 
 
 async def test_detail_returns_messages_in_order(api_harness: ApiHarness) -> None:

@@ -132,6 +132,15 @@ describe("toChatSSEEvent", () => {
     ).not.toHaveProperty("offer");
   });
 
+  it("keeps done.remaining null when the account has no daily cap", () => {
+    expect(
+      toChatSSEEvent({
+        event: "done",
+        data: '{"latency_ms":120,"model_used":"qwen3.5:9b","session_id":"s1","remaining":null}',
+      }),
+    ).toEqual({ type: "done", latency_ms: 120, model_used: "qwen3.5:9b", session_id: "s1", remaining: null });
+  });
+
   it("maps kind:web citation items unchanged (webapp-spec S26/S27)", () => {
     expect(
       toChatSSEEvent({

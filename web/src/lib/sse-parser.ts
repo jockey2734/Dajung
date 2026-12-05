@@ -96,7 +96,9 @@ export type ChatSSEEvent =
       latency_ms: number;
       model_used: string;
       session_id: string;
-      remaining: number;
+      // null = no daily cap (owner account).
+      // null = 일일 한도 없음 (owner 계정).
+      remaining: number | null;
       // Present only when the turn ended with a fallback offer (webapp-spec
       // S26 — currently the only value is "web_search").
       // 턴이 폴백 제안으로 끝났을 때만 존재 (webapp-spec S26 — 현재 유일한
@@ -131,7 +133,7 @@ export function toChatSSEEvent(raw: RawSSEEvent): ChatSSEEvent | null {
           latency_ms: Number(data.latency_ms),
           model_used: String(data.model_used),
           session_id: String(data.session_id),
-          remaining: Number(data.remaining),
+          remaining: data.remaining === null ? null : Number(data.remaining),
           ...(typeof data.offer === "string" ? { offer: data.offer } : {}),
         };
       case "error":

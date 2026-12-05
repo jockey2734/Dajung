@@ -28,6 +28,9 @@ function nextTurnId(): string {
 
 interface SessionListApiResponse {
   sessions: Array<{ id: string; title: string; last_message_at: string | null; message_count: number }>;
+  // Questions left today; null = no cap (owner). Absent from older API builds.
+  // 오늘 남은 질문 수. null = 한도 없음 (owner). 예전 API 응답에는 없다.
+  remaining?: number | null;
 }
 
 interface SessionDetailApiResponse {
@@ -80,7 +83,7 @@ export function useChatStream() {
   const [ragLabel, setRagLabel] = useState<string | null>(null);
   const [ragStage, setRagStage] = useState<RagStage | null>(null);
   const [attachments, setAttachments] = useState<AttachmentChip[]>([]);
-  const [remaining, setRemaining] = useState(DAILY_CHAT_LIMIT);
+  const [remaining, setRemaining] = useState<number | null>(DAILY_CHAT_LIMIT);
   const [isStreaming, setIsStreaming] = useState(false);
   // Lets sendMessage read the *latest* session id without depending on
   // (and being torn down/rebuilt by) activeSessionId — ChatComposer holds
@@ -95,6 +98,7 @@ export function useChatStream() {
     const res = await fetch("/api/sessions");
     if (!res.ok) return;
     const body = (await res.json()) as SessionListApiResponse;
+    if (body.remaining !== undefined) setRemaining(body.remaining);
     setSessions(
       body.sessions.map((s) => ({
         id: s.id,

@@ -35,13 +35,15 @@ def _no_title_llm(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(chat_mod, "_haiku_title", fake_title)
 
 
-async def _seed_user(factory: async_sessionmaker[AsyncSession]) -> tuple[User, dict[str, str]]:
+async def _seed_user(
+    factory: async_sessionmaker[AsyncSession], role: str = "staff"
+) -> tuple[User, dict[str, str]]:
     async with factory() as session:
         user = User(
-            email="staff@test.local",
+            email=f"{role}@test.local",
             password_hash=hash_password("pw12345678"),
             name="스태프",
-            role="staff",
+            role=role,
             status="active",
             profile={},
         )
@@ -399,6 +401,36 @@ async def test_daily_limit_blocks_all_modes(
     resp = await client.post("/chat/stream", json={"query": "한도?", "mode": mode}, headers=headers)
     assert resp.status_code == 429
     assert resp.json()["error"]["code"] == "daily_limit"
+
+
+async def test_owner_has_no_daily_limit(
+    api_harness: ApiHarness, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The owner account asks without a daily cap; done.remaining is null (no counter).
+    # owner 계정은 일일 한도 없이 묻는다. done.remaining은 null (횟수 표시 없음).
+    client, factory, app = api_harness
+    user, headers = await _seed_user(factory, role="owner")
+    _override_graph(app, *_HAPPY)
+    monkeypatch.setattr(settings, "daily_chat_limit", 1)
+    async with factory() as s:
+        chat = ChatSession(user_id=user.id, title="이전", status="active", meta={})
+        s.add(chat)
+        await s.flush()
+        s.add(
+            Message(
+                session_id=chat.id,
+                user_id=user.id,
+                role="user",
+                content="이전 질문",
+                sequence_no=1,
+            )
+        )
+        await s.commit()
+
+    resp = await client.post("/chat/stream", json={"query": "한도?"}, headers=headers)
+    assert resp.status_code == 200
+    done = next(data for event, data in _events(resp.text) if event == "done")
+    assert done["remaining"] is None
 
 
 async def test_foreign_session_404(

@@ -22,7 +22,9 @@ export function ChatComposer({
   attachments: AttachmentChip[];
   onAttach: (files: FileList) => void;
   onRemoveAttachment: (id: string) => void;
-  remaining: number;
+  // null = no daily cap (owner account).
+  // null = 일일 한도 없음 (owner 계정).
+  remaining: number | null;
   disabled?: boolean;
   onSend: (text: string) => void;
   // webapp-spec S12: example-card click fills the composer + focuses it
@@ -116,7 +118,9 @@ export function ChatComposer({
           <Send className="size-4" />
         </Button>
       </div>
-      <p className="text-micro text-taupe">오늘 남은 질문 {remaining}회</p>
+      <p className="text-micro text-taupe">
+        {remaining === null ? "질문 제한 없음" : `오늘 남은 질문 ${remaining}회`}
+      </p>
     </div>
   );
 }
