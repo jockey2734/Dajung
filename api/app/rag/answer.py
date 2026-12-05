@@ -17,8 +17,8 @@ from api.app.llm.anthropic_client import (
     REFUSAL_ANSWER,
     ModelRefusalError,
     answer_system_blocks,
-    complete,
 )
+from api.app.llm.chat_backend import answer_model, complete
 from api.app.rag.qdrant_store import build_permission_filter, hybrid_search
 from api.app.rag.reranker import rerank
 
@@ -206,7 +206,7 @@ def run_ask(
         citations: list[dict[str, Any]] = []
         model = "none"
     else:
-        model = pick_model(picked, question, len(reranked))
+        model = answer_model(pick_model(picked, question, len(reranked)))
         user_text = f"질문: {question}\n\n자료:\n{build_context(reranked)}"
         if picked == "handover":
             user_text = f"{_HANDOVER_FORMAT}\n\n{user_text}"

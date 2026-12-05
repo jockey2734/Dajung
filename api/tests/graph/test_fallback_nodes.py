@@ -12,7 +12,7 @@ import pytest
 from api.app.core.config import settings
 from api.app.graph.nodes import plain_generate as plain_mod
 from api.app.graph.nodes import web_generate as web_mod
-from api.app.graph.nodes.offer_web import OFFER_WEB_MESSAGE, offer_web_node
+from api.app.graph.nodes.offer_web import LOCAL_NO_DOCS_MESSAGE, OFFER_WEB_MESSAGE, offer_web_node
 from api.app.graph.state import State
 
 
@@ -97,3 +97,22 @@ def test_plain_generate_has_no_citations_or_retrieval_context(
     assert "동아리 내부 사실" in system_text
     assert "RESTRICTED-CONTEXT-MUST-NOT-LEAK" not in captured["user_text"]
     assert "RESTRICTED-RERANKED-MUST-NOT-LEAK" not in captured["user_text"]
+
+
+def test_local_backend_offers_no_web_search(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Web search is an Anthropic tool; offering it on the local backend leads nowhere.
+    # 웹 검색은 Anthropic 도구라 로컬 백엔드에서 제안해도 갈 곳이 없다.
+    monkeypatch.setattr(settings, "answer_backend", "local")
+    out = offer_web_node(_state())
+    assert out == {"answer": LOCAL_NO_DOCS_MESSAGE, "model_used": "none", "citations": []}
+    assert "offer" not in out
+
+
+def test_local_backend_turns_web_mode_off(monkeypatch: pytest.MonkeyPatch) -> None:
+    def never(**_: Any) -> Any:
+        raise AssertionError("must not call Anthropic web search")
+
+    monkeypatch.setattr(settings, "answer_backend", "local")
+    monkeypatch.setattr(web_mod, "complete_with_web_search", never)
+    out = web_mod.web_generate_node(_state())
+    assert out == {"answer": web_mod.WEB_OFF_MESSAGE, "model_used": "none", "citations": []}

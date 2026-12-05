@@ -16,8 +16,8 @@ from api.app.llm.anthropic_client import (
     REFUSAL_ANSWER,
     ModelRefusalError,
     answer_system_blocks,
-    complete,
 )
+from api.app.llm.chat_backend import answer_model, complete
 from api.app.rag.answer import build_context, pick_effort, pick_model
 
 _NO_SOURCE_ANSWER = (
@@ -35,7 +35,7 @@ def generate_node(state: State) -> dict[str, Any]:
     if not reranked:
         return {"answer": _NO_SOURCE_ANSWER, "model_used": "none"}
 
-    model = pick_model("knowledge", state["query"], len(reranked))
+    model = answer_model(pick_model("knowledge", state["query"], len(reranked)))
     # Order: rate block, term notes, then the 자료 material (design §9.1).
     # 순서: 환율 블록, 용어 메모, 그다음 자료 (설계 §9.1).
     material = prepend_fx_block(

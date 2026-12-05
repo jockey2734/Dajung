@@ -16,8 +16,8 @@ from api.app.llm.anthropic_client import (
     REFUSAL_ANSWER,
     ModelRefusalError,
     answer_system_blocks,
-    complete,
 )
+from api.app.llm.chat_backend import answer_model, complete
 from api.app.rag.answer import build_context
 
 _FORMAT = (
@@ -56,9 +56,10 @@ def generate_handover(state: State) -> dict[str, Any]:
         state.get("fx_block"),
     )
     user_text = f"{_FORMAT}\n\n{role_line}{semester_line}질문: {state['query']}\n\n{material}"
+    model = answer_model(settings.model_sonnet)
     try:
         answer = complete(
-            model=settings.model_sonnet,
+            model=model,
             system_blocks=answer_system_blocks(state.get("user_memory")),
             user_text=prepend_history(user_text, state.get("history", [])),
             max_tokens=settings.max_tokens_generate,
@@ -66,4 +67,4 @@ def generate_handover(state: State) -> dict[str, Any]:
         )
     except ModelRefusalError:
         answer = REFUSAL_ANSWER
-    return {"answer": answer, "model_used": settings.model_sonnet}
+    return {"answer": answer, "model_used": model}

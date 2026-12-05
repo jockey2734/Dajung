@@ -52,6 +52,33 @@ def test_chat_once_sends_thinking_free_deterministic_request(
     }
 
 
+def test_chat_once_can_send_a_system_message_and_temperature(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Local chat replies send the answer rules as a system message (answer_backend=local).
+    # 로컬 채팅 응답은 답변 규칙을 system 메시지로 보낸다 (answer_backend=local).
+    seen = _install(
+        monkeypatch, lambda request: httpx.Response(200, json={"message": {"content": "답."}})
+    )
+    out = ollama_client.chat_once(
+        "http://ollama:11434",
+        "qwen3.5:9b",
+        "질문",
+        max_tokens=4096,
+        timeout_s=180.0,
+        system="규칙",
+        temperature=0.3,
+    )
+    assert out == "답."
+    body = json.loads(seen[0].content)
+    assert body["messages"] == [
+        {"role": "system", "content": "규칙"},
+        {"role": "user", "content": "질문"},
+    ]
+    assert body["options"] == {"temperature": 0.3, "num_predict": 4096}
+    assert body["think"] is False
+
+
 def test_chat_once_raises_on_http_error(monkeypatch: pytest.MonkeyPatch) -> None:
     _install(monkeypatch, lambda request: httpx.Response(500))
     with pytest.raises(httpx.HTTPStatusError):

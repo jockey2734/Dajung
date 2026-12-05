@@ -81,6 +81,8 @@ services:
       DAJUNG_ROUTER_MODEL: ${DAJUNG_ROUTER_MODEL:-qwen3.5:9b}
       DAJUNG_HEADER_BACKEND: ${DAJUNG_HEADER_BACKEND:-local}
       DAJUNG_HEADER_MODEL: ${DAJUNG_HEADER_MODEL:-qwen3.5:9b}
+      DAJUNG_ANSWER_BACKEND: ${DAJUNG_ANSWER_BACKEND:-anthropic}
+      DAJUNG_LOCAL_ANSWER_MODEL: ${DAJUNG_LOCAL_ANSWER_MODEL:-qwen3.5:9b}
       DAJUNG_KG_ENABLED: ${DAJUNG_KG_ENABLED:-true}
       DAJUNG_DAILY_CHAT_LIMIT: ${DAJUNG_DAILY_CHAT_LIMIT:-20}
       DAJUNG_SSE_CHUNK_CHARS: ${DAJUNG_SSE_CHUNK_CHARS:-60}
@@ -163,6 +165,12 @@ services:
   ollama:
     image: ollama/ollama
     restart: unless-stopped
+    environment:
+      # One context for router, headers, OCR and local replies: 6.0 GB, all on the 8 GB
+      # GPU (32768 spills 15% to CPU). Per-call sizes would reload the model each switch.
+      # 라우터·헤더·OCR·로컬 응답이 같은 컨텍스트를 쓴다: 6.0GB, 8GB GPU에 전부 올라간다
+      # (32768은 15%가 CPU로 넘친다). 호출마다 크기가 다르면 전환 때마다 모델을 다시 올린다.
+      OLLAMA_CONTEXT_LENGTH: "16384"
     volumes:
       - ollama_models:/root/.ollama
     expose:

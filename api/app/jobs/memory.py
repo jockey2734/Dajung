@@ -21,7 +21,7 @@ from api.app.core.config import settings
 from api.app.core.logging import get_logger
 from api.app.db.base import SessionLocal
 from api.app.db.models import ChatSession, Message, User, UserMemory, UserMemoryHistory
-from api.app.llm.anthropic_client import complete
+from api.app.llm.chat_backend import complete
 
 log = get_logger(__name__)
 

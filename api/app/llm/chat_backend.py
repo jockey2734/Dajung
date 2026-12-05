@@ -1,0 +1,99 @@
+"""Who writes chat replies: Claude over the Anthropic API or the local Ollama model.
+
+채팅 응답을 누가 쓰는가: Anthropic API의 Claude 또는 로컬 Ollama 모델.
+settings.answer_backend: "anthropic" (default) passes every call to anthropic_client;
+"local" sends it to settings.local_answer_model, so nothing leaves the server. Callers
+keep picking Claude models; answer_model() names the model that will really reply.
+settings.answer_backend: "anthropic"(기본)은 모든 호출을 anthropic_client로 넘기고,
+"local"은 settings.local_answer_model로 보내 서버 밖으로 나가는 것이 없다. 호출부는
+그대로 Claude 모델을 고르고, answer_model()이 실제로 답할 모델 이름을 알려 준다.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from api.app.core.config import Effort, settings
+from api.app.core.logging import get_logger
+from api.app.llm import anthropic_client, ollama_client
+
+log = get_logger(__name__)
+
+TRIMMED_NOTE = "\n\n(자료가 길어 뒷부분을 생략했습니다.)"
+
+
+def answer_model(model: str) -> str:
+    """The model that will reply when a caller asks for `model`.
+
+    호출부가 `model`을 요청했을 때 실제로 답할 모델.
+    """
+    return settings.local_answer_model if settings.answer_backend == "local" else model
+
+
+def provider_of(model_name: str) -> str:
+    """Provider label stored with each reply: anthropic, ollama or none.
+
+    응답마다 저장하는 제공자 이름: anthropic, ollama, none.
+    """
+    if model_name in ("", "none"):
+        return "none"
+    return "anthropic" if model_name.startswith("claude-") else "ollama"
+
+
+def web_search_available() -> bool:
+    """Web search is an Anthropic server tool, so it exists only on that backend.
+
+    웹 검색은 Anthropic 서버 도구라 그 백엔드에서만 쓸 수 있다.
+    """
+    return settings.answer_backend == "anthropic"
+
+
+def complete(
+    model: str,
+    system_blocks: list[dict[str, Any]],
+    user_text: str,
+    max_tokens: int,
+    effort: Effort | None = None,
+) -> str:
+    """One non-streaming chat reply from the configured backend.
+
+    설정된 백엔드의 비스트리밍 채팅 응답 1회.
+    Same signature as anthropic_client.complete. On the local backend `model` and
+    `effort` are ignored (thinking stays off) and refusals do not exist.
+    anthropic_client.complete와 같은 시그니처. 로컬 백엔드에서는 `model`·`effort`를
+    무시하고(생각은 끈다) 거절도 없다.
+    """
+    if settings.answer_backend == "anthropic":
+        return anthropic_client.complete(model, system_blocks, user_text, max_tokens, effort)
+    system = "\n\n".join(block["text"] for block in system_blocks if block.get("text"))
+    return ollama_client.chat_once(
+        settings.ollama_base_url,
+        settings.local_answer_model,
+        _fit(system, user_text),
+        system=system or None,
+        max_tokens=max_tokens,
+        timeout_s=settings.local_answer_timeout_s,
+        temperature=settings.local_answer_temperature,
+    )
+
+
+def _fit(system: str, user_text: str) -> str:
+    """Cut the prompt's tail so system + prompt stay under the local cap.
+
+    system + 프롬프트가 로컬 상한을 넘지 않도록 프롬프트 끝을 자른다.
+    Ollama would cut silently, and from the front (the rules); the tail holds the
+    lowest-ranked sources. Only sizes are logged — the prompt holds club documents.
+    Ollama는 말없이, 그것도 앞(규칙)부터 자른다. 끝에는 순위가 가장 낮은 자료가 있다.
+    프롬프트에 동아리 문서가 들어 있어 크기만 로그에 남긴다.
+    """
+    cap = settings.local_answer_max_prompt_chars
+    if len(system) + len(user_text) <= cap:
+        return user_text
+    keep = max(cap - len(system) - len(TRIMMED_NOTE), 0)
+    log.warning(
+        "local prompt trimmed",
+        system_chars=len(system),
+        prompt_chars=len(user_text),
+        cap=cap,
+    )
+    return user_text[:keep] + TRIMMED_NOTE

@@ -13,9 +13,9 @@ from api.app.graph.state import State
 from api.app.llm.anthropic_client import (
     REFUSAL_ANSWER,
     ModelRefusalError,
-    complete,
     fallback_system_blocks,
 )
+from api.app.llm.chat_backend import answer_model, complete
 
 PLAIN_DISCLAIMER = "(동아리 자료·웹 근거 없음 — 일반 지식 답변)"
 
@@ -27,19 +27,20 @@ def plain_generate_node(state: State) -> dict[str, Any]:
     """
     assert "query" in state
     user_text = prepend_history(f"질문: {state['query']}", state.get("history", []))
+    model = answer_model(settings.model_sonnet)
     try:
         answer = complete(
-            model=settings.model_sonnet,
+            model=model,
             system_blocks=fallback_system_blocks("plain", state.get("user_memory")),
             user_text=user_text,
             max_tokens=settings.max_tokens_generate,
             effort=settings.sonnet_effort_other,
         )
     except ModelRefusalError:
-        return {"answer": REFUSAL_ANSWER, "model_used": settings.model_sonnet, "citations": []}
+        return {"answer": REFUSAL_ANSWER, "model_used": model, "citations": []}
     body = answer.strip()
     return {
         "answer": f"{PLAIN_DISCLAIMER}\n{body}" if body else PLAIN_DISCLAIMER,
-        "model_used": settings.model_sonnet,
+        "model_used": model,
         "citations": [],
     }

@@ -116,6 +116,26 @@ class Settings(BaseSettings):
     # (ADR-031, 운하 결정 2026-11-04).
     router_model: str = "qwen3.5:9b"
     router_timeout_s: float = 20.0
+    # Which model writes chat replies (answers, titles, memory): "anthropic" = the Claude
+    # models above, "local" = Ollama local_answer_model (nothing leaves the server; web
+    # search is off). Same model as the router, so the 8 GB GPU never swaps.
+    # 채팅 응답(답변·제목·메모리)을 쓰는 모델: "anthropic" = 위 Claude 모델, "local" =
+    # Ollama local_answer_model (서버 밖으로 나가는 것 없음, 웹 검색 꺼짐). 라우터와 같은
+    # 모델이라 8GB GPU에서 교체가 없다.
+    answer_backend: Literal["anthropic", "local"] = "anthropic"
+    local_answer_model: str = "qwen3.5:9b"
+    # One local reply; the first call after idle also loads the model.
+    # 로컬 응답 1회 상한. 유휴 뒤 첫 호출은 모델 적재 시간도 포함한다.
+    local_answer_timeout_s: float = 180.0
+    local_answer_temperature: float = 0.3
+    # Prompt cap for local replies. Ollama runs with a 16,384-token context
+    # (compose OLLAMA_CONTEXT_LENGTH) and Korean is ~1.8 chars per qwen token, so
+    # 20,000 chars (~11k tokens) leaves room for the reply; Ollama would otherwise
+    # silently cut the prompt.
+    # 로컬 응답의 프롬프트 상한. Ollama 컨텍스트는 16,384토큰(compose
+    # OLLAMA_CONTEXT_LENGTH)이고 한국어는 qwen 토큰당 약 1.8자라, 20,000자(약 1.1만
+    # 토큰)면 답변 자리가 남는다. 넘치면 Ollama가 말없이 프롬프트를 자른다.
+    local_answer_max_prompt_chars: int = 20000
 
     # --- auth ---
     # Set via .env: DAJUNG_JWT_SECRET=$(openssl rand -hex 32). Empty = refuse to sign.
