@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 
 from api.app.core.config import settings
-from api.app.llm import chat_backend
+from api.app.llm import anthropic_client, chat_backend, ollama_client
 
 _BLOCKS: list[dict[str, Any]] = [
     {"type": "text", "text": "톤", "cache_control": {"type": "ephemeral"}},
@@ -31,8 +31,8 @@ def _local(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
         return "로컬 답."
 
     monkeypatch.setattr(settings, "answer_backend", "local")
-    monkeypatch.setattr(chat_backend.ollama_client, "chat_once", fake_chat_once)
-    monkeypatch.setattr(chat_backend.anthropic_client, "complete", _never)
+    monkeypatch.setattr(ollama_client, "chat_once", fake_chat_once)
+    monkeypatch.setattr(anthropic_client, "complete", _never)
     return calls
 
 
@@ -43,8 +43,8 @@ def test_anthropic_backend_passes_the_call_through(monkeypatch: pytest.MonkeyPat
         seen.append(args)
         return "클로드 답."
 
-    monkeypatch.setattr(chat_backend.anthropic_client, "complete", fake_complete)
-    monkeypatch.setattr(chat_backend.ollama_client, "chat_once", _never)
+    monkeypatch.setattr(anthropic_client, "complete", fake_complete)
+    monkeypatch.setattr(ollama_client, "chat_once", _never)
     out = chat_backend.complete("claude-sonnet-5-5", _BLOCKS, "질문", 4096, "high")
     assert out == "클로드 답."
     assert seen == [("claude-sonnet-5-5", _BLOCKS, "질문", 4096, "high")]

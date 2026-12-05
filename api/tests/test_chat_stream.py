@@ -185,6 +185,26 @@ async def test_event_sequence_and_persistence(
     assert len(retrievals) == 1 and retrievals[0].message_id == rows[1].id
 
 
+async def test_local_model_reply_is_stored_with_the_ollama_provider(
+    api_harness: ApiHarness, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # answer_backend=local: the run row must not claim Anthropic.
+    # answer_backend=local: 실행 기록이 Anthropic이라고 적으면 안 된다.
+    client, factory, app = api_harness
+    _, headers = await _seed_user(factory)
+    _override_graph(
+        app,
+        {"router": {"route": "knowledge_query", "retries": 0}},
+        {"rerank": {"reranked": [], "route_after": "generate"}},
+        {"generate": {"answer": "답변", "model_used": "qwen3.5:9b"}},
+    )
+    resp = await client.post("/chat/stream", json={"query": "개완 사용법"}, headers=headers)
+    assert resp.status_code == 200
+    async with factory() as s:
+        run = (await s.execute(select(ModelRun))).scalars().one()
+    assert (run.model_provider, run.model_name) == ("ollama", "qwen3.5:9b")
+
+
 async def test_pii_masked_at_write(
     api_harness: ApiHarness, monkeypatch: pytest.MonkeyPatch
 ) -> None:

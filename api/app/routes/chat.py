@@ -30,6 +30,7 @@ from api.app.core.pii import mask_pii
 from api.app.db.models import Attachment, ChatSession, Message, ModelRun, RetrievalEvent, UserMemory
 from api.app.graph.history import truncate_history
 from api.app.graph.state import Route, State
+from api.app.llm.chat_backend import provider_of
 from api.app.schemas.chat import ChatStreamRequest
 
 router = APIRouter(tags=["chat"])
@@ -87,7 +88,7 @@ async def _haiku_title(question: str, answer: str) -> str:
     """
     from starlette.concurrency import run_in_threadpool
 
-    from api.app.llm.anthropic_client import complete
+    from api.app.llm.chat_backend import complete
 
     prompt = (
         "다음 대화의 제목을 한국어 6단어 이내로 지어라. 제목만 출력.\n\n"
@@ -347,7 +348,7 @@ async def chat_stream(
             model_run = ModelRun(
                 message_id=assistant.id,
                 session_id=session_id,
-                model_provider="anthropic" if model_used.startswith("claude-") else "none",
+                model_provider=provider_of(model_used),
                 model_name=model_used or "none",
                 prompt_version="answer_rules_v1",
                 input_tokens=0,
