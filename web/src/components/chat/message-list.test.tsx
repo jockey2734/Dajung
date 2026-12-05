@@ -160,6 +160,46 @@ describe("MessageList web citations (webapp-spec S27)", () => {
   });
 });
 
+describe("MessageList doc citation badges", () => {
+  function doc(marker: number, source_file: string) {
+    return { kind: "doc" as const, marker, source_file, locator: "", category: "지식", semester: null, snippet: "" };
+  }
+
+  // cite.py lists only the sources the answer used, in first-appearance order, each
+  // with its marker. Live 2026-12-05: markers [3][4][5] showed [3] as source 5 and
+  // [4]/[5] as bare "#cite-n" links ("[5]4" on screen for "[3][4]").
+  // cite.py는 답이 쓴 출처만 처음 나온 순서로, 각각 marker와 함께 준다. 2026-12-05 실제:
+  // [3][4][5]에서 [3]이 5번 자료로, [4]·[5]가 "#cite-n" 맨 링크로 보였다(원문 "[3][4]"가
+  // 화면에 "[5]4").
+  it("finds each badge's source by its marker, not by its position", async () => {
+    const user = userEvent.setup();
+    render(
+      <MessageList
+        messages={[
+          doneAssistant({
+            content: "회비는 2만 원이다.[3][4] 장부는 공유한다 [5].",
+            citations: [doc(3, "회칙.md"), doc(4, "예산안.md"), doc(5, "인수인계.md")],
+          }),
+        ]}
+      />,
+    );
+    expect(screen.getAllByRole("button", { name: /^\[\d\]$/ }).map((b) => b.textContent)).toEqual([
+      "[3]",
+      "[4]",
+      "[5]",
+    ]);
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+    await user.hover(screen.getByRole("button", { name: "[3]" }));
+    expect(await screen.findByText("회칙.md")).toBeInTheDocument();
+  });
+
+  it("shows a marker with no source as plain text, not a dead link", () => {
+    render(<MessageList messages={[doneAssistant({ content: "근거 없는 표시 [7].", citations: [] })]} />);
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+    expect(screen.getByText(/\[7\]/)).toBeInTheDocument();
+  });
+});
+
 describe("MessageList message time (webapp-spec S29)", () => {
   // Pin the clock so "5분 전" never depends on the real wall clock (PR #55 review d).
   // "5분 전"이 실제 벽시계에 기대지 않도록 시계를 고정한다 (PR #55 리뷰 d).
