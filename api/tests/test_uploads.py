@@ -59,10 +59,10 @@ def _events(sse_text: str) -> list[tuple[str, dict[str, Any]]]:
 def _chat_dependencies_ok(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(chat_mod, "_qdrant_ready", lambda: True)
 
-    async def fake_title(question: str, answer: str) -> str:
+    async def fake_title(question: str) -> str:
         return ""
 
-    monkeypatch.setattr(answer_turn, "_haiku_title", fake_title)
+    monkeypatch.setattr(answer_turn, "_auto_title", fake_title)
 
 
 async def test_upload_success(

@@ -39,10 +39,10 @@ log = get_logger(__name__)
 # sse-starlette가 받는 SSE 이벤트 하나. None은 피드를 닫는다.
 Feed = asyncio.Queue[dict[str, str] | None]
 
-# Initial title = first 30 chars of the first question; upgraded to a
-# Haiku-generated short title after the first answer (webapp-plan §4.2).
-# 초기 제목 = 첫 질문 앞 30자. 첫 응답 후 Haiku 짧은 제목으로 교체
-# (webapp-plan §4.2).
+# Initial title = first 30 chars of the first question; replaced after the first
+# answer by a short model-made title of the question (webapp-plan §4.2, session_title).
+# 초기 제목 = 첫 질문 앞 30자. 첫 응답 후 질문으로 모델이 만든 짧은 제목으로 교체
+# (webapp-plan §4.2, session_title).
 TITLE_CHARS = 30
 
 _STATUS_LABELS = {
@@ -149,26 +149,16 @@ def _chunk_text(text: str, size: int) -> list[str]:
     return [text[i : i + size] for i in range(0, len(text), size)] or [""]
 
 
-async def _haiku_title(question: str, answer: str) -> str:
-    """Six-word-ish session title via Haiku; empty string on any failure.
+async def _auto_title(question: str) -> str:
+    """Short session title from the question; empty string when none fits.
 
-    Haiku로 만드는 6단어 내외 세션 제목. 실패 시 빈 문자열.
+    질문으로 만든 짧은 세션 제목. 알맞은 제목이 없으면 빈 문자열.
     """
     from starlette.concurrency import run_in_threadpool
 
-    from api.app.llm.chat_backend import complete
+    from api.app.llm.session_title import make_title
 
-    prompt = (
-        "다음 대화의 제목을 한국어 6단어 이내로 지어라. 제목만 출력.\n\n"
-        f"질문: {question[:300]}\n답변: {answer[:300]}"
-    )
-    try:
-        title = await run_in_threadpool(
-            complete, settings.model_haiku, [], prompt, settings.max_tokens_header
-        )
-        return str(title).strip().strip('"')
-    except Exception:
-        return ""
+    return await run_in_threadpool(make_title, question, TITLE_CHARS)
 
 
 async def _set_stage(
@@ -322,16 +312,17 @@ async def _save_answer(
             session.add(_retrieval_event(turn, outcome, row.id, model_run.id))
         chat.last_message_at = datetime.now(UTC)
         if turn.is_new and outcome.answer:
-            # Haiku short title after the first answer (webapp-plan §4.2); keep the
-            # truncated title on any failure.
-            # 첫 응답 후 Haiku 짧은 제목 (webapp-plan §4.2). 실패 시 잘라낸 제목 유지.
-            new_title = await _haiku_title(turn.question, outcome.answer)
+            # Model-made short title after the first answer (webapp-plan §4.2); keep the
+            # truncated question on any failure or a title that looks wrong.
+            # 첫 응답 후 모델이 만든 짧은 제목 (webapp-plan §4.2). 실패하거나 이상한
+            # 제목이면 잘라낸 질문을 유지한다.
+            new_title = await _auto_title(turn.question)
             # The user may have renamed the chat while the answer or title was being made;
             # read the flag again right before writing.
             # 답이나 제목을 만드는 동안 사용자가 이름을 바꿨을 수 있어, 쓰기 직전에 다시 읽는다.
             await session.refresh(chat, ["meta"])
             if new_title and chat.meta.get("title_by") != "user":
-                chat.title = new_title[:TITLE_CHARS]
+                chat.title = new_title
         await session.commit()
         return await remaining_today(session, user)
 
