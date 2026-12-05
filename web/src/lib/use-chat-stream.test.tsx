@@ -19,9 +19,11 @@ function streamResponse(payload: string): Response {
 describe("useChatStream", () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    window.sessionStorage.clear();
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllGlobals();
   });
 
@@ -581,5 +583,283 @@ describe("useChatStream", () => {
 
     const { result } = renderHook(() => useChatStream());
     await waitFor(() => expect(result.current.remaining).toBe(7));
+  });
+
+  describe("answers that outlive the page (2026-12-05)", () => {
+    const json = (body: unknown) => ({ ok: true, json: async () => body });
+    const sse = { "content-type": "text/event-stream" };
+
+    function detail(id: string, status: "streaming" | "completed" | "failed", stage?: string) {
+      return {
+        id,
+        title: "t",
+        messages: [
+          {
+            id: `${id}-u`,
+            role: "user",
+            content: "질문",
+            status: "completed",
+            metadata: {},
+            created_at: "2026-12-05T06:00:00Z",
+            my_feedback: null,
+          },
+          {
+            id: `${id}-a`,
+            role: "assistant",
+            content: status === "completed" ? "답" : "",
+            status,
+            metadata: stage ? { route: "auto", stage } : { route: "knowledge_query" },
+            created_at: "2026-12-05T06:00:00Z",
+            my_feedback: null,
+          },
+        ],
+      };
+    }
+
+    function openStream() {
+      const encoder = new TextEncoder();
+      let controller!: ReadableStreamDefaultController<Uint8Array>;
+      const body = new ReadableStream<Uint8Array>({
+        start(c) {
+          controller = c;
+        },
+      });
+      return {
+        body,
+        push: (text: string) => controller.enqueue(encoder.encode(text)),
+      };
+    }
+
+    // A refresh or a session switch lands on a chat whose answer is still being
+    // written: show the progress and check again until the answer is saved.
+    // 새로고침이나 세션 이동으로 답을 아직 쓰는 대화에 오면 진행을 보여 주고, 답이 저장될
+    // 때까지 다시 확인한다.
+    it("restores an answer still being written and checks every 3 s until it is saved", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      const fetchMock = vi.fn();
+      vi.stubGlobal("fetch", fetchMock);
+      fetchMock
+        .mockResolvedValueOnce(json({ sessions: [] }))
+        .mockResolvedValueOnce(json(detail("s1", "streaming", "retrieving")))
+        .mockResolvedValueOnce(json(detail("s1", "streaming", "generating")))
+        .mockResolvedValueOnce(json(detail("s1", "completed")))
+        .mockResolvedValue(json({ sessions: [] }));
+
+      const { result } = renderHook(() => useChatStream());
+      await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+      await act(async () => {
+        await result.current.selectSession("s1");
+      });
+      expect(result.current.messages.at(-1)?.status).toBe("streaming");
+      expect(result.current.ragStage).toBe("retrieving");
+      expect(result.current.ragLabel).toBe("자료를 검색하고 있어요");
+      expect(result.current.isStreaming).toBe(true);
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(3000);
+      });
+      expect(result.current.ragStage).toBe("generating");
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(3000);
+      });
+      expect(result.current.messages.at(-1)).toMatchObject({ content: "답", status: "done" });
+      expect(result.current.ragStage).toBeNull();
+      expect(result.current.isStreaming).toBe(false);
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(9000);
+      });
+      const detailCalls = fetchMock.mock.calls.filter(([url]) => url === "/api/sessions/s1");
+      expect(detailCalls).toHaveLength(3);
+    });
+
+    it("shows a failed answer from history as an error the user can retry", async () => {
+      const fetchMock = vi.fn();
+      vi.stubGlobal("fetch", fetchMock);
+      fetchMock.mockResolvedValueOnce(json({ sessions: [] })).mockResolvedValueOnce(json(detail("s1", "failed")));
+
+      const { result } = renderHook(() => useChatStream());
+      await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+      await act(async () => {
+        await result.current.selectSession("s1");
+      });
+      expect(result.current.messages.at(-1)).toMatchObject({ status: "error", retryQuery: "질문" });
+      expect(result.current.isStreaming).toBe(false);
+    });
+
+    // The server keeps writing the answer; this page just stops listening.
+    // 서버는 답을 계속 쓴다. 이 화면은 듣기만 멈춘다.
+    it("switching sessions mid-answer stops listening without an error", async () => {
+      const stream = openStream();
+      let signal: AbortSignal | undefined;
+      const fetchMock = vi.fn();
+      vi.stubGlobal("fetch", fetchMock);
+      fetchMock
+        .mockResolvedValueOnce(json({ sessions: [] }))
+        .mockImplementationOnce(async (_url: string, init: RequestInit) => {
+          signal = init.signal ?? undefined;
+          return new Response(stream.body, { headers: sse });
+        })
+        .mockResolvedValueOnce(json(detail("s2", "completed")))
+        .mockResolvedValue(json({ sessions: [] }));
+
+      const { result } = renderHook(() => useChatStream());
+      await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+      await act(async () => {
+        result.current.sendMessage("질문");
+      });
+      stream.push('event: session\ndata: {"session_id":"s1"}\n\n');
+      await waitFor(() => expect(result.current.activeSessionId).toBe("s1"));
+      expect(result.current.isStreaming).toBe(true);
+
+      await act(async () => {
+        await result.current.selectSession("s2");
+      });
+      expect(signal?.aborted).toBe(true);
+      stream.push('event: token\ndata: {"text":"늦은 토큰"}\n\n');
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      });
+      expect(result.current.activeSessionId).toBe("s2");
+      expect(result.current.messages.map((m) => m.content)).toEqual(["질문", "답"]);
+      expect(result.current.messages.some((m) => m.status === "error")).toBe(false);
+      expect(result.current.isStreaming).toBe(false);
+      expect(result.current.ragStage).toBeNull();
+    });
+
+    it("a new chat can start while another chat is still answering", async () => {
+      const stream = openStream();
+      const fetchMock = vi.fn();
+      vi.stubGlobal("fetch", fetchMock);
+      fetchMock
+        .mockResolvedValueOnce(json({ sessions: [] }))
+        .mockResolvedValueOnce(new Response(stream.body, { headers: sse }))
+        .mockResolvedValue(json({ sessions: [] }));
+
+      const { result } = renderHook(() => useChatStream());
+      await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+      await act(async () => {
+        result.current.sendMessage("질문");
+      });
+      expect(result.current.isStreaming).toBe(true);
+      act(() => result.current.newChat());
+      expect(result.current.messages).toEqual([]);
+      expect(result.current.isStreaming).toBe(false);
+      expect(result.current.ragLabel).toBeNull();
+    });
+
+    // The sidebar used to wait for the answer; it now shows the chat as soon as the
+    // server names it, marked as answering.
+    // 사이드바가 답을 기다렸다. 이제 서버가 세션을 알려 주는 즉시 답변 중으로 보여 준다.
+    it("puts a new chat at the top of the sidebar as soon as the server names it", async () => {
+      const stream = openStream();
+      const fetchMock = vi.fn();
+      vi.stubGlobal("fetch", fetchMock);
+      fetchMock
+        .mockResolvedValueOnce(
+          json({ sessions: [{ id: "s0", title: "예전 대화", last_message_at: null, message_count: 2 }] }),
+        )
+        .mockResolvedValueOnce(new Response(stream.body, { headers: sse }))
+        .mockResolvedValue(json({ sessions: [] }));
+
+      const { result } = renderHook(() => useChatStream());
+      await waitFor(() => expect(result.current.sessions).toHaveLength(1));
+      await act(async () => {
+        result.current.sendMessage("동방 청소 당번은 어떻게 정해? 그리고 청소 점검표는 어디 있어?");
+      });
+      stream.push('event: session\ndata: {"session_id":"s1"}\n\n');
+      await waitFor(() => expect(result.current.sessions).toHaveLength(2));
+      expect(result.current.sessions[0]).toMatchObject({
+        id: "s1",
+        // Same first 30 characters the server stores as the first title.
+        // 서버가 첫 제목으로 저장하는 것과 같은 앞 30자.
+        title: "동방 청소 당번은 어떻게 정해? 그리고 청소 점검표는 ",
+        answering: true,
+      });
+      expect(result.current.sessions[1].id).toBe("s0");
+    });
+
+    it("moves a continued chat to the top of the sidebar, marked as answering", async () => {
+      const stream = openStream();
+      const fetchMock = vi.fn();
+      vi.stubGlobal("fetch", fetchMock);
+      fetchMock
+        .mockResolvedValueOnce(
+          json({
+            sessions: [
+              { id: "s0", title: "최근", last_message_at: null, message_count: 2 },
+              { id: "s1", title: "이어 갈 대화", last_message_at: null, message_count: 2 },
+            ],
+          }),
+        )
+        .mockResolvedValueOnce(json(detail("s1", "completed")))
+        .mockResolvedValueOnce(new Response(stream.body, { headers: sse }))
+        .mockResolvedValue(json({ sessions: [] }));
+
+      const { result } = renderHook(() => useChatStream());
+      await waitFor(() => expect(result.current.sessions).toHaveLength(2));
+      await act(async () => {
+        await result.current.selectSession("s1");
+      });
+      await act(async () => {
+        result.current.sendMessage("이어서");
+      });
+      await waitFor(() => expect(result.current.sessions[0]).toMatchObject({ id: "s1", answering: true }));
+    });
+
+    // A refresh used to land on an empty new chat; it now reopens the chat that was
+    // on screen in this tab, with its answer's progress.
+    // 새로고침하면 빈 새 채팅으로 갔다. 이제 이 탭에 떠 있던 대화를 답의 진행 상태와 함께
+    // 다시 연다.
+    it("reopens the chat that was on screen after a refresh", async () => {
+      window.sessionStorage.setItem("dajung.activeSession", "s1");
+      const fetchMock = vi.fn(async (url: string) =>
+        url === "/api/sessions/s1" ? json(detail("s1", "streaming", "generating")) : json({ sessions: [] }),
+      );
+      vi.stubGlobal("fetch", fetchMock);
+
+      const { result } = renderHook(() => useChatStream());
+      await waitFor(() => expect(result.current.activeSessionId).toBe("s1"));
+      expect(result.current.isStreaming).toBe(true);
+      expect(result.current.ragStage).toBe("generating");
+    });
+
+    it("remembers the chat on screen for this tab only", async () => {
+      const fetchMock = vi.fn(async (url: string) =>
+        url === "/api/sessions/s1" ? json(detail("s1", "completed")) : json({ sessions: [] }),
+      );
+      vi.stubGlobal("fetch", fetchMock);
+
+      const { result } = renderHook(() => useChatStream());
+      await act(async () => {
+        await result.current.selectSession("s1");
+      });
+      expect(window.sessionStorage.getItem("dajung.activeSession")).toBe("s1");
+      act(() => result.current.newChat());
+      expect(window.sessionStorage.getItem("dajung.activeSession")).toBeNull();
+    });
+
+    it("re-reads the session list every 5 s while some chat is answering", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      const busy = { id: "s1", title: "답변 중", last_message_at: null, message_count: 2, answering: true };
+      const fetchMock = vi.fn();
+      vi.stubGlobal("fetch", fetchMock);
+      fetchMock
+        .mockResolvedValueOnce(json({ sessions: [busy] }))
+        .mockResolvedValueOnce(json({ sessions: [{ ...busy, answering: false }] }))
+        .mockResolvedValue(json({ sessions: [] }));
+
+      const { result } = renderHook(() => useChatStream());
+      await waitFor(() => expect(result.current.sessions[0]?.answering).toBe(true));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(5000);
+      });
+      expect(result.current.sessions[0]?.answering).toBe(false);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(15_000);
+      });
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
   });
 });

@@ -38,9 +38,27 @@ function StageSteps({ stage }: { stage: RagStage }) {
   );
 }
 
-export function RagProgress({ label, stage = null }: { label: string; stage?: RagStage | null }) {
+function secondsSince(startMs: number): number {
+  return Math.max(0, Math.floor((Date.now() - startMs) / 1000));
+}
+
+export function RagProgress({
+  label,
+  stage = null,
+  startedAt,
+}: {
+  label: string;
+  stage?: RagStage | null;
+  // When the answer began; after a refresh the timer continues from there.
+  // 답을 시작한 시각. 새로고침 뒤에는 타이머가 거기서부터 이어진다.
+  startedAt?: string;
+}) {
   const [activeDots, setActiveDots] = useState(1);
-  const [elapsed, setElapsed] = useState(0);
+  const [startMs] = useState(() => {
+    const parsed = startedAt ? Date.parse(startedAt) : Number.NaN;
+    return Number.isNaN(parsed) ? Date.now() : parsed;
+  });
+  const [elapsed, setElapsed] = useState(() => secondsSince(startMs));
 
   useEffect(() => {
     const id = setInterval(() => {
@@ -50,9 +68,9 @@ export function RagProgress({ label, stage = null }: { label: string; stage?: Ra
   }, []);
 
   useEffect(() => {
-    const id = setInterval(() => setElapsed((s) => s + 1), 1000);
+    const id = setInterval(() => setElapsed(secondsSince(startMs)), 1000);
     return () => clearInterval(id);
-  }, []);
+  }, [startMs]);
 
   return (
     <div className="flex flex-col gap-3 py-2">

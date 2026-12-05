@@ -80,7 +80,7 @@ export default function ChatPage() {
         <div className="flex-1 overflow-y-auto px-6 py-6">
           {messages.length === 0 ? (
             <ChatEmptyState
-              show={messages.length === 0 && !isStreaming}
+              show={messages.length === 0}
               onPickExample={(text) => setPrefill({ text })}
             />
           ) : (
@@ -101,7 +101,7 @@ export default function ChatPage() {
           onAttach={(files) => void uploadFiles(files)}
           onRemoveAttachment={removeAttachment}
           remaining={remaining}
-          disabled={isStreaming}
+          busy={isStreaming}
           onSend={sendMessage}
           prefill={prefill}
         />

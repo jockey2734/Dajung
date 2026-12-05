@@ -66,17 +66,36 @@ describe("ChatComposer", () => {
     expect(onRemoveAttachment).toHaveBeenCalledWith("a1");
   });
 
-  it("disables the send button while streaming (disabled prop)", () => {
+  // While this chat's answer is being written the user can still type the next
+  // question; only sending waits (other chats and a new chat are free).
+  // 이 대화의 답을 쓰는 동안에도 다음 질문은 입력할 수 있고, 보내기만 기다린다
+  // (다른 대화와 새 채팅은 자유).
+  it("keeps typing open but holds sending while this chat is answering (busy)", async () => {
+    const user = userEvent.setup();
+    const onSend = vi.fn();
     render(
       <ChatComposer
         attachments={[]}
         onAttach={noop}
         onRemoveAttachment={noop}
         remaining={20}
-        disabled
-        onSend={noop}
+        busy
+        onSend={onSend}
       />,
     );
+    const input = screen.getByPlaceholderText("질문을 입력하세요");
+    expect(input).toBeEnabled();
+    await user.type(input, "다음 질문{Enter}");
+    expect(input).toHaveValue("다음 질문");
+    expect(onSend).not.toHaveBeenCalled();
     expect(screen.getByLabelText("전송")).toBeDisabled();
+    expect(screen.getByText(/앞 질문에 답하는 중이에요/)).toBeInTheDocument();
+  });
+
+  it("shows no busy hint when idle", () => {
+    render(
+      <ChatComposer attachments={[]} onAttach={noop} onRemoveAttachment={noop} remaining={20} onSend={noop} />,
+    );
+    expect(screen.queryByText(/앞 질문에 답하는 중이에요/)).not.toBeInTheDocument();
   });
 });

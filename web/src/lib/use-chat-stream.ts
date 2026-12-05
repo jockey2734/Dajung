@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { readChatSSEStream } from "@/lib/sse-parser";
 import type { AttachmentChip, ChatMessage, Citation, FallbackMode, RagStage, SessionSummary } from "@/lib/chat-types";
-import { isPersistedMessageId, isRagStage } from "@/lib/chat-types";
+import { STAGE_LABELS, isPersistedMessageId, isRagStage } from "@/lib/chat-types";
 
 // Mode turns skip router/rerank so no route event and no per-stage status
 // updates arrive (webapp-spec S27 stream-contract note) — show one fixed
@@ -20,6 +20,39 @@ const MODE_LABELS: Record<FallbackMode, string> = {
 // 첫 서버 `done.remaining` 값이 오기 전 초기 표시값.
 const DAILY_CHAT_LIMIT = 20;
 
+// A restored answer still being written is checked this often until it is saved.
+// 작성 중인 답을 복원하면 저장될 때까지 이 간격으로 확인한다.
+const POLL_MS = 3000;
+// While any chat is answering, the sidebar re-reads the list this often.
+// 답하는 대화가 있는 동안 사이드바가 이 간격으로 목록을 다시 읽는다.
+const LIST_POLL_MS = 5000;
+// The server's first title for a new chat: the question's first 30 characters.
+// 새 대화의 서버 첫 제목: 질문 앞 30자.
+const SESSION_TITLE_CHARS = 30;
+const FAILED_MESSAGE = "응답 생성 중 오류가 발생했습니다.";
+// The chat on screen, per browser tab, so a refresh reopens it (sessionStorage).
+// 탭마다 화면에 떠 있는 대화. 새로고침하면 다시 연다 (sessionStorage).
+const ACTIVE_SESSION_KEY = "dajung.activeSession";
+
+function storedSessionId(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    return window.sessionStorage.getItem(ACTIVE_SESSION_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function storeSessionId(id: string | null): void {
+  try {
+    if (id) window.sessionStorage.setItem(ACTIVE_SESSION_KEY, id);
+    else window.sessionStorage.removeItem(ACTIVE_SESSION_KEY);
+  } catch {
+    // Storage can be blocked (private mode); a refresh then opens a new chat.
+    // 저장소가 막힐 수 있다(사생활 모드). 그러면 새로고침 시 새 채팅이 열린다.
+  }
+}
+
 let turnCounter = 0;
 function nextTurnId(): string {
   turnCounter += 1;
@@ -27,7 +60,13 @@ function nextTurnId(): string {
 }
 
 interface SessionListApiResponse {
-  sessions: Array<{ id: string; title: string; last_message_at: string | null; message_count: number }>;
+  sessions: Array<{
+    id: string;
+    title: string;
+    last_message_at: string | null;
+    message_count: number;
+    answering?: boolean;
+  }>;
   // Questions left today; null = no cap (owner). Absent from older API builds.
   // 오늘 남은 질문 수. null = 한도 없음 (owner). 예전 API 응답에는 없다.
   remaining?: number | null;
@@ -40,7 +79,10 @@ interface SessionDetailApiResponse {
     id: string;
     role: string;
     content: string;
-    metadata: { route?: string; citations?: Citation[] };
+    // completed | streaming (answer still being written) | failed; absent on older API builds.
+    // completed | streaming (답 작성 중) | failed. 예전 API 응답에는 없다.
+    status?: string;
+    metadata: { route?: string; citations?: Citation[]; stage?: string };
     created_at: string;
     my_feedback: -1 | 1 | null;
   }>;
@@ -59,17 +101,41 @@ function normalizeTimestamp(value: string): string | undefined {
   return Number.isNaN(parsed) ? undefined : new Date(parsed).toISOString();
 }
 
-function mapSessionMessages(messages: SessionDetailApiResponse["messages"]): ChatMessage[] {
-  return messages.map((m) => ({
-    id: m.id,
-    role: m.role === "user" ? "user" : "assistant",
-    content: m.content,
-    status: "done",
-    route: m.metadata.route,
-    citations: m.metadata.citations,
-    myFeedback: m.my_feedback,
-    createdAt: normalizeTimestamp(m.created_at),
-  }));
+type ApiMessage = SessionDetailApiResponse["messages"][number];
+
+function mapSessionMessages(messages: ApiMessage[]): ChatMessage[] {
+  return messages.map((m, index) => {
+    const base: ChatMessage = {
+      id: m.id,
+      role: m.role === "user" ? "user" : "assistant",
+      content: m.content,
+      status: "done",
+      route: m.metadata.route,
+      citations: m.metadata.citations,
+      myFeedback: m.my_feedback,
+      createdAt: normalizeTimestamp(m.created_at),
+    };
+    if (m.role === "user") return base;
+    if (m.status === "streaming") return { ...base, status: "streaming" };
+    if (m.status === "failed") {
+      // Retry resends the question this answer belonged to.
+      // 다시 묻기는 이 답이 속한 질문을 다시 보낸다.
+      const question = messages.slice(0, index).findLast((item) => item.role === "user");
+      return { ...base, status: "error", errorMessage: FAILED_MESSAGE, retryQuery: question?.content };
+    }
+    return base;
+  });
+}
+
+// Progress for a loaded chat whose last answer is still being written, or null.
+// 불러온 대화의 마지막 답을 아직 쓰는 중이면 그 진행 상태, 아니면 null.
+function restoredProgress(messages: ApiMessage[]): { label: string; stage: RagStage | null } | null {
+  const last = messages.at(-1);
+  if (!last || last.role === "user" || last.status !== "streaming") return null;
+  const route = last.metadata.route;
+  if (route === "web" || route === "plain") return { label: MODE_LABELS[route], stage: null };
+  const stage = last.metadata.stage && isRagStage(last.metadata.stage) ? last.metadata.stage : "routing";
+  return { label: STAGE_LABELS[stage], stage };
 }
 
 interface UploadApiResponse {
@@ -84,7 +150,17 @@ export function useChatStream() {
   const [ragStage, setRagStage] = useState<RagStage | null>(null);
   const [attachments, setAttachments] = useState<AttachmentChip[]>([]);
   const [remaining, setRemaining] = useState<number | null>(DAILY_CHAT_LIMIT);
-  const [isStreaming, setIsStreaming] = useState(false);
+  // The chat on screen whose saved answer is still being written (checked every POLL_MS).
+  // 화면의 대화 중 저장된 답을 아직 쓰는 대화 (POLL_MS마다 확인).
+  const [pollingId, setPollingId] = useState<string | null>(null);
+  // The live answer stream this page is reading, if any. Aborting it only stops this
+  // page listening — the server keeps writing and saves the answer.
+  // 이 화면이 읽고 있는 라이브 답변 스트림. abort해도 이 화면만 듣기를 멈추고, 서버는
+  // 계속 써서 답을 저장한다.
+  const liveRef = useRef<AbortController | null>(null);
+  // One answer at a time per chat: the chat on screen is busy while its answer is open.
+  // 대화마다 답은 한 번에 하나: 화면의 대화는 답이 열려 있는 동안 바쁘다.
+  const isStreaming = messages.some((m) => m.role === "assistant" && m.status === "streaming");
   // Lets sendMessage read the *latest* session id without depending on
   // (and being torn down/rebuilt by) activeSessionId — ChatComposer holds
   // onSend across renders via a stable callback identity.
@@ -93,6 +169,9 @@ export function useChatStream() {
   // identity로 여러 렌더에 걸쳐 들고 있는다.
   const activeSessionIdRef = useRef<string | null>(null);
   activeSessionIdRef.current = activeSessionId;
+  // Read once, before the effect below clears the key for the empty first render.
+  // 아래 effect가 빈 첫 렌더 때문에 키를 지우기 전에 한 번 읽는다.
+  const restoreIdRef = useRef<string | null>(storedSessionId());
 
   const loadSessions = useCallback(async () => {
     const res = await fetch("/api/sessions");
@@ -105,6 +184,7 @@ export function useChatStream() {
         title: s.title,
         lastMessageAt: s.last_message_at,
         messageCount: s.message_count,
+        answering: s.answering ?? false,
       })),
     );
   }, []);
@@ -113,20 +193,100 @@ export function useChatStream() {
     void loadSessions();
   }, [loadSessions]);
 
-  const newChat = useCallback(() => {
-    setActiveSessionId(null);
-    setMessages([]);
-    setAttachments([]);
+  // Keep the sidebar's "답변 중" marks and titles current while any chat is answering.
+  // 답하는 대화가 있는 동안 사이드바의 "답변 중" 표시와 제목을 최신으로 유지한다.
+  const anyAnswering = sessions.some((s) => s.answering);
+  useEffect(() => {
+    if (!anyAnswering) return;
+    const timer = setTimeout(() => void loadSessions(), LIST_POLL_MS);
+    return () => clearTimeout(timer);
+  }, [sessions, anyAnswering, loadSessions]);
+
+  // Put a chat at the top of the sidebar, marked as answering, as soon as its turn
+  // starts — a new chat gets the same first title the server stores.
+  // 턴이 시작되면 대화를 사이드바 맨 위에 답변 중으로 올린다 — 새 대화는 서버가 저장하는
+  // 것과 같은 첫 제목을 쓴다.
+  const markAnswering = useCallback((id: string, question: string) => {
+    const now = new Date().toISOString();
+    setSessions((prev) => {
+      const current = prev.find((s) => s.id === id);
+      const entry: SessionSummary = current
+        ? { ...current, answering: true, lastMessageAt: now, messageCount: current.messageCount + 2 }
+        : {
+            id,
+            title: question.slice(0, SESSION_TITLE_CHARS),
+            lastMessageAt: now,
+            messageCount: 2,
+            answering: true,
+          };
+      return [entry, ...prev.filter((s) => s.id !== id)];
+    });
   }, []);
 
-  const selectSession = useCallback(async (id: string) => {
-    const res = await fetch(`/api/sessions/${id}`);
-    if (!res.ok) return;
-    const body = (await res.json()) as SessionDetailApiResponse;
-    setActiveSessionId(body.id);
-    setMessages(mapSessionMessages(body.messages));
-    setAttachments([]);
+  const stopListening = useCallback(() => {
+    liveRef.current?.abort();
+    liveRef.current = null;
+    setPollingId(null);
+    setRagLabel(null);
+    setRagStage(null);
   }, []);
+
+  // Show a loaded chat; returns whether its last answer is still being written.
+  // 불러온 대화를 보여 준다. 마지막 답을 아직 쓰는 중인지 돌려준다.
+  const showSession = useCallback((body: SessionDetailApiResponse) => {
+    setMessages(mapSessionMessages(body.messages));
+    const progress = restoredProgress(body.messages);
+    setRagLabel(progress?.label ?? null);
+    setRagStage(progress?.stage ?? null);
+    return progress !== null;
+  }, []);
+
+  useEffect(() => {
+    if (!pollingId) return;
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const check = async () => {
+      const res = await fetch(`/api/sessions/${pollingId}`).catch(() => null);
+      if (stopped) return;
+      if (res?.ok) {
+        const body = (await res.json()) as SessionDetailApiResponse;
+        if (stopped || activeSessionIdRef.current !== pollingId) return;
+        if (!showSession(body)) {
+          setPollingId(null);
+          void loadSessions();
+          return;
+        }
+      }
+      timer = setTimeout(() => void check(), POLL_MS);
+    };
+    timer = setTimeout(() => void check(), POLL_MS);
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  }, [pollingId, showSession, loadSessions]);
+
+  const newChat = useCallback(() => {
+    stopListening();
+    setActiveSessionId(null);
+    activeSessionIdRef.current = null;
+    setMessages([]);
+    setAttachments([]);
+  }, [stopListening]);
+
+  const selectSession = useCallback(
+    async (id: string) => {
+      stopListening();
+      const res = await fetch(`/api/sessions/${id}`);
+      if (!res.ok) return;
+      const body = (await res.json()) as SessionDetailApiResponse;
+      setActiveSessionId(body.id);
+      activeSessionIdRef.current = body.id;
+      setAttachments([]);
+      if (showSession(body)) setPollingId(body.id);
+    },
+    [stopListening, showSession],
+  );
 
   // Fires after a stream's `done` event. The just-finished turn's messages
   // still carry client-only turn ids (nextTurnId) — this swaps the whole
@@ -201,6 +361,18 @@ export function useChatStream() {
     setAttachments((prev) => prev.filter((a) => a.id !== id));
   }, []);
 
+  // Reopen this tab's chat after a refresh; remember whichever chat is on screen.
+  // 새로고침 뒤 이 탭의 대화를 다시 열고, 화면에 뜬 대화를 기억한다.
+  useEffect(() => {
+    const id = restoreIdRef.current;
+    restoreIdRef.current = null;
+    if (id) void selectSession(id);
+  }, [selectSession]);
+
+  useEffect(() => {
+    storeSessionId(activeSessionId);
+  }, [activeSessionId]);
+
   const sendMessage = useCallback(
     async (text: string, attachmentIds: string[] = [], mode?: FallbackMode) => {
       const turnId = nextTurnId();
@@ -224,9 +396,15 @@ export function useChatStream() {
           createdAt,
         },
       ]);
-      setRagLabel(mode ? MODE_LABELS[mode] : "질문을 분류하고 있어요");
+      setRagLabel(mode ? MODE_LABELS[mode] : STAGE_LABELS.routing);
       setRagStage(mode ? null : "routing");
-      setIsStreaming(true);
+      const live = new AbortController();
+      liveRef.current?.abort();
+      liveRef.current = live;
+      // False once the user left this chat (another chat, a new chat): stop touching the screen.
+      // 사용자가 이 대화를 떠나면(다른 대화, 새 채팅) false: 화면을 더는 건드리지 않는다.
+      const isLive = () => liveRef.current === live;
+      const continuing = activeSessionIdRef.current;
 
       const patchAssistant = (patch: Partial<ChatMessage>) =>
         setMessages((prev) => prev.map((m) => (m.id === assistantMessageId ? { ...m, ...patch } : m)));
@@ -243,16 +421,20 @@ export function useChatStream() {
             // 일반 턴에서는 생략 — 백엔드 기본값이 "rag"다.
             ...(mode ? { mode } : {}),
           }),
+          signal: live.signal,
         });
 
         if (!res.body || !(res.headers.get("content-type") ?? "").includes("text/event-stream")) {
           const body = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
-          throw new Error(body?.error?.message ?? "응답 생성 중 오류가 발생했습니다.");
+          throw new Error(body?.error?.message ?? FAILED_MESSAGE);
         }
+        if (continuing && isLive()) markAnswering(continuing, text);
 
         for await (const event of readChatSSEStream(res.body)) {
+          if (!isLive()) break;
           switch (event.type) {
             case "session":
+              markAnswering(event.session_id, text);
               setActiveSessionId(event.session_id);
               // The `done` handler below reads this ref, and both events can
               // land in the same synchronous SSE-processing tick — mutate it
@@ -298,17 +480,23 @@ export function useChatStream() {
           }
         }
       } catch (error) {
-        patchAssistant({
-          status: "error",
-          errorMessage: error instanceof Error ? error.message : "응답 생성 중 오류가 발생했습니다.",
-        });
+        // Leaving the chat aborts this request on purpose — not an error to show.
+        // 대화를 떠나면 일부러 이 요청을 abort한다 — 보여 줄 오류가 아니다.
+        if (isLive()) {
+          patchAssistant({
+            status: "error",
+            errorMessage: error instanceof Error ? error.message : FAILED_MESSAGE,
+          });
+        }
       } finally {
-        setRagLabel(null);
-        setRagStage(null);
-        setIsStreaming(false);
+        if (isLive()) {
+          liveRef.current = null;
+          setRagLabel(null);
+          setRagStage(null);
+        }
       }
     },
-    [loadSessions, refreshMessages],
+    [loadSessions, refreshMessages, markAnswering],
   );
 
   // Attachments already linked to the failed user message can't be reused
