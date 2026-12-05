@@ -31,7 +31,12 @@ def rerank_node(state: State) -> dict[str, Any]:
     후보를 리랭크하고 결정한다: 원 필터 유지 재검색 1회 또는 생성.
     """
     assert "candidates" in state and "query" in state and "route" in state
-    reranked = rerank(state.get("search_query") or state["query"], state["candidates"])
+    # Score against the user's own question. kg_expand's added words widen the search
+    # but drag rerank scores down (measured live, design §PR 3 follow-up), and `query`
+    # may carry attachment blocks.
+    # 사용자의 원 질문으로 점수를 매긴다. kg_expand가 더한 단어는 검색을 넓히지만 리랭크
+    # 점수를 끌어내리고(실측, 설계 PR 3 후속), `query`에는 첨부 블록이 붙을 수 있다.
+    reranked = rerank(state.get("question") or state["query"], state["candidates"])
     retries = state.get("retries", 0)
     route = state["route"]
 

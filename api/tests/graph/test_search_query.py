@@ -1,6 +1,6 @@
-"""Retrieval and rerank read kg_expand's search_query; the question is never rewritten.
+"""Retrieval reads kg_expand's search_query; rerank scores the user's own question.
 
-검색·리랭크는 kg_expand의 search_query를 읽는다. 질문은 고치지 않는다.
+검색은 kg_expand의 search_query를 읽고, 리랭크는 사용자의 원 질문으로 점수를 매긴다.
 """
 
 from __future__ import annotations
@@ -8,7 +8,7 @@ from __future__ import annotations
 import sys
 import types
 from collections.abc import Callable
-from typing import Any
+from typing import Any, cast
 
 import pytest
 from qdrant_client.models import Filter
@@ -66,7 +66,7 @@ def test_retrieval_uses_the_query_when_nothing_was_added(encoded: list[str]) -> 
     assert encoded == ["차 우리는 법"]
 
 
-def test_rerank_scores_against_the_search_query(monkeypatch: pytest.MonkeyPatch) -> None:
+def _rerank_seen(monkeypatch: pytest.MonkeyPatch, state: dict[str, Any]) -> list[str]:
     seen: list[str] = []
 
     def fake_rerank(query: str, candidates: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -74,12 +74,34 @@ def test_rerank_scores_against_the_search_query(monkeypatch: pytest.MonkeyPatch)
         return [{"payload": {}, "rerank_score": 0.9}]
 
     monkeypatch.setattr(rerank_mod, "rerank", fake_rerank)
-    rerank_mod.rerank_node(
+    base: dict[str, Any] = {
+        "route": Route.KNOWLEDGE_QUERY,
+        "candidates": [{"payload": {}, "score": 1.0}],
+    }
+    rerank_mod.rerank_node(cast(State, base | state))
+    return seen
+
+
+def test_rerank_scores_against_the_question_not_the_search_query(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Added alias words help search recall but drag every rerank score down: measured on
+    # live data, "회비 관련 자료 알려줘" fell from 0.174 to 0.006 on its best 회비 chunk.
+    # 더한 다른 이름은 검색 재현율을 돕지만 리랭크 점수는 끌어내린다: 실데이터에서
+    # "회비 관련 자료 알려줘"의 최고 회비 청크가 0.174에서 0.006으로 떨어졌다.
+    seen = _rerank_seen(monkeypatch, {"query": "옛가상부 회의록", "search_query": _EXTENDED})
+    assert seen == ["옛가상부 회의록"]
+
+
+def test_rerank_scores_the_bare_question_without_attachment_blocks(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    seen = _rerank_seen(
+        monkeypatch,
         {
-            "query": "옛가상부 회의록",
+            "query": "옛가상부 회의록\n<attachment>첨부 본문</attachment>",
+            "question": "옛가상부 회의록",
             "search_query": _EXTENDED,
-            "route": Route.KNOWLEDGE_QUERY,
-            "candidates": [{"payload": {}, "score": 1.0}],
-        }
+        },
     )
-    assert seen == [_EXTENDED]
+    assert seen == ["옛가상부 회의록"]
