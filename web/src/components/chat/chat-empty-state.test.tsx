@@ -16,7 +16,7 @@ describe("ChatEmptyState (webapp-spec S12)", () => {
 
   it("renders 3 example cards when show is true", () => {
     render(<ChatEmptyState show onPickExample={vi.fn()} />);
-    expect(screen.getByText("에스프레소 그라인더 청소는 얼마나 자주 해요?")).toBeInTheDocument();
+    expect(screen.getByText("녹차는 몇 도 물에 우려요?")).toBeInTheDocument();
     expect(screen.getByText("총무 인수인계 때 계좌·비품 뭘 넘겨야 해요?")).toBeInTheDocument();
     expect(screen.getByText("다정은 어떤 동아리예요?")).toBeInTheDocument();
   });
