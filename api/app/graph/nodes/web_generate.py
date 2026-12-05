@@ -16,8 +16,12 @@ from api.app.llm.anthropic_client import (
     complete_with_web_search,
     fallback_system_blocks,
 )
+from api.app.llm.chat_backend import web_search_available
 
 WEB_DISCLAIMER = "(웹 검색 결과 — 동아리 내부 자료 아님)"
+WEB_OFF_MESSAGE = (
+    "웹 검색은 지금 꺼져 있습니다 (로컬 모델 사용 중). 자료 검색이나 일반 모드를 이용해 주세요."
+)
 
 
 def web_generate_node(state: State) -> dict[str, Any]:
@@ -26,6 +30,10 @@ def web_generate_node(state: State) -> dict[str, Any]:
     사용자의 명시적 동의 뒤 공개 웹 결과로 답한다.
     """
     assert "query" in state
+    # Anthropic server tool only; the local backend never sends the question out.
+    # Anthropic 서버 도구 전용. 로컬 백엔드는 질문을 밖으로 보내지 않는다.
+    if not web_search_available():
+        return {"answer": WEB_OFF_MESSAGE, "model_used": "none", "citations": []}
     user_text = prepend_history(f"질문: {state['query']}", state.get("history", []))
     try:
         answer, citations = complete_with_web_search(
