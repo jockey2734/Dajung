@@ -101,6 +101,9 @@ services:
       DAJUNG_RERANK_TOP_K: ${DAJUNG_RERANK_TOP_K:-5}
       DAJUNG_RERANK_THRESHOLD: ${DAJUNG_RERANK_THRESHOLD:-0.2}
       DAJUNG_RERANK_CONFIDENT: ${DAJUNG_RERANK_CONFIDENT:-0.5}
+      DAJUNG_RERANK_BACKEND: ${DAJUNG_RERANK_BACKEND:-server}
+      DAJUNG_RERANK_URL: ${DAJUNG_RERANK_URL:-http://reranker:8080}
+      DAJUNG_OLLAMA_NUM_GPU: ${DAJUNG_OLLAMA_NUM_GPU:-99}
       DAJUNG_MAX_RETRIES: ${DAJUNG_MAX_RETRIES:-2}
     volumes:
       - ./data:/app/data
@@ -192,6 +195,83 @@ services:
       retries: 5
       start_period: 30s
 
+  reranker:
+    # bge-reranker-v2-m3 on the GPU beside Ollama (ADR-032): llama.cpp server build 13004
+    # (commit a105b192), pinned by digest. The model file comes from the official BAAI
+    # weights via scripts/build_reranker_gguf.sh and lives in the gitignored models/.
+    # The api falls back to its CPU reranker while this service is down, so the api does
+    # not depend on it.
+    # Ollama 옆 GPU의 bge-reranker-v2-m3 (ADR-032): llama.cpp 서버 빌드 13004(커밋
+    # a105b192), 다이제스트 고정. 모델 파일은 공식 BAAI 가중치를
+    # scripts/build_reranker_gguf.sh로 변환해 gitignore된 models/에 둔다. 이 서비스가
+    # 내려가 있으면 api가 CPU 리랭커로 대신하므로 api는 이 서비스에 의존하지 않는다.
+    image: ghcr.io/ggml-org/llama.cpp:server-cuda@sha256:17fc3f82732424c3c12f015838fdfa1ddf3b61340e11c15872a8685364362df8
+    restart: unless-stopped
+    # 4 slots of 1024 tokens: the api cuts each pair to 512 tokens (rerank_max_tokens), so
+    # a pair the server tokenizes a little longer still fits. 0.47 GB of VRAM.
+    # 1024토큰 슬롯 4개: api가 쌍을 512토큰(rerank_max_tokens)으로 자르므로 서버가 조금
+    # 더 길게 토큰화해도 들어간다. VRAM 0.47GB.
+    command:
+      - "-m"
+      - "/models/bge-reranker-v2-m3-q8_0.gguf"
+      - "--reranking"
+      - "--host"
+      - "0.0.0.0"
+      - "--port"
+      - "8080"
+      - "-ngl"
+      - "99"
+      - "-c"
+      - "4096"
+      - "-np"
+      - "4"
+      - "-b"
+      - "1024"
+      - "-ub"
+      - "1024"
+    environment:
+      # This image ships the RTX 2070's (sm_75) kernels only as PTX, so the driver compiles
+      # each kernel on first use: ~27 s for the first full rerank, ~9 s for some later
+      # shapes. A kept cache with room for them (the default limit is too small) made a
+      # recreated container ready in 2 s with every request warm (2026-12-06).
+      # 이 이미지는 RTX 2070(sm_75) 커널을 PTX로만 담아 드라이버가 커널을 처음 쓸 때
+      # 컴파일한다: 첫 전체 리랭크 ~27초, 이후 일부 모양 ~9초. 크기 한도를 넉넉히 준 캐시를
+      # 유지하면(기본 한도는 작다) 재생성한 컨테이너가 2초 만에 준비되고 모든 요청이
+      # 빨랐다 (2026-12-06).
+      CUDA_CACHE_PATH: /cudacache
+      CUDA_CACHE_MAXSIZE: "4294967296"
+    volumes:
+      - ./models/reranker:/models:ro
+      - reranker_cuda_cache:/cudacache
+    expose:
+      - "8080"
+    networks:
+      - backnet
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: ["gpu"]
+    healthcheck:
+      # A real rerank of several documents, not /health: on an empty kernel cache it
+      # compiles the batched kernels real requests use (one tiny document does not), so
+      # the service reports healthy only once warm.
+      # /health가 아닌 문서 여러 개의 실제 리랭크: 커널 캐시가 비어 있으면 실제 요청이 쓰는
+      # 배치 커널을 이때 컴파일한다(아주 짧은 문서 하나로는 안 된다). 데워진 뒤에야
+      # healthy가 된다.
+      test:
+        [
+          "CMD-SHELL",
+          "curl -sf -X POST -H 'Content-Type: application/json' -d '{\"query\":\"how do I warm up the reranker service\",\"documents\":[\"the first request after start loads the batched kernels\",\"so the healthcheck sends several documents at once\",\"each long enough to need a batched matrix multiply\",\"and only then reports the service as healthy\"]}' http://127.0.0.1:8080/rerank >/dev/null",
+        ]
+      interval: 30s
+      timeout: 60s
+      retries: 3
+      start_period: 90s
+      start_interval: 5s
+
 networks:
   frontnet:
   backnet:
@@ -201,6 +281,7 @@ volumes:
   qdrant_data:
   ollama_models:
   hf_cache:
+  reranker_cuda_cache:
   caddy_data:
   caddy_config:
   caddy_logs:

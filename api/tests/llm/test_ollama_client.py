@@ -11,6 +11,7 @@ from collections.abc import Callable
 import httpx
 import pytest
 
+from api.app.core.config import settings
 from api.app.llm import ollama_client
 
 Handler = Callable[[httpx.Request], httpx.Response]
@@ -48,7 +49,7 @@ def test_chat_once_sends_thinking_free_deterministic_request(
         "stream": False,
         "think": False,
         "keep_alive": "10m",
-        "options": {"temperature": 0, "num_predict": 200},
+        "options": {"temperature": 0, "num_predict": 200, "num_gpu": 99},
     }
 
 
@@ -75,7 +76,7 @@ def test_chat_once_can_send_a_system_message_and_temperature(
         {"role": "system", "content": "규칙"},
         {"role": "user", "content": "질문"},
     ]
-    assert body["options"] == {"temperature": 0.3, "num_predict": 4096}
+    assert body["options"] == {"temperature": 0.3, "num_predict": 4096, "num_gpu": 99}
     assert body["think"] is False
 
 
@@ -171,7 +172,7 @@ async def test_async_chat_turns_thinking_off_when_asked(monkeypatch: pytest.Monk
     body = json.loads(seen[0].content)
     assert body["think"] is False
     assert body["format"] == "json"
-    assert body["options"] == {"temperature": 0.0}
+    assert body["options"] == {"temperature": 0.0, "num_gpu": 99}
 
 
 async def test_async_chat_leaves_thinking_to_the_model_by_default(
@@ -184,3 +185,38 @@ async def test_async_chat_leaves_thinking_to_the_model_by_default(
         "gemma4:e4b", [{"role": "user", "content": "질문"}]
     )
     assert "think" not in json.loads(seen[0].content)
+
+
+def test_chat_once_keeps_the_whole_model_on_the_gpu(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Beside the reranker service (0.47 GB), Ollama's own fit moved part of qwen3.5:9b to the
+    # CPU (57 -> 35 tok/s); num_gpu 99 kept all 33 layers on the GPU (2026-12-06, ADR-032).
+    # 리랭커 서비스(0.47GB) 옆에서 Ollama의 자동 배치는 qwen3.5:9b 일부를 CPU로 보냈다
+    # (57 -> 35 tok/s). num_gpu 99면 33층 전부 GPU에 남았다 (2026-12-06, ADR-032).
+    monkeypatch.setattr(settings, "ollama_num_gpu", 99)
+    seen = _install(
+        monkeypatch, lambda request: httpx.Response(200, json={"message": {"content": "x"}})
+    )
+    ollama_client.chat_once("http://ollama:11434", "m", "p", max_tokens=8, timeout_s=5.0)
+    assert json.loads(seen[0].content)["options"]["num_gpu"] == 99
+
+
+async def test_async_chat_sends_the_same_gpu_placement(monkeypatch: pytest.MonkeyPatch) -> None:
+    # A different num_gpu between calls makes Ollama reload the model, so the router and
+    # every chat_once caller must send the same value.
+    # 호출마다 num_gpu가 다르면 Ollama가 모델을 다시 올리므로 라우터와 모든 chat_once
+    # 호출이 같은 값을 보내야 한다.
+    monkeypatch.setattr(settings, "ollama_num_gpu", 77)
+    seen = _install_async(
+        monkeypatch, lambda request: httpx.Response(200, json={"message": {"content": "{}"}})
+    )
+    await ollama_client.OllamaClient(host="http://ollama:11434").chat("m", [])
+    assert json.loads(seen[0].content)["options"]["num_gpu"] == 77
+
+
+def test_no_num_gpu_leaves_placement_to_ollama(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(settings, "ollama_num_gpu", None)
+    seen = _install(
+        monkeypatch, lambda request: httpx.Response(200, json={"message": {"content": "x"}})
+    )
+    ollama_client.chat_once("http://ollama:11434", "m", "p", max_tokens=8, timeout_s=5.0)
+    assert "num_gpu" not in json.loads(seen[0].content)["options"]

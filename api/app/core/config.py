@@ -110,6 +110,17 @@ class Settings(BaseSettings):
 
     # --- ollama ---
     ollama_base_url: str = "http://localhost:11434"
+    # Layers of the local model to put on the GPU (Ollama option num_gpu). Ollama 0.31
+    # leaves ~2 GB of VRAM spare on its own, so beside the 0.47 GB reranker service it moved
+    # part of qwen3.5:9b to the CPU (57 -> 35 tok/s); 99 keeps all 33 layers on the GPU at
+    # 7.3 of 8 GB, OCR pages included (2026-12-06, ADR-032). Every call sends the same
+    # value, since a change reloads the model. None = let Ollama decide.
+    # 로컬 모델을 GPU에 올릴 층 수 (Ollama 옵션 num_gpu). Ollama 0.31은 스스로 VRAM을
+    # ~2GB 남기려 해서 리랭커 서비스(0.47GB) 옆에서 qwen3.5:9b 일부를 CPU로 보냈다
+    # (57 -> 35 tok/s). 99면 33층 전부 GPU, 8GB 중 7.3GB, OCR 쪽 포함 (2026-12-06,
+    # ADR-032). 값이 바뀌면 모델을 다시 올리므로 모든 호출이 같은 값을 보낸다.
+    # None = Ollama에 맡긴다.
+    ollama_num_gpu: int | None = 99
     # Router and ingest headers share one local model, so the 8 GB GPU never swaps
     # between them (ADR-031; owner decision 2026-11-04).
     # 라우터와 ingest 헤더가 로컬 모델 하나를 같이 써 8GB GPU에서 교체가 없다
@@ -234,6 +245,27 @@ class Settings(BaseSettings):
     rerank_model: str = "BAAI/bge-reranker-v2-m3"
     embed_batch_size: int = 16
     rerank_batch_size: int = 8
+    # Where reranking runs (ADR-032): "server" = the llama.cpp reranker service on the GPU,
+    # "cpu" = FlagReranker in this process. 20 candidates took 0.4-0.75 s on the GPU and
+    # 43-46 s on the CPU, which sat at 95 C meanwhile (2026-12-06). "server" falls back to
+    # the CPU model whenever the service fails.
+    # 리랭크를 어디서 하나 (ADR-032): "server" = GPU의 llama.cpp 리랭커 서비스, "cpu" = 이
+    # 프로세스 안 FlagReranker. 후보 20개에 GPU 0.4~0.75초, CPU 43~46초(그동안 CPU 95도,
+    # 2026-12-06). "server"는 서비스가 실패하면 언제든 CPU 모델로 대신한다.
+    rerank_backend: Literal["server", "cpu"] = "server"
+    rerank_url: str = "http://reranker:8080"
+    # A warm rerank takes under a second; the service's healthcheck pays the ~26 s first
+    # request before it reports healthy. Past this the service counts as failed.
+    # 데운 리랭크는 1초 미만이다. 시동 후 첫 요청(~26초)은 서비스 헬스체크가 미리 치른다.
+    # 이 시간을 넘기면 서비스 실패로 본다.
+    rerank_timeout_s: float = 30.0
+    # FlagReranker's cut, in tokens: the question keeps at most 3/4 of this and the chunk
+    # is cut so the pair fits. The server path cuts the same way: uncut, long chunks scored
+    # up to 0.36 apart; cut alike, top scores agreed within 0.007 (2026-12-06).
+    # FlagReranker의 자르기(토큰): 질문은 이 값의 3/4까지, 청크는 쌍이 이 값에 맞게 자른다.
+    # 서버 경로도 똑같이 자른다: 안 자르면 긴 청크가 최대 0.36 달랐고, 같게 자르면 1위
+    # 점수 차가 0.007 이내였다 (2026-12-06).
+    rerank_max_tokens: int = 512
 
     # --- retrieval tuning ---
     retrieve_limit: int = 20
