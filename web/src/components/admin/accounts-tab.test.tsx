@@ -11,6 +11,7 @@ afterEach(() => {
 const owner: AdminUserOut = {
   id: "owner-1",
   name: "임운하",
+  nickname: null,
   email: "owner@example.com",
   title: null,
   role: "owner",
@@ -23,6 +24,7 @@ const owner: AdminUserOut = {
 const staff: AdminUserOut = {
   id: "staff-1",
   name: "운영진",
+  nickname: "차덕후",
   email: "staff@example.com",
   title: "총무부장",
   role: "staff",
@@ -89,5 +91,13 @@ describe("AccountsTab owner-row protection (webapp-spec S20)", () => {
   it("disables self-suspend even for the owner viewer", () => {
     renderTab();
     expect(screen.getAllByRole("button", { name: "중지" })[0]).toBeDisabled();
+  });
+});
+
+describe("AccountsTab names (plan I-2)", () => {
+  it("keeps the real name and adds the nickname", () => {
+    renderTab();
+    expect(screen.getByText("운영진 (차덕후)")).toBeInTheDocument();
+    expect(screen.getByText("임운하")).toBeInTheDocument();
   });
 });

@@ -6,6 +6,7 @@ export type Role = "owner" | "president" | "staff";
 export interface AdminUserOut {
   id: string;
   name: string;
+  nickname: string | null;
   email: string;
   title: string | null;
   role: Role;

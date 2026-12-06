@@ -18,6 +18,7 @@ afterEach(() => {
 const staffUser: AdminUserOut = {
   id: "staff-1",
   name: "차기 회장",
+  nickname: null,
   email: "next@example.com",
   title: null,
   role: "staff",

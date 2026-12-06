@@ -30,6 +30,9 @@ class UserOut(BaseModel):
     email: EmailStr
     name: str
     nickname: str | None = None
+    # Job title (회장, 총무부장 …), shown on the personal page.
+    # 직책(회장, 총무부장 등). 개인 페이지에 보인다.
+    title: str | None = None
     role: str
     must_change_password: bool
     memory_enabled: bool = True

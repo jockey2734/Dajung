@@ -9,8 +9,11 @@ export interface Me {
   id: string;
   email: string;
   name: string;
+  nickname: string | null;
+  title: string | null;
   role: Role;
   must_change_password: boolean;
+  memory_enabled: boolean;
 }
 
 // Live per-request identity for server components (webapp-spec S20): the
