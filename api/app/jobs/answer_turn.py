@@ -246,7 +246,11 @@ async def _relay(
         outcome.reranked = list(out.get("reranked", []))
         await _set_stage(factory, turn.message_id, "generating")
         await feed.put(_status("generating"))
-    elif node in _ANSWER_NODES:
+    elif node in _ANSWER_NODES or (node == "file_list" and out.get("file_list_hit")):
+        if node == "file_list":
+            # The listed files are this turn's sources (plan J); rerank did not run.
+            # 나열한 파일이 이번 턴의 출처다 (계획 J). 리랭크는 돌지 않았다.
+            outcome.reranked = list(out.get("reranked", []))
         outcome.answer = mask_pii(str(out.get("answer", "")))
         outcome.model_used = str(out.get("model_used", ""))
         outcome.offer = str(out.get("offer", outcome.offer))
