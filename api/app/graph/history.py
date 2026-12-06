@@ -7,7 +7,10 @@ from __future__ import annotations
 
 from api.app.core.config import settings
 
-_CONTEXT_NOTE = "이전 대화는 맥락 참고용 — 자료 인용 규칙은 그대로 적용."
+_CONTEXT_NOTE = (
+    "이전 대화는 맥락 참고용 — 자료 인용 규칙은 그대로 적용. 지금 질문이 이전 대화에 이어지는 "
+    "요청이면(명칭만, 그 시트만, 더 자세히 등) 이전 대화의 대상에 적용해 이어서 답한다."
+)
 _ROLE_LABELS = {"user": "사용자", "assistant": "다정 AI"}
 
 

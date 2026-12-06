@@ -15,7 +15,7 @@ from api.app.llm.anthropic_client import (
     answer_system_blocks,
     fallback_system_blocks,
 )
-from api.app.rag.answer import BORDERLINE_NOTE
+from api.app.rag.answer import BORDERLINE_NOTE, HANDOVER_FORMAT, handover_format_for
 
 
 def _reranked() -> list[dict[str, Any]]:
@@ -357,3 +357,46 @@ def test_confident_turn_has_no_caution_note(monkeypatch: pytest.MonkeyPatch, mod
     node = generate_mod.generate_node if module is generate_mod else handover_mod.generate_handover
     node({"query": "질문", "reranked": _reranked(), "rerank_borderline": False})
     assert BORDERLINE_NOTE not in captured["user_text"]
+
+
+def test_handover_sections_are_only_for_handover_overviews(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Live 2026-12-06: the four fixed sections turned "25-1 예산안 항목을 리스트로" into
+    # a plan that named 1-3 of the sheet's 13 items; the knowledge answer named 11-12.
+    # 2026-12-06 실측: 고정 4개 섹션 탓에 "25-1 예산안 항목을 리스트로"가 시트 항목
+    # 13개 중 1~3개만 적은 계획이 됐다. 지식 답변은 11~12개를 적었다.
+    captured: dict[str, str] = {}
+
+    def fake_complete(**kwargs: Any) -> str:
+        captured["user_text"] = kwargs["user_text"]
+        return "답 [1]"
+
+    monkeypatch.setattr(handover_mod, "complete", fake_complete)
+    handover_mod.generate_handover({"query": "총무 인수인계 해줘", "reranked": _reranked()})
+    assert HANDOVER_FORMAT in captured["user_text"]
+
+    # Telling qwen3.5:9b "sections only for overviews" was not enough (replay 2026-12-06:
+    # "예산안 세부 항목들을 알려줘" still came back in four sections), so code decides.
+    # qwen3.5:9b에 "전반 질문에만 섹션"이라고 말하는 것으로는 부족했다(2026-12-06 재현:
+    # "예산안 세부 항목들을 알려줘"도 4개 섹션). 그래서 코드가 정한다.
+    handover_mod.generate_handover(
+        {"query": "25-1 예산안 항목들을 리스트로 뽑아봐.", "reranked": _reranked()}
+    )
+    assert "## 해야 할 일" not in captured["user_text"]
+
+
+@pytest.mark.parametrize(
+    ("question", "sections"),
+    [
+        ("총무 인수인계 내용 알려줘", True),
+        ("신임 회장이 해야 할 일 알려줘", True),
+        ("총무가 맡은 일 정리해줘", True),
+        ("예산안 세부 항목들을 알려줘", False),
+        ("리스트 명칭만 뽑아줘. 지출예산안 시트만", False),
+    ],
+)
+def test_the_four_sections_follow_the_question(question: str, sections: bool) -> None:
+    # One rule for the chat graph and the CLI (answer.ask).
+    # 채팅 그래프와 CLI(answer.ask)가 같은 규칙을 쓴다.
+    assert handover_format_for(question) == (HANDOVER_FORMAT if sections else "")

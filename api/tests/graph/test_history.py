@@ -59,6 +59,9 @@ def test_format_history_labels_roles_and_marks_context_only() -> None:
 
     assert block.startswith("<이전 대화>\n")
     assert "이전 대화는 맥락 참고용 — 자료 인용 규칙은 그대로 적용" in block
+    # A follow-up ("명칭만", "그 시트만") applies to what the earlier turns were about.
+    # 후속 요청("명칭만", "그 시트만")은 이전 대화의 대상에 적용한다.
+    assert "이전 대화의 대상에 적용해 이어서 답한다" in block
     assert "사용자: 앞 질문" in block
     assert "다정 AI: 앞 답변" in block
     assert block.endswith("</이전 대화>")

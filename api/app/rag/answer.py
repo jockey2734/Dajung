@@ -27,11 +27,26 @@ log = get_logger(__name__)
 _HANDOVER_HINT = re.compile(r"인수인계|물려받|신임|처음 맡")
 _MARKER = re.compile(r"\[(\d+)\]")
 
-_HANDOVER_FORMAT = (
+HANDOVER_FORMAT = (
     "다음 4개 섹션으로 답하라: ## 해야 할 일 / ## 주의할 일 / "
     "## 확인할 문서 / ## 사람에게 확인할 부분\n"
     "각 항목은 불릿으로, 자료 근거 있는 항목엔 [번호] 마커."
 )
+_HANDOVER_OVERVIEW = re.compile(r"인수인계|물려받|신임|처음 맡|맡은 일|해야 할 일")
+
+
+def handover_format_for(question: str) -> str:
+    """The four handover sections, only when the question asks for a handover overview.
+
+    질문이 인수인계 전반을 물을 때만 인수인계 4개 섹션을 준다.
+    Live 2026-12-06 the sections turned "list the 25-1 budget items" into a plan naming
+    1-3 of 13 items, and telling qwen3.5:9b to use them only for overviews did not hold,
+    so the question decides. Shared by the chat graph and the CLI.
+    2026-12-06 실측에서 4개 섹션이 "25-1 예산안 항목 리스트"를 13개 중 1~3개만 적은
+    계획으로 만들었고, qwen3.5:9b에 전반 질문에만 쓰라고 해도 지켜지지 않아 질문으로
+    정한다. 채팅 그래프와 CLI가 같이 쓴다.
+    """
+    return HANDOVER_FORMAT if _HANDOVER_OVERVIEW.search(question) else ""
 
 
 # Prepended to the material when the top rerank score is between the floor and the
@@ -226,8 +241,8 @@ def run_ask(
     else:
         model = answer_model(pick_model(picked, question, len(reranked)))
         user_text = f"질문: {question}\n\n자료:\n{build_context(reranked)}"
-        if picked == "handover":
-            user_text = f"{_HANDOVER_FORMAT}\n\n{user_text}"
+        if picked == "handover" and (form := handover_format_for(question)):
+            user_text = f"{form}\n\n{user_text}"
         try:
             answer = complete(
                 model=model,
