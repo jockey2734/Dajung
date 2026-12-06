@@ -134,3 +134,14 @@ async def test_the_personal_page_needs_a_login(api_harness: ApiHarness) -> None:
     client, _, _ = api_harness
     assert (await client.patch("/me", json={"nickname": "x"})).status_code == 401
     assert (await client.get("/me/memory")).status_code == 401
+
+
+async def test_the_personal_page_shows_the_job_title(api_harness: ApiHarness) -> None:
+    client, factory, _ = api_harness
+    user, headers = await _seed(factory)
+    async with factory() as session:
+        row = await session.get(User, user.id)
+        assert row is not None
+        row.title = "총무부장"
+        await session.commit()
+    assert (await client.get("/auth/me", headers=headers)).json()["title"] == "총무부장"

@@ -15,17 +15,23 @@ const ERROR_MESSAGES: Record<string, string> = {
 const DEFAULT_ERROR_MESSAGE = "비밀번호 변경에 실패했습니다. 다시 시도해 주세요.";
 const MISMATCH_MESSAGE = "새 비밀번호가 서로 일치하지 않습니다.";
 
-export function PasswordChangeForm() {
+// `stayAfterChange`: on the personal page, stay and say it worked instead of
+// leaving for chat (plan I-2). The forced flow (/password) keeps going to chat.
+// `stayAfterChange`: 개인 페이지에서는 채팅으로 가지 않고 그 자리에서 알린다 (계획
+// I-2). 강제 변경(/password)은 그대로 채팅으로 간다.
+export function PasswordChangeForm({ stayAfterChange = false }: { stayAfterChange?: boolean }) {
   const router = useRouter();
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
     setError(null);
+    setNotice(null);
     if (newPassword !== confirmPassword) {
       setError(MISMATCH_MESSAGE);
       return;
@@ -43,6 +49,13 @@ export function PasswordChangeForm() {
         setError(
           (body?.error?.code && ERROR_MESSAGES[body.error.code]) ?? DEFAULT_ERROR_MESSAGE,
         );
+        return;
+      }
+      if (stayAfterChange) {
+        setCurrentPassword("");
+        setNewPassword("");
+        setConfirmPassword("");
+        setNotice("비밀번호를 바꿨습니다.");
         return;
       }
       // must_change_password is now false server-side — the (app) layout
@@ -94,6 +107,11 @@ export function PasswordChangeForm() {
       {error && (
         <p role="alert" className="text-body-sm text-semantic-error">
           {error}
+        </p>
+      )}
+      {notice && (
+        <p role="status" className="text-body-sm text-semantic-success">
+          {notice}
         </p>
       )}
       <Button type="submit" disabled={isPending}>

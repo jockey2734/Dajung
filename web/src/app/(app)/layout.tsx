@@ -4,6 +4,7 @@ import { TopBar } from "@/components/shell/top-bar";
 import { PrivacyConsentModal } from "@/components/shell/privacy-consent-modal";
 import { ToastProvider } from "@/components/shell/toast-provider";
 import { resolveAppGate } from "@/lib/admin-access";
+import { displayName } from "@/lib/display-name";
 import { getPrivacyConsentStatus, PRIVACY_POLICY_VERSION } from "@/lib/privacy-consent";
 import { getMe } from "@/lib/server-me";
 
@@ -29,7 +30,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <div className="flex min-h-screen flex-col">
-      <TopBar userName={session?.user.name ?? ""} role={me?.role ?? null} />
+      {/* Live from the DB so a new nickname shows on the next refresh (plan I-2).
+          DB에서 바로 읽어 바꾼 별명이 다음 새로고침에 바로 보인다 (계획 I-2). */}
+      <TopBar
+        userName={me ? displayName(me) : (session?.user.name ?? "")}
+        role={me?.role ?? null}
+      />
       <main className="flex-1">{children}</main>
       {!consent.consented && <PrivacyConsentModal version={PRIVACY_POLICY_VERSION} />}
       <ToastProvider />

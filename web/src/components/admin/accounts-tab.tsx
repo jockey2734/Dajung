@@ -19,16 +19,12 @@ import {
   dateInputToExpiresAt,
   toDateInputValue,
 } from "@/lib/account-term";
+import { displayName } from "@/lib/display-name";
 import { formatRelativeTime } from "@/lib/relative-time";
+import { ROLE_LABELS } from "@/lib/roles";
 import type { AdminUserOut, Role } from "@/types/admin";
 
 const ACTION_ERROR_FALLBACK = "요청을 처리하지 못했습니다.";
-
-const ROLE_LABELS: Record<Role, string> = {
-  owner: "관리자",
-  president: "회장",
-  staff: "운영진",
-};
 
 function RoleBadge({ role }: { role: Role }) {
   const style =
@@ -129,7 +125,7 @@ export function AccountsTab({
               return (
                 <tr key={user.id} className="border-b border-hairline last:border-b-0">
                   <td className="px-4 py-2.5">
-                    <div className="font-medium text-ink">{user.name}</div>
+                    <div className="font-medium text-ink">{displayName(user, "admin")}</div>
                     <div className="text-caption text-taupe">{user.email}</div>
                   </td>
                   <td className="px-4 py-2.5 text-taupe">{user.title ?? "-"}</td>

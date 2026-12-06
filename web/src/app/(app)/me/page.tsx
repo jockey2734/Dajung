@@ -1,0 +1,41 @@
+import { PasswordChangeForm } from "@/components/auth/password-change-form";
+import { ProfileForm } from "@/components/me/profile-form";
+import { getMe } from "@/lib/server-me";
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="flex flex-col gap-4 rounded-lg border border-hairline bg-surface p-5">
+      <h2 className="text-body-md font-semibold text-ink">{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+// Personal page (plan I-2). A server component: it reads the account from the
+// API on every request, then hands it to the client forms that edit it.
+// 개인 페이지 (계획 I-2). 서버 컴포넌트: 요청마다 API에서 계정을 읽어, 그것을
+// 고치는 클라이언트 폼에 넘긴다.
+export default async function MePage() {
+  const me = await getMe();
+  return (
+    <main className="flex h-full flex-col items-center overflow-y-auto bg-surface-soft px-4 py-8">
+      <div className="flex w-full max-w-lg flex-col gap-6">
+        <h1 className="text-heading-2 font-semibold text-ink">내 정보</h1>
+        {me ? (
+          <>
+            <Section title="기본 정보">
+              <ProfileForm me={me} />
+            </Section>
+            <Section title="비밀번호">
+              <PasswordChangeForm stayAfterChange />
+            </Section>
+          </>
+        ) : (
+          <p role="alert" className="text-body-sm text-semantic-error">
+            내 정보를 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요.
+          </p>
+        )}
+      </div>
+    </main>
+  );
+}
