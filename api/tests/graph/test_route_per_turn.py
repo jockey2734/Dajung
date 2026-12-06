@@ -47,24 +47,29 @@ def _wire(monkeypatch: pytest.MonkeyPatch, replies: dict[str, str]) -> list[str]
     return asked
 
 
-async def test_an_unclear_turn_does_not_stick_to_the_session(
+async def test_a_model_routed_turn_does_not_stick_to_the_session(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     asked = _wire(
         monkeypatch,
-        {"음": '{"route": "unclear"}', "회비는 얼마예요?": '{"route": "knowledge_query"}'},
+        {
+            "총무 인수인계 해줘": '{"route": "handover_query"}',
+            "회비는 얼마예요?": '{"route": "knowledge_query"}',
+        },
     )
     app = graph_mod.build_graph()
     config = {"configurable": {"thread_id": "same-session"}}
 
-    first = await app.ainvoke({"query": "음", "user": _USER, "forced_route": None}, config)
+    first = await app.ainvoke(
+        {"query": "총무 인수인계 해줘", "user": _USER, "forced_route": None}, config
+    )
     second = await app.ainvoke(
         {"query": "회비는 얼마예요?", "user": _USER, "forced_route": None}, config
     )
 
-    assert first["route"] == Route.UNCLEAR
+    assert first["route"] == Route.HANDOVER_QUERY
     assert second["route"] == Route.KNOWLEDGE_QUERY
-    assert asked == ["음", "회비는 얼마예요?"]
+    assert asked == ["총무 인수인계 해줘", "회비는 얼마예요?"]
 
 
 async def test_a_chosen_route_applies_to_its_turn_only(monkeypatch: pytest.MonkeyPatch) -> None:

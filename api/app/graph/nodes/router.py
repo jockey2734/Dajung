@@ -11,11 +11,13 @@ import asyncio
 import json
 import re
 import time
+from datetime import datetime
 from typing import Any
 
 from api.app.core.clock import now_kst, previous_semester_label, semester_label
 from api.app.core.config import settings
 from api.app.core.logging import get_logger
+from api.app.graph.followup import followup_search_text
 from api.app.graph.history import latest_user_question
 from api.app.graph.state import Route, State
 from api.app.llm.ollama_client import OllamaClient
@@ -43,7 +45,7 @@ JSON 형식으로 응답:
   체크리스트 위치, 과거 문서 내용 질의 (기본값)
 - handover_query: 직책 인수인계 — "물려받았는데", "신임 회장/총무가 할 일",
   "학기 초에 뭐부터" 류의 다문서 종합 질문
-- unclear: 위 둘 다 확신 없음 → 시스템이 되묻는다
+- unclear: 위 둘 다 확신 없음
 
 현재: {today} (학기 {semester})
 "이번 학기"는 {semester}, "지난 학기"는 {previous_semester}입니다.
@@ -84,6 +86,40 @@ def _to_route(value: object) -> Route:
         return Route.KNOWLEDGE_QUERY
 
 
+async def _classify(query: str, previous_question_line: str, current: datetime) -> dict[str, Any]:
+    """One router call: the model's JSON for `query`, parsed.
+
+    라우터 호출 1회: `query`에 대한 모델 JSON을 파싱해 돌려준다.
+    """
+    async with _gpu_lock:
+        raw = await asyncio.wait_for(
+            _client.chat(
+                model=settings.router_model,
+                messages=[
+                    {
+                        "role": "user",
+                        "content": ROUTER_PROMPT.format(
+                            query=query,
+                            previous_question_line=previous_question_line,
+                            today=f"{current.year}년 {current.month}월 {current.day}일",
+                            semester=semester_label(current),
+                            # The code supplies the previous semester; the model only copies it.
+                            # 직전 학기는 코드가 주고 모델은 옮겨 쓰기만 한다.
+                            previous_semester=previous_semester_label(current),
+                        ),
+                    }
+                ],
+                format="json",
+                # Deterministic and thinking-free, as in the 2026-11-04 comparison.
+                # 2026-11-04 비교와 같이 결정적·생각 없음.
+                temperature=0.0,
+                think=False,
+            ),
+            timeout=settings.router_timeout_s,
+        )
+    return parse_router_json(raw)
+
+
 async def router_node(state: State) -> dict[str, Any]:
     """Classify the query and extract handover hints.
 
@@ -112,44 +148,26 @@ async def router_node(state: State) -> dict[str, Any]:
         }
     started = time.monotonic()
     backend = "local"
+    asked_again = False
 
     try:
         current = now_kst()
-        today = f"{current.year}년 {current.month}월 {current.day}일"
-        semester = semester_label(current)
-        # The code supplies the previous semester; the model only copies it.
-        # 직전 학기는 코드가 주고 모델은 옮겨 쓰기만 한다.
-        previous_semester = previous_semester_label(current)
-        previous_question = latest_user_question(state.get("history", []))
+        history = state.get("history", [])
+        previous_question = latest_user_question(history)
         previous_question_line = (
             f"직전 질문: {previous_question}\n" if previous_question is not None else ""
         )
-        async with _gpu_lock:
-            raw = await asyncio.wait_for(
-                _client.chat(
-                    model=settings.router_model,
-                    messages=[
-                        {
-                            "role": "user",
-                            "content": ROUTER_PROMPT.format(
-                                query=query,
-                                previous_question_line=previous_question_line,
-                                today=today,
-                                semester=semester,
-                                previous_semester=previous_semester,
-                            ),
-                        }
-                    ],
-                    format="json",
-                    # Deterministic and thinking-free, as in the 2026-11-04 comparison.
-                    # 2026-11-04 비교와 같이 결정적·생각 없음.
-                    temperature=0.0,
-                    think=False,
-                ),
-                timeout=settings.router_timeout_s,
-            )
-        data = parse_router_json(raw)
+        data = await _classify(query, previous_question_line, current)
         route = _to_route(data.get("route"))
+        # A follow-up the model cannot place ("더 자세히 얘기해볼래") is asked once more as
+        # "earlier question + message" (live 2026-12-06: 2/2 routed; plan L (b)).
+        # 모델이 못 정한 후속("더 자세히 얘기해볼래")은 "앞 질문 + 메시지"로 한 번 더
+        # 묻는다 (2026-12-06 실측 2/2 라우트, L (b)).
+        combined = followup_search_text(query, history) if route == Route.UNCLEAR else None
+        if combined is not None:
+            asked_again = True
+            data = await _classify(combined, "", current)
+            route = _to_route(data.get("route"))
         hints = {
             "role_hint": data.get("role_hint"),
             "semester_hint": data.get("semester_hint"),
@@ -161,12 +179,22 @@ async def router_node(state: State) -> dict[str, Any]:
         hints = {"role_hint": None, "semester_hint": None, "topic_hint": None}
         log.warning("router fallback to keyword", error=str(exc))
 
+    # Every message gets an answer: what stays unclear is searched as a knowledge question
+    # instead of asking again (owner decision 2026-12-06, plan L (c)).
+    # 모든 말에 답한다: 끝까지 unclear면 되묻지 않고 지식 질문으로 검색한다
+    # (운하 결정 2026-12-06, L (c)).
+    was_unclear = route == Route.UNCLEAR
+    if was_unclear:
+        route = Route.KNOWLEDGE_QUERY
+
     # Latency/backend logging feeds the API-fallback decision (Dajung.md §8.14-a).
     # latency·backend 로그가 API 폴백 활성화 판단의 데이터다 (Dajung.md §8.14-a).
     log.info(
         "router",
         route=str(route),
         backend=backend,
+        asked_again=asked_again,
+        was_unclear=was_unclear,
         latency_ms=int((time.monotonic() - started) * 1000),
     )
     return {"route": route, "retries": 0, "followup_query": None, **hints}

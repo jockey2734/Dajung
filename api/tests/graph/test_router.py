@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Any
 
 import pytest
 
@@ -96,10 +97,10 @@ async def test_broken_json_defaults_knowledge(monkeypatch: pytest.MonkeyPatch) -
 
 
 async def test_json_blob_salvaged(monkeypatch: pytest.MonkeyPatch) -> None:
-    raw = '설명: 아래처럼요\n{"route": "unclear"}\n끝!'
+    raw = '설명: 아래처럼요\n{"route": "handover_query"}\n끝!'
     monkeypatch.setattr(router_mod._client, "chat", await _fake_chat_factory(raw))
     out = await router_mod.router_node(_state("음"))
-    assert out["route"] == Route.UNCLEAR
+    assert out["route"] == Route.HANDOVER_QUERY
 
 
 async def test_invalid_route_value_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -200,3 +201,73 @@ async def test_router_calls_the_router_model_deterministically_without_thinking(
     assert captured["think"] is False
     assert captured["temperature"] == 0.0
     assert captured["format"] == "json"
+
+
+def _recording_chat(replies: list[str], seen: list[str]):  # type: ignore[no-untyped-def]
+    async def fake_chat(*args: object, **kwargs: Any) -> str:
+        seen.append(str(kwargs["messages"][0]["content"]))
+        return replies[len(seen) - 1]
+
+    return fake_chat
+
+
+_HISTORY = [
+    {"role": "user", "content": "다정은 어떤 동아리예요?"},
+    {"role": "assistant", "content": "다정은 차·커피 동아리입니다 [1]"},
+]
+
+
+async def test_an_unclear_message_is_answered_from_the_knowledge_sources(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Owner, 2026-12-06: answer every message instead of asking again (plan L (c)).
+    # 운하 2026-12-06: 되묻지 말고 모든 말에 답한다 (L (c)).
+    seen: list[str] = []
+    monkeypatch.setattr(router_mod._client, "chat", _recording_chat(['{"route": "unclear"}'], seen))
+    out = await router_mod.router_node(_state("음"))
+    assert out["route"] == Route.KNOWLEDGE_QUERY
+    assert len(seen) == 1
+
+
+async def test_an_unclear_follow_up_is_classified_again_with_the_earlier_question(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Live 2026-12-06: qwen called "더 자세히 얘기해볼래" unclear even with the earlier
+    # question shown; asked again with "earlier question + message" it routed 2/2 (plan L (b)).
+    # 2026-12-06 실측: qwen은 직전 질문을 보여 줘도 "더 자세히 얘기해볼래"를 unclear로
+    # 분류했고, "앞 질문 + 메시지"로 다시 물으면 2/2 라우트됐다 (L (b)).
+    seen: list[str] = []
+    replies = ['{"route": "unclear"}', '{"route": "handover_query", "role_hint": "treasurer"}']
+    monkeypatch.setattr(router_mod._client, "chat", _recording_chat(replies, seen))
+    state = _state("더 자세히 얘기해볼래")
+    state["history"] = _HISTORY
+    out = await router_mod.router_node(state)
+    assert out["route"] == Route.HANDOVER_QUERY
+    assert out["role_hint"] == "treasurer"
+    assert len(seen) == 2
+    assert "질문: 다정은 어떤 동아리예요? 더 자세히 얘기해볼래" in seen[1]
+
+
+async def test_a_still_unclear_follow_up_falls_back_to_knowledge(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    seen: list[str] = []
+    replies = ['{"route": "unclear"}', '{"route": "unclear"}']
+    monkeypatch.setattr(router_mod._client, "chat", _recording_chat(replies, seen))
+    state = _state("더 자세히 얘기해볼래")
+    state["history"] = _HISTORY
+    out = await router_mod.router_node(state)
+    assert out["route"] == Route.KNOWLEDGE_QUERY
+    assert len(seen) == 2
+
+
+async def test_a_standalone_unclear_question_is_not_asked_twice(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    seen: list[str] = []
+    monkeypatch.setattr(router_mod._client, "chat", _recording_chat(['{"route": "unclear"}'], seen))
+    state = _state("동아리방 열쇠는 보통 누가 관리하고 어디에 두나요?")
+    state["history"] = _HISTORY
+    out = await router_mod.router_node(state)
+    assert out["route"] == Route.KNOWLEDGE_QUERY
+    assert len(seen) == 1
