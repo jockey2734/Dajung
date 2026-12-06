@@ -44,3 +44,28 @@ export async function getMe(): Promise<Me | null> {
     return null;
   }
 }
+
+// Mirrors api/app/schemas/me.py MemoryOut.
+// api/app/schemas/me.py MemoryOut을 반영.
+export interface MyMemory {
+  content: string;
+  updated_at: string | null;
+  enabled: boolean;
+}
+
+// The signed-in user's memory for the personal page (plan I-3); null on any failure.
+// 개인 페이지용 로그인 사용자 메모리 (계획 I-3). 실패하면 null.
+export async function getMyMemory(): Promise<MyMemory | null> {
+  const token = await getAccessToken();
+  if (!token) return null;
+  try {
+    const res = await fetch(`${API_BASE_URL}/me/memory`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as MyMemory;
+  } catch {
+    return null;
+  }
+}

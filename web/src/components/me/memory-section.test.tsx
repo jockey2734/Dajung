@@ -1,0 +1,105 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemorySection } from "@/components/me/memory-section";
+import type { MyMemory } from "@/lib/server-me";
+
+const memory: MyMemory = {
+  content: "- 인수인계 문서를 자주 확인함",
+  updated_at: "2026-12-01T00:00:00Z",
+  enabled: true,
+};
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe("MemorySection (plan I-3)", () => {
+  it("shows the memory, its length and the switch", () => {
+    render(<MemorySection initial={memory} />);
+    expect(screen.getByLabelText("메모리 내용")).toHaveValue("- 인수인계 문서를 자주 확인함");
+    expect(screen.getByText("17 / 1000")).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "답변에 메모리 사용" })).toBeChecked();
+    // Owner decision 2026-12-06: off keeps the weekly update, answers skip it.
+    // 운하 결정 2026-12-06: 꺼도 주간 갱신은 계속되고 답변에만 쓰지 않는다.
+    expect(screen.getByText(/꺼도 매주 갱신은 계속됩니다/)).toBeInTheDocument();
+  });
+
+  it("switches memory off for answers", async () => {
+    const fetchSpy = vi.fn().mockResolvedValue(Response.json({ memory_enabled: false }));
+    vi.stubGlobal("fetch", fetchSpy);
+    const user = userEvent.setup();
+    render(<MemorySection initial={memory} />);
+
+    await user.click(screen.getByRole("checkbox", { name: "답변에 메모리 사용" }));
+
+    expect(fetchSpy).toHaveBeenCalledWith(
+      "/api/me",
+      expect.objectContaining({ method: "PATCH", body: JSON.stringify({ memory_enabled: false }) }),
+    );
+    expect(await screen.findByText("답변에 메모리를 쓰지 않습니다.")).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "답변에 메모리 사용" })).not.toBeChecked();
+  });
+
+  it("puts the switch back when saving it fails", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 500 })));
+    const user = userEvent.setup();
+    render(<MemorySection initial={memory} />);
+
+    await user.click(screen.getByRole("checkbox", { name: "답변에 메모리 사용" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("설정을 바꾸지 못했습니다.");
+    expect(screen.getByRole("checkbox", { name: "답변에 메모리 사용" })).toBeChecked();
+  });
+
+  it("saves an edited memory", async () => {
+    const fetchSpy = vi
+      .fn()
+      .mockResolvedValue(
+        Response.json({ content: "- 새 메모", updated_at: "2026-12-07T00:00:00Z", enabled: true }),
+      );
+    vi.stubGlobal("fetch", fetchSpy);
+    const user = userEvent.setup();
+    render(<MemorySection initial={memory} />);
+
+    const box = screen.getByLabelText("메모리 내용");
+    await user.clear(box);
+    await user.type(box, "- 새 메모");
+    await user.click(screen.getByRole("button", { name: "메모리 저장" }));
+
+    expect(fetchSpy).toHaveBeenCalledWith(
+      "/api/me/memory",
+      expect.objectContaining({ method: "PUT", body: JSON.stringify({ content: "- 새 메모" }) }),
+    );
+    expect(await screen.findByText("메모리를 저장했습니다.")).toBeInTheDocument();
+  });
+
+  it("asks before clearing, and clears only when confirmed", async () => {
+    const fetchSpy = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
+    vi.stubGlobal("fetch", fetchSpy);
+    const user = userEvent.setup();
+    render(<MemorySection initial={memory} />);
+
+    await user.click(screen.getByRole("button", { name: "비우기" }));
+    expect(screen.getByText(/이전 내용까지 모두 지워집니다/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "취소" }));
+    expect(fetchSpy).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "비우기" }));
+    await user.click(screen.getByRole("button", { name: "메모리 비우기" }));
+
+    expect(fetchSpy).toHaveBeenCalledWith("/api/me/memory", { method: "DELETE" });
+    expect(await screen.findByText("메모리를 비웠습니다.")).toBeInTheDocument();
+    expect(screen.getByLabelText("메모리 내용")).toHaveValue("");
+  });
+
+  it("explains an empty memory", () => {
+    render(<MemorySection initial={{ content: "", updated_at: null, enabled: true }} />);
+    expect(screen.getByLabelText("메모리 내용")).toHaveAttribute(
+      "placeholder",
+      expect.stringContaining("매주 대화를 바탕으로"),
+    );
+    expect(screen.getByRole("button", { name: "비우기" })).toBeDisabled();
+  });
+});
