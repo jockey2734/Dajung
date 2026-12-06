@@ -16,6 +16,15 @@ export interface AdminUserOut {
   must_change_password: boolean;
 }
 
+// Fields PATCH /admin/users/{id} accepts; `name` is owner-only (API 403 otherwise).
+// PATCH /admin/users/{id}가 받는 필드. `name`은 owner 전용 (그 밖은 API 403).
+export interface AdminUserPatch {
+  expires_at?: string | null;
+  status?: "active" | "suspended";
+  title?: string | null;
+  name?: string;
+}
+
 export interface PresidentUserOut {
   id: string;
   email: string;

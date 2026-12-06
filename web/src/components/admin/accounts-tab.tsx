@@ -22,7 +22,7 @@ import {
 import { displayName } from "@/lib/display-name";
 import { formatRelativeTime } from "@/lib/relative-time";
 import { ROLE_LABELS } from "@/lib/roles";
-import type { AdminUserOut, Role } from "@/types/admin";
+import type { AdminUserOut, AdminUserPatch, Role } from "@/types/admin";
 
 const ACTION_ERROR_FALLBACK = "요청을 처리하지 못했습니다.";
 
@@ -50,16 +50,16 @@ export function AccountsTab({
   viewerId: string;
   viewerRole: Role;
   users: AdminUserOut[];
-  onUpdate: (
-    userId: string,
-    patch: Partial<{ expires_at: string; status: "active" | "suspended" }>,
-  ) => Promise<AdminUserOut>;
+  onUpdate: (userId: string, patch: AdminUserPatch) => Promise<AdminUserOut>;
   onResetPassword: (userId: string) => Promise<{ temporary_password: string }>;
 }) {
   const [extendTarget, setExtendTarget] = useState<AdminUserOut | null>(null);
   const [extendDate, setExtendDate] = useState("");
   const [suspendTarget, setSuspendTarget] = useState<AdminUserOut | null>(null);
   const [resetTarget, setResetTarget] = useState<AdminUserOut | null>(null);
+  const [editTarget, setEditTarget] = useState<AdminUserOut | null>(null);
+  const [editTitle, setEditTitle] = useState("");
+  const [editName, setEditName] = useState("");
   // Held only while the reset dialog is open — closing it discards the
   // plaintext for good (S19 returns it exactly once; there is no re-read).
   // 재설정 다이얼로그가 열려 있는 동안만 유지 — 닫으면 평문은 영구히 사라진다
@@ -83,6 +83,24 @@ export function AccountsTab({
     setExtendDate(
       user.expires_at ? user.expires_at.slice(0, 10) : toDateInputValue(new Date()),
     );
+  }
+
+  function openEdit(user: AdminUserOut) {
+    setActionError(null);
+    setEditTarget(user);
+    setEditTitle(user.title ?? "");
+    setEditName(user.name);
+  }
+
+  // 직책 is display-only and changes every semester; 실명 is owner-only (owner
+  // decision 2026-12-06, API 403 otherwise) and sent only when it changed.
+  // 직책은 표시용이고 학기마다 바뀐다. 실명은 owner만 (운하 결정 2026-12-06, 그 밖은
+  // API 403) 고칠 수 있고 바뀐 경우에만 보낸다.
+  function editPatch(user: AdminUserOut): AdminUserPatch {
+    const patch: AdminUserPatch = { title: editTitle.trim() || null };
+    const name = editName.trim();
+    if (viewerRole === "owner" && name && name !== user.name) patch.name = name;
+    return patch;
   }
 
   async function runAction(action: () => Promise<unknown>, close: () => void) {
@@ -150,6 +168,14 @@ export function AccountsTab({
                       <Button
                         variant="ghost"
                         size="sm"
+                        disabled={disabled}
+                        onClick={() => openEdit(user)}
+                      >
+                        정보 수정
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
                         disabled={disabled || user.role === "owner"}
                         onClick={() => openExtend(user)}
                       >
@@ -187,6 +213,58 @@ export function AccountsTab({
           </tbody>
         </table>
       </div>
+
+      <Dialog open={!!editTarget} onOpenChange={(o) => !o && setEditTarget(null)}>
+        <DialogContent className="sm:max-w-[425px]">
+          <DialogHeader>
+            <DialogTitle>정보 수정 — {editTarget?.name}</DialogTitle>
+            <DialogDescription>
+              직책은 화면 표시용입니다.
+              {viewerRole === "owner" ? " 실명은 오타를 고칠 때만 바꿔 주세요." : " 실명은 owner만 고칠 수 있습니다."}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col gap-3 py-2">
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="edit-title">직책</Label>
+              <Input
+                id="edit-title"
+                maxLength={50}
+                placeholder="비워 두면 없음"
+                value={editTitle}
+                onChange={(e) => setEditTitle(e.target.value)}
+              />
+            </div>
+            {viewerRole === "owner" && (
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="edit-name">실명</Label>
+                <Input
+                  id="edit-name"
+                  maxLength={100}
+                  value={editName}
+                  onChange={(e) => setEditName(e.target.value)}
+                />
+              </div>
+            )}
+            {actionError && <p className="text-body-sm text-semantic-error">{actionError}</p>}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditTarget(null)}>
+              취소
+            </Button>
+            <Button
+              disabled={busy}
+              onClick={() =>
+                runAction(
+                  () => onUpdate(editTarget!.id, editPatch(editTarget!)),
+                  () => setEditTarget(null),
+                )
+              }
+            >
+              저장
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={!!extendTarget} onOpenChange={(o) => !o && setExtendTarget(null)}>
         <DialogContent className="sm:max-w-[425px]">
