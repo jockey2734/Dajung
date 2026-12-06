@@ -47,10 +47,46 @@ async def test_valid_json_parsed(monkeypatch: pytest.MonkeyPatch) -> None:
 
 async def test_forced_route_also_clears_the_follow_up_search() -> None:
     state = _state("총무 인수인계")
-    state["route"] = Route.HANDOVER_QUERY
+    state["forced_route"] = Route.HANDOVER_QUERY
     state["followup_query"] = "이전 턴 문장"
     out = await router_mod.router_node(state)
     assert out["followup_query"] is None
+
+
+async def test_forced_route_clears_the_last_turns_hints(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The checkpointer keeps State across turns, so a forced turn must not search with
+    # the role or semester the model picked for an earlier question.
+    # 체크포인터가 턴 간 State를 보존하므로, 강제 턴이 앞 질문에서 모델이 고른 직책·학기로
+    # 검색하면 안 된다.
+    monkeypatch.setattr(
+        router_mod._client, "chat", await _fake_chat_factory(AssertionError("no model call"))
+    )
+    state = _state("예산안 항목")
+    state["forced_route"] = Route.HANDOVER_QUERY
+    state["role_hint"] = "treasurer"
+    state["semester_hint"] = "2025-1"
+    out = await router_mod.router_node(state)
+    assert out["role_hint"] is None
+    assert out["semester_hint"] is None
+    assert out["topic_hint"] is None
+
+
+async def test_the_last_turns_route_does_not_force_this_one(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Live 2026-12-06: after one handover answer, the next 7 turns of the chat logged
+    # backend=forced, and an earlier "unclear" turn kept asking again until a restart.
+    # 2026-12-06 실측: 인수인계 답 한 번 뒤 이어진 7턴이 모두 backend=forced였고, 앞서
+    # unclear가 한 번 나오면 재시작 전까지 계속 되물었다.
+    monkeypatch.setattr(
+        router_mod._client, "chat", await _fake_chat_factory('{"route": "knowledge_query"}')
+    )
+    state = _state("25-1 예산안 항목들을 리스트로 뽑아봐.")
+    state["route"] = Route.UNCLEAR
+    out = await router_mod.router_node(state)
+    assert out["route"] == Route.KNOWLEDGE_QUERY
 
 
 async def test_broken_json_defaults_knowledge(monkeypatch: pytest.MonkeyPatch) -> None:

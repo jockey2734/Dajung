@@ -92,11 +92,24 @@ async def router_node(state: State) -> dict[str, Any]:
     assert "query" in state
     query = state["query"]
 
-    # CLI --route flag pre-sets the route — skip Ollama entirely (§8.2).
-    # CLI --route 플래그가 라우트를 선지정하면 Ollama를 건너뛴다 (§8.2).
-    if "route" in state:
-        log.info("router", route=str(state["route"]), backend="forced", latency_ms=0)
-        return {"route": state["route"], "retries": 0, "followup_query": None}
+    # A route picked for this turn (chat selector, CLI --route) skips Ollama (§8.2). Only
+    # forced_route counts: `route` is the last turn's, kept by the session checkpoint
+    # (live 2026-12-06: one handover answer forced the next 7 turns). Hints are cleared
+    # for the same reason.
+    # 이번 턴에 고른 라우트(채팅 선택, CLI --route)면 Ollama를 건너뛴다 (§8.2).
+    # forced_route만 본다: `route`는 세션 체크포인트가 보존한 직전 턴 값이다(2026-12-06
+    # 실측: 인수인계 답 한 번이 이어진 7턴을 강제). 같은 이유로 힌트도 비운다.
+    forced = state.get("forced_route")
+    if forced is not None:
+        log.info("router", route=str(forced), backend="forced", latency_ms=0)
+        return {
+            "route": forced,
+            "retries": 0,
+            "followup_query": None,
+            "role_hint": None,
+            "semester_hint": None,
+            "topic_hint": None,
+        }
     started = time.monotonic()
     backend = "local"
 

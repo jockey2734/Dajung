@@ -259,13 +259,15 @@ async def chat_stream(
         "question": body.query,
         "user": {"id": str(current.id), "email": current.email, "role": current.role},
         "mode": body.mode,
+        # Set every turn, even when empty: the session's graph checkpoint would otherwise
+        # keep the last turn's values.
+        # 비어 있어도 매 턴 넣는다: 아니면 세션의 그래프 체크포인트가 직전 턴 값을 남긴다.
+        "user_memory": user_memory,
+        "history": history,
+        "forced_route": (
+            Route(f"{body.route}_query") if body.mode == "rag" and body.route != "auto" else None
+        ),
     }
-    if user_memory is not None:
-        state["user_memory"] = user_memory
-    if history:
-        state["history"] = history
-    if body.mode == "rag" and body.route != "auto":
-        state["route"] = Route(f"{body.route}_query")
 
     turn = Turn(
         session_id=chat.id,

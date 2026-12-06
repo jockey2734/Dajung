@@ -348,7 +348,7 @@ async def test_history_excludes_other_session_deleted_and_incomplete_assistant(
     ]
 
 
-async def test_new_session_omits_empty_history_key(api_harness: ApiHarness) -> None:
+async def test_new_session_sends_an_empty_history(api_harness: ApiHarness) -> None:
     client, factory, app = api_harness
     _, headers = await _seed_user(factory)
     seen_states = _capture_graph_states(app)
@@ -356,7 +356,10 @@ async def test_new_session_omits_empty_history_key(api_harness: ApiHarness) -> N
     response = await client.post("/chat/stream", json={"query": "first-turn"}, headers=headers)
 
     assert response.status_code == 200
-    assert "history" not in seen_states[0]
+    # Sent even when empty, so the session's graph checkpoint cannot keep an older one.
+    # 비어 있어도 보낸다. 세션의 그래프 체크포인트가 예전 기록을 남기지 못하게.
+    assert seen_states[0]["history"] == []
+    assert seen_states[0]["forced_route"] is None
 
 
 async def test_done_remaining_reflects_current_turn(

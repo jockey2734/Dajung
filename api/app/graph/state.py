@@ -30,6 +30,13 @@ class State(TypedDict, total=False):
     user: dict[str, str]
     mode: Literal["rag", "web", "plain"]
     route: Route
+    # The route the user picked for this turn (chat route selector, CLI --route); None
+    # lets the router decide. Set on every chat turn: the session's checkpoint keeps
+    # `route` from the last turn, so the router never reads `route` itself.
+    # 사용자가 이번 턴에 고른 라우트(채팅 라우트 선택, CLI --route). None이면 라우터가
+    # 정한다. 채팅은 매 턴 넣는다: 세션 체크포인트가 직전 턴의 `route`를 보존하므로
+    # 라우터는 `route` 자체를 읽지 않는다.
+    forced_route: Route | None
     role_hint: str | None
     semester_hint: str | None
     topic_hint: str | None
