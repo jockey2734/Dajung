@@ -29,8 +29,10 @@ class UserOut(BaseModel):
     id: uuid.UUID
     email: EmailStr
     name: str
+    nickname: str | None = None
     role: str
     must_change_password: bool
+    memory_enabled: bool = True
 
 
 class SigninRequest(BaseModel):

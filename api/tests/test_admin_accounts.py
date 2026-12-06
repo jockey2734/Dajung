@@ -54,6 +54,7 @@ async def test_admin_lists_account_fields(api_harness: ApiHarness) -> None:
     assert rows[str(staff.id)].keys() == {
         "id",
         "name",
+        "nickname",
         "email",
         "title",
         "role",
@@ -211,3 +212,37 @@ async def test_password_change_rejects_wrong_current_password(api_harness: ApiHa
 
     assert response.status_code == 400
     assert response.json()["error"]["code"] == "bad_credentials"
+
+
+async def test_only_the_owner_fixes_a_real_name(api_harness: ApiHarness) -> None:
+    # Owner decision 2026-12-06: users keep the real name they signed up with; the owner
+    # fixes typos from the accounts tab.
+    # 운하 결정 2026-12-06: 실명은 가입 때 값 그대로이고, 오타는 owner가 계정 탭에서 고친다.
+    client, factory, _ = api_harness
+    owner = await _seed_user(factory, email="owner@example.com", name="관리자", role="owner")
+    president = await _seed_user(factory, email="pres@example.com", name="회장", role="president")
+    staff = await _seed_user(factory, email="staff@example.com", name="오타난이름", role="staff")
+
+    by_president = await client.patch(
+        f"/admin/users/{staff.id}", headers=_headers(president), json={"name": "고친 이름"}
+    )
+    blank = await client.patch(
+        f"/admin/users/{staff.id}", headers=_headers(owner), json={"name": "   "}
+    )
+    fixed = await client.patch(
+        f"/admin/users/{staff.id}", headers=_headers(owner), json={"name": " 고친 이름 "}
+    )
+
+    assert by_president.status_code == 403
+    assert blank.status_code == 422
+    assert fixed.status_code == 200
+    assert fixed.json()["name"] == "고친 이름"
+
+
+async def test_admin_list_shows_the_nickname(api_harness: ApiHarness) -> None:
+    client, factory, _ = api_harness
+    owner = await _seed_user(factory, email="owner@example.com", name="관리자", role="owner")
+    staff = await _seed_user(factory, email="staff@example.com", name="운영진", role="staff")
+    await client.patch("/me", headers=_headers(staff), json={"nickname": "차덕후"})
+    users = (await client.get("/admin/users", headers=_headers(owner))).json()
+    assert {u["name"]: u["nickname"] for u in users} == {"관리자": None, "운영진": "차덕후"}

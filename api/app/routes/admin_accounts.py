@@ -50,7 +50,13 @@ async def update_user(
     session: SessionDep,
 ) -> AdminUserOut:
     fields = body.model_fields_set
+    # Only the owner fixes a real name (owner decision, 2026-12-06).
+    # 실명은 owner만 고친다 (운하 결정, 2026-12-06).
+    if "name" in fields and current.role != "owner":
+        raise ApiError(403, "owner_required", "실명은 owner만 고칠 수 있습니다.")
     changes = AccountChanges(
+        name=body.name,
+        name_supplied="name" in fields,
         expires_at=body.expires_at,
         expires_at_supplied="expires_at" in fields,
         status=body.status,

@@ -17,6 +17,7 @@ class AdminUserOut(BaseModel):
 
     id: uuid.UUID
     name: str
+    nickname: str | None = None
     email: EmailStr
     title: str | None
     role: str
@@ -27,6 +28,9 @@ class AdminUserOut(BaseModel):
 
 
 class AdminUserUpdate(BaseModel):
+    # Owner only: fixes a typo in the real name (owner, 2026-12-06).
+    # owner 전용: 실명 오타를 고친다 (운하, 2026-12-06).
+    name: str | None = Field(default=None, max_length=100)
     expires_at: datetime | None = None
     status: Literal["active", "suspended"] | None = None
     title: str | None = Field(default=None, max_length=50)

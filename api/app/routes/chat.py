@@ -31,7 +31,7 @@ from api.app.core.errors import ApiError
 from api.app.core.pii import mask_pii
 from api.app.core.quota import remaining_today
 from api.app.db.base import get_session_factory
-from api.app.db.models import Attachment, ChatSession, Message, UserMemory
+from api.app.db.models import Attachment, ChatSession, Message, User, UserMemory
 from api.app.graph.history import truncate_history
 from api.app.graph.state import Route, State
 from api.app.jobs.answer_turn import TITLE_CHARS, Turn, stale_before, start_turn
@@ -100,8 +100,12 @@ async def _load_attachments(
     return attachments
 
 
-async def _load_user_memory(session: Any, user_id: uuid.UUID) -> str | None:
-    memory = await session.get(UserMemory, user_id)
+async def _load_user_memory(session: Any, user: User) -> str | None:
+    # Switched off on the personal page: answers skip it (owner, 2026-12-06).
+    # 개인 페이지에서 끄면 답변에 쓰지 않는다 (운하, 2026-12-06).
+    if not user.memory_enabled:
+        return None
+    memory = await session.get(UserMemory, user.id)
     if memory is None or not memory.content.strip():
         return None
     return str(memory.content)
@@ -195,7 +199,7 @@ async def chat_stream(
         raise ApiError(503, "qdrant_down", "검색 시스템에 연결할 수 없습니다.")
 
     attachments = await _load_attachments(session, current.id, body.attachment_ids)
-    user_memory = await _load_user_memory(session, current.id)
+    user_memory = await _load_user_memory(session, current)
 
     # Resolve or create the session (webapp-plan §7).
     # 세션을 찾거나 새로 만든다 (webapp-plan §7).
