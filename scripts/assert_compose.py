@@ -29,11 +29,15 @@ HF_CACHE_VOLUME = "hf_cache"
 # 이 값에 맞춰져 있다.
 OLLAMA_CONTEXT_LENGTH = "16384"
 ANSWER_ENV = ("DAJUNG_ANSWER_BACKEND", "DAJUNG_LOCAL_ANSWER_MODEL")
-# Must match Settings.rerank_threshold / rerank_confident: compose passes these to the
-# api, so a stale value here silently overrides the code default.
-# Settings.rerank_threshold / rerank_confident와 같아야 한다: compose가 api에 넘기므로
-# 여기 값이 낡으면 코드 기본값을 조용히 덮어쓴다.
-RERANK_ENV = {"DAJUNG_RERANK_THRESHOLD": "0.2", "DAJUNG_RERANK_CONFIDENT": "0.5"}
+# Must match Settings.rerank_threshold / rerank_confident / rerank_top_k: compose passes
+# these to the api, so a stale value here silently overrides the code default.
+# Settings.rerank_threshold / rerank_confident / rerank_top_k와 같아야 한다: compose가
+# api에 넘기므로 여기 값이 낡으면 코드 기본값을 조용히 덮어쓴다.
+RERANK_ENV = {
+    "DAJUNG_RERANK_THRESHOLD": "0.2",
+    "DAJUNG_RERANK_CONFIDENT": "0.5",
+    "DAJUNG_RERANK_TOP_K": "8",
+}
 # The GPU reranker service (ADR-032): a pinned image, the model read-only, reachable only
 # on backnet, and a healthcheck that sends a real rerank so it reports healthy only once
 # warm. The api env must point at it, and every Ollama call must keep qwen on the GPU

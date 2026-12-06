@@ -35,7 +35,7 @@ def test_defaults_match_spec() -> None:
     # 이만큼 지나도 "streaming"인 답변 행은 끝나지 않는다 (2026-12-05).
     assert s.chat_turn_stale_s == 900
     assert s.retrieve_limit == 20
-    assert s.rerank_top_k == 5
+    assert s.rerank_top_k == 8
     assert s.max_retries == 2
     assert s.chunk_max_chars == 1600
     assert s.history_max_messages == 10

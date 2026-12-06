@@ -18,13 +18,7 @@ from api.app.llm.anthropic_client import (
     answer_system_blocks,
 )
 from api.app.llm.chat_backend import answer_model, complete
-from api.app.rag.answer import build_context, prepend_borderline_note
-
-_FORMAT = (
-    "다음 4개 섹션으로 답하라: ## 해야 할 일 / ## 주의할 일 / "
-    "## 확인할 문서 / ## 사람에게 확인할 부분\n"
-    "각 항목은 불릿으로, 자료 근거 있는 항목엔 [번호] 마커."
-)
+from api.app.rag.answer import build_context, handover_format_for, prepend_borderline_note
 
 _NO_SOURCE_ANSWER = (
     "인수인계 관련 자료를 찾지 못했습니다. 인덱싱된 자료가 있는지 `dajung stats`로 확인하세요."
@@ -60,7 +54,9 @@ def generate_handover(state: State) -> dict[str, Any]:
         ),
         state.get("fx_block"),
     )
-    user_text = f"{_FORMAT}\n\n{role_line}{semester_line}질문: {state['query']}\n\n{material}"
+    form = handover_format_for(state["query"])
+    question = f"{role_line}{semester_line}질문: {state['query']}"
+    user_text = f"{form}\n\n{question}\n\n{material}" if form else f"{question}\n\n{material}"
     model = answer_model(settings.model_sonnet)
     try:
         answer = complete(

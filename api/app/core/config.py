@@ -269,7 +269,11 @@ class Settings(BaseSettings):
 
     # --- retrieval tuning ---
     retrieve_limit: int = 20
-    rerank_top_k: int = 5
+    # Sources per answer. 8 since 2026-12-06: the owner asked for very detailed answers,
+    # and the reranked list past 5 still held related facts.
+    # 답변당 자료 수. 2026-12-06부터 8: 운하가 아주 자세한 답을 원했고, 리랭크 6위 이후에도
+    # 관련 사실이 있었다.
+    rerank_top_k: int = 8
     # Top rerank score below the floor: no answer ("관련 자료를 찾지 못했습니다").
     # Between the floor and the confident line: answer with a caution note that tells
     # the model to say what the material lacks. Measured 2026-12-05 on the live index:
