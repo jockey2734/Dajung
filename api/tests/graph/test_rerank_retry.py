@@ -5,7 +5,7 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, cast
 
 import pytest
 
@@ -27,6 +27,9 @@ def _thresholds(monkeypatch: pytest.MonkeyPatch) -> None:
     # 기본값이 바뀌어도 케이스가 흔들리지 않게 하한과 확신선을 고정한다.
     monkeypatch.setattr(settings, "rerank_threshold", 0.2)
     monkeypatch.setattr(settings, "rerank_confident", 0.5)
+    # No local model in unit tests: the standalone rewrite is off unless a test sets it.
+    # 단위 테스트에는 로컬 모델이 없다: 테스트가 정하지 않으면 독립 질문 재작성은 없다.
+    monkeypatch.setattr(rerank_mod, "standalone_question", lambda question, history: None)
 
 
 _EARLIER = [
@@ -139,3 +142,42 @@ def test_empty_candidates_offer_web(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_route_after_rerank_pure_lookup() -> None:
     assert rerank_mod.route_after_rerank({"route_after": "generate"}) == "generate"
+
+
+def test_a_still_low_follow_up_tries_its_standalone_rewrite_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Live 2026-12-06: "6시에 진행됐던 적은 없어?" scored 0.013 with the earlier question
+    # ("저녁 6시 아니야?", no topic either); a standalone rewrite is the last try.
+    # 2026-12-06 실측: "6시에 진행됐던 적은 없어?"는 앞 질문("저녁 6시 아니야?", 역시 주제
+    # 없음)을 붙여도 0.013이었다. 독립 질문 재작성이 마지막 시도다.
+    _patch_scores(monkeypatch, [0.1])
+    rewrite = "다정 세미나가 저녁 6시에 진행된 적이 있어?"
+    monkeypatch.setattr(rerank_mod, "standalone_question", lambda question, history: rewrite)
+    state = _state(Route.KNOWLEDGE_QUERY, 1, "더 자세히 설명해봐", _EARLIER)
+    state["followup_query"] = "다정은 어떤 동아리예요? 더 자세히 설명해봐"
+    out = rerank_mod.rerank_node(state)
+    assert out["route_after"] == "retrieve_knowledge"
+    assert out["followup_query"] == rewrite
+    assert out["standalone_query"] == rewrite
+    assert out["retries"] == 2
+
+    out = rerank_mod.rerank_node(cast(State, {**state, **out}))
+    assert out["route_after"] == "offer_web"
+
+
+def test_a_good_first_follow_up_search_never_asks_for_a_rewrite(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The rewrite narrows some follow-ups (live: "더 자세히 얘기해볼래" 0.986 -> 0.436), so
+    # it is never used while an earlier search scores well.
+    # 재작성은 후속을 좁히기도 해서(실측: "더 자세히 얘기해볼래" 0.986 -> 0.436) 앞의
+    # 검색이 잘 나오면 쓰지 않는다.
+    _patch_scores(monkeypatch, [0.9])
+
+    def boom(question: str, history: list[dict[str, str]]) -> str:
+        raise AssertionError("no rewrite when the search scores well")
+
+    monkeypatch.setattr(rerank_mod, "standalone_question", boom)
+    out = rerank_mod.rerank_node(_state(Route.KNOWLEDGE_QUERY, 0, "더 자세히", _EARLIER))
+    assert out["route_after"] == "generate"

@@ -60,6 +60,12 @@ class State(TypedDict, total=False):
     # Search only — rerank scores the bare question (measured: the added words hurt it).
     # 검색 전용 — 리랭크는 원 질문으로 점수를 매긴다 (실측: 더한 단어가 해롭다).
     search_query: str | None
+    # A follow-up rewritten as a standalone question for the second retry (graph/condense),
+    # when the message and "earlier question + message" both scored low; the router clears
+    # it every turn.
+    # 메시지와 "앞 질문 + 메시지"가 모두 낮게 나왔을 때 두 번째 재시도용으로 다시 쓴 독립
+    # 질문 (graph/condense). 라우터가 매 턴 비운다.
+    standalone_query: str | None
     # A follow-up message plus the question it follows, set by rerank_node for its one
     # retry (graph/followup.py). Searched and reranked in place of the message; the router
     # clears it every turn.
