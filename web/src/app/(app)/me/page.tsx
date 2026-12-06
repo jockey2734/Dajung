@@ -1,6 +1,7 @@
 import { PasswordChangeForm } from "@/components/auth/password-change-form";
+import { MemorySection } from "@/components/me/memory-section";
 import { ProfileForm } from "@/components/me/profile-form";
-import { getMe } from "@/lib/server-me";
+import { getMe, getMyMemory } from "@/lib/server-me";
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -16,7 +17,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 // 개인 페이지 (계획 I-2). 서버 컴포넌트: 요청마다 API에서 계정을 읽어, 그것을
 // 고치는 클라이언트 폼에 넘긴다.
 export default async function MePage() {
-  const me = await getMe();
+  const [me, memory] = await Promise.all([getMe(), getMyMemory()]);
   return (
     <main className="flex h-full flex-col items-center overflow-y-auto bg-surface-soft px-4 py-8">
       <div className="flex w-full max-w-lg flex-col gap-6">
@@ -25,6 +26,18 @@ export default async function MePage() {
           <>
             <Section title="기본 정보">
               <ProfileForm me={me} />
+            </Section>
+            <Section title="메모리">
+              <p className="text-body-sm text-taupe">
+                다정 AI가 내 대화에서 기억해 두는 요약입니다. 답변할 때 참고합니다.
+              </p>
+              {memory ? (
+                <MemorySection initial={memory} />
+              ) : (
+                <p role="alert" className="text-body-sm text-semantic-error">
+                  메모리를 불러오지 못했습니다.
+                </p>
+              )}
             </Section>
             <Section title="비밀번호">
               <PasswordChangeForm stayAfterChange />
