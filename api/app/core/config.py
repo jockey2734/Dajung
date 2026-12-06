@@ -274,6 +274,9 @@ class Settings(BaseSettings):
     # 답변당 자료 수. 2026-12-06부터 8: 운하가 아주 자세한 답을 원했고, 리랭크 6위 이후에도
     # 관련 사실이 있었다.
     rerank_top_k: int = 8
+    # Files listed in a "which files" answer (plan J); the rest are on the files page.
+    # '어떤 파일' 답에 나열하는 파일 수 (계획 J). 나머지는 파일 화면에 있다.
+    file_list_max_items: int = 20
     # Top rerank score below the floor: no answer ("관련 자료를 찾지 못했습니다").
     # Between the floor and the confident line: answer with a caution note that tells
     # the model to say what the material lacks. Measured 2026-12-05 on the live index:

@@ -131,3 +131,27 @@ def test_search_words_never_change_the_permission_filter(
         {"query": "q", "search_query": "q\n관련 용어: 가상부", "user": fake_user_staff}
     )
     assert filters == [build_permission_filter(fake_user_staff)]
+
+
+def test_file_list_scans_with_the_users_permission_filter(
+    monkeypatch: pytest.MonkeyPatch, fake_user_staff: dict[str, str]
+) -> None:
+    # "Which files" answers come from file metadata, not search (plan J); the scan
+    # must use the same filter as search, and the list re-checks each file.
+    # '어떤 파일' 답은 검색이 아니라 파일 메타데이터에서 온다 (계획 J). 스캔은 검색과
+    # 같은 필터를 쓰고, 목록은 파일마다 다시 확인한다.
+    from api.app.rag import file_list as file_list_mod
+
+    filters: list[Filter | None] = []
+
+    class _Client:
+        def collection_exists(self, name: str) -> bool:
+            return True
+
+        def scroll(self, **kwargs: Any) -> tuple[list[Any], None]:
+            filters.append(kwargs.get("scroll_filter"))
+            return [], None
+
+    monkeypatch.setattr(file_list_mod, "get_client", lambda: _Client())
+    assert file_list_mod.files_for("예산 파일 뭐 있어?", fake_user_staff) is None
+    assert filters == [build_permission_filter(fake_user_staff)]

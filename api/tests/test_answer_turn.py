@@ -280,3 +280,41 @@ async def test_auto_title_keeps_a_name_the_user_gave_while_answering(
         assert chat is not None and chat.title == "내가 지은 이름"
         row = await session.get(Message, turn.message_id)
         assert row is not None and row.status == "completed"
+
+
+async def test_a_file_list_answer_is_streamed_and_saved(api_harness: ApiHarness) -> None:
+    # The file_list node writes the answer itself; no rerank or generate runs (plan J).
+    # file_list 노드가 답을 직접 쓴다. 리랭크·생성은 돌지 않는다 (계획 J).
+    _, factory, _ = api_harness
+    turn = await _seed_turn(factory)
+    answer = "예산 관련 파일은 1개입니다. 최근 학기부터 적었습니다.\n\n1. 가상.xlsx (2025-1) [1]"
+    source = {"payload": {"doc_id": "b1", "source_file": "가상.xlsx"}, "rerank_score": None}
+    graph = FakeGraph(
+        {"router": {"route": "knowledge_query", "retries": 0}},
+        {
+            "file_list": {
+                "file_list_hit": True,
+                "answer": answer,
+                "model_used": "none",
+                "reranked": [source],
+            }
+        },
+        {"cite": {"answer": answer, "citations": [{"marker": 1}]}},
+    )
+    feed = answer_turn.start_turn(turn, graph, factory)
+    kinds = await _drain(feed)
+    assert "token" in kinds
+    row = await _row(factory, turn.message_id)
+    assert row.status == "completed"
+    assert row.content == answer
+    assert row.meta["citations"] == [{"marker": 1}]
+
+
+async def test_a_file_list_miss_streams_nothing(api_harness: ApiHarness) -> None:
+    _, factory, _ = api_harness
+    turn = await _seed_turn(factory)
+    graph = FakeGraph(_HAPPY[0], {"file_list": {"file_list_hit": False}}, *_HAPPY[1:])
+    answer_turn.start_turn(turn, graph, factory)
+    await answer_turn.wait_for_turns()
+    row = await _row(factory, turn.message_id)
+    assert row.content == "개완은 이렇게 씁니다 [1]."
