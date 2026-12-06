@@ -23,7 +23,19 @@ def test_rules_forbid_unsourced_claims() -> None:
 
 def test_rules_require_markers() -> None:
     assert "[번호]" in ANSWER_RULES
-    assert "서로 다른 학기의 자료가 충돌하면 최신 학기" in ANSWER_RULES
+
+
+def test_conflicting_sources_answer_from_the_newest_and_tell_the_history() -> None:
+    # Live 2026-12-06: the seminar moved from 7 pm (2020-2021 sources) to 18시 (2024 on);
+    # the old rule only said "prefer the newest", and the answer still gave 7 pm, hedged.
+    # The owner wants the current value from the newest source and the change told as
+    # history.
+    # 2026-12-06 실측: 세미나가 7시(2020~2021 자료)에서 18시(2024~)로 바뀌었는데, 옛
+    # 규칙은 "최신 우선"만 말해 답변이 여전히 7시를 얼버무려 답했다. 운하는 최신 자료로
+    # 지금 값을 답하고 바뀐 이력을 함께 알려 주기를 원한다.
+    assert "학기가 가장 최근인 자료를 지금 기준으로" in ANSWER_RULES
+    assert "바뀐 이력으로 함께 알려" in ANSWER_RULES
+    assert "학기 미상 자료는 학기가 적힌 최신 자료보다 앞세우지 않는다" in ANSWER_RULES
 
 
 def test_incident_policy_present() -> None:
