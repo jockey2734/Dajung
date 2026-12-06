@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useAdminEscalate } from "@/lib/admin-escalate";
 import type {
   AdminUserOut,
+  AdminUserPatch,
   PresidentTransferOut,
   PresidentUserOut,
   TemporaryPasswordOut,
@@ -64,10 +65,7 @@ export function useAdmin() {
   );
 
   const updateUser = useCallback(
-    async (
-      userId: string,
-      patch: Partial<{ expires_at: string; status: "active" | "suspended"; title: string }>,
-    ) => {
+    async (userId: string, patch: AdminUserPatch) => {
       const res = await fetch(`/api/admin/users/${userId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },

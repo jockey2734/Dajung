@@ -38,13 +38,14 @@ function renderTab({
   viewerRole = "owner" as Role,
   viewerId = "owner-1",
   onResetPassword = vi.fn().mockResolvedValue({ temporary_password: "temp-secret-12" }),
+  onUpdate = vi.fn().mockResolvedValue(staff),
 } = {}) {
   render(
     <AccountsTab
       viewerId={viewerId}
       viewerRole={viewerRole}
       users={[owner, staff]}
-      onUpdate={vi.fn()}
+      onUpdate={onUpdate}
       onResetPassword={onResetPassword}
     />,
   );
@@ -99,5 +100,50 @@ describe("AccountsTab names (plan I-2)", () => {
     renderTab();
     expect(screen.getByText("운영진 (차덕후)")).toBeInTheDocument();
     expect(screen.getByText("임운하")).toBeInTheDocument();
+  });
+});
+
+describe("AccountsTab edit dialog (직책·실명)", () => {
+  it("lets the owner change the job title and fix a real name", async () => {
+    const user = userEvent.setup();
+    const onUpdate = vi.fn().mockResolvedValue(staff);
+    renderTab({ onUpdate });
+
+    await user.click(screen.getAllByRole("button", { name: "정보 수정" })[1]);
+    const title = screen.getByLabelText("직책");
+    expect(title).toHaveValue("총무부장");
+    await user.clear(title);
+    await user.type(title, "원로");
+    const name = screen.getByLabelText("실명");
+    await user.clear(name);
+    await user.type(name, "고친 이름");
+    await user.click(screen.getByRole("button", { name: "저장" }));
+
+    expect(onUpdate).toHaveBeenCalledWith("staff-1", { title: "원로", name: "고친 이름" });
+  });
+
+  it("clears the title with a blank and leaves an unchanged name out", async () => {
+    const user = userEvent.setup();
+    const onUpdate = vi.fn().mockResolvedValue(staff);
+    renderTab({ onUpdate });
+
+    await user.click(screen.getAllByRole("button", { name: "정보 수정" })[1]);
+    await user.clear(screen.getByLabelText("직책"));
+    await user.click(screen.getByRole("button", { name: "저장" }));
+
+    expect(onUpdate).toHaveBeenCalledWith("staff-1", { title: null });
+  });
+
+  it("gives a president the job title only, and not on the owner row", async () => {
+    // Owner decision 2026-12-06: only the owner fixes a real name (API: 403 otherwise).
+    // 운하 결정 2026-12-06: 실명은 owner만 고친다 (API는 그 밖에 403).
+    const user = userEvent.setup();
+    renderTab({ viewerRole: "president", viewerId: "pres-1" });
+
+    const buttons = screen.getAllByRole("button", { name: "정보 수정" });
+    expect(buttons[0]).toBeDisabled();
+    await user.click(buttons[1]);
+    expect(screen.getByLabelText("직책")).toBeInTheDocument();
+    expect(screen.queryByLabelText("실명")).not.toBeInTheDocument();
   });
 });
