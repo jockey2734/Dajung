@@ -15,7 +15,14 @@ from api.app.llm.anthropic_client import (
     answer_system_blocks,
     fallback_system_blocks,
 )
-from api.app.rag.answer import BORDERLINE_NOTE, HANDOVER_FORMAT, handover_format_for
+from api.app.rag.answer import (
+    BORDERLINE_NOTE,
+    BRIEF_REMINDER,
+    DETAIL_REMINDER,
+    HANDOVER_FORMAT,
+    answer_reminder,
+    handover_format_for,
+)
 
 
 def _reranked() -> list[dict[str, Any]]:
@@ -400,3 +407,52 @@ def test_the_four_sections_follow_the_question(question: str, sections: bool) ->
     # One rule for the chat graph and the CLI (answer.ask).
     # 채팅 그래프와 CLI(answer.ask)가 같은 규칙을 쓴다.
     assert handover_format_for(question) == (HANDOVER_FORMAT if sections else "")
+
+
+@pytest.mark.parametrize(
+    ("question", "brief"),
+    [
+        ("리스트 명칭만 뽑아줘. 지출예산안 시트만", True),
+        ("항목 이름만 알려줘", True),
+        ("짧게 요약해줘", True),
+        ("간단히 말해줘", True),
+        ("한 줄로 정리해줘", True),
+        ("25-1 예산안 항목들을 리스트로 뽑아봐.", False),
+        ("지출예산안 시트만 보여줘", False),
+        ("다정 세미나는 몇 시에 해?", False),
+        ("회비는 얼마예요?", False),
+    ],
+)
+def test_the_closing_reminder_follows_a_format_limit(question: str, brief: bool) -> None:
+    # Live 2026-12-06: with the detail reminder, "리스트 명칭만 뽑아줘" came back with 19
+    # amounts in 1 of 3 runs; qwen3.5:9b skips "if the user set a format" clauses, so the
+    # code picks the reminder. A sheet or semester limit ("시트만") narrows scope, not form.
+    # 2026-12-06 실측: 자세히 상기 문구에서 "리스트 명칭만 뽑아줘"가 3번 중 1번 금액 19개를
+    # 붙였다. qwen3.5:9b는 '형식을 정했으면' 조건을 건너뛰어 코드가 문구를 고른다.
+    # 시트·학기 한정("시트만")은 형식이 아니라 범위다.
+    assert answer_reminder(question) == (BRIEF_REMINDER if brief else DETAIL_REMINDER)
+
+
+def test_both_generators_close_with_the_reminder(monkeypatch: pytest.MonkeyPatch) -> None:
+    # The model reads the end of a 6,000-token prompt last; the tone file's "answer in
+    # detail" sits at the top.
+    # 모델은 6,000토큰 프롬프트의 끝을 마지막에 읽는다. 톤 파일의 '자세히'는 맨 앞에 있다.
+    captured: dict[str, str] = {}
+
+    def fake_complete(
+        model: str,
+        system_blocks: list[dict[str, Any]],
+        user_text: str,
+        max_tokens: int,
+        effort: str | None = None,
+    ) -> str:
+        captured["user_text"] = user_text
+        return "답변 [1]"
+
+    monkeypatch.setattr(generate_mod, "complete", fake_complete)
+    generate_mod.generate_node({"query": "회비는 얼마예요?", "reranked": _reranked()})
+    assert captured["user_text"].endswith(DETAIL_REMINDER)
+
+    monkeypatch.setattr(handover_mod, "complete", fake_complete)
+    handover_mod.generate_handover({"query": "총무 업무 이름만 알려줘", "reranked": _reranked()})
+    assert captured["user_text"].endswith(BRIEF_REMINDER)

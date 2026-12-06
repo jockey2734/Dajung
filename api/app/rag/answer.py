@@ -52,6 +52,45 @@ def handover_format_for(question: str) -> str:
 # Prepended to the material when the top rerank score is between the floor and the
 # confident line (rerank_borderline).
 # 리랭크 1위가 하한~확신선 사이일 때(rerank_borderline) 자료 앞에 붙인다.
+# Closes the knowledge and handover prompts, right after the sources. The tone file
+# asks for detail at the top of a 6,000-token prompt, and qwen3.5:9b answered about
+# 700 characters however it was worded (live 2026-12-06); a reminder at the end is
+# what the model reads last.
+# 지식·인수인계 프롬프트 끝, 자료 바로 뒤에 붙는다. 톤 파일은 6,000토큰 프롬프트 맨
+# 앞에서 자세함을 요구하는데, qwen3.5:9b는 문구를 바꿔도 약 700자로 답했다 (2026-12-06
+# 실측). 끝의 상기 문구는 모델이 마지막으로 읽는 부분이다.
+DETAIL_REMINDER = (
+    "답변 지침: 사용자가 형식이나 범위를 정했으면 그대로 따른다. 정하지 않았으면 위 자료 "
+    "가운데 질문과 관련된 자료를 하나도 빼지 말고, 자료마다 담긴 사실(수치·날짜·이름·"
+    "절차·조건·예외)을 빠짐없이 옮겨 자세히 답한다. 자료에 없는 내용은 쓰지 않는다."
+)
+# For a question that limits the form ("명칭만", "짧게"): qwen3.5:9b skipped the
+# "if the user set a format" clause and added 19 amounts to a names-only list in 1 of
+# 3 runs (live 2026-12-06), so the code picks this one instead.
+# 형식을 한정한 질문("명칭만", "짧게")용. qwen3.5:9b는 '형식을 정했으면' 조건을
+# 건너뛰고 명칭만 요청에 금액 19개를 붙였다(3번 중 1번, 2026-12-06 실측). 그래서 코드가
+# 이 문구를 고른다.
+BRIEF_REMINDER = (
+    "답변 지침: 사용자가 정한 형식만 지킨다. 해당하는 항목은 자료에서 빠짐없이 옮기되, "
+    "요청하지 않은 정보(금액·설명·이력 등)는 덧붙이지 않는다."
+)
+# A sheet or semester limit ("지출예산안 시트만") narrows the scope, not the form.
+# 시트·학기 한정("지출예산안 시트만")은 형식이 아니라 범위를 좁힌다.
+_FORMAT_LIMIT = re.compile(
+    r"(?:명칭|이름|항목명|제목|목록|리스트|숫자|금액|날짜|핵심)\s*만"
+    r"|짧게|간단히|간략히|요약|한\s*(?:줄|문장)"
+)
+
+
+def answer_reminder(question: str) -> str:
+    """Closing instruction for the answer prompt: brief when the question limits the
+    form, detailed otherwise.
+
+    답변 프롬프트 마지막 지침. 질문이 형식을 한정하면 짧게, 아니면 자세히.
+    """
+    return BRIEF_REMINDER if _FORMAT_LIMIT.search(question) else DETAIL_REMINDER
+
+
 BORDERLINE_NOTE = (
     "## 자료 주의\n"
     "아래 자료는 질문과 일부만 맞을 수 있다. 자료에 있는 내용만 답하고, 질문 가운데 "
