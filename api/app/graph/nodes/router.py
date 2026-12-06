@@ -142,6 +142,7 @@ async def router_node(state: State) -> dict[str, Any]:
             "route": forced,
             "retries": 0,
             "followup_query": None,
+            "standalone_query": None,
             "role_hint": None,
             "semester_hint": None,
             "topic_hint": None,
@@ -197,4 +198,10 @@ async def router_node(state: State) -> dict[str, Any]:
         was_unclear=was_unclear,
         latency_ms=int((time.monotonic() - started) * 1000),
     )
-    return {"route": route, "retries": 0, "followup_query": None, **hints}
+    return {
+        "route": route,
+        "retries": 0,
+        "followup_query": None,
+        "standalone_query": None,
+        **hints,
+    }

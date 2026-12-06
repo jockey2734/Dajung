@@ -12,6 +12,7 @@ from __future__ import annotations
 from typing import Any
 
 from api.app.core.config import settings
+from api.app.graph.condense import standalone_question
 from api.app.graph.followup import followup_search_text
 from api.app.graph.state import Route, State
 from api.app.rag.clock_words import with_clock_words
@@ -52,15 +53,15 @@ def rerank_node(state: State) -> dict[str, Any]:
 
     top = float(reranked[0]["rerank_score"]) if reranked else 0.0
     if top < settings.rerank_threshold:
-        followup = _followup_retry(state, question, retries)
-        if followup is not None:
+        retry = _followup_retry(state, question, retries)
+        if retry is not None:
             # Retry via the ORIGINAL route's retrieve node — keeps its filters.
             # 원래 route의 retrieve로 재시도 — 필터가 유지된다.
             return {
                 "reranked": reranked,
                 "retries": retries + 1,
-                "followup_query": followup,
                 "route_after": _RETRIEVE_FOR.get(route, "retrieve_knowledge"),
+                **retry,
             }
         if route in _GENERATE_FOR:
             return {"reranked": reranked, "route_after": "offer_web"}
@@ -71,19 +72,28 @@ def rerank_node(state: State) -> dict[str, Any]:
     }
 
 
-def _followup_retry(state: State, question: str, retries: int) -> str | None:
-    """Search text for the one retry, or None when a retry would search the same thing.
+def _followup_retry(state: State, question: str, retries: int) -> dict[str, str] | None:
+    """State for the next search retry, or None when a retry would search the same thing.
 
-    한 번의 재시도용 검색 문장. 재시도해도 같은 것을 검색하게 되면 None.
-    Search is deterministic, so re-running it finds the same chunks and only costs time
-    (about 46 seconds of CPU reranking per pass, live 2026-12-06). The only new search
-    is a follow-up message with the question it follows, and it is tried once.
-    검색은 결정적이라 다시 돌려도 같은 청크만 나오고 시간만 든다 (2026-12-06 실측, 한 번에
-    CPU 리랭크 약 46초). 새로운 검색은 후속 메시지 + 그 앞 질문뿐이고, 한 번만 시도한다.
+    다음 검색 재시도용 State. 재시도해도 같은 것을 검색하게 되면 None.
+    Search is deterministic, so only new search text is worth a pass. A follow-up first
+    tries "earlier question + message"; if that also scores low, its standalone rewrite
+    (local model, graph/condense) is tried once.
+    검색은 결정적이라 새 검색 문장만 시도할 가치가 있다. 후속 메시지는 먼저 "앞 질문 +
+    메시지"로, 그것도 낮으면 독립 질문으로 다시 쓴 문장(로컬 모델, graph/condense)으로 한
+    번 더 시도한다.
     """
-    if retries >= settings.max_retries or state.get("followup_query"):
+    if retries >= settings.max_retries or state.get("standalone_query"):
         return None
-    return followup_search_text(question, state.get("history", []))
+    history = state.get("history", [])
+    if not state.get("followup_query"):
+        combined = followup_search_text(question, history)
+        if combined is not None:
+            return {"followup_query": combined}
+    rewrite = standalone_question(question, history)
+    if rewrite is None or rewrite == state.get("followup_query"):
+        return None
+    return {"followup_query": rewrite, "standalone_query": rewrite}
 
 
 def route_after_rerank(state: State) -> str:
