@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import logging
 import math
+import re
 from typing import TYPE_CHECKING, Any
 
 import httpx
@@ -172,12 +173,57 @@ def _scores(query: str, documents: list[str]) -> list[float]:
     return _cpu_scores(query, documents)
 
 
+_SEMESTER = re.compile(r"^(\d{4})(?:-(\d))?$")
+
+
+def _semester_key(item: dict[str, Any]) -> tuple[int, int] | None:
+    """Sortable semester: "2025-1" -> (2025, 1); a year alone sorts first, (2025, 0).
+
+    정렬용 학기: "2025-1" -> (2025, 1). 연도만 있으면 그해 맨 앞 (2025, 0).
+    """
+    match = _SEMESTER.match(str(item["payload"].get("semester") or ""))
+    return (int(match.group(1)), int(match.group(2) or 0)) if match else None
+
+
+def _with_newest_source(ranked: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Top rerank_top_k, plus the newest confident source when none of them is as new.
+
+    상위 rerank_top_k에, 그만큼 새 자료가 없으면 확신선 이상인 가장 최근 자료를 더한다.
+    Yearly copies of the same document all score near 1.0, so old copies can fill the top
+    and push out the one with today's value (live 2026-12-06: the seminar time). The answer
+    rules then answer from the newest source and tell the old values as history.
+    해마다 비슷한 문서들이 모두 1.0 가까이 나와 옛 판들이 상위를 채우고 지금 값이 적힌
+    자료를 밀어낼 수 있다 (2026-12-06 실측: 세미나 시간). 답변 규칙이 최신 자료로 답하고
+    옛 값은 이력으로 알린다.
+    """
+    top = ranked[: settings.rerank_top_k]
+    dated = [key for key in map(_semester_key, top) if key is not None]
+    newest_in_top = max(dated, default=None)
+    pool = [
+        item
+        for item in ranked[settings.rerank_top_k :]
+        if float(item["rerank_score"]) >= settings.rerank_confident
+        and _semester_key(item) is not None
+    ]
+    # Ranked best first, so max() keeps the best-scored source of the newest semester.
+    # 점수순으로 정렬돼 있어 max()는 가장 최근 학기 중 점수가 가장 높은 자료를 고른다.
+    newest = max(pool, key=lambda item: _semester_key(item) or (0, 0), default=None)
+    if newest is None:
+        return top
+    newest_key = _semester_key(newest)
+    if newest_in_top is not None and newest_key is not None and newest_key <= newest_in_top:
+        return top
+    return [*top, newest]
+
+
 def rerank(query: str, candidates: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Precision-sort candidate dicts; return top rerank_top_k with scores.
+    """Precision-sort candidate dicts; return the top rerank_top_k with scores.
 
     후보 dict를 정밀 정렬해 상위 rerank_top_k를 점수와 함께 반환한다.
-    Candidates are `{"payload": {...}, "score": float}` dicts (graph contract).
-    후보는 `{"payload": {...}, "score": float}` dict다 (그래프 계약).
+    Candidates are `{"payload": {...}, "score": float}` dicts (graph contract). One more
+    may follow the top: the newest confident source, if the top has nothing as new.
+    후보는 `{"payload": {...}, "score": float}` dict다 (그래프 계약). 상위에 그만큼 새
+    자료가 없으면 확신선 이상인 가장 최근 자료 하나가 뒤에 붙을 수 있다.
     """
     if not candidates:
         return []
@@ -191,4 +237,4 @@ def rerank(query: str, candidates: list[dict[str, Any]]) -> list[dict[str, Any]]
         key=lambda item: float(item["rerank_score"]),
         reverse=True,
     )
-    return ranked[: settings.rerank_top_k]
+    return _with_newest_source(ranked)

@@ -245,3 +245,47 @@ def test_pairs_are_cut_the_way_the_cpu_model_cuts_them(monkeypatch: pytest.Monke
     # 28의 3/4 = 질문 21토큰, 28 - 21 - 특수 토큰 4 = 청크 3토큰.
     assert fitted_query == " ".join(f"q{n}" for n in range(1, 22))
     assert documents == ["d1 d2 d3", "s1 s2"]
+
+
+def _dated(name: str, semester: str | None) -> dict[str, Any]:
+    candidate = _candidate(name)
+    candidate["payload"]["semester"] = semester
+    return candidate
+
+
+@pytest.mark.parametrize(
+    ("semesters", "scores", "added"),
+    [
+        # Live 2026-12-06 ("다정은 어떤 활동을 해?"): five old intro chunks filled the top
+        # five, and the 2025-1 chunk with today's seminar time ranked 6th at 0.99.
+        # 2026-12-06 실측("다정은 어떤 활동을 해?"): 옛 소개 청크 다섯이 상위 5를 채우고
+        # 지금 세미나 시간이 적힌 2025-1 청크는 0.99로 6위였다.
+        pytest.param(["2021", "2024", "2025-1"], [0.99, 0.98, 0.97], "c", id="newer-6th-joins"),
+        pytest.param(["2021", "2024", "2025-1"], [0.99, 0.98, 0.4], None, id="not-confident"),
+        pytest.param(["2025-1", "2024", "2024-2"], [0.99, 0.98, 0.97], None, id="not-newer"),
+        pytest.param(["2025-1", "2024", None], [0.99, 0.98, 0.97], None, id="undated-never"),
+        pytest.param([None, None, "2017"], [0.99, 0.98, 0.97], "c", id="top-all-undated"),
+        # A year alone sorts before that year's terms: 2025 < 2025-1.
+        # 연도만 있으면 그해 학기보다 앞이다: 2025 < 2025-1.
+        pytest.param(["2025-1", "2021", "2025"], [0.99, 0.98, 0.97], None, id="year-before-term"),
+        pytest.param(["2025", "2021", "2025-1"], [0.99, 0.98, 0.97], "c", id="term-after-year"),
+    ],
+)
+def test_the_newest_relevant_source_joins_the_top_k(
+    monkeypatch: pytest.MonkeyPatch,
+    semesters: list[str | None],
+    scores: list[float],
+    added: str | None,
+) -> None:
+    monkeypatch.setattr(settings, "rerank_confident", 0.5)
+    _install(monkeypatch, lambda request: httpx.Response(200, json=_results(*scores)))
+    names = ["a", "b", "c"]
+    out = reranker.rerank("q", [_dated(n, s) for n, s in zip(names, semesters, strict=True)])
+
+    # rerank_top_k is 2 here: the best two stay in order, and at most one source joins
+    # after them, so the top score and the answer lines are unchanged.
+    # 여기서 rerank_top_k는 2: 최고 두 개가 순서대로 남고 그 뒤에 최대 하나가 붙는다.
+    # 1위 점수와 답변 기준선은 그대로다.
+    texts = [item["payload"]["text"] for item in out]
+    assert texts[:2] == ["a 본문", "b 본문"]
+    assert texts[2:] == ([f"{added} 본문"] if added else [])
