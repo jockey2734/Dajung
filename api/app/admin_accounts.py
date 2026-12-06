@@ -40,6 +40,8 @@ class AdminAccountValidationError(Exception):
 
 @dataclass(frozen=True)
 class AccountChanges:
+    name: str | None = None
+    name_supplied: bool = False
     expires_at: datetime | None = None
     expires_at_supplied: bool = False
     status: str | None = None
@@ -90,6 +92,12 @@ async def update_admin_user(
     if changes.expires_at_supplied and changes.expires_at is None and target.role != "owner":
         raise AdminAccountValidationError("owner 외 계정의 임기는 비워둘 수 없습니다.")
 
+    name = (changes.name or "").strip()
+    if changes.name_supplied and not name:
+        raise AdminAccountValidationError("실명은 비워 둘 수 없습니다.")
+
+    if changes.name_supplied:
+        target.name = name
     if changes.expires_at_supplied:
         target.expires_at = changes.expires_at
     if changes.status_supplied:

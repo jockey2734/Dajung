@@ -65,6 +65,12 @@ class User(Base):
     email: Mapped[str] = mapped_column(String(255), unique=True, index=True)
     password_hash: Mapped[str] = mapped_column(String(255))
     name: Mapped[str] = mapped_column(String(100))
+    # Shown in place of the real name when set; the user edits it, the real name stays.
+    # 있으면 실명 대신 보인다. 사용자가 고치고, 실명은 그대로 둔다.
+    nickname: Mapped[str | None] = mapped_column(String(30))
+    # Off: answers skip the memory; the weekly job still updates it (owner, 2026-12-06).
+    # 끄면 답변에 메모리를 안 쓴다. 주간 잡은 계속 갱신한다 (운하, 2026-12-06).
+    memory_enabled: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
     role: Mapped[str] = mapped_column(String(10), default="staff")
     # Job title (회장, 총무부장, …) — rotates every semester, never checked by code.
     # 직책(회장, 총무부장 등) — 학기마다 바뀌며 코드가 검사하지 않는다.

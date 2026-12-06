@@ -27,6 +27,8 @@ def test_users_columns_match_webapp_plan() -> None:
         "email",
         "password_hash",
         "name",
+        "nickname",
+        "memory_enabled",
         "role",
         "title",
         "status",

@@ -689,3 +689,34 @@ async def test_stale_answer_in_progress_does_not_block_the_session(
         ("completed", None),
         ("completed", None),
     ]
+
+
+async def test_memory_switched_off_is_not_sent_to_the_answer(
+    api_harness: ApiHarness,
+) -> None:
+    # Owner decision 2026-12-06: off means answers skip it; the weekly job keeps updating.
+    # 운하 결정 2026-12-06: 끄면 답변에 안 쓴다. 주간 갱신은 계속된다.
+    client, factory, app = api_harness
+    user, headers = await _seed_user(factory)
+    async with factory() as s:
+        s.add(UserMemory(user_id=user.id, content="- 인수인계 문서를 자주 확인함"))
+        row = await s.get(User, user.id)
+        assert row is not None
+        row.memory_enabled = False
+        await s.commit()
+    seen_states: list[dict[str, Any]] = []
+
+    class CapturingGraph:
+        async def astream(
+            self, state: Any, config: Any, stream_mode: str
+        ) -> AsyncIterator[dict[str, Any]]:
+            seen_states.append(dict(state))
+            yield {"router": {"route": "knowledge_query", "retries": 0}}
+            yield {"generate": {"answer": "답변", "model_used": "qwen3.5:9b"}}
+            yield {"cite": {"answer": "답변", "citations": []}}
+
+    app.dependency_overrides[chat_mod.get_graph] = lambda: CapturingGraph()
+    resp = await client.post("/chat/stream", json={"query": "질문"}, headers=headers)
+
+    assert resp.status_code == 200
+    assert seen_states[0]["user_memory"] is None

@@ -38,6 +38,7 @@ from api.app.routes import (
     chat,
     feedback,
     files,
+    me,
     pantry,
     privacy,
     sessions,
@@ -126,6 +127,7 @@ def create_app() -> FastAPI:
     app.include_router(feedback.router)
     app.include_router(sessions.router)
     app.include_router(files.router)
+    app.include_router(me.router)
     app.include_router(privacy.router)
     app.include_router(pantry.router)
     app.include_router(uploads.router)
