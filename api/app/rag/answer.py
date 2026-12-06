@@ -180,7 +180,7 @@ def run_ask_graph(
 
     state: State = {"query": question, "user": user}
     if route in ("knowledge", "handover"):
-        state["route"] = Route(f"{route}_query")
+        state["forced_route"] = Route(f"{route}_query")
 
     config = {"configurable": {"thread_id": str(uuid.uuid4())}}
     final = asyncio.run(get_app().ainvoke(state, config))

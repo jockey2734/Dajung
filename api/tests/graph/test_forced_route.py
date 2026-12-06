@@ -19,7 +19,7 @@ async def test_preset_route_skips_ollama(monkeypatch: pytest.MonkeyPatch) -> Non
     state: State = {
         "query": "아무 질문",
         "user": {"id": "u", "email": "e", "role": "staff"},
-        "route": Route.HANDOVER_QUERY,
+        "forced_route": Route.HANDOVER_QUERY,
     }
     out = await router_mod.router_node(state)
     assert out["route"] == Route.HANDOVER_QUERY
