@@ -9,6 +9,7 @@ from typing import Any
 
 from api.app.core.config import settings
 from api.app.graph.state import State
+from api.app.rag.clock_words import with_clock_words
 from api.app.rag.qdrant_store import build_permission_filter, hybrid_search
 
 
@@ -25,6 +26,9 @@ def retrieve_knowledge(state: State) -> dict[str, list[dict[str, Any]]]:
     # 후속 재시도는 앞 질문과 함께 검색한다(리랭크 노드). 아니면 kg_expand가 다른 이름
     # 단어를 더했을 수 있다. 질문 자체는 고치지 않는다.
     text = state.get("followup_query") or state.get("search_query") or state["query"]
+    # "저녁 6시" also searches as "18시" (rag/clock_words).
+    # "저녁 6시"는 "18시"로도 검색한다 (rag/clock_words).
+    text = with_clock_words(text)
     embedded = Embedder().encode_query(text)
     flt = build_permission_filter(state["user"])
     hits = hybrid_search(embedded.dense, embedded.sparse, flt, settings.retrieve_limit)
