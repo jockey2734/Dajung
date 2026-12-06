@@ -133,3 +133,18 @@ def test_rerank_scores_the_question_without_its_request_phrase(
 ) -> None:
     seen = _rerank_seen(monkeypatch, {"query": "회비 관련 자료 알려줘"})
     assert seen == ["회비"]
+
+
+@pytest.mark.parametrize("node", [knowledge_mod.retrieve_knowledge, handover_mod.retrieve_handover])
+def test_retrieval_also_searches_the_other_way_of_writing_the_hour(
+    encoded: list[str], node: Callable[[State], dict[str, Any]]
+) -> None:
+    node({"query": "저녁 6시 아니야?", "user": _USER})
+    assert encoded == ["저녁 6시 아니야?\n관련 시간: 18시"]
+
+
+def test_rerank_also_scores_the_other_way_of_writing_the_hour(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    seen = _rerank_seen(monkeypatch, {"query": "저녁 6시 아니야?"})
+    assert seen == ["저녁 6시 아니야?\n관련 시간: 18시"]

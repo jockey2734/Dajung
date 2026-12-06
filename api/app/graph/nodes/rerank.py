@@ -14,6 +14,7 @@ from typing import Any
 from api.app.core.config import settings
 from api.app.graph.followup import followup_search_text
 from api.app.graph.state import Route, State
+from api.app.rag.clock_words import with_clock_words
 from api.app.rag.rerank_text import strip_request_phrase
 from api.app.rag.reranker import rerank
 
@@ -43,7 +44,9 @@ def rerank_node(state: State) -> dict[str, Any]:
     # On the follow-up retry, score against what was searched: the earlier question too.
     # 후속 재시도에서는 검색한 문장(앞 질문 포함)으로 점수를 매긴다.
     scored = state.get("followup_query") or question
-    reranked = rerank(strip_request_phrase(scored), state["candidates"])
+    # The other spelling of an hour scores too: "저녁 6시" also as "18시" (rag/clock_words).
+    # 시각의 다른 표기도 채점에 넣는다: "저녁 6시"는 "18시"로도 (rag/clock_words).
+    reranked = rerank(with_clock_words(strip_request_phrase(scored)), state["candidates"])
     retries = state.get("retries", 0)
     route = state["route"]
 
