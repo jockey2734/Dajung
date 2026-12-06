@@ -14,6 +14,7 @@ from langgraph.graph import END, StateGraph
 
 from api.app.graph.nodes.cite import cite_node
 from api.app.graph.nodes.clarify import clarify_node
+from api.app.graph.nodes.file_list import file_list_node, route_after_file_list
 from api.app.graph.nodes.fx_context import fx_context_node
 from api.app.graph.nodes.generate import generate_node
 from api.app.graph.nodes.generate_handover import generate_handover
@@ -61,6 +62,7 @@ def build_graph() -> Any:
     graph.add_node("plain_generate", plain_generate_node)
     graph.add_node("fx_context", fx_context_node)
     graph.add_node("kg_expand", kg_expand_node)
+    graph.add_node("file_list", file_list_node)
 
     graph.set_conditional_entry_point(
         route_graph_entry,
@@ -76,10 +78,15 @@ def build_graph() -> Any:
         "router",
         lambda s: s["route"],
         {
-            Route.KNOWLEDGE_QUERY: "kg_expand",
-            Route.HANDOVER_QUERY: "kg_expand",
+            Route.KNOWLEDGE_QUERY: "file_list",
+            Route.HANDOVER_QUERY: "file_list",
             Route.UNCLEAR: "clarify",
         },
+    )
+    # "Which files are there" is answered from metadata before search (plan J).
+    # '어떤 파일이 있나'는 검색 전에 메타데이터로 답한다 (계획 J).
+    graph.add_conditional_edges(
+        "file_list", route_after_file_list, {"cite": "cite", "kg_expand": "kg_expand"}
     )
     graph.add_conditional_edges(
         "kg_expand",

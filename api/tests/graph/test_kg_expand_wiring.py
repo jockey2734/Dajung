@@ -26,7 +26,9 @@ _RERANKED: list[dict[str, Any]] = [
 
 def test_kg_expand_sits_between_router_and_retrieval() -> None:
     edges = {(e.source, e.target) for e in graph_mod.build_graph().get_graph().edges}
-    assert ("router", "kg_expand") in edges
+    # A "which files" question is answered before search (plan J); the rest go on here.
+    # '어떤 파일' 질문은 검색 전에 답한다 (계획 J). 나머지는 여기로 온다.
+    assert ("file_list", "kg_expand") in edges
     assert ("kg_expand", "retrieve_knowledge") in edges
     assert ("kg_expand", "retrieve_handover") in edges
     assert ("router", "clarify") in edges

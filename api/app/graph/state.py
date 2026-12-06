@@ -80,3 +80,7 @@ class State(TypedDict, total=False):
     # 리랭크 1위가 하한은 넘었지만 확신선 미만 — 생성이 주의 문구를 붙인다 (리랭크 노드가
     # 매번 기록한다).
     rerank_borderline: bool
+    # True when file_list answered a "which files" question from metadata (plan J);
+    # written every turn.
+    # file_list가 '어떤 파일' 질문을 메타데이터로 답했으면 True (계획 J). 매 턴 쓴다.
+    file_list_hit: bool

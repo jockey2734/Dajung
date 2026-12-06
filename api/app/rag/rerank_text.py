@@ -26,9 +26,15 @@ _ASK = (
 # "있어?" only after a material word ("자료 있어?"), so "재미있어?" stays whole.
 # "있어?"는 자료 단어 뒤에서만 ("자료 있어?") — "재미있어?"는 그대로 둔다.
 _HAVE = r"(?:있어요?|있나요|있니|있을까요?)"
+# "뭐가 있어?", "뭐뭐 있어?", "어떤 게 있어?" (live 2026-12-07: "총무가 할 일 뭐가 있어?"
+# 0.108 as asked, 0.610 without). Only 은/는 go with it: a noun can end in 이 or 가.
+# "뭐가 있어?", "뭐뭐 있어?", "어떤 게 있어?" (2026-12-07 실측: "총무가 할 일 뭐가
+# 있어?" 그대로 0.108, 떼면 0.610). 은/는만 같이 뗀다: 명사가 이·가로 끝날 수 있다.
+_WHAT_IS_THERE = r"(?:(?:에는|은|는)?\s*(?:뭐\s*(?:가|뭐)?|어떤\s*(?:게|것|거)|무엇이)\s*)"
 _REQUEST_TAIL = re.compile(
     rf"\s*(?:{_RELATION}?{_MATERIAL}?{_ASK}"
     rf"|{_RELATION}?{_MATERIAL}{_HAVE}"
+    rf"|{_WHAT_IS_THERE}{_HAVE}"
     rf"|{_RELATION}{_MATERIAL}?)"
     r"\s*[?.!~]*\s*$"
 )
