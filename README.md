@@ -76,7 +76,7 @@ flowchart TD
     R -->|unclear| CL["clarify — deterministic re-ask<br/>writes: answer(fixed), citations=[]"]
     RK --> PF["permission — restricted cut, owner bypass<br/>reads: candidates, user<br/>writes: candidates(filtered)"]
     RH --> PF
-    PF --> RR["rerank — bge-reranker-v2-m3 (CPU)<br/>reads: candidates, retries, route<br/>writes: reranked, route_after, retries"]
+    PF --> RR["rerank — bge-reranker-v2-m3 (GPU llama.cpp service, CPU fallback)<br/>reads: candidates, retries, route<br/>writes: reranked, route_after, retries"]
     RR -.->|"top < threshold ∧ retries left"| RK
     RR -.->|"top < threshold ∧ retries left"| RH
     RR -->|"top ≥ threshold"| G["generate — Haiku/Sonnet by complexity<br/>generate_handover — Sonnet + role_hint, semester_hint<br/>reads: query, reranked, history, user_memory<br/>writes: answer, model_used"]
@@ -161,7 +161,7 @@ flowchart TD
 ## Stack · 스택
 
 - Python 3.12 · uv · typer CLI · LangGraph · FastAPI · PostgreSQL 16
-- Qdrant (hybrid dense + sparse, RRF) · BGE-M3 / bge-reranker-v2-m3 (CPU)
+- Qdrant (hybrid dense + sparse, RRF) · BGE-M3 (CPU) / bge-reranker-v2-m3 (GPU via llama.cpp, CPU fallback — ADR-032)
 - Parsers: MarkItDown (office) · opendataloader-pdf + PyMuPDF (PDF) · local vision OCR for scans
 - Ollama `qwen3.5:9b` (router, ingest headers, scan OCR) · Anthropic API — Haiku 5.5 / Sonnet 5.5 answers, Opus 5.5 planned for budgets
 - Next.js 15 PWA · Caddy · Docker Compose

@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any, cast
 
 ROOT = Path(__file__).resolve().parents[1]
-EXPECTED_SERVICES = {"api", "caddy", "ollama", "postgres", "qdrant", "web"}
+EXPECTED_SERVICES = {"api", "caddy", "ollama", "postgres", "qdrant", "reranker", "web"}
 EXPECTED_QDRANT_TEST = [
     "CMD-SHELL",
     "bash -c ':> /dev/tcp/127.0.0.1/6333' || exit 1",
@@ -34,6 +34,25 @@ ANSWER_ENV = ("DAJUNG_ANSWER_BACKEND", "DAJUNG_LOCAL_ANSWER_MODEL")
 # Settings.rerank_threshold / rerank_confident와 같아야 한다: compose가 api에 넘기므로
 # 여기 값이 낡으면 코드 기본값을 조용히 덮어쓴다.
 RERANK_ENV = {"DAJUNG_RERANK_THRESHOLD": "0.2", "DAJUNG_RERANK_CONFIDENT": "0.5"}
+# The GPU reranker service (ADR-032): a pinned image, the model read-only, reachable only
+# on backnet, and a healthcheck that sends a real rerank so it reports healthy only once
+# warm. The api env must point at it, and every Ollama call must keep qwen on the GPU
+# beside it.
+# GPU 리랭커 서비스 (ADR-032): 이미지 고정, 모델 읽기 전용, backnet에서만 접근, 실제
+# 리랭크를 보내는 헬스체크(데워진 뒤에만 healthy). api env가 이 서비스를 가리키고, 모든
+# Ollama 호출이 그 옆에서 qwen을 GPU에 둬야 한다.
+RERANKER_MODEL_TARGET = "/models"
+# The image compiles the RTX 2070's kernels on first use; a kept cache with room for them
+# turns a ~27 s first request into a 2 s start.
+# 이 이미지는 RTX 2070 커널을 처음 쓸 때 컴파일한다. 넉넉한 캐시를 유지하면 ~27초 첫
+# 요청이 2초 시동이 된다.
+RERANKER_CACHE_TARGET = "/cudacache"
+RERANKER_CACHE_VOLUME = "reranker_cuda_cache"
+RERANKER_ENV = {
+    "DAJUNG_RERANK_BACKEND": "server",
+    "DAJUNG_RERANK_URL": "http://reranker:8080",
+    "DAJUNG_OLLAMA_NUM_GPU": "99",
+}
 EXPECTED_MAKE_COMMANDS = {
     "ingest": "docker compose exec api dajung ingest $(or $(DIR),data/knowledge)",
     "dry": "docker compose exec api dajung ingest $(or $(DIR),data) --dry-run",
@@ -76,7 +95,9 @@ def validate_services(config: dict[str, Any]) -> None:
     서비스 구성, 헬스체크, 운영 포트를 검증한다.
     """
     services = config["services"]
-    require(set(services) == EXPECTED_SERVICES, "compose must define exactly six expected services")
+    require(
+        set(services) == EXPECTED_SERVICES, "compose must define exactly seven expected services"
+    )
     missing_healthchecks = [
         name for name, service in services.items() if not service.get("healthcheck")
     ]
@@ -156,6 +177,52 @@ def validate_rerank(config: dict[str, Any]) -> None:
         require(api_env.get(name) == expected, f"api must set {name}={expected}")
 
 
+def validate_reranker(config: dict[str, Any]) -> None:
+    """Validate the GPU reranker service and the api settings that point at it.
+
+    GPU 리랭커 서비스와 그 서비스를 가리키는 api 설정을 검증한다.
+    """
+    reranker = config["services"]["reranker"]
+    require("@sha256:" in reranker["image"], "reranker image must be pinned by digest")
+    require(set(reranker.get("networks") or {}) == {"backnet"}, "reranker must join only backnet")
+    require("--reranking" in reranker.get("command", []), "reranker must serve /rerank")
+    devices = (
+        reranker.get("deploy", {}).get("resources", {}).get("reservations", {}).get("devices", [])
+    )
+    require(
+        any("gpu" in device.get("capabilities", []) for device in devices),
+        "reranker must reserve the GPU",
+    )
+    models = [
+        volume
+        for volume in reranker.get("volumes", [])
+        if volume.get("target") == RERANKER_MODEL_TARGET
+    ]
+    require(len(models) == 1, f"reranker must mount exactly one {RERANKER_MODEL_TARGET} volume")
+    require(models[0].get("read_only", False), f"{RERANKER_MODEL_TARGET} must be read-only")
+    env = reranker.get("environment") or {}
+    require(
+        env.get("CUDA_CACHE_PATH") == RERANKER_CACHE_TARGET, "reranker must keep its CUDA cache"
+    )
+    require(int(env.get("CUDA_CACHE_MAXSIZE", 0)) >= 2**30, "reranker CUDA cache needs >= 1 GiB")
+    caches = [
+        volume
+        for volume in reranker.get("volumes", [])
+        if volume.get("target") == RERANKER_CACHE_TARGET
+    ]
+    require(
+        len(caches) == 1
+        and caches[0].get("type") == "volume"
+        and caches[0].get("source") == RERANKER_CACHE_VOLUME,
+        f"reranker must mount the named volume {RERANKER_CACHE_VOLUME} at {RERANKER_CACHE_TARGET}",
+    )
+    test = " ".join(reranker["healthcheck"]["test"])
+    require("/rerank" in test, "reranker healthcheck must send a real rerank to warm it")
+    api_env = config["services"]["api"].get("environment") or {}
+    for name, expected in RERANKER_ENV.items():
+        require(api_env.get(name) == expected, f"api must set {name}={expected}")
+
+
 def validate_dev_ports(config: dict[str, Any]) -> None:
     """Validate that every development port is loopback-only.
 
@@ -200,6 +267,8 @@ def main() -> None:
     validate_local_answer(development)
     validate_rerank(production)
     validate_rerank(development)
+    validate_reranker(production)
+    validate_reranker(development)
     validate_dev_ports(development)
     validate_makefile()
     print("compose assertions passed")

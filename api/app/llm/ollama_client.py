@@ -11,14 +11,18 @@ import os
 
 import httpx
 
+from api.app.core.config import settings
+
 # ==========================================================================
 # Local Model Registry — Dajung Ark   (조사 기준: 2026-05)
 # --------------------------------------------------------------------------
 # 하드웨어: RTX 2070 SUPER 8GB VRAM (업그레이드 계획 없음).
 # 서빙: Ollama. vLLM 미사용 — 다중 동시요청 처리량용 엔진이라 본 규모
 #       (운영진 5-6명)에 불필요하고, Turing 세대 GPU 지원도 제한적이다.
-# 원칙: 8GB 한계상 한 번에 한 모델만 GPU에 상주한다. Ollama가 자동으로
+# 원칙: 8GB 한계상 Ollama는 한 번에 한 모델만 GPU에 상주한다. Ollama가 자동으로
 #       로드/언로드한다. 모델 비교는 순차 스왑으로 한다 (동시 상주 불가).
+#       같은 GPU에 리랭커 서비스(llama.cpp, 0.47GB)가 함께 상주한다 (ADR-032) —
+#       모든 호출이 options.num_gpu를 같은 값으로 보내 qwen3.5:9b가 전부 GPU에 남는다.
 # 주의: 아래 태그는 시작점이다. 정확한 최신 태그는 ollama.com/library 에서
 #       확인하고 .env 로 덮어쓴다.
 #
@@ -62,6 +66,19 @@ LOCAL_GEN_MODEL = os.environ.get("LOCAL_GEN_MODEL", "qwen3:8b")
 LOCAL_MODEL_CANDIDATES = ["gemma4:e4b", "qwen3:8b", "llama3.1:8b"]
 
 
+def _options(**values: float | int) -> dict[str, float | int]:
+    """Per-request model options, with the GPU placement every call shares.
+
+    요청별 모델 옵션 — 모든 호출이 같이 쓰는 GPU 배치를 더한다.
+    A num_gpu that differs between calls makes Ollama reload the model (ADR-032).
+    호출마다 num_gpu가 다르면 Ollama가 모델을 다시 올린다 (ADR-032).
+    """
+    options = dict(values)
+    if settings.ollama_num_gpu is not None:
+        options["num_gpu"] = settings.ollama_num_gpu
+    return options
+
+
 class OllamaClient:
     """Thin async client over Ollama's chat API.
 
@@ -97,7 +114,7 @@ class OllamaClient:
             "messages": messages,
             "stream": False,
             "keep_alive": keep_alive,
-            "options": {"temperature": temperature},
+            "options": _options(temperature=temperature),
         }
         if format is not None:
             body["format"] = format
@@ -177,7 +194,7 @@ def chat_once(
         "stream": False,
         "think": False,
         "keep_alive": keep_alive,
-        "options": {"temperature": temperature, "num_predict": max_tokens},
+        "options": _options(temperature=temperature, num_predict=max_tokens),
     }
     with _make_sync_client(timeout_s) as client:
         resp = client.post(f"{host.rstrip('/')}/api/chat", json=body)
