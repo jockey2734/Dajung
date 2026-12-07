@@ -31,7 +31,7 @@ router: ## 로컬 모델 받기 — 라우터·ingest 헤더·스캔 PDF 판독 
 
 ## ── 통과번호 (가입 게이트, 서버에서) ─────────────────────────────────────
 
-invite: ## 통과번호 발급: make invite NOTE="서지선" [DAYS=7]
+invite: ## 통과번호 발급: make invite NOTE="회장" [DAYS=7]
 	docker compose exec api dajung invite create --note "$(NOTE)" --days $(or $(DAYS),7)
 
 invites: ## 통과번호 목록·상태
