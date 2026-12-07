@@ -58,6 +58,10 @@ with httpx.Client(base_url=base, headers=headers, timeout=600) as client:
         r = client.post(f"/collections/{sys.argv[2]}/snapshots", params={"wait": "true"})
         r.raise_for_status()
         print(r.json()["result"]["name"])
+    elif op == "count":
+        r = client.post(f"/collections/{sys.argv[2]}/points/count", json={"exact": True})
+        r.raise_for_status()
+        print(r.json()["result"]["count"])
     elif op == "delete":
         r = client.delete(f"/collections/{sys.argv[2]}/snapshots/{sys.argv[3]}")
         r.raise_for_status()
@@ -102,8 +106,12 @@ log "postgres ok ($(du -h "$WORK/postgres.dump" | cut -f1), alembic $alembic_rev
 # 2) Qdrant: 컬렉션마다 스냅샷을 만들어 밖으로 복사하고 컨테이너에서 지운다.
 mapfile -t collections < <(qdrant_api list)
 (( ${#collections[@]} > 0 )) || die "no Qdrant collections found"
+declare -A points
 for col in "${collections[@]}"; do
     snap="$(qdrant_api create "$col")"
+    # Count right after the snapshot; restore.sh checks the restored collection against it.
+    # 스냅샷 직후 개수를 센다. restore.sh가 복구된 컬렉션을 이 값과 비교한다.
+    points[$col]="$(qdrant_api count "$col")"
     if ! cp_out="$(compose cp "qdrant:/qdrant/snapshots/$col/$snap" \
         "$WORK/qdrant-$col.snapshot" 2>&1)"; then
         qdrant_api delete "$col" "$snap" || true
@@ -111,7 +119,7 @@ for col in "${collections[@]}"; do
     fi
     qdrant_api delete "$col" "$snap"
     [[ -s "$WORK/qdrant-$col.snapshot" ]] || die "empty snapshot for $col"
-    log "qdrant $col ok ($(du -h "$WORK/qdrant-$col.snapshot" | cut -f1))"
+    log "qdrant $col ok ($(du -h "$WORK/qdrant-$col.snapshot" | cut -f1), ${points[$col]} points)"
 done
 
 # 3) data/: hard-link files that did not change since the newest complete backup.
@@ -120,7 +128,8 @@ prev="$(find "$BACKUP_DIR" -mindepth 1 -maxdepth 1 -type d -name '20??-??-??_???
 link_args=()
 [[ -n "$prev" && -d "$prev/data" ]] && link_args=(--link-dest="$prev/data")
 rsync -a "${link_args[@]}" "$REPO/data/" "$WORK/data/"
-log "data ok ($(find "$WORK/data" -type f | wc -l) files${prev:+, linked to $(basename "$prev")})"
+data_files="$(find "$WORK/data" -type f | wc -l)"
+log "data ok ($data_files files${prev:+, linked to $(basename "$prev")})"
 
 # 4) .env and manifest.
 # 4) .env와 매니페스트.
@@ -130,6 +139,8 @@ cp "$REPO/.env" "$WORK/env"
     echo "git: $(git -C "$REPO" rev-parse --short HEAD 2>/dev/null || echo unknown)"
     echo "alembic: $alembic_rev"
     echo "collections: ${collections[*]}"
+    for col in "${collections[@]}"; do echo "qdrant_points: $col ${points[$col]}"; done
+    echo "data_files: $data_files"
     (cd "$WORK" && for f in postgres.dump qdrant-*.snapshot; do
         printf '%s %s %s\n' "$(stat -c %s "$f")" "$(sha256sum "$f" | cut -d' ' -f1)" "$f"
     done)
