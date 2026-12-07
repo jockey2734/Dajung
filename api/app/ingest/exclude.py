@@ -33,12 +33,32 @@ def _note_tags(note: str | None) -> set[str]:
     return {tag.strip() for tag in (note or "").split(";") if tag.strip()}
 
 
+def _parts_below(path: Path, root: Path | None) -> tuple[str, ...]:
+    """Path parts under the scan root; without a root, the path as given.
+
+    스캔 루트 아래의 경로 조각. 루트가 없으면 주어진 경로 그대로.
+    Folders above the root (e.g. a .claude/ worktree) must not count.
+    루트 위의 폴더(예: .claude/ 워크트리)는 세지 않는다.
+    """
+    if root is None:
+        return path.parts
+    try:
+        return path.resolve().relative_to(root.resolve()).parts
+    except ValueError:
+        return (path.name,)
+
+
 def is_excluded(
-    path: Path, csv_category: str | None = None, csv_note: str | None = None
+    path: Path,
+    csv_category: str | None = None,
+    csv_note: str | None = None,
+    root: Path | None = None,
 ) -> tuple[bool, str]:
     """Decide whether a file must be skipped by ingest.
 
     ingest가 이 파일을 건너뛰어야 하는지 판정한다.
+    root is the data folder; hidden folders are only looked for below it.
+    root는 데이터 폴더다. 숨김 폴더는 그 아래에서만 찾는다.
     Returns (excluded, reason); reason is one of "incident" | "tempfile" |
     "system_file" | "image" | "csv_category" | "csv_note" | "trash" | "hidden" | "".
     (제외 여부, 사유)를 반환한다.
@@ -85,9 +105,9 @@ def is_excluded(
     if ".trash" in path.parts:
         return True, "trash"
 
-    # Rule 8 — hidden files.
-    # 규칙 8 — 숨김 파일.
-    if path.name.startswith("."):
+    # Rule 8 — hidden files, and any file inside a hidden folder (scratch copies like .bakeoff/).
+    # 규칙 8 — 숨김 파일, 그리고 숨김 폴더 안의 모든 파일 (.bakeoff/ 같은 작업 사본).
+    if any(part.startswith(".") and part != ".." for part in _parts_below(path, root)):
         return True, "hidden"
 
     return False, ""

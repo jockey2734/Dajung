@@ -184,6 +184,29 @@ def test_inventory_inside_data_dir_is_never_ingested(
     assert report.scanned == 2  # guide.md + note.txt
 
 
+def test_files_in_hidden_folders_are_never_ingested(
+    tmp_docs: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Rule 8 used to check only the file name, so data/.bakeoff/copy.md was indexed.
+    # 규칙 8은 파일 이름만 봐서 data/.bakeoff/copy.md가 색인되던 문제.
+    from api.app.core import config
+
+    inventory = tmp_docs / "다정_파일목록.csv"
+    inventory.write_text(
+        _INVENTORY_HEADER + "1,note.txt,(최상위),note.txt,.txt,운영/회의록,2019,1,,\n",
+        encoding="utf-8-sig",
+    )
+    (tmp_docs / ".bakeoff").mkdir()
+    (tmp_docs / ".bakeoff" / "copy.md").write_text("# 사본\n\n비교용 사본.\n", encoding="utf-8")
+    monkeypatch.setattr(config.settings, "csv_path", inventory)
+    monkeypatch.setattr(config.settings, "data_dir", tmp_docs)
+
+    report = run_ingest(tmp_docs, dry_run=True)
+
+    assert report.excluded["hidden"] == 1
+    assert report.scanned == 2  # guide.md + note.txt
+
+
 # --- header backend rules (ADR-031): offline Qdrant, embedder and header model ---
 
 

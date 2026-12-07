@@ -64,6 +64,21 @@ def test_hidden_file_excluded() -> None:
     assert excluded and reason == "hidden"
 
 
+def test_file_inside_hidden_folder_excluded() -> None:
+    # Scratch folders such as data/.bakeoff/ hold copies that must never become documents.
+    # data/.bakeoff/ 같은 작업 폴더의 사본은 절대 문서가 되면 안 된다.
+    excluded, reason = is_excluded(Path("data/.bakeoff/report.pdf"))
+    assert excluded and reason == "hidden"
+
+
+def test_hidden_folders_count_only_below_root(tmp_path: Path) -> None:
+    # A dot folder above the data root (e.g. a .claude/ worktree) must not hide every file.
+    # 데이터 루트 위의 점 폴더(예: .claude/ 워크트리)가 모든 파일을 숨기면 안 된다.
+    root = tmp_path / ".claude" / "worktrees" / "x" / "data"
+    assert is_excluded(root / "운영" / "회의.txt", root=root) == (False, "")
+    assert is_excluded(root / ".bakeoff" / "report.pdf", root=root) == (True, "hidden")
+
+
 def test_trash_directory_excluded() -> None:
     excluded, reason = is_excluded(Path("data/.trash/deleted-guide.md"))
     assert excluded and reason == "trash"
