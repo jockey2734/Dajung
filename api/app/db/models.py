@@ -348,6 +348,29 @@ class PantryItem(Base):
     )
 
 
+class BackupRun(Base):
+    """One run of scripts/backup.sh or `scripts/restore.sh check`, for the owner system tab.
+
+    owner 시스템 탭용 scripts/backup.sh 또는 `scripts/restore.sh check` 1회 실행 기록.
+    """
+
+    __tablename__ = "backup_runs"
+    __table_args__ = (
+        CheckConstraint("kind IN ('backup', 'restore_check')", name="ck_backup_runs_kind"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True, default=uuid.uuid4)
+    kind: Mapped[str] = mapped_column(String(20))
+    ok: Mapped[bool] = mapped_column(Boolean())
+    # Backup folder name, e.g. 2026-12-07_0200.
+    # 백업 폴더 이름. 예: 2026-12-07_0200.
+    backup_name: Mapped[str] = mapped_column(String(40))
+    note: Mapped[str | None] = mapped_column(Text)
+    finished_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+
 class UserMemory(Base):
     """Current per-user memory summary.
 

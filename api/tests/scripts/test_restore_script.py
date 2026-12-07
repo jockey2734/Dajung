@@ -21,6 +21,7 @@ FAKE_DOCKER = r"""#!/usr/bin/env bash
 echo "$*" >>"$FAKE_DOCKER_LOG"
 args="$*"
 case "$args" in
+  *"-v ok="*) cat >/dev/null ;;
   *" down -v --remove-orphans") ;;
   *" up -d --wait postgres qdrant") ;;
   *" ps -q --status running "*) echo cid123 ;;
@@ -102,16 +103,28 @@ def _calls(env: dict[str, str]) -> list[str]:
     return log.read_text().splitlines() if log.exists() else []
 
 
+def _records(env: dict[str, str]) -> list[str]:
+    """Trailing args of each backup_runs insert: "<ok> <name> <note>".
+
+    backup_runs 기록 호출마다 끝 인자: "<ok> <name> <note>".
+    """
+    return [c.split('-v note="$3" sh ', 1)[1] for c in _calls(env) if "-v ok=" in c]
+
+
 def test_check_restores_newest_backup_into_throwaway_project_only(env: dict[str, str]) -> None:
     result = _run(env, "check")
 
     assert result.returncode == 0, result.stdout + result.stderr
     assert "RESTORE CHECK OK: 2026-12-07_0200" in result.stdout
-    compose_calls = [c for c in _calls(env) if c.startswith("compose")]
+    compose_calls = [c for c in _calls(env) if c.startswith("compose") and "-v ok=" not in c]
     assert compose_calls
-    # check mode must never touch the live project.
-    # check 모드는 라이브 프로젝트를 절대 건드리면 안 된다.
+    # check mode must never touch the live project, except for recording its own result.
+    # check 모드는 자기 결과 기록 말고는 라이브 프로젝트를 절대 건드리면 안 된다.
     assert all(c.startswith("compose -p dajung-restorecheck ") for c in compose_calls)
+    [record_call] = [c for c in _calls(env) if "-v ok=" in c]
+    assert record_call.startswith("compose -p dajung ")
+    assert "exec -T postgres" in record_call
+    assert _records(env) == ["true 2026-12-07_0200 "]
     assert all("--network dajung-restorecheck_backnet" in c for c in _calls(env) if " run " in c)
     # Torn down before (leftovers) and after the run.
     # 실행 전(남은 것)과 실행 후 모두 정리한다.
@@ -125,7 +138,10 @@ def test_check_refuses_backup_with_bad_checksum(env: dict[str, str]) -> None:
 
     assert result.returncode != 0
     assert "checksum mismatch: postgres.dump" in result.stdout
-    assert _calls(env) == []
+    # Nothing is restored; only the failure is recorded.
+    # 아무것도 복구하지 않고 실패만 기록한다.
+    assert not any("pg_restore" in c or " up " in c for c in _calls(env))
+    assert _records(env) == ["false 2026-12-07_0200 checksum mismatch: postgres.dump"]
 
 
 def test_check_reports_row_mismatch_and_still_tears_down(env: dict[str, str]) -> None:
@@ -133,7 +149,11 @@ def test_check_reports_row_mismatch_and_still_tears_down(env: dict[str, str]) ->
 
     assert result.returncode != 0
     assert "MISMATCH postgres rows" in result.stdout
-    assert _calls(env)[-1].endswith("down -v --remove-orphans")
+    calls = _calls(env)
+    last_restore = max(i for i, c in enumerate(calls) if "pg_restore" in c)
+    assert any(c.endswith("down -v --remove-orphans") for c in calls[last_restore:])
+    [record] = _records(env)
+    assert record.startswith("false 2026-12-07_0200 RESTORE CHECK found mismatches")
 
 
 def test_live_without_confirmation_changes_nothing(env: dict[str, str]) -> None:
@@ -154,6 +174,7 @@ def test_live_restores_everything_and_restarts_services(env: dict[str, str]) -> 
     calls = _calls(env)
     assert all(c.startswith("compose -p dajung ") for c in calls if c.startswith("compose"))
     assert not any("down" in c for c in calls)
+    assert _records(env) == []
     stop = next(i for i, c in enumerate(calls) if c.endswith("stop api web"))
     start = next(i for i, c in enumerate(calls) if c.endswith("start api web"))
     restore = next(i for i, c in enumerate(calls) if "pg_restore -U" in c)

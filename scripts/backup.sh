@@ -34,7 +34,11 @@ WORK="$BACKUP_DIR/.partial-$STAMP"
 FINAL="$BACKUP_DIR/$STAMP"
 
 log() { printf '%s %s\n' "$(date '+%F %T')" "$*"; }
-die() { log "FAILED: $*"; exit 1; }
+die() {
+    FAIL_REASON="$*"
+    log "FAILED: $*"
+    exit 1
+}
 
 # Only exec/cp into running containers; compose.yml alone is enough and never changes the stack.
 # 실행 중인 컨테이너에 exec/cp만 하므로 compose.yml 하나로 충분하고 스택을 바꾸지 않는다.
@@ -68,13 +72,30 @@ with httpx.Client(base_url=base, headers=headers, timeout=600) as client:
 '
 qdrant_api() { compose exec -T api python -c "$QDRANT_PY" "$@"; }
 
+# Record the run in backup_runs for the owner system tab. Values go in as psql variables,
+# never pasted into the SQL. A failed insert only logs a warning.
+# owner 시스템 탭용으로 backup_runs에 기록한다. 값은 SQL에 붙이지 않고 psql 변수로 넘긴다.
+# 기록 실패는 경고만 남긴다.
+RECORD_SQL="insert into backup_runs (kind, ok, backup_name, note) \
+values ('backup', :'ok', :'name', nullif(:'note', ''))"
+record_run() {
+    printf '%s\n' "$RECORD_SQL" | compose exec -T postgres sh -c \
+        'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -q -v ON_ERROR_STOP=1 -v ok="$1" -v name="$2" -v note="$3"' \
+        sh "$1" "$STAMP" "${2:-}" >/dev/null 2>&1 \
+        || log "warning: could not record this run in backup_runs"
+}
+
 cleanup() {
     local code=$?
     if [[ $code -ne 0 ]]; then
         rm -rf "$WORK"
         log "FAILED (exit $code); partial folder removed"
+        # A run blocked by another running backup is not a failure; that run records itself.
+        # 다른 백업이 실행 중이라 막힌 경우는 실패가 아니다. 그 실행이 스스로 기록한다.
+        [[ -n "${SKIP_RECORD:-}" ]] || record_run false "${FAIL_REASON:-exit $code}"
     fi
 }
+trap cleanup EXIT
 
 mkdir -p "$BACKUP_DIR"
 # The backup disk is world-writable, so refuse a folder someone else created.
@@ -83,13 +104,12 @@ mkdir -p "$BACKUP_DIR"
 chmod 700 "$BACKUP_DIR"
 
 exec 9>"$BACKUP_DIR/.lock"
-flock -n 9 || die "another backup is running"
+flock -n 9 || { SKIP_RECORD=1; die "another backup is running"; }
 
 free_gb=$(( $(df --output=avail -k "$BACKUP_DIR" | tail -1) / 1024 / 1024 ))
 (( free_gb >= MIN_FREE_GB )) || die "only ${free_gb}GB free on $BACKUP_DIR (need $MIN_FREE_GB)"
 [[ -e "$FINAL" ]] && die "$FINAL already exists"
 
-trap cleanup EXIT
 mkdir "$WORK"
 log "backup start -> $FINAL"
 
@@ -157,3 +177,5 @@ for dir in "${old[@]}"; do
     rm -rf "$dir"
     log "rotated out $(basename "$dir")"
 done
+
+record_run true
