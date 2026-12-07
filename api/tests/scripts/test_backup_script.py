@@ -28,6 +28,7 @@ case "$args" in
   *"exec -T postgres sh -c"*psql*) echo 0008 ;;
   *"exec -T api python -c"*" list") echo dajung ;;
   *"exec -T api python -c"*" create dajung") echo snap1 ;;
+  *"exec -T api python -c"*" count dajung") echo 788 ;;
   *"exec -T api python -c"*" delete dajung snap1") ;;
   *" cp qdrant:/qdrant/snapshots/dajung/snap1 "*) printf 'SNAP' >"${@: -1}" ;;
   *) echo "unexpected docker call: $args" >&2; exit 99 ;;
@@ -86,6 +87,8 @@ def test_backup_writes_complete_owner_only_folder(env: dict[str, str]) -> None:
     assert "alembic: 0008" in manifest
     assert "postgres.dump" in manifest
     assert "qdrant-dajung.snapshot" in manifest
+    assert "qdrant_points: dajung 788" in manifest
+    assert "data_files: 1" in manifest
     # The snapshot is removed from the Qdrant container after copying.
     # 복사한 뒤 Qdrant 컨테이너의 스냅샷은 지운다.
     assert "delete dajung snap1" in Path(env["FAKE_DOCKER_LOG"]).read_text()
