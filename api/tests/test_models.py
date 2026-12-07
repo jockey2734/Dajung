@@ -112,3 +112,16 @@ def test_kg_edges_point_at_nodes_and_are_indexed() -> None:
     assert targets == {"kg_nodes"}
     indexed = {tuple(c.name for c in index.columns) for index in edges.indexes}
     assert {("src_id",), ("dst_id",)} <= indexed
+
+
+def test_backup_runs_table_checks_kind() -> None:
+    runs = Base.metadata.tables["backup_runs"]
+    assert {c.name for c in runs.columns} == {
+        "id",
+        "kind",
+        "ok",
+        "backup_name",
+        "note",
+        "finished_at",
+    }
+    assert "ck_backup_runs_kind" in {c.name for c in runs.constraints if c.name}

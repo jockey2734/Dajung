@@ -218,6 +218,10 @@ class Settings(BaseSettings):
     memory_input_chars: int = 30000
     memory_output_chars: int = 1000
     max_tokens_memory: int = 1000
+    # Owner system tab: warn when the newest backup or restore check is older than this.
+    # owner 시스템 탭: 최신 백업·복구 점검이 이보다 오래되면 경고한다.
+    backup_stale_hours: int = 48
+    backup_check_stale_days: int = 8
 
     # --- database ---
     # Dev default only — production URL comes from .env (DAJUNG_DATABASE_URL).

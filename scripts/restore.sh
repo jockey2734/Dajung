@@ -26,7 +26,11 @@ LIVE_PROJECT="dajung"
 readonly CHECK_PROJECT="dajung-restorecheck"
 
 log() { printf '%s %s\n' "$(date '+%F %T')" "$*"; }
-die() { log "FAILED: $*"; exit 1; }
+die() {
+    FAIL_REASON="$*"
+    log "FAILED: $*"
+    exit 1
+}
 
 compose() {
     local project="$1"
@@ -154,9 +158,31 @@ check_teardown() {
     compose "$CHECK_PROJECT" down -v --remove-orphans >/dev/null 2>&1 || true
 }
 
+# The one write check mode makes to the live stack: its result row in backup_runs, for the
+# owner system tab. Values go in as psql variables; a failed insert only logs a warning.
+# check 모드가 라이브 스택에 하는 유일한 쓰기: owner 시스템 탭용 backup_runs 결과 한 줄.
+# 값은 psql 변수로 넘기고, 기록 실패는 경고만 남긴다.
+RECORD_SQL="insert into backup_runs (kind, ok, backup_name, note) \
+values ('restore_check', :'ok', :'name', nullif(:'note', ''))"
+record_check() {
+    printf '%s\n' "$RECORD_SQL" | compose "$LIVE_PROJECT" exec -T postgres sh -c \
+        'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -q -v ON_ERROR_STOP=1 -v ok="$1" -v name="$2" -v note="$3"' \
+        sh "$1" "$(basename "$BACKUP")" "${2:-}" >/dev/null 2>&1 \
+        || log "warning: could not record this check in backup_runs"
+}
+
+check_exit() {
+    local code=$?
+    check_teardown
+    if [[ $code -eq 0 ]]; then
+        record_check true
+    else
+        record_check false "${FAIL_REASON:-exit $code}"
+    fi
+}
+
 run_check() {
     check_teardown
-    trap check_teardown EXIT
     log "starting throwaway postgres + qdrant ($CHECK_PROJECT)"
     local out
     out="$(compose "$CHECK_PROJECT" up -d --wait postgres qdrant 2>&1)" \
@@ -212,5 +238,13 @@ case "$mode" in
     *) die "usage: $0 check [BACKUP] | live BACKUP" ;;
 esac
 BACKUP="$(cd "$BACKUP" && pwd)" || die "no such folder: $BACKUP"
-verify_backup
-if [[ "$mode" == check ]]; then run_check; else run_live; fi
+if [[ "$mode" == check ]]; then
+    # Set before verify_backup so a checksum failure is recorded too.
+    # 체크섬 실패도 기록되도록 verify_backup 전에 건다.
+    trap check_exit EXIT
+    verify_backup
+    run_check
+else
+    verify_backup
+    run_live
+fi
