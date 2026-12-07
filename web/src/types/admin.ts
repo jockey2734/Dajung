@@ -80,3 +80,23 @@ export interface DocumentUploadOut {
   filename: string;
   status: "processing";
 }
+
+// Owner system tab: GET /admin/system/backups.
+// owner 시스템 탭: GET /admin/system/backups.
+export interface BackupRunOut {
+  kind: "backup" | "restore_check";
+  ok: boolean;
+  backup_name: string;
+  note: string | null;
+  finished_at: string;
+}
+
+export interface BackupStatusOut {
+  last_backup: BackupRunOut | null;
+  last_failure: BackupRunOut | null;
+  last_check: BackupRunOut | null;
+  backup_stale: boolean;
+  check_stale: boolean;
+  backup_stale_hours: number;
+  check_stale_days: number;
+}

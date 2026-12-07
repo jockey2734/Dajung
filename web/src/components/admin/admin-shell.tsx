@@ -6,13 +6,14 @@ import { AccountsTab } from "@/components/admin/accounts-tab";
 import { InvitationsTab } from "@/components/admin/invitations-tab";
 import { RosterTab } from "@/components/admin/roster-tab";
 import { DocsTab } from "@/components/admin/docs-tab";
+import { SystemTab } from "@/components/admin/system-tab";
 import { useAdmin } from "@/lib/use-admin";
 import type { Role } from "@/types/admin";
 
 // Full tab surface (webapp-spec S20+S21): 권한 이양·계정·통과번호·학기별
-// 명단·문서, 시스템 = owner-only placeholder.
+// 명단·문서, 시스템 = owner-only backup status.
 // 전체 탭 구성 (webapp-spec S20+S21): 권한 이양·계정·통과번호·학기별
-// 명단·문서, 시스템 = owner 전용 placeholder.
+// 명단·문서, 시스템 = owner 전용 백업 상태.
 export function AdminShell({ viewerId, viewerRole }: { viewerId: string; viewerRole: Role }) {
   const {
     users,
@@ -75,9 +76,7 @@ export function AdminShell({ viewerId, viewerRole }: { viewerId: string; viewerR
         </TabsContent>
         {viewerRole === "owner" && (
           <TabsContent value="system" className="pt-2">
-            <div className="rounded-lg border border-hairline bg-canvas p-6 text-body text-taupe">
-              페르소나·시스템 설정은 SSH로 관리합니다. 이 탭은 추후 확장 예정입니다.
-            </div>
+            <SystemTab />
           </TabsContent>
         )}
       </Tabs>

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useAdminEscalate } from "@/lib/admin-escalate";
 import type {
+  BackupStatusOut,
   DocumentUploadOut,
   InvitationCreatedOut,
   InvitationOut,
@@ -183,4 +184,36 @@ export function useAdminDocs() {
   );
 
   return { folders, upload, removeDocument };
+}
+
+// Owner-only backup status; rows come from scripts/backup.sh and
+// `scripts/restore.sh check`. Read once per visit — runs are daily at most.
+// owner 전용 백업 상태. 행은 scripts/backup.sh와 `scripts/restore.sh check`가
+// 쓴다. 실행이 하루 한 번 수준이라 방문당 한 번만 읽는다.
+export function useBackupStatus() {
+  const escalate = useAdminEscalate();
+  const [status, setStatus] = useState<BackupStatusOut | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const res = await fetch("/api/admin/system/backups");
+        if (!res.ok) await escalate(res);
+        const body = (await res.json()) as BackupStatusOut;
+        if (!cancelled) setStatus(body);
+      } catch {
+        if (!cancelled) setError("백업 상태를 불러오지 못했습니다.");
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [escalate]);
+
+  return { status, loading, error };
 }
