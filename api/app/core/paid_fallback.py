@@ -12,10 +12,16 @@ Nothing new is stored: the state is read back from each answer row's meta
 
 from __future__ import annotations
 
+import uuid
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.app.core.config import AnswerBackend, settings
+from api.app.db.models import ChatSession, Message
 
 # 집행부 roles; normal members (planned) never get the paid model (운하 2026-12-08).
 # 집행부 역할. 앞으로 생길 일반 부원은 유료 모델을 쓰지 않는다 (운하 2026-12-08).
@@ -23,6 +29,9 @@ ELIGIBLE_ROLES = frozenset({"owner", "president", "staff"})
 # run_turn's code for an answer that failed for any reason other than search.
 # run_turn이 검색 장애가 아닌 답변 실패에 붙이는 코드.
 LLM_DOWN = "llm_down"
+# Rows read back per decision — far more than a 30-minute window holds in practice.
+# 판정마다 다시 읽는 행 수 — 실제 30분 창에 생길 수보다 훨씬 많다.
+_RECENT_LIMIT = 20
 
 GENERIC_FAILURE = "응답 생성 중 오류가 발생했습니다."
 LOCAL_FAILURE_PLAIN = "로컬 모델이 답하지 못했어요. 잠시 뒤 다시 시도해 주세요."
@@ -154,3 +163,54 @@ def failure_message(decision: Decision) -> str:
         f"답해요. 질문과 관련 동아리 자료가 Anthropic으로 전송되고, {minutes}분 동안 "
         "유료 모델을 써요."
     )
+
+
+def _aware(value: datetime) -> datetime:
+    # SQLite hands back naive UTC datetimes; PostgreSQL aware ones.
+    # SQLite는 naive UTC, PostgreSQL은 aware 값을 돌려준다.
+    return value if value.tzinfo is not None else value.replace(tzinfo=UTC)
+
+
+def _parse(value: Any) -> datetime | None:
+    if not isinstance(value, str):
+        return None
+    try:
+        return _aware(datetime.fromisoformat(value))
+    except ValueError:
+        return None
+
+
+async def load_recent(
+    session: AsyncSession, user_id: uuid.UUID, now: datetime
+) -> list[RecentAnswer]:
+    """The user's answer rows from the last window, newest first, across all chats.
+
+    모든 대화방에서 최근 창 안의 사용자 답변 행을 최신순으로.
+    Answer rows have no user_id, so the chat session names the owner.
+    답변 행에는 user_id가 없어 대화방으로 주인을 찾는다.
+    """
+    since = now - timedelta(minutes=settings.paid_fallback_minutes)
+    rows = await session.execute(
+        select(Message.created_at, Message.status, Message.error_code, Message.meta)
+        .join(ChatSession, ChatSession.id == Message.session_id)
+        .where(
+            ChatSession.user_id == user_id,
+            Message.role == "assistant",
+            Message.created_at >= since,
+        )
+        .order_by(Message.created_at.desc(), Message.sequence_no.desc())
+        .limit(_RECENT_LIMIT)
+    )
+    recent: list[RecentAnswer] = []
+    for created_at, status, error_code, meta in rows:
+        values = meta or {}
+        recent.append(
+            RecentAnswer(
+                created_at=_aware(created_at),
+                status=status,
+                error_code=error_code,
+                backend=values.get("backend"),
+                paid_until=_parse(values.get("paid_until")),
+            )
+        )
+    return recent

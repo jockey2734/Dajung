@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import uuid
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -18,7 +19,11 @@ from api.app.core.paid_fallback import (
     RecentAnswer,
     decide,
     failure_message,
+    load_recent,
 )
+from api.app.core.security import hash_password
+from api.app.db.models import ChatSession, Message, User
+from api.tests.conftest import ApiHarness
 
 NOW = datetime(2026, 12, 8, 6, 0, tzinfo=UTC)
 
@@ -174,3 +179,83 @@ def test_ineligible_local_failure_does_not_mention_the_paid_model() -> None:
 
 def test_anthropic_backend_failure_keeps_the_generic_message() -> None:
     assert failure_message(Decision(backend="anthropic")) == GENERIC_FAILURE
+
+
+async def _seed(api_harness: ApiHarness) -> uuid.UUID:
+    """Two users; the first has answers inside and outside the window.
+
+    사용자 둘. 첫 사용자는 창 안팎의 답을 갖는다.
+    """
+    _, factory, _ = api_harness
+    async with factory() as session:
+        me = User(
+            email="me@test.local",
+            password_hash=hash_password("pw12345678"),
+            name="나",
+            role="staff",
+            status="active",
+            profile={},
+        )
+        other = User(
+            email="other@test.local",
+            password_hash=hash_password("pw12345678"),
+            name="남",
+            role="staff",
+            status="active",
+            profile={},
+        )
+        session.add_all([me, other])
+        await session.flush()
+        mine = ChatSession(user_id=me.id, title="내 대화", status="active", meta={})
+        theirs = ChatSession(user_id=other.id, title="남 대화", status="active", meta={})
+        session.add_all([mine, theirs])
+        await session.flush()
+        paid = {"backend": "anthropic", "paid_until": "2026-12-08T06:20:00+00:00"}
+        rows: list[tuple[ChatSession, str, int, str, str | None, dict[str, str], int]] = [
+            (mine, "user", 1, "completed", None, {}, 3),
+            (mine, "assistant", 2, "failed", "llm_down", {"backend": "local"}, 3),
+            (mine, "assistant", 4, "completed", None, paid, 1),
+            (mine, "assistant", 6, "completed", None, {"backend": "local"}, 45),
+            (theirs, "assistant", 2, "failed", "llm_down", {"backend": "local"}, 1),
+        ]
+        for chat, role, seq, status, code, meta, minutes_ago in rows:
+            session.add(
+                Message(
+                    session_id=chat.id,
+                    user_id=me.id if role == "user" else None,
+                    role=role,
+                    content="",
+                    sequence_no=seq,
+                    status=status,
+                    error_code=code,
+                    meta=meta,
+                    created_at=NOW - timedelta(minutes=minutes_ago),
+                )
+            )
+        await session.commit()
+        return me.id
+
+
+async def test_load_recent_reads_my_answers_in_the_window_newest_first(
+    api_harness: ApiHarness,
+) -> None:
+    me = await _seed(api_harness)
+    _, factory, _ = api_harness
+    async with factory() as session:
+        recent = await load_recent(session, me, NOW)
+    assert recent == [
+        RecentAnswer(
+            created_at=NOW - timedelta(minutes=1),
+            status="completed",
+            error_code=None,
+            backend="anthropic",
+            paid_until=datetime(2026, 12, 8, 6, 20, tzinfo=UTC),
+        ),
+        RecentAnswer(
+            created_at=NOW - timedelta(minutes=3),
+            status="failed",
+            error_code="llm_down",
+            backend="local",
+            paid_until=None,
+        ),
+    ]
