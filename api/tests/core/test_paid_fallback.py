@@ -1,0 +1,139 @@
+"""Paid fallback decision, failure messages and the recent-answer loader (ADR-033).
+
+유료 대체 판정, 실패 문구, 최근 답변 로더 (ADR-033).
+"""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime, timedelta
+
+import pytest
+
+from api.app.core.config import settings
+from api.app.core.paid_fallback import Decision, RecentAnswer, decide
+
+NOW = datetime(2026, 12, 8, 6, 0, tzinfo=UTC)
+
+
+def _a(
+    minutes_ago: int,
+    status: str = "completed",
+    code: str | None = None,
+    backend: str | None = "local",
+    paid_until: datetime | None = None,
+) -> RecentAnswer:
+    return RecentAnswer(
+        created_at=NOW - timedelta(minutes=minutes_ago),
+        status=status,
+        error_code=code,
+        backend=backend,
+        paid_until=paid_until,
+    )
+
+
+def _failed(minutes_ago: int) -> RecentAnswer:
+    """A local answer that failed with llm_down.
+
+    llm_down으로 실패한 로컬 답.
+    """
+    return _a(minutes_ago, status="failed", code="llm_down")
+
+
+@pytest.fixture(autouse=True)
+def _local_with_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(settings, "answer_backend", "local")
+    monkeypatch.setattr(settings, "anthropic_api_key", "set-in-env")
+    monkeypatch.setattr(settings, "paid_fallback_failures", 2)
+    monkeypatch.setattr(settings, "paid_fallback_minutes", 30)
+
+
+def test_no_failures_stays_local() -> None:
+    assert decide([], NOW, "staff") == Decision(backend="local", eligible=True)
+
+
+def test_one_failure_stays_local_and_is_counted() -> None:
+    assert decide([_failed(1)], NOW, "staff") == Decision(
+        backend="local", failures=1, eligible=True
+    )
+
+
+@pytest.mark.parametrize("role", ["owner", "president", "staff"])
+def test_two_failures_open_a_paid_window(role: str) -> None:
+    out = decide([_failed(1), _failed(2)], NOW, role)
+    assert out == Decision(
+        backend="anthropic",
+        paid_until=NOW + timedelta(minutes=30),
+        failures=2,
+        eligible=True,
+        started=True,
+    )
+
+
+def test_a_completed_answer_breaks_the_run() -> None:
+    out = decide([_failed(1), _a(2), _failed(3)], NOW, "staff")
+    assert (out.backend, out.failures) == ("local", 1)
+
+
+def test_failures_outside_the_window_are_ignored() -> None:
+    out = decide([_failed(1), _failed(31)], NOW, "staff")
+    assert (out.backend, out.failures) == ("local", 1)
+
+
+@pytest.mark.parametrize(
+    "other",
+    [
+        _a(2, status="failed", code="qdrant_down"),
+        _a(2, status="failed", code="interrupted"),
+        _a(2, status="failed", code="llm_down", backend="anthropic"),
+        _a(2, status="failed", code="llm_down", backend=None),
+    ],
+)
+def test_only_local_model_failures_count(other: RecentAnswer) -> None:
+    out = decide([_failed(1), other], NOW, "staff")
+    assert (out.backend, out.failures) == ("local", 1)
+
+
+def test_an_open_window_keeps_its_end() -> None:
+    until = NOW + timedelta(minutes=10)
+    out = decide([_a(5, backend="anthropic", paid_until=until)], NOW, "staff")
+    assert out == Decision(backend="anthropic", paid_until=until, eligible=True)
+
+
+def test_a_newer_row_does_not_hide_an_open_window() -> None:
+    until = NOW + timedelta(minutes=10)
+    recent = [
+        _a(1, status="failed", code="interrupted", backend=None),
+        _a(5, backend="anthropic", paid_until=until),
+    ]
+    assert decide(recent, NOW, "staff").paid_until == until
+
+
+def test_an_expired_window_goes_back_to_local() -> None:
+    expired = NOW - timedelta(minutes=1)
+    out = decide([_a(25, backend="anthropic", paid_until=expired)], NOW, "staff")
+    assert out == Decision(backend="local", eligible=True)
+
+
+def test_other_roles_never_get_the_paid_model() -> None:
+    # "member" is the planned normal-member role (운하 2026-12-08).
+    # "member"는 앞으로 생길 일반 부원 역할 (운하 2026-12-08).
+    out = decide([_failed(1), _failed(2)], NOW, "member")
+    assert out == Decision(backend="local", failures=2)
+
+
+def test_no_anthropic_key_means_no_fallback(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(settings, "anthropic_api_key", "")
+    out = decide([_failed(1), _failed(2)], NOW, "staff")
+    assert out == Decision(backend="local", failures=2)
+
+
+def test_the_anthropic_backend_needs_no_fallback(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(settings, "answer_backend", "anthropic")
+    out = decide([_failed(1), _failed(2)], NOW, "staff")
+    assert out == Decision(backend="anthropic")
+
+
+def test_meta_names_the_backend_and_the_window_end() -> None:
+    assert Decision(backend="local").meta() == {"backend": "local"}
+    paid = Decision(backend="anthropic", paid_until=NOW, eligible=True)
+    assert paid.meta() == {"backend": "anthropic", "paid_until": "2026-12-08T06:00:00+00:00"}

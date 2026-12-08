@@ -16,6 +16,10 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 # 5.5 모델이 받는 effort 단계.
 Effort = Literal["low", "medium", "high", "xhigh", "max"]
 
+# Who writes chat answers: Claude over the Anthropic API or the local Ollama model.
+# 채팅 답을 누가 쓰는가: Anthropic API의 Claude 또는 로컬 Ollama 모델.
+AnswerBackend = Literal["anthropic", "local"]
+
 
 class Settings(BaseSettings):
     """Runtime configuration, loaded from env vars with the DAJUNG_ prefix.
@@ -133,7 +137,7 @@ class Settings(BaseSettings):
     # 채팅 응답(답변·제목·메모리)을 쓰는 모델: "anthropic" = 위 Claude 모델, "local" =
     # Ollama local_answer_model (서버 밖으로 나가는 것 없음, 웹 검색 꺼짐). 라우터와 같은
     # 모델이라 8GB GPU에서 교체가 없다.
-    answer_backend: Literal["anthropic", "local"] = "anthropic"
+    answer_backend: AnswerBackend = "anthropic"
     local_answer_model: str = "qwen3.5:9b"
     # One local reply; the first call after idle also loads the model.
     # 로컬 응답 1회 상한. 유휴 뒤 첫 호출은 모델 적재 시간도 포함한다.
@@ -147,6 +151,13 @@ class Settings(BaseSettings):
     # OLLAMA_CONTEXT_LENGTH)이고 한국어는 qwen 토큰당 약 1.8자라, 20,000자(약 1.1만
     # 토큰)면 답변 자리가 남는다. 넘치면 Ollama가 말없이 프롬프트를 자른다.
     local_answer_max_prompt_chars: int = 20000
+    # Paid fallback (ADR-033): on the local backend, a 집행부 account whose local answers
+    # failed this many times in a row gets Claude for paid_fallback_minutes. The same
+    # window bounds how far back failures count.
+    # 유료 대체 (ADR-033): 로컬 백엔드에서 집행부 계정의 로컬 답이 연속 이만큼 실패하면
+    # paid_fallback_minutes 동안 Claude를 쓴다. 실패를 되돌아보는 기간도 같은 창이다.
+    paid_fallback_failures: int = 2
+    paid_fallback_minutes: int = 30
 
     # --- auth ---
     # Set via .env: DAJUNG_JWT_SECRET=$(openssl rand -hex 32). Empty = refuse to sign.
