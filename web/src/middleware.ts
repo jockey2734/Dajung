@@ -9,6 +9,7 @@ export const config = {
     "/files/:path*",
     "/admin/:path*",
     "/me/:path*",
+    "/guide/:path*",
     "/password",
   ],
 };

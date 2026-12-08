@@ -1,0 +1,77 @@
+import { afterEach, describe, expect, it } from "vitest";
+import { cleanup, render, screen } from "@testing-library/react";
+import { GuideContent } from "./guide-content";
+import type { SupportContact } from "@/lib/support";
+
+afterEach(() => {
+  cleanup();
+});
+
+// Fake contact — the real one lives only in the server's .env.
+// 가짜 연락처 — 실제 값은 서버 .env에만 있다.
+const contact: SupportContact = {
+  name: "테스트학과 00학번 홍길동",
+  email: "help@example.com",
+  phone: "010-1234-5678",
+  issuesUrl: "https://example.com/issues",
+};
+
+function heading(name: string) {
+  return screen.queryByRole("heading", { name });
+}
+
+describe("GuideContent sections by role (ADR-034)", () => {
+  it("tells normal members about general-knowledge answers and nothing about documents", () => {
+    render(<GuideContent role="member" contact={contact} />);
+    expect(screen.getAllByText(/일반 지식으로/).length).toBeGreaterThan(0);
+    expect(heading("찻장·자료")).not.toBeInTheDocument();
+    expect(heading("관리")).not.toBeInTheDocument();
+    expect(screen.queryByText(/\[1\]/)).not.toBeInTheDocument();
+  });
+
+  it("shows 집행부 the documents, pantry and term rules but not admin work", () => {
+    render(<GuideContent role="staff" contact={contact} />);
+    expect(heading("찻장·자료")).toBeInTheDocument();
+    expect(screen.getByText(/\[1\]/)).toBeInTheDocument();
+    expect(screen.getByText(/임기가 끝나면 일반 부원/)).toBeInTheDocument();
+    expect(heading("관리")).not.toBeInTheDocument();
+  });
+
+  it("adds admin work for the president, and the system tab for the owner only", () => {
+    render(<GuideContent role="president" contact={contact} />);
+    expect(heading("관리")).toBeInTheDocument();
+    expect(screen.getByText(/통과번호/)).toBeInTheDocument();
+    expect(screen.queryByText(/시스템:/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/임기가 끝나면 일반 부원/)).not.toBeInTheDocument();
+    cleanup();
+
+    render(<GuideContent role="owner" contact={contact} />);
+    expect(screen.getByText(/시스템:/)).toBeInTheDocument();
+  });
+});
+
+describe("GuideContent support card", () => {
+  it("ends with tappable email, phone and issues links", () => {
+    render(<GuideContent role="member" contact={contact} />);
+    expect(heading("문의")).toBeInTheDocument();
+    expect(screen.getByText("테스트학과 00학번 홍길동")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "help@example.com" })).toHaveAttribute(
+      "href",
+      "mailto:help@example.com",
+    );
+    expect(screen.getByRole("link", { name: "010-1234-5678" })).toHaveAttribute(
+      "href",
+      "tel:+821012345678",
+    );
+    const issues = screen.getByRole("link", { name: /GitHub Issues/ });
+    expect(issues).toHaveAttribute("href", "https://example.com/issues");
+    expect(issues).toHaveAttribute("target", "_blank");
+    expect(screen.getByText(/공개 페이지.*개인정보/)).toBeInTheDocument();
+  });
+
+  it("falls back to asking 집행부 when no contact is configured", () => {
+    render(<GuideContent role="staff" contact={null} />);
+    expect(screen.getByText(/집행부에 문의/)).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /GitHub Issues/ })).not.toBeInTheDocument();
+  });
+});

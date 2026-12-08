@@ -56,3 +56,13 @@ describe("TopBar pages for normal members (ADR-034)", () => {
     expect(screen.queryByRole("link", { name: "관리자 페이지" })).not.toBeInTheDocument();
   });
 });
+
+describe("TopBar guide entry", () => {
+  it.each(["owner", "president", "staff", "member", null] as const)(
+    "links every account (%s) to the guide",
+    (role) => {
+      render(<TopBar userName="누구" role={role} />);
+      expect(screen.getByRole("link", { name: "이용 안내" })).toHaveAttribute("href", "/guide");
+    },
+  );
+});
