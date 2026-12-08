@@ -10,6 +10,7 @@ export const config = {
     "/admin/:path*",
     "/me/:path*",
     "/guide/:path*",
+    "/info/:path*",
     "/password",
   ],
 };
