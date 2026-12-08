@@ -180,6 +180,9 @@ class Settings(BaseSettings):
     # Daily question budget per user (2026-07-07 decision: 20).
     # 사용자당 일일 질문 한도 (2026-07-07 결정: 20회).
     daily_chat_limit: int = 20
+    # Daily questions for normal members (운하 2026-12-08, ADR-034).
+    # 일반 부원의 일일 질문 수 (운하 2026-12-08, ADR-034).
+    member_daily_chat_limit: int = 5
     # SSE pseudo-token chunk size in chars (whole answers re-chunked).
     # SSE 유사 토큰 조각 크기(문자) — 통째 답변을 재분할한다.
     sse_chunk_chars: int = 60
