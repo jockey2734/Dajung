@@ -24,7 +24,9 @@ from qdrant_client.models import Distance, Filter, PointStruct, VectorParams
 from api.app.graph.nodes import retrieve_handover as handover_mod
 from api.app.graph.nodes.retrieve_handover import build_handover_filter
 
-_MEMBER = {"id": "member-1", "role": "member"}
+# A 집행부 account; "member" is now the normal member role, which sees nothing (ADR-034).
+# 집행부 계정. "member"는 이제 아무것도 못 보는 일반 부원 역할이다 (ADR-034).
+_STAFF = {"id": "member-1", "role": "staff"}
 _OWNER = {"id": "owner-1", "role": "owner"}
 
 # id → (doc_type, semester, restricted, allowed_users)
@@ -67,11 +69,11 @@ def _search(flt: Filter | None) -> set[int]:
     return {int(hit.id) for hit in hits}
 
 
-def test_member_filter_keeps_every_semester_in_the_handover_family() -> None:
+def test_staff_filter_keeps_every_semester_in_the_handover_family() -> None:
     # Other semesters (2), no semester (3), year only (4) all stay; knowledge (6) and
     # restricted without access (7) do not.
     # 다른 학기(2)·학기 없음(3)·연도만(4)은 남고, 지식 문서(6)와 권한 없는 restricted(7)는 빠진다.
-    assert _search(build_handover_filter(_MEMBER)) == {1, 2, 3, 4, 5, 8}
+    assert _search(build_handover_filter(_STAFF)) == {1, 2, 3, 4, 5, 8}
 
 
 def test_owner_filter_still_limits_the_document_family() -> None:
@@ -105,7 +107,7 @@ def test_retrieve_handover_ignores_the_semester_hint(monkeypatch: pytest.MonkeyP
 
     monkeypatch.setattr(handover_mod, "hybrid_search", fake_search)
     out = handover_mod.retrieve_handover(
-        {"query": "총무 인수인계", "user": _MEMBER, "semester_hint": "2099-2"}
+        {"query": "총무 인수인계", "user": _STAFF, "semester_hint": "2099-2"}
     )
     assert out == {"candidates": []}
     assert _search(captured["flt"]) == {1, 2, 3, 4, 5, 8}
