@@ -79,6 +79,23 @@ export function useAdmin() {
     [escalate],
   );
 
+  // ADR-034: 집행부 ↔ 일반 부원. Promotion sends the chosen term end; demotion clears it.
+  // ADR-034: 집행부 ↔ 일반 부원. 승격은 고른 임기 끝을 보내고, 강등은 임기를 비운다.
+  const changeRole = useCallback(
+    async (userId: string, role: "staff" | "member", expiresAt?: string) => {
+      const res = await fetch(`/api/admin/users/${userId}/role`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ role, expires_at: expiresAt ?? null }),
+      });
+      if (!res.ok) await escalate(res);
+      const updated = (await res.json()) as AdminUserOut;
+      setUsers((prev) => prev.map((u) => (u.id === updated.id ? updated : u)));
+      return updated;
+    },
+    [escalate],
+  );
+
   const resetPassword = useCallback(
     async (userId: string) => {
       const res = await fetch(`/api/admin/users/${userId}/password-reset`, { method: "POST" });
@@ -97,6 +114,7 @@ export function useAdmin() {
     refresh,
     transferPresident,
     updateUser,
+    changeRole,
     resetPassword,
   };
 }

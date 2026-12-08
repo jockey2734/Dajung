@@ -1,7 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AccountsTab } from "@/components/admin/accounts-tab";
+import {
+  ACCOUNT_TERM_MONTHS,
+  addMonthsClamped,
+  dateInputToExpiresAt,
+  toDateInputValue,
+} from "@/lib/account-term";
 import type { AdminUserOut, Role } from "@/types/admin";
 
 afterEach(() => {
@@ -34,19 +40,34 @@ const staff: AdminUserOut = {
   must_change_password: false,
 };
 
+const member: AdminUserOut = {
+  id: "member-1",
+  name: "부원",
+  nickname: null,
+  email: "member@example.com",
+  title: null,
+  role: "member",
+  status: "active",
+  expires_at: null,
+  last_seen_at: null,
+  must_change_password: false,
+};
+
 function renderTab({
   viewerRole = "owner" as Role,
   viewerId = "owner-1",
   onResetPassword = vi.fn().mockResolvedValue({ temporary_password: "temp-secret-12" }),
   onUpdate = vi.fn().mockResolvedValue(staff),
+  onChangeRole = vi.fn().mockResolvedValue(staff),
 } = {}) {
   render(
     <AccountsTab
       viewerId={viewerId}
       viewerRole={viewerRole}
-      users={[owner, staff]}
+      users={[owner, staff, member]}
       onUpdate={onUpdate}
       onResetPassword={onResetPassword}
+      onChangeRole={onChangeRole}
     />,
   );
   return onResetPassword;
@@ -145,5 +166,70 @@ describe("AccountsTab edit dialog (직책·실명)", () => {
     await user.click(buttons[1]);
     expect(screen.getByLabelText("직책")).toBeInTheDocument();
     expect(screen.queryByLabelText("실명")).not.toBeInTheDocument();
+  });
+});
+
+function row(email: string) {
+  const cell = screen.getByText(email).closest("tr");
+  expect(cell).not.toBeNull();
+  return within(cell as HTMLElement);
+}
+
+describe("AccountsTab roles (ADR-034)", () => {
+  it("labels members and gives them no term to extend", () => {
+    renderTab();
+    const memberRow = row("member@example.com");
+    expect(memberRow.getByText("일반 부원")).toBeInTheDocument();
+    expect(memberRow.getByRole("button", { name: "임기 연장" })).toBeDisabled();
+  });
+
+  it("offers role changes only between 집행부 and 일반 부원", () => {
+    renderTab();
+    expect(row("staff@example.com").getByRole("button", { name: "일반 부원으로" })).toBeEnabled();
+    expect(row("member@example.com").getByRole("button", { name: "집행부로 지정" })).toBeEnabled();
+    const ownerRow = row("owner@example.com");
+    expect(ownerRow.queryByRole("button", { name: "일반 부원으로" })).not.toBeInTheDocument();
+    expect(ownerRow.queryByRole("button", { name: "집행부로 지정" })).not.toBeInTheDocument();
+  });
+
+  it("demotes staff after a warning about locked documents", async () => {
+    const user = userEvent.setup();
+    const onChangeRole = vi.fn().mockResolvedValue({ ...staff, role: "member", expires_at: null });
+    renderTab({ onChangeRole });
+
+    await user.click(row("staff@example.com").getByRole("button", { name: "일반 부원으로" }));
+    expect(screen.getByText(/자료·파일 목록이 바로 잠기고/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "변경" }));
+
+    expect(onChangeRole).toHaveBeenCalledWith("staff-1", "member", undefined);
+  });
+
+  it("promotes a member with a 7-month term by default", async () => {
+    const user = userEvent.setup();
+    const onChangeRole = vi.fn().mockResolvedValue({ ...member, role: "staff" });
+    renderTab({ onChangeRole });
+
+    await user.click(row("member@example.com").getByRole("button", { name: "집행부로 지정" }));
+    const expected = toDateInputValue(addMonthsClamped(new Date(), ACCOUNT_TERM_MONTHS));
+    expect(screen.getByLabelText("임기 만료일")).toHaveValue(expected);
+    await user.click(screen.getByRole("button", { name: "지정" }));
+
+    expect(onChangeRole).toHaveBeenCalledWith(
+      "member-1",
+      "staff",
+      dateInputToExpiresAt(expected),
+    );
+  });
+
+  it("keeps the dialog open with the API's message when a change fails", async () => {
+    const user = userEvent.setup();
+    const onChangeRole = vi.fn().mockRejectedValue(new Error("임기 끝은 지금보다 뒤여야 합니다."));
+    renderTab({ onChangeRole });
+
+    await user.click(row("member@example.com").getByRole("button", { name: "집행부로 지정" }));
+    await user.click(screen.getByRole("button", { name: "지정" }));
+
+    expect(await screen.findByText("임기 끝은 지금보다 뒤여야 합니다.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "지정" })).toBeInTheDocument();
   });
 });
