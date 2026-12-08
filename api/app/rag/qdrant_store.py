@@ -31,6 +31,7 @@ from qdrant_client.models import (
 )
 
 from api.app.core.config import settings
+from api.app.core.roles import MEMBER, OWNER
 
 _UPSERT_BATCH = 64
 
@@ -58,6 +59,11 @@ def get_client() -> QdrantClient:
     )
 
 
+# A doc_id no document has — the member filter matches nothing (ADR-034).
+# 어떤 문서에도 없는 doc_id — 일반 부원 필터는 아무것도 맞지 않는다 (ADR-034).
+NO_DOCUMENT = "__no_document__"
+
+
 def build_permission_filter(user: dict[str, str]) -> Filter | None:
     """Build the retrieval-stage permission filter for a user.
 
@@ -65,13 +71,17 @@ def build_permission_filter(user: dict[str, str]) -> Filter | None:
 
     Rules (CLAUDE.md §5.2 — cut at retrieval, before the LLM sees anything):
     - owner: no filter at all — full visibility, including restricted docs.
+    - member: nothing at all (ADR-034).
     - everyone else: a chunk is visible iff it is not restricted OR the
       user id is explicitly whitelisted in allowed_users.
     규칙 (CLAUDE.md §5.2 — LLM에 닿기 전 검색 단계에서 차단):
     - owner: 필터 없음 — restricted 포함 전부 열람.
+    - member: 아무것도 (ADR-034).
     - 그 외: restricted가 아니거나 allowed_users에 명시된 청크만 보인다.
     """
-    if user.get("role") == "owner":
+    if user.get("role") == MEMBER:
+        return Filter(must=[FieldCondition(key="doc_id", match=MatchValue(value=NO_DOCUMENT))])
+    if user.get("role") == OWNER:
         # Owner bypass — omitting this breaks test_owner_can_access_restricted.
         # owner 우회 — 빠뜨리면 test_owner_can_access_restricted가 깨진다.
         return None

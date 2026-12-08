@@ -25,6 +25,7 @@ from pathlib import PurePosixPath
 from typing import Any
 
 from api.app.core.config import settings
+from api.app.core.roles import MEMBER
 from api.app.rag.qdrant_store import build_permission_filter, get_client
 
 _FILE = r"(?:파일|자료|문서|양식)"
@@ -158,6 +159,8 @@ def matching_files(
 def _visible(doc: dict[str, Any], user: dict[str, str]) -> bool:
     # Same rule as the permission node, after the store's filter.
     # 저장소 필터 뒤에 권한 노드와 같은 규칙으로 한 번 더.
+    if user.get("role") == MEMBER:
+        return False
     if user.get("role") == "owner":
         return True
     return not doc.get("restricted") or user.get("id") in (doc.get("allowed_users") or [])

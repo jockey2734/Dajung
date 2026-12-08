@@ -19,6 +19,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.app.core.errors import ApiError
+from api.app.core.roles import is_executive
 from api.app.core.security import decode_access_token
 from api.app.db.base import get_session
 from api.app.db.models import User
@@ -69,6 +70,19 @@ async def get_current_user(
 
 
 CurrentUser = Annotated[User, Depends(get_current_user)]
+
+
+async def require_staff(current: CurrentUser) -> User:
+    """Require a 집행부 account (owner, president or staff).
+
+    집행부 계정(owner·회장·집행부)을 요구한다. 일반 부원은 거절한다.
+    """
+    if not is_executive(current.role):
+        raise ApiError(403, "forbidden_role", "일반 부원은 이용할 수 없는 기능입니다.")
+    return current
+
+
+StaffUser = Annotated[User, Depends(require_staff)]
 
 
 async def require_admin(current: CurrentUser) -> User:

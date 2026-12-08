@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from api.app.core.roles import MEMBER
 from api.app.graph.state import State
 
 
@@ -22,6 +23,10 @@ def permission_node(state: State) -> dict[str, list[dict[str, Any]]]:
     """
     assert "candidates" in state and "user" in state
     user = state["user"]
+    if user.get("role") == MEMBER:
+        # Normal members see no documents at all (ADR-034).
+        # 일반 부원은 자료를 전혀 못 본다 (ADR-034).
+        return {"candidates": []}
     if user.get("role") == "owner":
         return {"candidates": state["candidates"]}
     allowed = [

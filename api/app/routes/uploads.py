@@ -15,7 +15,7 @@ from sqlalchemy import select
 from starlette.concurrency import run_in_threadpool
 
 from api.app.core.config import settings
-from api.app.core.deps import CurrentUser, SessionDep
+from api.app.core.deps import SessionDep, StaffUser
 from api.app.core.errors import ApiError
 from api.app.db.models import Attachment
 from api.app.ingest.parsers import ParserError, parse_file
@@ -76,7 +76,7 @@ async def _existing_parsed_text(
 @router.post("/uploads")
 async def upload_files(
     files: Annotated[list[UploadFile], File()],
-    current: CurrentUser,
+    current: StaffUser,
     session: SessionDep,
 ) -> UploadResponse:
     if len(files) > settings.upload_max_files:
