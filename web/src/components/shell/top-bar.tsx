@@ -20,7 +20,7 @@ export function TopBar({ userName, role }: { userName: string; role: Role | null
           <Image src="/icons/mascot-192.png" alt="다정 마스코트" width={20} height={20} unoptimized />
           Dajung AI
         </Link>
-        <PageSwitcher />
+        <PageSwitcher role={role} />
       </div>
       <div className="flex items-center gap-2">
         {/* role comes from the layout's live /auth/me fetch, never the

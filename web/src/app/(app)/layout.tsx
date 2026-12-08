@@ -6,6 +6,7 @@ import { ToastProvider } from "@/components/shell/toast-provider";
 import { resolveAppGate } from "@/lib/admin-access";
 import { displayName } from "@/lib/display-name";
 import { getPrivacyConsentStatus, PRIVACY_POLICY_VERSION } from "@/lib/privacy-consent";
+import { RoleProvider } from "@/lib/role-context";
 import { getMe } from "@/lib/server-me";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -36,7 +37,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         userName={me ? displayName(me) : (session?.user.name ?? "")}
         role={me?.role ?? null}
       />
-      <main className="flex-1">{children}</main>
+      <main className="flex-1">
+        <RoleProvider role={me?.role ?? null}>{children}</RoleProvider>
+      </main>
       {!consent.consented && <PrivacyConsentModal version={PRIVACY_POLICY_VERSION} />}
       <ToastProvider />
     </div>

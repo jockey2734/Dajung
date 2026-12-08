@@ -30,7 +30,7 @@ describe("ProfileForm (plan I-2)", () => {
     render(<ProfileForm me={me} />);
     expect(screen.getByText("가상 실명")).toBeInTheDocument();
     expect(screen.getByText("staff@example.com")).toBeInTheDocument();
-    expect(screen.getByText("운영진")).toBeInTheDocument();
+    expect(screen.getByText("집행부")).toBeInTheDocument();
     expect(screen.getByText("총무부장")).toBeInTheDocument();
     // Owner decision 2026-12-06: the real name is not self-editable.
     // 운하 결정 2026-12-06: 실명은 본인이 고칠 수 없다.

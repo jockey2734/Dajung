@@ -5,6 +5,8 @@ import { SessionSidebar } from "@/components/chat/session-sidebar";
 import { MessageList } from "@/components/chat/message-list";
 import { ChatComposer } from "@/components/chat/chat-composer";
 import { ChatEmptyState } from "@/components/chat/chat-empty-state";
+import { useRole } from "@/lib/role-context";
+import { isExecutive } from "@/lib/roles";
 import { useChatStream } from "@/lib/use-chat-stream";
 
 export default function ChatPage() {
@@ -29,6 +31,10 @@ export default function ChatPage() {
     acceptOffer,
   } = useChatStream();
 
+  const role = useRole();
+  // Normal members cannot upload (ADR-034); null (me failed) keeps uploads on.
+  // 일반 부원은 업로드할 수 없다 (ADR-034). null(me 실패)은 업로드를 그대로 둔다.
+  const member = role !== null && !isExecutive(role);
   const [isDragging, setIsDragging] = useState(false);
   const [prefill, setPrefill] = useState<{ text: string } | null>(null);
   const dragDepth = useRef(0);
@@ -40,6 +46,7 @@ export default function ChatPage() {
 
   function handleDragEnter(event: React.DragEvent) {
     event.preventDefault();
+    if (member) return;
     dragDepth.current += 1;
     if (event.dataTransfer.types.includes("Files")) setIsDragging(true);
   }
@@ -54,6 +61,7 @@ export default function ChatPage() {
     event.preventDefault();
     dragDepth.current = 0;
     setIsDragging(false);
+    if (member) return;
     if (event.dataTransfer.files.length > 0) void uploadFiles(event.dataTransfer.files);
   }
 
@@ -83,6 +91,7 @@ export default function ChatPage() {
           {messages.length === 0 ? (
             <ChatEmptyState
               show={messages.length === 0}
+              member={member}
               onPickExample={(text) => setPrefill({ text })}
             />
           ) : (
@@ -106,6 +115,7 @@ export default function ChatPage() {
           busy={isStreaming}
           onSend={sendMessage}
           prefill={prefill}
+          canAttach={!member}
         />
       </div>
     </div>

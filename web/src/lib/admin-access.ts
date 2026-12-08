@@ -1,3 +1,4 @@
+import { isExecutive } from "@/lib/roles";
 import type { Role } from "@/types/admin";
 
 // Admin entry rule (webapp-spec S20): decided from the /auth/me *live* value,
@@ -19,5 +20,14 @@ export interface MeGate {
 // (app) 레이아웃이 다른 화면을 렌더하기 전에 보낼 곳.
 export function resolveAppGate(me: MeGate | null): "/password" | null {
   if (me?.must_change_password) return "/password";
+  return null;
+}
+
+// /files and /pantry: normal members go back to chat (ADR-034). A missing me is
+// let through — the API answers 403 anyway, and privileges never hinge on it.
+// /files·/pantry: 일반 부원은 채팅으로 돌려보낸다 (ADR-034). me 조회 실패는
+// 통과시킨다 — 어차피 API가 403을 준다.
+export function resolveDocsGate(me: { role: Role } | null): "/chat" | null {
+  if (me && !isExecutive(me.role)) return "/chat";
   return null;
 }

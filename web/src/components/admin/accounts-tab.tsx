@@ -32,7 +32,9 @@ function RoleBadge({ role }: { role: Role }) {
       ? "bg-espresso text-cream"
       : role === "president"
         ? "bg-primary text-on-primary"
-        : "bg-surface text-taupe border border-hairline";
+        : role === "staff"
+          ? "bg-surface text-taupe border border-hairline"
+          : "bg-canvas text-taupe border border-dashed border-hairline";
   return (
     <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-caption-bold ${style}`}>
       {ROLE_LABELS[role]}
@@ -46,16 +48,27 @@ export function AccountsTab({
   users,
   onUpdate,
   onResetPassword,
+  onChangeRole,
 }: {
   viewerId: string;
   viewerRole: Role;
   users: AdminUserOut[];
   onUpdate: (userId: string, patch: AdminUserPatch) => Promise<AdminUserOut>;
   onResetPassword: (userId: string) => Promise<{ temporary_password: string }>;
+  // ADR-034: POST /admin/users/{id}/role — only 집행부 ↔ 일반 부원.
+  // ADR-034: POST /admin/users/{id}/role — 집행부 ↔ 일반 부원만.
+  onChangeRole: (
+    userId: string,
+    role: "staff" | "member",
+    expiresAt?: string,
+  ) => Promise<AdminUserOut>;
 }) {
   const [extendTarget, setExtendTarget] = useState<AdminUserOut | null>(null);
   const [extendDate, setExtendDate] = useState("");
   const [suspendTarget, setSuspendTarget] = useState<AdminUserOut | null>(null);
+  const [promoteTarget, setPromoteTarget] = useState<AdminUserOut | null>(null);
+  const [promoteDate, setPromoteDate] = useState("");
+  const [demoteTarget, setDemoteTarget] = useState<AdminUserOut | null>(null);
   const [resetTarget, setResetTarget] = useState<AdminUserOut | null>(null);
   const [editTarget, setEditTarget] = useState<AdminUserOut | null>(null);
   const [editTitle, setEditTitle] = useState("");
@@ -83,6 +96,12 @@ export function AccountsTab({
     setExtendDate(
       user.expires_at ? user.expires_at.slice(0, 10) : toDateInputValue(new Date()),
     );
+  }
+
+  function openPromote(user: AdminUserOut) {
+    setActionError(null);
+    setPromoteTarget(user);
+    setPromoteDate(toDateInputValue(addMonthsClamped(new Date(), ACCOUNT_TERM_MONTHS)));
   }
 
   function openEdit(user: AdminUserOut) {
@@ -158,7 +177,13 @@ export function AccountsTab({
                     )}
                   </td>
                   <td className="whitespace-nowrap px-4 py-2.5 text-taupe">
-                    {user.expires_at ? user.expires_at.slice(0, 10) : "무기한"}
+                    {/* Members have no term at all (ADR-034); only the owner is open-ended. */}
+                    {/* 일반 부원은 임기 자체가 없다 (ADR-034). 무기한은 owner뿐. */}
+                    {user.role === "member"
+                      ? "-"
+                      : user.expires_at
+                        ? user.expires_at.slice(0, 10)
+                        : "무기한"}
                   </td>
                   <td className="whitespace-nowrap px-4 py-2.5 text-taupe">
                     {user.last_seen_at ? formatRelativeTime(user.last_seen_at) : "-"}
@@ -176,11 +201,28 @@ export function AccountsTab({
                       <Button
                         variant="ghost"
                         size="sm"
-                        disabled={disabled || user.role === "owner"}
+                        disabled={disabled || user.role === "owner" || user.role === "member"}
                         onClick={() => openExtend(user)}
                       >
                         임기 연장
                       </Button>
+                      {user.role === "member" && (
+                        <Button variant="ghost" size="sm" onClick={() => openPromote(user)}>
+                          집행부로 지정
+                        </Button>
+                      )}
+                      {user.role === "staff" && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => {
+                            setActionError(null);
+                            setDemoteTarget(user);
+                          }}
+                        >
+                          일반 부원으로
+                        </Button>
+                      )}
                       <Button
                         variant="ghost"
                         size="sm"
@@ -308,6 +350,86 @@ export function AccountsTab({
               }
             >
               저장
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!promoteTarget} onOpenChange={(o) => !o && setPromoteTarget(null)}>
+        <DialogContent className="sm:max-w-[425px]">
+          <DialogHeader>
+            <DialogTitle>집행부로 지정 — {promoteTarget?.name}</DialogTitle>
+            <DialogDescription>
+              허용된 동아리 자료와 파일 목록을 보고, 집행부 하루 한도로 질문할 수 있게 됩니다.
+              임기가 끝나면 다시 일반 부원이 됩니다.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col gap-3 py-2">
+            <div className="flex items-end gap-2">
+              <div className="flex flex-1 flex-col gap-1.5">
+                <Label htmlFor="promote-date">임기 만료일</Label>
+                <Input
+                  id="promote-date"
+                  type="date"
+                  value={promoteDate}
+                  onChange={(e) => setPromoteDate(e.target.value)}
+                />
+              </div>
+              <Button
+                variant="outline"
+                onClick={() =>
+                  setPromoteDate(toDateInputValue(addMonthsClamped(new Date(), ACCOUNT_TERM_MONTHS)))
+                }
+              >
+                +{ACCOUNT_TERM_MONTHS}개월
+              </Button>
+            </div>
+            {actionError && <p className="text-body-sm text-semantic-error">{actionError}</p>}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setPromoteTarget(null)}>
+              취소
+            </Button>
+            <Button
+              disabled={!promoteDate || busy}
+              onClick={() =>
+                runAction(
+                  () => onChangeRole(promoteTarget!.id, "staff", dateInputToExpiresAt(promoteDate)),
+                  () => setPromoteTarget(null),
+                )
+              }
+            >
+              지정
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!demoteTarget} onOpenChange={(o) => !o && setDemoteTarget(null)}>
+        <DialogContent className="sm:max-w-[425px]">
+          <DialogHeader>
+            <DialogTitle>일반 부원으로 변경 — {demoteTarget?.name}</DialogTitle>
+            <DialogDescription>
+              동아리 자료·파일 목록이 바로 잠기고, 질문 한도가 일반 부원 기준으로 줄어듭니다. 예전
+              대화는 그대로 남습니다.
+            </DialogDescription>
+          </DialogHeader>
+          {actionError && <p className="text-body-sm text-semantic-error">{actionError}</p>}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDemoteTarget(null)}>
+              취소
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={busy}
+              onClick={() =>
+                runAction(
+                  () => onChangeRole(demoteTarget!.id, "member", undefined),
+                  () => setDemoteTarget(null),
+                )
+              }
+            >
+              변경
             </Button>
           </DialogFooter>
         </DialogContent>

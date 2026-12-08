@@ -18,6 +18,7 @@ export function ChatComposer({
   busy,
   onSend,
   prefill,
+  canAttach = true,
 }: {
   attachments: AttachmentChip[];
   onAttach: (files: FileList) => void;
@@ -35,6 +36,9 @@ export function ChatComposer({
   // without sending. A fresh object reference per pick (even for repeated
   // text) is what re-triggers the effect below.
   prefill?: { text: string } | null;
+  // Normal members cannot upload (API 403, ADR-034), so the button goes away.
+  // 일반 부원은 업로드할 수 없어(API 403, ADR-034) 버튼을 없앤다.
+  canAttach?: boolean;
 }) {
   const [value, setValue] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -86,28 +90,32 @@ export function ChatComposer({
         </div>
       )}
       <div className="flex items-end gap-2 rounded-lg border border-hairline-strong bg-canvas p-3">
-        <input
-          ref={fileInputRef}
-          type="file"
-          multiple
-          accept={ACCEPT}
-          className="hidden"
-          onChange={(event) => {
-            if (event.target.files && event.target.files.length > 0) {
-              onAttach(event.target.files);
-            }
-            event.target.value = "";
-          }}
-        />
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          aria-label="파일 첨부"
-          onClick={() => fileInputRef.current?.click()}
-        >
-          <Paperclip className="size-4" />
-        </Button>
+        {canAttach && (
+          <>
+            <input
+              ref={fileInputRef}
+              type="file"
+              multiple
+              accept={ACCEPT}
+              className="hidden"
+              onChange={(event) => {
+                if (event.target.files && event.target.files.length > 0) {
+                  onAttach(event.target.files);
+                }
+                event.target.value = "";
+              }}
+            />
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label="파일 첨부"
+              onClick={() => fileInputRef.current?.click()}
+            >
+              <Paperclip className="size-4" />
+            </Button>
+          </>
+        )}
         <textarea
           ref={textareaRef}
           value={value}

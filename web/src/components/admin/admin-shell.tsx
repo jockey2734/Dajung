@@ -23,6 +23,7 @@ export function AdminShell({ viewerId, viewerRole }: { viewerId: string; viewerR
     error,
     transferPresident,
     updateUser,
+    changeRole,
     resetPassword,
   } = useAdmin();
 
@@ -63,6 +64,7 @@ export function AdminShell({ viewerId, viewerRole }: { viewerId: string; viewerR
             users={users}
             onUpdate={updateUser}
             onResetPassword={resetPassword}
+            onChangeRole={changeRole}
           />
         </TabsContent>
         <TabsContent value="invitations" className="pt-2">
