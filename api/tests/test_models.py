@@ -34,6 +34,9 @@ def test_users_columns_match_webapp_plan() -> None:
         "status",
         "profile",
         "expires_at",
+        # Signup code, ADR-034.
+        # 가입 통과번호, ADR-034.
+        "invitation_id",
         "must_change_password",
         "last_seen_at",
         "created_at",
