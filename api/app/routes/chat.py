@@ -32,6 +32,7 @@ from api.app.core.logging import get_logger
 from api.app.core.paid_fallback import decide, load_recent
 from api.app.core.pii import mask_pii
 from api.app.core.quota import remaining_today
+from api.app.core.roles import MEMBER, daily_limit
 from api.app.db.base import get_session_factory
 from api.app.db.models import Attachment, ChatSession, Message, User, UserMemory
 from api.app.graph.history import truncate_history
@@ -190,13 +191,17 @@ async def chat_stream(
     graph: GraphDep,
     factory: SessionFactoryDep,
 ) -> EventSourceResponse:
+    # Normal members only get general-knowledge answers: no router, search or web (ADR-034).
+    # 일반 부원은 일반 지식 답만 받는다: 라우터·검색·웹 없음 (ADR-034).
+    if current.role == MEMBER:
+        body = body.model_copy(update={"mode": "plain", "route": "auto"})
     # Daily budget first — cheap DB count (KST day, 2026-07-07: 20/day).
     # 일일 한도 먼저 — 값싼 DB 카운트 (KST 기준일, 2026-07-07 결정: 20회).
     if await remaining_today(session, current) == 0:
         raise ApiError(
             429,
             "daily_limit",
-            f"오늘 질문 한도({settings.daily_chat_limit}회)를 초과했습니다. "
+            f"오늘 질문 한도({daily_limit(current.role)}회)를 초과했습니다. "
             "내일 다시 이용해 주세요.",
         )
     if body.mode == "rag" and not _qdrant_ready():

@@ -26,5 +26,8 @@ def test_owner_is_exempt_from_account_expiry() -> None:
     expired = datetime(2026, 7, 12, tzinfo=UTC)
     assert is_account_expired("owner", expired, now=now) is False
     assert is_account_expired("staff", expired, now=now) is True
-    assert is_account_expired("president", expired, now=now) is True
+    # The president's term is ignored until handover; members have none (ADR-034).
+    # 회장 임기는 인계 전까지 무시, 일반 부원은 임기가 없다 (ADR-034).
+    assert is_account_expired("president", expired, now=now) is False
+    assert is_account_expired("member", expired, now=now) is False
     assert is_account_expired("staff", None, now=now) is False

@@ -16,7 +16,8 @@ from qdrant_client.models import FieldCondition, Filter, MatchAny, MatchValue
 
 from api.app.graph.nodes.permission import permission_node
 from api.app.graph.state import State
-from api.app.rag.qdrant_store import build_permission_filter
+from api.app.rag import file_list
+from api.app.rag.qdrant_store import NO_DOCUMENT, build_permission_filter
 
 # ── layer 1: Qdrant filter ──────────────────────────────────────────────────
 
@@ -155,3 +156,29 @@ def test_file_list_scans_with_the_users_permission_filter(
     monkeypatch.setattr(file_list_mod, "get_client", lambda: _Client())
     assert file_list_mod.files_for("예산 파일 뭐 있어?", fake_user_staff) is None
     assert filters == [build_permission_filter(fake_user_staff)]
+
+
+# --- normal members see no documents at all (ADR-034) ---
+# --- 일반 부원은 자료를 전혀 못 본다 (ADR-034) ---
+
+_MEMBER = {"id": "member-1", "role": "member"}
+
+
+def test_member_filter_matches_no_document() -> None:
+    member_filter = build_permission_filter(_MEMBER)
+    assert member_filter is not None
+    assert member_filter.should is None
+    assert member_filter.must == [FieldCondition(key="doc_id", match=MatchValue(value=NO_DOCUMENT))]
+
+
+def test_member_gets_no_candidates_even_unrestricted(
+    fake_chunks: list[dict[str, Any]],
+) -> None:
+    assert _run_node(_MEMBER, fake_chunks) == []
+
+
+def test_member_file_list_shows_nothing() -> None:
+    open_doc = {"restricted": False, "allowed_users": []}
+    whitelisted = {"restricted": True, "allowed_users": ["member-1"]}
+    assert file_list._visible(open_doc, _MEMBER) is False
+    assert file_list._visible(whitelisted, _MEMBER) is False

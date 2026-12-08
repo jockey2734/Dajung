@@ -13,6 +13,7 @@ from typing import Any
 import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from api.app.core.account_term import ACCOUNT_TERM_MONTHS, add_months, to_utc
@@ -20,7 +21,7 @@ from api.app.core.config import settings
 from api.app.core.ratelimit import limiter
 from api.app.core.security import create_access_token, hash_invitation_code, hash_password
 from api.app.db.base import Base, get_session
-from api.app.db.models import InvitationCode, User
+from api.app.db.models import InvitationCode, RoleChange, User
 from api.app.main import create_app
 
 GOOD_CODE = "DAJUNG-CODE-1"
@@ -205,11 +206,11 @@ class TestSignin:
         )
         assert response.status_code == 401
 
-    async def test_expired_user_gets_explicit_error(
+    async def test_expired_staff_signs_in_as_a_member(
         self, harness: tuple[AsyncClient, async_sessionmaker[AsyncSession], FastAPI]
     ) -> None:
         client, factory, _ = harness
-        await _seed_user(factory, expires_at=datetime.now(UTC) - timedelta(days=1))
+        user = await _seed_user(factory, expires_at=datetime.now(UTC) - timedelta(days=1))
 
         response = await client.post(
             "/auth/signin",
@@ -219,8 +220,35 @@ class TestSignin:
             },
         )
 
-        assert response.status_code == 401
-        assert response.json()["error"]["code"] == "account_expired"
+        assert response.status_code == 200
+        assert response.json()["user"]["role"] == "member"
+        async with factory() as session:
+            stored = await session.get(User, user.id)
+            assert stored is not None
+            assert (stored.role, stored.expires_at) == ("member", None)
+            changes = (await session.execute(select(RoleChange))).scalars().all()
+            assert [(c.from_role, c.to_role, c.reason, c.actor_id) for c in changes] == [
+                ("staff", "member", "term_expired", None)
+            ]
+
+    async def test_president_term_never_ends(
+        self, harness: tuple[AsyncClient, async_sessionmaker[AsyncSession], FastAPI]
+    ) -> None:
+        client, factory, _ = harness
+        await _seed_user(
+            factory, role="president", expires_at=datetime.now(UTC) - timedelta(days=1)
+        )
+
+        response = await client.post(
+            "/auth/signin",
+            json={
+                "email": "unha@example.com",
+                "password": "correct-password",  # pragma: allowlist secret
+            },
+        )
+
+        assert response.status_code == 200
+        assert response.json()["user"]["role"] == "president"
 
     async def test_owner_ignores_account_expiry(
         self, harness: tuple[AsyncClient, async_sessionmaker[AsyncSession], FastAPI]
@@ -287,7 +315,7 @@ class TestMe:
         assert response.status_code == 200
         assert response.json()["email"] == "unha@example.com"
 
-    async def test_expired_token_recovers_after_extension(
+    async def test_expired_staff_token_becomes_a_member_once(
         self, harness: tuple[AsyncClient, async_sessionmaker[AsyncSession], FastAPI]
     ) -> None:
         client, factory, _ = harness
@@ -295,17 +323,14 @@ class TestMe:
         token = create_access_token(user.id, user.email, user.role)
         headers = {"Authorization": f"Bearer {token}"}
 
-        expired = await client.get("/auth/me", headers=headers)
-        assert expired.status_code == 401
-        assert expired.json()["error"]["code"] == "account_expired"
+        first = await client.get("/auth/me", headers=headers)
+        second = await client.get("/auth/me", headers=headers)
 
+        assert (first.status_code, first.json()["role"]) == (200, "member")
+        assert (second.status_code, second.json()["role"]) == (200, "member")
         async with factory() as session:
-            stored = await session.get(User, user.id)
-            assert stored is not None
-            stored.expires_at = datetime.now(UTC) + timedelta(days=1)
-            await session.commit()
-
-        assert (await client.get("/auth/me", headers=headers)).status_code == 200
+            changes = (await session.execute(select(RoleChange))).scalars().all()
+            assert len(changes) == 1
 
     async def test_me_without_token_rejected(
         self, harness: tuple[AsyncClient, async_sessionmaker[AsyncSession], FastAPI]

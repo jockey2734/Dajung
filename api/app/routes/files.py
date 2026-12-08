@@ -13,7 +13,7 @@ from fastapi import APIRouter
 from starlette.concurrency import run_in_threadpool
 
 from api.app.core.config import settings
-from api.app.core.deps import CurrentUser
+from api.app.core.deps import StaffUser
 from api.app.core.errors import ApiError
 from api.app.schemas.chat import FileEntry, FileListResponse
 
@@ -66,7 +66,7 @@ def _scan_files() -> list[dict[str, Any]]:
 
 
 @router.get("/files")
-async def list_files(current: CurrentUser) -> FileListResponse:
+async def list_files(current: StaffUser) -> FileListResponse:
     try:
         # Sync qdrant client — keep the event loop free.
         # 동기 qdrant 클라이언트 — 이벤트 루프를 막지 않는다.

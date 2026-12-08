@@ -834,3 +834,51 @@ async def test_without_a_key_failures_stay_local(
     )
     assert states[0]["answer_backend"] == "local"
     assert "paid_until" not in next(d for e, d in third if e == "done")
+
+
+async def test_member_questions_always_get_plain_answers(
+    api_harness: ApiHarness, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client, factory, app = api_harness
+    # Members never search, so a dead Qdrant must not matter.
+    # 일반 부원은 검색하지 않으니 Qdrant가 죽어도 상관없어야 한다.
+    monkeypatch.setattr(chat_mod, "_qdrant_ready", lambda: False)
+    _, headers = await _seed_user(factory, role="member")
+    states = _capture_graph_states(
+        app,
+        {
+            "plain_generate": {
+                "answer": "(동아리 자료·웹 근거 없음 — 일반 지식 답변)\n일반 답변",
+                "model_used": "qwen3.5:9b",
+                "citations": [],
+            }
+        },
+    )
+
+    response = await client.post(
+        "/chat/stream",
+        json={"query": "녹차 온도", "mode": "rag", "route": "handover"},
+        headers=headers,
+    )
+
+    assert response.status_code == 200
+    assert states[0]["mode"] == "plain"
+    assert states[0]["forced_route"] is None
+    answers = await _answers(factory)
+    assert answers[0].meta["route"] == "plain"
+
+
+async def test_member_limit_message_names_the_member_cap(
+    api_harness: ApiHarness, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client, factory, app = api_harness
+    monkeypatch.setattr(settings, "member_daily_chat_limit", 1)
+    _, headers = await _seed_user(factory, role="member")
+    _override_graph(app, *_HAPPY)
+
+    first = await client.post("/chat/stream", json={"query": "q1"}, headers=headers)
+    second = await client.post("/chat/stream", json={"query": "q2"}, headers=headers)
+
+    assert first.status_code == 200
+    assert second.status_code == 429
+    assert "1회" in second.json()["error"]["message"]

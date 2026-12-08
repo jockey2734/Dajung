@@ -109,3 +109,13 @@ async def test_staff_keeps_the_cap(
     await _turn(factory, user, "completed")
     await _turn(factory, user, "completed")
     assert await _remaining(factory, user) == 0
+
+
+async def test_member_has_its_own_smaller_cap(
+    api_harness: ApiHarness, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _, factory, _ = api_harness
+    monkeypatch.setattr(settings, "member_daily_chat_limit", 5)
+    user = await _user(factory, "member")
+    await _turn(factory, user, "completed")
+    assert await _remaining(factory, user) == 4

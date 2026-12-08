@@ -13,14 +13,10 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import aliased
 
-from api.app.core.config import settings
+from api.app.core.roles import daily_limit
 from api.app.db.models import Message, User
 
 _KST = ZoneInfo("Asia/Seoul")
-
-# Roles without a daily cap: the owner (2026-12-05) and the president (2026-12-08).
-# 일일 한도가 없는 역할: owner (2026-12-05), president (2026-12-08).
-_UNCAPPED_ROLES = frozenset({"owner", "president"})
 
 
 async def _today_user_count(session: Any, user_id: uuid.UUID) -> int:
@@ -53,8 +49,9 @@ async def _today_user_count(session: Any, user_id: uuid.UUID) -> int:
 async def remaining_today(session: Any, user: User) -> int | None:
     """Questions the user has left today; None for roles without a cap.
 
-    오늘 남은 질문 수. 한도가 없는 역할(owner·president)은 None.
+    오늘 남은 질문 수. 한도가 없는 역할(owner·회장)은 None.
     """
-    if user.role in _UNCAPPED_ROLES:
+    limit = daily_limit(user.role)
+    if limit is None:
         return None
-    return max(0, settings.daily_chat_limit - await _today_user_count(session, user.id))
+    return max(0, limit - await _today_user_count(session, user.id))
