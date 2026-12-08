@@ -52,6 +52,7 @@ def test_generate_node_injects_memory_and_attachment_rule(
         user_text: str,
         max_tokens: int,
         effort: str | None = None,
+        backend: str | None = None,
     ) -> str:
         captured["texts"] = [block["text"] for block in system_blocks]
         captured["user_text"] = user_text
@@ -92,6 +93,7 @@ def test_generate_handover_injects_memory_and_attachment_rule(
         user_text: str,
         max_tokens: int,
         effort: str | None = None,
+        backend: str | None = None,
     ) -> str:
         captured["texts"] = [block["text"] for block in system_blocks]
         captured["user_text"] = user_text
@@ -126,6 +128,7 @@ def test_generate_node_omits_history_block_when_empty(monkeypatch: pytest.Monkey
         user_text: str,
         max_tokens: int,
         effort: str | None = None,
+        backend: str | None = None,
     ) -> str:
         captured["user_text"] = user_text
         return "답변 [1]"
@@ -185,6 +188,7 @@ def test_generate_node_places_fx_block_before_material_without_marker(
         user_text: str,
         max_tokens: int,
         effort: str | None = None,
+        backend: str | None = None,
     ) -> str:
         captured["texts"] = [block["text"] for block in system_blocks]
         captured["user_text"] = user_text
@@ -212,6 +216,7 @@ def test_generate_handover_places_fx_block_before_material(
         user_text: str,
         max_tokens: int,
         effort: str | None = None,
+        backend: str | None = None,
     ) -> str:
         captured["texts"] = [block["text"] for block in system_blocks]
         captured["user_text"] = user_text
@@ -243,6 +248,7 @@ def test_generate_nodes_omit_fx_block_when_absent(monkeypatch: pytest.MonkeyPatc
         user_text: str,
         max_tokens: int,
         effort: str | None = None,
+        backend: str | None = None,
     ) -> str:
         captured["user_text"] = user_text
         return "답변 [1]"
@@ -267,6 +273,7 @@ def test_generate_handover_names_the_question_semester(monkeypatch: pytest.Monke
         user_text: str,
         max_tokens: int,
         effort: str | None = None,
+        backend: str | None = None,
     ) -> str:
         captured["user_text"] = user_text
         return "인수인계 답변 [1]"
@@ -300,6 +307,7 @@ def _capture_user_text(monkeypatch: pytest.MonkeyPatch, module: Any) -> dict[str
         user_text: str,
         max_tokens: int,
         effort: str | None = None,
+        backend: str | None = None,
     ) -> str:
         captured["user_text"] = user_text
         return "답변 [1]"
@@ -445,6 +453,7 @@ def test_both_generators_close_with_the_reminder(monkeypatch: pytest.MonkeyPatch
         user_text: str,
         max_tokens: int,
         effort: str | None = None,
+        backend: str | None = None,
     ) -> str:
         captured["user_text"] = user_text
         return "답변 [1]"

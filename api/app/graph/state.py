@@ -8,6 +8,8 @@ from __future__ import annotations
 from enum import StrEnum
 from typing import Any, Literal, TypedDict
 
+from api.app.core.config import AnswerBackend
+
 
 class Route(StrEnum):
     """MVP1 router outcomes (ADR-012). budget/inventory arrive in MVP2/3.
@@ -40,6 +42,11 @@ class State(TypedDict, total=False):
     role_hint: str | None
     semester_hint: str | None
     topic_hint: str | None
+    # Who writes this turn's answer (paid fallback, ADR-033) — set on every chat turn by
+    # the route; absent or None = the configured backend (CLI turns).
+    # 이번 턴의 답을 누가 쓰는가 (유료 대체, ADR-033) — 채팅 라우트가 매 턴 넣는다.
+    # 없거나 None이면 설정된 백엔드 (CLI 턴).
+    answer_backend: AnswerBackend | None
     user_memory: str | None
     history: list[dict[str, str]]
     candidates: list[dict[str, Any]]

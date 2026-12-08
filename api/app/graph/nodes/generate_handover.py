@@ -64,7 +64,7 @@ def generate_handover(state: State) -> dict[str, Any]:
     reminder = answer_reminder(state.get("question") or state["query"])
     body = f"{question}\n\n{material}\n\n{reminder}"
     user_text = f"{form}\n\n{body}" if form else body
-    model = answer_model(settings.model_sonnet)
+    model = answer_model(settings.model_sonnet, state.get("answer_backend"))
     try:
         answer = complete(
             model=model,
@@ -72,6 +72,7 @@ def generate_handover(state: State) -> dict[str, Any]:
             user_text=prepend_history(user_text, state.get("history", [])),
             max_tokens=settings.max_tokens_generate,
             effort=settings.sonnet_effort_complex,
+            backend=state.get("answer_backend"),
         )
     except ModelRefusalError:
         answer = REFUSAL_ANSWER

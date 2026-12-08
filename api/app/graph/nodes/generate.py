@@ -41,7 +41,9 @@ def generate_node(state: State) -> dict[str, Any]:
     if not reranked:
         return {"answer": _NO_SOURCE_ANSWER, "model_used": "none"}
 
-    model = answer_model(pick_model("knowledge", state["query"], len(reranked)))
+    model = answer_model(
+        pick_model("knowledge", state["query"], len(reranked)), state.get("answer_backend")
+    )
     # Order: rate block, term notes, then the 자료 material (design §9.1).
     # 순서: 환율 블록, 용어 메모, 그다음 자료 (설계 §9.1).
     material = prepend_fx_block(
@@ -62,6 +64,7 @@ def generate_node(state: State) -> dict[str, Any]:
             user_text=prepend_history(user_text, state.get("history", [])),
             max_tokens=settings.max_tokens_generate,
             effort=pick_effort(model),
+            backend=state.get("answer_backend"),
         )
     except ModelRefusalError:
         answer = REFUSAL_ANSWER

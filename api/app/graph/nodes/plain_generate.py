@@ -27,7 +27,7 @@ def plain_generate_node(state: State) -> dict[str, Any]:
     """
     assert "query" in state
     user_text = prepend_history(f"질문: {state['query']}", state.get("history", []))
-    model = answer_model(settings.model_sonnet)
+    model = answer_model(settings.model_sonnet, state.get("answer_backend"))
     try:
         answer = complete(
             model=model,
@@ -35,6 +35,7 @@ def plain_generate_node(state: State) -> dict[str, Any]:
             user_text=user_text,
             max_tokens=settings.max_tokens_generate,
             effort=settings.sonnet_effort_other,
+            backend=state.get("answer_backend"),
         )
     except ModelRefusalError:
         return {"answer": REFUSAL_ANSWER, "model_used": model, "citations": []}
