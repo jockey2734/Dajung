@@ -10,7 +10,15 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from api.app.core.config import settings
-from api.app.core.paid_fallback import Decision, RecentAnswer, decide
+from api.app.core.paid_fallback import (
+    GENERIC_FAILURE,
+    LOCAL_FAILURE_PLAIN,
+    PAID_FAILURE,
+    Decision,
+    RecentAnswer,
+    decide,
+    failure_message,
+)
 
 NOW = datetime(2026, 12, 8, 6, 0, tzinfo=UTC)
 
@@ -137,3 +145,32 @@ def test_meta_names_the_backend_and_the_window_end() -> None:
     assert Decision(backend="local").meta() == {"backend": "local"}
     paid = Decision(backend="anthropic", paid_until=NOW, eligible=True)
     assert paid.meta() == {"backend": "anthropic", "paid_until": "2026-12-08T06:00:00+00:00"}
+
+
+def test_first_local_failure_warns_about_the_paid_model() -> None:
+    message = failure_message(Decision(backend="local", failures=0, eligible=True))
+    assert message == (
+        "로컬 모델이 답하지 못했어요. 다시 시도해 주세요. 한 번 더 실패하면 그다음 질문은 "
+        "유료 모델(Claude)이 답하고 30분 동안 유지돼요."
+    )
+
+
+def test_second_local_failure_says_the_next_try_is_paid() -> None:
+    message = failure_message(Decision(backend="local", failures=1, eligible=True))
+    assert message == (
+        "로컬 모델이 두 번 연속 답하지 못했어요. 다시 시도하면 유료 모델(Claude)이 답해요. "
+        "질문과 관련 동아리 자료가 Anthropic으로 전송되고, 30분 동안 유료 모델을 써요."
+    )
+
+
+def test_paid_turn_failure() -> None:
+    decision = Decision(backend="anthropic", paid_until=NOW, eligible=True)
+    assert failure_message(decision) == PAID_FAILURE
+
+
+def test_ineligible_local_failure_does_not_mention_the_paid_model() -> None:
+    assert failure_message(Decision(backend="local", failures=1)) == LOCAL_FAILURE_PLAIN
+
+
+def test_anthropic_backend_failure_keeps_the_generic_message() -> None:
+    assert failure_message(Decision(backend="anthropic")) == GENERIC_FAILURE
