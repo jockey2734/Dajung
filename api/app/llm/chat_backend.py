@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from api.app.core.config import Effort, settings
+from api.app.core.config import AnswerBackend, Effort, settings
 from api.app.core.logging import get_logger
 from api.app.llm import anthropic_client, ollama_client
 from api.app.llm.stray_words import LANGUAGE_RULE, accept_repair, repair_prompt, stray_words
@@ -23,12 +23,18 @@ log = get_logger(__name__)
 TRIMMED_NOTE = "\n\n(자료가 길어 뒷부분을 생략했습니다.)"
 
 
-def answer_model(model: str) -> str:
+def _backend(backend: AnswerBackend | None) -> AnswerBackend:
+    # A chat turn may pick its own backend (paid fallback, ADR-033); None = the setting.
+    # 채팅 턴은 자기 백엔드를 고를 수 있다 (유료 대체, ADR-033). None이면 설정값.
+    return settings.answer_backend if backend is None else backend
+
+
+def answer_model(model: str, backend: AnswerBackend | None = None) -> str:
     """The model that will reply when a caller asks for `model`.
 
     호출부가 `model`을 요청했을 때 실제로 답할 모델.
     """
-    return settings.local_answer_model if settings.answer_backend == "local" else model
+    return settings.local_answer_model if _backend(backend) == "local" else model
 
 
 def provider_of(model_name: str) -> str:
@@ -55,6 +61,7 @@ def complete(
     user_text: str,
     max_tokens: int,
     effort: Effort | None = None,
+    backend: AnswerBackend | None = None,
 ) -> str:
     """One non-streaming chat reply from the configured backend.
 
@@ -67,8 +74,10 @@ def complete(
     Chinese/English words get one repair call (stray_words).
     로컬 응답은 system 끝에 한국어 전용 규칙을 붙이고, 잘못 섞인 중국어·영어 단어는
     수리 호출을 한 번 한다 (stray_words).
+    `backend` overrides settings.answer_backend for one call (paid fallback, ADR-033).
+    `backend`는 이 호출에 한해 settings.answer_backend를 덮어쓴다 (유료 대체, ADR-033).
     """
-    if settings.answer_backend == "anthropic":
+    if _backend(backend) == "anthropic":
         return anthropic_client.complete(model, system_blocks, user_text, max_tokens, effort)
     texts = [block["text"] for block in system_blocks if block.get("text")]
     system = "\n\n".join([*texts, LANGUAGE_RULE])
