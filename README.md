@@ -6,9 +6,9 @@
 
 ## Status · 현재 상태
 
-**EN** — MVP1 web serving complete: SSE chat with cited RAG answers, session history context, a consent-gated web-search fallback (Anthropic backend only), a three-tier admin surface (accounts, president transfer, invitations, semester rosters, document management, per-account daily question limits), an in-app usage guide, and PWA packaging. Normal club members can sign in too, with general-knowledge answers only — no club documents, no search ([ADR-034](docs/ADR/ADR-034-member-role.md)). Answers run on the local model by default on the club's server; when local answers keep failing for an executive account, that account gets Claude for a short window ([ADR-033](docs/ADR/ADR-033-paid-fallback.md)). The club archive is indexed with zero external calls: one local model (`qwen3.5:9b` on Ollama) routes questions, writes the contextual-retrieval headers ([ADR-031](docs/ADR/ADR-031-local-headers-and-document-graph.md)) and reads scanned PDFs page by page ([ADR-030](docs/ADR/ADR-030-pdf-parser-opendataloader.md)). Next: a reviewed-list document graph used as retrieval metadata (other names for the same thing, newest edition of a series — ADR-031), then the MVP2 budget-drafting agent with human-in-the-loop approval.
+**EN** — MVP1 web serving complete: SSE chat with cited RAG answers, session history context, a consent-gated web-search fallback (Anthropic backend only), a three-tier admin surface (accounts, president transfer, invitations, semester rosters, document management, per-account daily question limits), an in-app usage guide, and PWA packaging. Normal club members can sign in too, with general-knowledge answers only — no club documents, no search ([ADR-034](docs/ADR/ADR-034-member-role.md)). Answers run on the local model by default on the club's server; when local answers keep failing for an executive account, that account gets Claude for a short window ([ADR-033](docs/ADR/ADR-033-paid-fallback.md)). The club archive is indexed with zero external calls: one local model (`qwen3.5:9b` on Ollama) routes questions, writes the contextual-retrieval headers ([ADR-031](docs/ADR/ADR-031-local-headers-and-document-graph.md)) and reads scanned PDFs page by page ([ADR-030](docs/ADR/ADR-030-pdf-parser-opendataloader.md)). A reviewed-list document graph (other names for the same thing, newest edition of a series — ADR-031) is rebuilt after every ingest and widens the search text at question time. Next: the MVP2 budget-drafting agent with human-in-the-loop approval.
 
-**KO** — MVP1 웹 서빙 완료: 인용 포함 RAG 답변의 SSE 채팅, 세션 히스토리 맥락, 사용자 동의 기반 웹 검색 폴백(Anthropic 백엔드에서만), 3계층 관리자 기능(계정·회장 이양·통과번호·학기 명단·문서 관리·계정별 하루 질문 한도), 앱 안 이용 안내, PWA 패키징. 일반 부원도 로그인할 수 있으며 일반 지식 답만 받는다 — 동아리 자료·검색 없음([ADR-034](docs/ADR/ADR-034-member-role.md)). 동아리 서버는 답변을 로컬 모델로 돌리고, 집행부 계정의 로컬 답이 거듭 실패하면 그 계정만 잠시 Claude로 답한다([ADR-033](docs/ADR/ADR-033-paid-fallback.md)). 동아리 자료 색인은 외부 호출 0회로 끝났다: 로컬 모델 하나(Ollama의 `qwen3.5:9b`)가 질문 라우팅, Contextual Retrieval 헤더 작성([ADR-031](docs/ADR/ADR-031-local-headers-and-document-graph.md)), 스캔 PDF 쪽별 판독([ADR-030](docs/ADR/ADR-030-pdf-parser-opendataloader.md))을 맡는다. 다음: 사람이 검토한 목록 기반 문서 그래프를 검색 메타데이터로 도입(같은 대상의 다른 이름, 시리즈 문서의 최신 판 — ADR-031), 그다음 운영진 승인 루프(HITL)를 갖춘 MVP2 예산안 에이전트.
+**KO** — MVP1 웹 서빙 완료: 인용 포함 RAG 답변의 SSE 채팅, 세션 히스토리 맥락, 사용자 동의 기반 웹 검색 폴백(Anthropic 백엔드에서만), 3계층 관리자 기능(계정·회장 이양·통과번호·학기 명단·문서 관리·계정별 하루 질문 한도), 앱 안 이용 안내, PWA 패키징. 일반 부원도 로그인할 수 있으며 일반 지식 답만 받는다 — 동아리 자료·검색 없음([ADR-034](docs/ADR/ADR-034-member-role.md)). 동아리 서버는 답변을 로컬 모델로 돌리고, 집행부 계정의 로컬 답이 거듭 실패하면 그 계정만 잠시 Claude로 답한다([ADR-033](docs/ADR/ADR-033-paid-fallback.md)). 동아리 자료 색인은 외부 호출 0회로 끝났다: 로컬 모델 하나(Ollama의 `qwen3.5:9b`)가 질문 라우팅, Contextual Retrieval 헤더 작성([ADR-031](docs/ADR/ADR-031-local-headers-and-document-graph.md)), 스캔 PDF 쪽별 판독([ADR-030](docs/ADR/ADR-030-pdf-parser-opendataloader.md))을 맡는다. 사람이 검토한 목록 기반 문서 그래프(같은 대상의 다른 이름, 시리즈 문서의 최신 판 — ADR-031)는 ingest마다 다시 만들어지고 질문 시점에 검색 문장을 넓힌다. 다음: 운영진 승인 루프(HITL)를 갖춘 MVP2 예산안 에이전트.
 
 ## Architecture · 아키텍처
 
@@ -92,27 +92,31 @@ flowchart TD
 
 ### Ingest — how a document becomes chunks · 색인 파이프라인
 
-**EN** — `dajung ingest` runs fully on the server. Each chunk is embedded together with a two-line header: a metadata line (file, page or section, category, semester, and `OCR` when the text came from a scanned page) and one sentence from the local model saying what part of the document the chunk is. Failures are loud: the run refuses to start when the local model is missing, a file whose description fails is retried on the next run, and three such files in a row stop the run.
+**EN** — `dajung ingest` runs fully on the server. Metadata comes from the archive's file list (category, semester) or the filename, and curated Markdown overrides it with YAML frontmatter; a file whose content hash matches the manifest is skipped, and a changed file has its old chunks replaced. Each chunk is embedded together with a two-line header: a metadata line (file, page or section, category, semester, and `OCR` when the text came from a scanned page) and one sentence from the local model saying what part of the document the chunk is. Failures are loud: the run refuses to start when the local model is missing, a file whose description fails is retried on the next run, and three such files in a row stop the run. Dry runs (`make dry`) parse without the GPU (no vision reading), Qdrant or the graph. `.hwp` is not parsed; converted `.hwp.txt` copies are.
 
-**KO** — `dajung ingest`는 전부 서버 안에서 돈다. 청크마다 두 줄 헤더와 함께 임베딩한다: 메타데이터 줄(파일·쪽/절·분류·학기, 스캔 쪽에서 읽은 본문이면 `OCR`)과, 이 청크가 문서의 어느 부분인지 로컬 모델이 쓴 한 문장. 실패는 드러나게 한다: 로컬 모델이 없으면 시작하지 않고, 문서 설명이 실패한 파일은 다음 실행에서 다시 시도하며, 그런 파일이 연속 3개면 멈춘다.
+**KO** — `dajung ingest`는 전부 서버 안에서 돈다. 메타데이터는 아카이브 파일 목록(분류·학기)이나 파일명에서 오고, 큐레이션 Markdown은 YAML frontmatter로 덮어쓴다. 내용 해시가 매니페스트와 같은 파일은 건너뛰고, 바뀐 파일은 옛 청크를 새것으로 바꾼다. 청크마다 두 줄 헤더와 함께 임베딩한다: 메타데이터 줄(파일·쪽/절·분류·학기, 스캔 쪽에서 읽은 본문이면 `OCR`)과, 이 청크가 문서의 어느 부분인지 로컬 모델이 쓴 한 문장. 실패는 드러나게 한다: 로컬 모델이 없으면 시작하지 않고, 문서 설명이 실패한 파일은 다음 실행에서 다시 시도하며, 그런 파일이 연속 3개면 멈춘다. dry run(`make dry`)은 GPU(비전 판독)·Qdrant·그래프 없이 파싱만 한다. `.hwp`는 파싱하지 않고 변환한 `.hwp.txt` 사본을 쓴다.
 
 ```mermaid
 flowchart TD
-    F["file under data/"] --> X{"exclude rules<br/>incidents · rosters · receipts · images · OS files"}
+    F["file under data/"] --> L["file list row<br/>category · semester · note"]
+    L --> X{"exclude rules<br/>incidents (ADR-013) · rosters · records · receipts<br/>images · flagged in the file list · hidden · .trash · temp files"}
     X -->|skip| S((skipped))
-    X --> P{parse}
+    X --> MH{"content hash<br/>= manifest?"}
+    MH -->|same| S
+    MH -->|"new or changed"| P{parse}
     P -->|"docx · xlsx · pptx"| MD["MarkItDown"]
     P -->|pdf| ODL["opendataloader-pdf<br/>+ PyMuPDF page fallback"]
     ODL -->|"no text layer"| OCR["local vision OCR · qwen3.5:9b<br/>page → PNG → text"]
-    P -->|"md · txt"| TXT["read as text"]
+    P -->|"md · txt · csv"| TXT["read as text<br/>+ YAML frontmatter (curated md)"]
     MD --> CH["chunk by format<br/>pages · slides · sections · row blocks"]
     ODL --> CH
     OCR --> CH
     TXT --> CH
-    CH --> H["header · qwen3.5:9b<br/>doc description + chunk role, term list"]
+    CH --> H["header · qwen3.5:9b<br/>metadata line + doc description + chunk role, term list"]
     H --> E["BGE-M3 dense + sparse (CPU)"]
-    E --> Q[(Qdrant)]
-    Q --> MF["manifest — content hash, done files skipped next run"]
+    E --> Q[("Qdrant — the file's old chunks replaced")]
+    Q --> MF["manifest — content hash saved"]
+    MF -.->|"after the whole run"| KG["document graph rebuild (ADR-031), no model<br/>reviewed lists + manifest → kg_nodes · kg_edges"]
 ```
 
 ### Chat turn — SSE event sequence · SSE 이벤트 순서
