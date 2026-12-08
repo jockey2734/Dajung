@@ -27,6 +27,13 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from api.app.core.config import settings
 from api.app.core.logging import get_logger
+from api.app.core.paid_fallback import (
+    GENERIC_FAILURE,
+    LLM_DOWN,
+    Decision,
+    failure_message,
+    global_decision,
+)
 from api.app.core.pii import mask_pii
 from api.app.core.quota import remaining_today
 from api.app.db.models import ChatSession, Message, ModelRun, RetrievalEvent, User
@@ -80,6 +87,9 @@ class Turn:
     route: str
     is_new: bool
     state: State
+    # Local or paid for this turn (ADR-033); None = the configured backend.
+    # 이번 턴이 로컬인지 유료인지 (ADR-033). None이면 설정된 백엔드.
+    decision: Decision | None = None
 
 
 def stale_before() -> datetime:
@@ -171,6 +181,10 @@ async def _set_stage(
             await session.commit()
 
 
+def _decision(turn: Turn) -> Decision:
+    return turn.decision or global_decision()
+
+
 @dataclass
 class _Outcome:
     """What the graph produced, gathered while relaying its updates.
@@ -213,18 +227,21 @@ async def run_turn(
             "session_id": str(turn.session_id),
             "remaining": remaining,
         }
+        paid_until = _decision(turn).paid_until
+        if paid_until is not None:
+            done["paid_until"] = paid_until.isoformat()
         if outcome.offer:
             done["offer"] = outcome.offer
         await feed.put(_sse("done", done))
     except Exception as exc:
         # Never leak a traceback into the stream — map to §3 codes.
         # 스트림에 트레이스백을 흘리지 않는다 — §3 코드로 매핑.
-        code = "qdrant_down" if "qdrant" in type(exc).__module__.lower() else "llm_down"
-        log.error("chat turn failed", error=str(exc), code=code)
+        code = "qdrant_down" if "qdrant" in type(exc).__module__.lower() else LLM_DOWN
+        decision = _decision(turn)
+        log.error("chat turn failed", error=str(exc), code=code, backend=decision.backend)
         await _save_failure(turn, outcome.route, code, factory)
-        await feed.put(
-            _sse("error", {"error": {"code": code, "message": "응답 생성 중 오류가 발생했습니다."}})
-        )
+        message = failure_message(decision) if code == LLM_DOWN else GENERIC_FAILURE
+        await feed.put(_sse("error", {"error": {"code": code, "message": message}}))
     finally:
         feed.put_nowait(None)
 
@@ -289,6 +306,7 @@ async def _save_answer(
             "model_used": outcome.model_used,
             "citations": outcome.citations or [],
             "latency_ms": latency_ms,
+            **_decision(turn).meta(),
         }
         if outcome.offer:
             meta["offer"] = outcome.offer
@@ -364,7 +382,7 @@ async def _save_failure(
                 row.content = ""
                 row.status = "failed"
                 row.error_code = code
-                row.meta = {"route": route}
+                row.meta = {"route": route, **_decision(turn).meta()}
                 await session.commit()
     except Exception:
         log.error("failed-turn logging also failed", session_id=str(turn.session_id))
