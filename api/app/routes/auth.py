@@ -12,10 +12,8 @@ from fastapi import APIRouter, Request
 from sqlalchemy import select
 
 from api.app.core.account_term import (
-    ACCOUNT_EXPIRED_MESSAGE,
     ACCOUNT_TERM_MONTHS,
     add_months,
-    is_account_expired,
     to_utc,
 )
 from api.app.core.deps import CurrentUser, SessionDep
@@ -29,6 +27,7 @@ from api.app.core.security import (
     verify_password,
 )
 from api.app.db.models import InvitationCode, User
+from api.app.role_changes import demote_if_expired
 from api.app.schemas.auth import (
     PasswordChangeRequest,
     SigninRequest,
@@ -108,8 +107,9 @@ async def signin(request: Request, body: SigninRequest, session: SessionDep) -> 
     if user is None or user.status != "active" or not password_ok:
         lockout.record_failure(email)
         raise ApiError(401, "bad_credentials", "이메일 또는 비밀번호가 올바르지 않습니다.")
-    if is_account_expired(user.role, user.expires_at):
-        raise ApiError(401, "account_expired", ACCOUNT_EXPIRED_MESSAGE)
+    # A staff term that ran out makes a normal member, not a locked account (ADR-034).
+    # 끝난 집행부 임기는 계정을 막지 않고 일반 부원으로 바꾼다 (ADR-034).
+    await demote_if_expired(session, user)
 
     lockout.clear(email)
     user.last_seen_at = datetime.now(UTC)

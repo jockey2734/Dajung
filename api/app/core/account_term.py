@@ -8,6 +8,8 @@ from __future__ import annotations
 from calendar import monthrange
 from datetime import UTC, datetime
 
+from api.app.core.roles import has_term
+
 ACCOUNT_TERM_MONTHS = 7
 ACCOUNT_EXPIRED_MESSAGE = "계정 임기가 만료되었습니다. 회장에게 연장을 요청해 주세요."
 
@@ -40,11 +42,15 @@ def is_account_expired(
     *,
     now: datetime | None = None,
 ) -> bool:
-    """Return whether a non-owner account has passed its stored term.
+    """Return whether a staff account has passed its stored term.
 
-    owner가 아닌 계정이 저장된 임기를 지났는지 반환한다.
+    집행부 계정이 저장된 임기를 지났는지 반환한다.
+    Only staff terms end (ADR-034): owner and members have none, and the
+    president's is ignored until handover.
+    임기가 끝나는 건 집행부뿐이다 (ADR-034): owner·일반 부원은 임기가 없고,
+    회장 임기는 인계 전까지 무시한다.
     """
-    if role == "owner" or expires_at is None:
+    if not has_term(role) or expires_at is None:
         return False
     current = now or datetime.now(UTC)
     return to_utc(expires_at) < to_utc(current)

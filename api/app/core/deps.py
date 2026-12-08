@@ -18,11 +18,11 @@ from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from api.app.core.account_term import ACCOUNT_EXPIRED_MESSAGE, is_account_expired
 from api.app.core.errors import ApiError
 from api.app.core.security import decode_access_token
 from api.app.db.base import get_session
 from api.app.db.models import User
+from api.app.role_changes import demote_if_expired
 
 _bearer = HTTPBearer(auto_error=False)
 
@@ -62,8 +62,9 @@ async def get_current_user(
     user = await session.get(User, uuid.UUID(claims["sub"]))
     if user is None or user.status != "active":
         raise ApiError(401, "token_invalid", "사용할 수 없는 계정입니다.")
-    if is_account_expired(user.role, user.expires_at):
-        raise ApiError(401, "account_expired", ACCOUNT_EXPIRED_MESSAGE)
+    # A staff term that ran out makes a normal member, not a locked account (ADR-034).
+    # 끝난 집행부 임기는 계정을 막지 않고 일반 부원으로 바꾼다 (ADR-034).
+    await demote_if_expired(session, user)
     return user
 
 
