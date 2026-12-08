@@ -41,14 +41,14 @@ PortableJSON = JSON().with_variant(JSONB(), "postgresql")
 
 
 class User(Base):
-    """Staff account — ``role`` drives authz, ``title`` is display-only.
+    """Club account — ``role`` drives authz, ``title`` is display-only.
 
-    운영진 계정 — ``role``이 권한을 결정하고 ``title``은 표시 전용이다.
+    동아리 계정 — ``role``이 권한을 결정하고 ``title``은 표시 전용이다.
     """
 
     __tablename__ = "users"
     __table_args__ = (
-        CheckConstraint("role IN ('owner', 'president', 'staff')", name="ck_users_role"),
+        CheckConstraint("role IN ('owner', 'president', 'staff', 'member')", name="ck_users_role"),
         CheckConstraint("status IN ('active', 'suspended', 'deleted')", name="ck_users_status"),
         Index(
             "uq_users_single_president",
@@ -77,8 +77,10 @@ class User(Base):
     title: Mapped[str | None] = mapped_column(String(50))
     status: Mapped[str] = mapped_column(String(10), default="active")
     profile: Mapped[dict[str, Any]] = mapped_column(PortableJSON, default=dict)
-    # NULL is reserved for the owner, whose account has no operational term.
-    # NULL은 운영 임기가 없는 owner에게만 사용한다.
+    # Only staff (집행부) terms end — then the account becomes a member (ADR-034).
+    # NULL for owner and members; the president's term is ignored until handover.
+    # 집행부(staff) 임기만 끝나고, 끝나면 일반 부원이 된다 (ADR-034).
+    # owner·일반 부원은 NULL, 회장 임기는 인계 전까지 무시한다.
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     must_change_password: Mapped[bool] = mapped_column(
         Boolean, default=False, server_default="false"
@@ -103,6 +105,30 @@ class PresidentTransfer(Base):
     to_user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
     actor_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
     note: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class RoleChange(Base):
+    """Audit row for a role change outside president handover (ADR-034).
+
+    회장 인계 밖의 역할 변경 감사 행 (ADR-034).
+    """
+
+    __tablename__ = "role_changes"
+    __table_args__ = (
+        CheckConstraint(
+            "reason IN ('term_expired', 'promoted', 'demoted')", name="ck_role_changes_reason"
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    from_role: Mapped[str] = mapped_column(String(10))
+    to_role: Mapped[str] = mapped_column(String(10))
+    # NULL = the system itself (a staff term ran out).
+    # NULL = 시스템 자신 (집행부 임기 만료).
+    actor_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    reason: Mapped[str] = mapped_column(String(20))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
