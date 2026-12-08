@@ -420,6 +420,38 @@ async def test_daily_limit_blocks_all_modes(
     assert resp.json()["error"]["code"] == "daily_limit"
 
 
+async def test_daily_limit_message_names_the_account_limit(
+    api_harness: ApiHarness, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # An admin-set number replaces the role default, also in the error text (2026-12-08).
+    # 관리자가 정한 숫자가 역할 기본을 대신한다 — 오류 문구에서도 (2026-12-08).
+    client, factory, app = api_harness
+    user, headers = await _seed_user(factory)
+    _override_graph(app, *_HAPPY)
+    monkeypatch.setattr(settings, "daily_chat_limit", 20)
+    async with factory() as s:
+        stored = await s.get(User, user.id)
+        assert stored is not None
+        stored.daily_limit_override = 1
+        chat = ChatSession(user_id=user.id, title="이전", status="active", meta={})
+        s.add(chat)
+        await s.flush()
+        s.add(
+            Message(
+                session_id=chat.id,
+                user_id=user.id,
+                role="user",
+                content="이전 질문",
+                sequence_no=1,
+            )
+        )
+        await s.commit()
+
+    resp = await client.post("/chat/stream", json={"query": "한도?"}, headers=headers)
+    assert resp.status_code == 429
+    assert "(1회)" in resp.json()["error"]["message"]
+
+
 async def test_owner_has_no_daily_limit(
     api_harness: ApiHarness, monkeypatch: pytest.MonkeyPatch
 ) -> None:

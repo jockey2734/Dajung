@@ -50,6 +50,10 @@ class User(Base):
     __table_args__ = (
         CheckConstraint("role IN ('owner', 'president', 'staff', 'member')", name="ck_users_role"),
         CheckConstraint("status IN ('active', 'suspended', 'deleted')", name="ck_users_status"),
+        CheckConstraint(
+            "daily_limit_override IS NULL OR daily_limit_override BETWEEN 1 AND 999",
+            name="ck_users_daily_limit_override",
+        ),
         Index(
             "uq_users_single_president",
             "role",
@@ -89,6 +93,13 @@ class User(Base):
     invitation_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("invitation_codes.id", name="fk_users_invitation_id", use_alter=True)
     )
+    # Admin quota controls (2026-12-08): no-limit switch, own daily number (NULL = role
+    # default), and the moment today's count was last reset for this account.
+    # 관리자 한도 조절 (2026-12-08): 무제한 스위치, 개인 하루 한도(NULL = 역할 기본),
+    # 이 계정의 오늘 횟수를 마지막으로 되돌린 시각.
+    quota_unlimited: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    daily_limit_override: Mapped[int | None] = mapped_column(Integer)
+    quota_reset_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     must_change_password: Mapped[bool] = mapped_column(
         Boolean, default=False, server_default="false"
     )
@@ -137,6 +148,28 @@ class RoleChange(Base):
     actor_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
     reason: Mapped[str] = mapped_column(String(20))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class QuotaSettings(Base):
+    """The one row of club-wide quota switches (admin quota controls, 2026-12-08).
+
+    동아리 전체 한도 스위치 한 행 (관리자 한도 조절, 2026-12-08).
+    """
+
+    __tablename__ = "quota_settings"
+    __table_args__ = (CheckConstraint("id = 1", name="ck_quota_settings_single_row"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, default=1)
+    # Off = nobody has a daily limit (e.g. during a club event).
+    # 끄면 아무도 하루 한도가 없다 (예: 동아리 행사 중).
+    limits_enabled: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
+    # "Reset everyone today": questions before this moment no longer count.
+    # "모두 초기화": 이 시각 이전 질문은 더 이상 세지 않는다.
+    reset_all_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    updated_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
 
 
 class StaffSemester(Base):

@@ -37,6 +37,11 @@ def test_users_columns_match_webapp_plan() -> None:
         # Signup code, ADR-034.
         # 가입 통과번호, ADR-034.
         "invitation_id",
+        # Admin quota controls, 2026-12-08.
+        # 관리자 한도 조절, 2026-12-08.
+        "quota_unlimited",
+        "daily_limit_override",
+        "quota_reset_at",
         "must_change_password",
         "last_seen_at",
         "created_at",
