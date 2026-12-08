@@ -8,6 +8,8 @@ import type {
   InvitationCreatedOut,
   InvitationOut,
   InvitationRole,
+  QuotaOverviewOut,
+  QuotaUserPatch,
   RosterOut,
 } from "@/types/admin";
 
@@ -217,4 +219,74 @@ export function useBackupStatus() {
   }, [escalate]);
 
   return { status, loading, error };
+}
+
+function jsonBody(method: string, body: unknown): RequestInit {
+  return {
+    method,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  };
+}
+
+// Question limits (owner + president, 2026-12-08). Every call answers with
+// the whole overview, so each change simply replaces it; changes throw
+// AdminApiError for the tab to show inline.
+// 질문 한도 (owner·회장, 2026-12-08). 모든 호출이 전체 현황으로 답하므로 변경마다
+// 그대로 바꿔 끼운다. 변경 실패는 탭이 인라인으로 보이도록 AdminApiError로 던진다.
+export function useQuota() {
+  const escalate = useAdminEscalate();
+  const [overview, setOverview] = useState<QuotaOverviewOut | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const send = useCallback(
+    async (path: string, init?: RequestInit) => {
+      const res = await fetch(`/api/admin/quota${path}`, init);
+      if (!res.ok) await escalate(res);
+      setOverview((await res.json()) as QuotaOverviewOut);
+    },
+    [escalate],
+  );
+
+  const refresh = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      await send("");
+    } catch {
+      setError("질문 한도를 불러오지 못했습니다.");
+    } finally {
+      setLoading(false);
+    }
+  }, [send]);
+
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+
+  const setLimitsEnabled = useCallback(
+    (enabled: boolean) => send("/settings", jsonBody("PATCH", { limits_enabled: enabled })),
+    [send],
+  );
+  const resetAll = useCallback(() => send("/reset", { method: "POST" }), [send]);
+  const resetUser = useCallback(
+    (userId: string) => send(`/users/${userId}/reset`, { method: "POST" }),
+    [send],
+  );
+  const setUserLimit = useCallback(
+    (userId: string, patch: QuotaUserPatch) => send(`/users/${userId}`, jsonBody("PATCH", patch)),
+    [send],
+  );
+
+  return {
+    overview,
+    loading,
+    error,
+    refresh,
+    setLimitsEnabled,
+    resetAll,
+    resetUser,
+    setUserLimit,
+  };
 }
