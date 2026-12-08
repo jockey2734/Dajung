@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { Shield } from "lucide-react";
+import { BookOpen, Shield } from "lucide-react";
 import { PageSwitcher } from "@/components/shell/page-switcher";
 import { UserMenu } from "@/components/shell/user-menu";
 import { canAccessAdmin } from "@/lib/admin-access";
@@ -23,6 +23,16 @@ export function TopBar({ userName, role }: { userName: string; role: Role | null
         <PageSwitcher role={role} />
       </div>
       <div className="flex items-center gap-2">
+        {/* Guide for every account, in Dajung brown (owner decision 2026-12-08). */}
+        {/* 모든 계정의 이용 안내, 다정 갈색 (운하 결정 2026-12-08). */}
+        <Link
+          href="/guide"
+          aria-label="이용 안내"
+          title="이용 안내"
+          className="inline-flex size-8 items-center justify-center rounded-lg text-primary transition-colors hover:bg-primary-soft"
+        >
+          <BookOpen className="size-4" />
+        </Link>
         {/* role comes from the layout's live /auth/me fetch, never the
             session claim (webapp-spec S20) — see server-me.ts. */}
         {/* role은 레이아웃의 /auth/me 실시간 조회값 — 세션 claim이 아니다
