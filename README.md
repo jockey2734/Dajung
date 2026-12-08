@@ -221,10 +221,10 @@ emails below; never record the plaintext invitation codes in files or logs.
 아래 이메일은 실제 가입 이메일로 바꾸며, 통과번호 평문은 파일이나 로그에 기록하지 않는다.
 
 ```sh
-docker compose exec api dajung invite create --note "owner"
+docker compose exec api dajung invite create --role staff --note "owner"
 # Complete web signup as owner@example.com. · owner@example.com으로 웹 가입 완료
 docker compose exec api dajung owner claim owner@example.com
-docker compose exec api dajung invite create --note "president"
+docker compose exec api dajung invite create --role staff --note "president"
 # Complete web signup as president@example.com. · president@example.com으로 웹 가입 완료
 docker compose exec api dajung president set president@example.com
 ```

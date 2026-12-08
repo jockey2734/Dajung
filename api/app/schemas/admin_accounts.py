@@ -36,6 +36,15 @@ class AdminUserUpdate(BaseModel):
     title: str | None = Field(default=None, max_length=50)
 
 
+class RoleChangeRequest(BaseModel):
+    # staff = make 집행부, member = make 일반 부원 (ADR-034).
+    # staff = 집행부로 지정, member = 일반 부원으로 변경 (ADR-034).
+    role: Literal["staff", "member"]
+    # Promotion only; omitted = 7 months from now.
+    # 승격 때만. 생략하면 지금부터 7개월.
+    expires_at: datetime | None = None
+
+
 class TemporaryPasswordOut(BaseModel):
     user_id: uuid.UUID
     temporary_password: str

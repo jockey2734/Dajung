@@ -20,6 +20,7 @@ from api.app.core.deps import CurrentUser, SessionDep
 from api.app.core.errors import ApiError
 from api.app.core.lockout import LoginLockout
 from api.app.core.ratelimit import ip_limit, limiter
+from api.app.core.roles import has_term
 from api.app.core.security import (
     create_access_token,
     hash_invitation_code,
@@ -59,6 +60,8 @@ async def signup(request: Request, body: SignupRequest, session: SessionDep) -> 
     invitation = (
         await session.execute(select(InvitationCode).where(InvitationCode.code_hash == code_hash))
     ).scalar_one_or_none()
+    # used_at exists only on single-use codes from before ADR-034 — they stay spent.
+    # used_at은 ADR-034 이전 일회용 코드에만 있다 — 그 코드는 계속 쓴 것으로 둔다.
     if invitation is None or invitation.used_at is not None or to_utc(invitation.expires_at) <= now:
         raise ApiError(400, "invalid_code", "유효하지 않은 통과번호입니다.")
 
@@ -73,17 +76,15 @@ async def signup(request: Request, body: SignupRequest, session: SessionDep) -> 
         email=email,
         password_hash=hash_password(body.password),
         name=body.name,
-        role="staff",
+        # The code decides the role; only staff get a term (ADR-034).
+        # 코드가 역할을 정한다. 임기는 집행부만 받는다 (ADR-034).
+        role=invitation.role,
         status="active",
-        expires_at=add_months(now, ACCOUNT_TERM_MONTHS),
+        expires_at=add_months(now, ACCOUNT_TERM_MONTHS) if has_term(invitation.role) else None,
         profile={},
+        invitation_id=invitation.id,
     )
     session.add(user)
-    # Flush assigns user.id before marking the code used in the same transaction.
-    # 같은 트랜잭션에서 코드 사용 처리 전에 flush로 user.id를 확보한다.
-    await session.flush()
-    invitation.used_at = now
-    invitation.used_by = user.id
     await session.commit()
     return SignupResponse(user_id=user.id)
 

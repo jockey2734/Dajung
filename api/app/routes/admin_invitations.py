@@ -12,6 +12,7 @@ from fastapi import APIRouter
 from api.app.core.deps import AdminUser, SessionDep
 from api.app.core.errors import ApiError
 from api.app.invitations import (
+    InvitationDaysError,
     InvitationPrefixNotFoundError,
     InvitationSummary,
     create_invitation,
@@ -30,10 +31,12 @@ router = APIRouter(prefix="/admin/invitations", tags=["admin"])
 def _invitation_out(row: InvitationSummary) -> InvitationOut:
     return InvitationOut(
         id=row.id,
+        role=row.role,
         note=row.note,
         expires_at=row.expires_at,
         status=row.status,
         used_at=row.used_at,
+        signups=row.signups,
     )
 
 
@@ -48,10 +51,14 @@ async def issue_invitation(
     current: AdminUser,
     session: SessionDep,
 ) -> InvitationCreatedOut:
-    created = await create_invitation(session, note=body.note, days=body.days)
+    try:
+        created = await create_invitation(session, role=body.role, note=body.note, days=body.days)
+    except InvitationDaysError as exc:
+        raise ApiError(422, "invalid_days", str(exc)) from exc
     return InvitationCreatedOut(
         id=created.id,
         code=created.code,
+        role=created.role,
         note=created.note,
         expires_at=created.expires_at,
     )

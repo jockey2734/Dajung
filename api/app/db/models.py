@@ -82,6 +82,13 @@ class User(Base):
     # 집행부(staff) 임기만 끝나고, 끝나면 일반 부원이 된다 (ADR-034).
     # owner·일반 부원은 NULL, 회장 임기는 인계 전까지 무시한다.
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # The invitation code this account signed up with (ADR-034); NULL before 2026-12-08.
+    # use_alter: invitation_codes.used_by points back at users, so the two tables form a cycle.
+    # 이 계정이 가입에 쓴 통과번호 (ADR-034). 2026-12-08 이전 가입은 NULL.
+    # use_alter: invitation_codes.used_by가 users를 가리켜 두 테이블이 순환한다.
+    invitation_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("invitation_codes.id", name="fk_users_invitation_id", use_alter=True)
+    )
     must_change_password: Mapped[bool] = mapped_column(
         Boolean, default=False, server_default="false"
     )
@@ -427,9 +434,9 @@ class UserMemoryHistory(Base):
 
 
 class InvitationCode(Base):
-    """Single-use signup gate code issued by the owner (SECURITY.md §3).
+    """Signup gate code for one role, reusable until it expires (SECURITY.md §3, ADR-034).
 
-    owner가 발급하는 단일 사용 가입 게이트 코드 (SECURITY.md §3).
+    한 역할의 가입 게이트 코드. 만료 전까지 여러 사람이 쓸 수 있다 (SECURITY.md §3, ADR-034).
 
     Stored as a SHA-256 hash — the plaintext is shown once at issue time
     and delivered via KakaoTalk/SMS only, never email.
@@ -438,13 +445,21 @@ class InvitationCode(Base):
     """
 
     __tablename__ = "invitation_codes"
+    __table_args__ = (
+        CheckConstraint("role IN ('staff', 'member')", name="ck_invitation_codes_role"),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True, default=uuid.uuid4)
     code_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    # Role a signup with this code gets: staff (집행부) or member (일반 부원).
+    # 이 코드로 가입하면 받는 역할: staff(집행부) 또는 member(일반 부원).
+    role: Mapped[str] = mapped_column(String(10), default="staff", server_default="staff")
     # Free-text memo: who this code is meant for.
     # 누구에게 줄 코드인지 적는 자유 메모.
     note: Mapped[str | None] = mapped_column(Text)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # Single-use codes from before ADR-034 only; new signups leave these empty.
+    # ADR-034 이전 일회용 코드만 쓴다. 새 가입은 비워 둔다.
     used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     used_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

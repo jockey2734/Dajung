@@ -20,9 +20,15 @@ from api.app.admin_accounts import (
 )
 from api.app.core.deps import AdminUser, SessionDep
 from api.app.core.errors import ApiError
+from api.app.role_changes import (
+    RoleChangeError,
+    RoleChangeTargetNotFoundError,
+    change_role,
+)
 from api.app.schemas.admin_accounts import (
     AdminUserOut,
     AdminUserUpdate,
+    RoleChangeRequest,
     TemporaryPasswordOut,
 )
 
@@ -72,6 +78,32 @@ async def update_user(
         AdminAccountValidationError,
     ) as exc:
         raise _translate_account_error(exc) from exc
+    return AdminUserOut.model_validate(target)
+
+
+@router.post("/{user_id}/role")
+async def change_user_role(
+    user_id: uuid.UUID,
+    body: RoleChangeRequest,
+    current: AdminUser,
+    session: SessionDep,
+) -> AdminUserOut:
+    """Move an account between 집행부 and 일반 부원 (ADR-034).
+
+    계정을 집행부와 일반 부원 사이에서 옮긴다 (ADR-034).
+    """
+    try:
+        target = await change_role(
+            session,
+            actor=current,
+            user_id=user_id,
+            role=body.role,
+            expires_at=body.expires_at,
+        )
+    except RoleChangeTargetNotFoundError as exc:
+        raise ApiError(404, "user_not_found", "계정을 찾을 수 없습니다.") from exc
+    except RoleChangeError as exc:
+        raise ApiError(400, exc.code, str(exc)) from exc
     return AdminUserOut.model_validate(target)
 
 
