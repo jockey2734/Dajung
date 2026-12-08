@@ -53,6 +53,10 @@ app.add_typer(owner_app, name="owner", help="최초 owner 설정")
 app.add_typer(president_app, name="president", help="회장 권한 관리")
 graph_app = typer.Typer(no_args_is_help=True, add_completion=False)
 app.add_typer(graph_app, name="graph", help="문서 그래프 — 목록 적재·확인 (ADR-031)")
+info_app = typer.Typer(no_args_is_help=True, add_completion=False)
+app.add_typer(info_app, name="info", help="현재 정보 페이지 (ADR-035)")
+
+_FEE_FILE = Path("data/knowledge/rules/회비.md")
 
 # Default CLI identity until serving-phase auth exists (Dajung.md §8.8).
 # 서빙 단계 인증이 생기기 전까지의 CLI 기본 신원 (Dajung.md §8.8).
@@ -399,3 +403,51 @@ def graph_check() -> None:
     except ValueError as exc:
         typer.echo(f"중단: {exc}", err=True)
         raise typer.Exit(code=1) from exc
+
+
+async def _init_info(source: Path) -> str:
+    from api.app.info.indexing import reindex_info
+    from api.app.info.seed import seed_from_fee
+
+    factory = _session_factory()
+    async with factory() as session:
+        version = await seed_from_fee(session, source)
+    return await reindex_info(version.id, factory)
+
+
+@info_app.command("init")
+def info_init(
+    source: Annotated[
+        Path, typer.Option("--from", help="첫 판의 '회비' 섹션으로 옮길 파일")
+    ] = _FEE_FILE,
+) -> None:
+    """Create the first current-info version from the fee file, index it, retire the file.
+
+    회비 파일로 첫 현재 정보 판을 만들고, 색인하고, 그 파일을 은퇴시킨다.
+    """
+    from api.app.info.seed import (
+        InfoAlreadyStartedError,
+        InfoOwnerMissingError,
+        retire_fee_file,
+    )
+
+    if not source.is_file():
+        typer.echo(f"파일이 없습니다: {source}", err=True)
+        raise typer.Exit(code=1)
+    try:
+        status = asyncio.run(_init_info(source))
+    except InfoAlreadyStartedError:
+        typer.echo("이미 현재 정보 판이 있습니다 — init은 처음 한 번만 씁니다.", err=True)
+        raise typer.Exit(code=1) from None
+    except InfoOwnerMissingError:
+        typer.echo("owner 계정이 없습니다 — 먼저 `dajung owner claim`.", err=True)
+        raise typer.Exit(code=1) from None
+    if status != "done":
+        typer.echo(
+            "판 1은 만들었지만 색인에 실패했습니다. 회비 파일은 그대로 둡니다 — "
+            "`make ingest DIR=data/knowledge`로 색인한 뒤 init을 다시 쓰지 말고 회비 파일을 "
+            "관리자 문서 탭에서 지우세요.",
+            err=True,
+        )
+        raise typer.Exit(code=1)
+    typer.echo(f"현재 정보 판 1 생성 · 색인 완료 · 회비 파일: {retire_fee_file(source)}")
