@@ -172,6 +172,40 @@ class QuotaSettings(Base):
     )
 
 
+class InfoVersion(Base):
+    """One saved version of the current-info page; the newest is current (ADR-035).
+
+    현재 정보 페이지의 저장된 판 하나. 가장 최근 판이 현재 판이다 (ADR-035).
+    """
+
+    __tablename__ = "info_versions"
+    __table_args__ = (
+        UniqueConstraint("seq", name="uq_info_versions_seq"),
+        CheckConstraint(
+            "index_status IN ('pending', 'done', 'failed')", name="ck_info_versions_index_status"
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True, default=uuid.uuid4)
+    # 1, 2, 3, …: two saves from the same base collide here, so neither overwrites silently.
+    # 1, 2, 3, …: 같은 판에서 시작한 두 저장이 여기서 부딪혀 몰래 덮어쓰지 못한다.
+    seq: Mapped[int] = mapped_column(Integer)
+    # [{title, body, changed_on}] — changed_on is the KST date that section last changed.
+    # [{title, body, changed_on}] — changed_on은 그 섹션이 마지막으로 바뀐 KST 날짜.
+    sections: Mapped[list[dict[str, Any]]] = mapped_column(PortableJSON, default=list)
+    # Editor names stay here and never reach the generated file.
+    # 편집자 이름은 여기만 있고 생성 파일에는 들어가지 않는다.
+    created_by: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL")
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    restored_from: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("info_versions.id"))
+    index_status: Mapped[str] = mapped_column(
+        String(10), default="pending", server_default="pending"
+    )
+    indexed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 class StaffSemester(Base):
     """Named executive roster row for one academic semester.
 
