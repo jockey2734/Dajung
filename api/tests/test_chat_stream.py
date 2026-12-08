@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import uuid
 from collections.abc import AsyncIterator
@@ -21,6 +22,7 @@ from api.app.core.paid_fallback import PAID_FAILURE, Decision, failure_message
 from api.app.core.security import create_access_token, hash_password
 from api.app.db.models import ChatSession, Message, ModelRun, RetrievalEvent, User, UserMemory
 from api.app.jobs import answer_turn
+from api.app.llm import usage
 from api.app.routes import chat as chat_mod
 from api.tests.conftest import ApiHarness
 
@@ -214,6 +216,69 @@ async def test_local_model_reply_is_stored_with_the_ollama_provider(
     async with factory() as s:
         run = (await s.execute(select(ModelRun))).scalars().one()
     assert (run.model_provider, run.model_name) == ("ollama", "qwen3.5:9b")
+
+
+def _source(rank: int, score: float) -> dict[str, Any]:
+    return {"payload": {"doc_id": f"doc-{rank}", "chunk_index": rank}, "rerank_score": score}
+
+
+async def test_retrieval_log_marks_cited_sources_and_times_the_search(
+    api_harness: ApiHarness,
+) -> None:
+    # Log gaps found 2026-12-08 (eval_report §10): cited was always False and the
+    # search time was empty. Search time = router done → last rerank done.
+    # 2026-12-08 찾은 로그 공백 (eval_report §10): cited가 늘 False, 검색 시간이 비어
+    # 있었다. 검색 시간 = 라우터 끝 → 마지막 리랭크 끝.
+    client, factory, app = api_harness
+    _, headers = await _seed_user(factory)
+
+    class SlowSearchGraph(FakeGraph):
+        async def astream(
+            self, state: Any, config: Any, stream_mode: str
+        ) -> AsyncIterator[dict[str, Any]]:
+            yield {"router": {"route": "knowledge_query", "retries": 0}}
+            await asyncio.sleep(0.03)
+            sources = [_source(1, 0.9), _source(2, 0.7), _source(3, 0.6)]
+            yield {"rerank": {"reranked": sources, "route_after": "generate"}}
+            yield {"generate": {"answer": "답 [1] [3]", "model_used": "qwen3.5:9b"}}
+            yield {
+                "cite": {
+                    "answer": "답 [1] [3]",
+                    "citations": [{"kind": "doc", "marker": 1}, {"kind": "doc", "marker": 3}],
+                }
+            }
+
+    app.dependency_overrides[chat_mod.get_graph] = lambda: SlowSearchGraph()
+    resp = await client.post("/chat/stream", json={"query": "개완 사용법"}, headers=headers)
+    assert resp.status_code == 200
+    async with factory() as s:
+        event = (await s.execute(select(RetrievalEvent))).scalars().one()
+    assert [chunk["cited"] for chunk in event.chunks] == [True, False, True]
+    assert event.latency_ms is not None and event.latency_ms >= 30
+
+
+async def test_run_log_records_the_turns_token_counts(api_harness: ApiHarness) -> None:
+    # Every model call in the turn adds up: here the answer and one repair call.
+    # 턴 안의 모든 모델 호출을 더한다: 여기서는 답과 수리 호출 한 번.
+    client, factory, app = api_harness
+    _, headers = await _seed_user(factory)
+
+    class CountingGraph(FakeGraph):
+        async def astream(
+            self, state: Any, config: Any, stream_mode: str
+        ) -> AsyncIterator[dict[str, Any]]:
+            yield {"router": {"route": "knowledge_query", "retries": 0}}
+            yield {"rerank": {"reranked": [], "route_after": "generate"}}
+            await asyncio.to_thread(usage.record, 1200, 300)
+            usage.record(400, 50)
+            yield {"generate": {"answer": "답", "model_used": "qwen3.5:9b"}}
+
+    app.dependency_overrides[chat_mod.get_graph] = lambda: CountingGraph()
+    resp = await client.post("/chat/stream", json={"query": "개완 사용법"}, headers=headers)
+    assert resp.status_code == 200
+    async with factory() as s:
+        run = (await s.execute(select(ModelRun))).scalars().one()
+    assert (run.input_tokens, run.output_tokens, run.total_tokens) == (1600, 350, 1950)
 
 
 async def test_pii_masked_at_write(

@@ -191,6 +191,22 @@ async def test_async_chat_turns_thinking_off_when_asked(monkeypatch: pytest.Monk
     assert body["options"] == {"temperature": 0.0, "num_gpu": 99}
 
 
+async def test_async_chat_adds_its_token_counts_to_the_turn_tally(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The router uses this async call; its tokens belong to the turn too.
+    # 라우터가 이 비동기 호출을 쓴다. 그 토큰도 턴에 속한다.
+    _install_async(
+        monkeypatch,
+        lambda request: httpx.Response(
+            200, json={"message": {"content": "{}"}, "prompt_eval_count": 350, "eval_count": 12}
+        ),
+    )
+    tally = usage.start_tally()
+    await ollama_client.OllamaClient(host="http://ollama:11434").chat("qwen3.5:9b", [])
+    assert (tally.input_tokens, tally.output_tokens) == (350, 12)
+
+
 async def test_async_chat_leaves_thinking_to_the_model_by_default(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
