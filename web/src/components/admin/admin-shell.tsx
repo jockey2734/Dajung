@@ -4,16 +4,17 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TransferTab } from "@/components/admin/transfer-tab";
 import { AccountsTab } from "@/components/admin/accounts-tab";
 import { InvitationsTab } from "@/components/admin/invitations-tab";
+import { QuotaTab } from "@/components/admin/quota-tab";
 import { RosterTab } from "@/components/admin/roster-tab";
 import { DocsTab } from "@/components/admin/docs-tab";
 import { SystemTab } from "@/components/admin/system-tab";
 import { useAdmin } from "@/lib/use-admin";
 import type { Role } from "@/types/admin";
 
-// Full tab surface (webapp-spec S20+S21): 권한 이양·계정·통과번호·학기별
-// 명단·문서, 시스템 = owner-only backup status.
-// 전체 탭 구성 (webapp-spec S20+S21): 권한 이양·계정·통과번호·학기별
-// 명단·문서, 시스템 = owner 전용 백업 상태.
+// Full tab surface (webapp-spec S20+S21): 권한 이양·계정·질문 한도 (2026-12-08)·
+// 통과번호·학기별 명단·문서, 시스템 = owner-only backup status.
+// 전체 탭 구성 (webapp-spec S20+S21): 권한 이양·계정·질문 한도 (2026-12-08)·
+// 통과번호·학기별 명단·문서, 시스템 = owner 전용 백업 상태.
 export function AdminShell({ viewerId, viewerRole }: { viewerId: string; viewerRole: Role }) {
   const {
     users,
@@ -43,6 +44,7 @@ export function AdminShell({ viewerId, viewerRole }: { viewerId: string; viewerR
         <TabsList className="w-full overflow-x-auto sm:w-fit">
           <TabsTrigger value="transfer">권한 이양</TabsTrigger>
           <TabsTrigger value="accounts">계정</TabsTrigger>
+          <TabsTrigger value="quota">질문 한도</TabsTrigger>
           <TabsTrigger value="invitations">통과번호</TabsTrigger>
           <TabsTrigger value="roster">학기별 명단</TabsTrigger>
           <TabsTrigger value="docs">문서</TabsTrigger>
@@ -66,6 +68,9 @@ export function AdminShell({ viewerId, viewerRole }: { viewerId: string; viewerR
             onResetPassword={resetPassword}
             onChangeRole={changeRole}
           />
+        </TabsContent>
+        <TabsContent value="quota" className="pt-2">
+          <QuotaTab />
         </TabsContent>
         <TabsContent value="invitations" className="pt-2">
           <InvitationsTab />

@@ -41,6 +41,7 @@ describe("GuideContent sections by role (ADR-034)", () => {
     render(<GuideContent role="president" contact={contact} />);
     expect(heading("관리")).toBeInTheDocument();
     expect(screen.getByText(/통과번호/)).toBeInTheDocument();
+    expect(screen.getByText(/질문 한도:/)).toBeInTheDocument();
     expect(screen.queryByText(/시스템:/)).not.toBeInTheDocument();
     expect(screen.queryByText(/임기가 끝나면 일반 부원/)).not.toBeInTheDocument();
     cleanup();
