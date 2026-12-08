@@ -31,8 +31,8 @@ from api.app.core.errors import ApiError
 from api.app.core.logging import get_logger
 from api.app.core.paid_fallback import decide, load_recent
 from api.app.core.pii import mask_pii
-from api.app.core.quota import remaining_today
-from api.app.core.roles import MEMBER, daily_limit
+from api.app.core.quota import quota_status
+from api.app.core.roles import MEMBER
 from api.app.db.base import get_session_factory
 from api.app.db.models import Attachment, ChatSession, Message, User, UserMemory
 from api.app.graph.history import truncate_history
@@ -197,12 +197,14 @@ async def chat_stream(
         body = body.model_copy(update={"mode": "plain", "route": "auto"})
     # Daily budget first — cheap DB count (KST day, 2026-07-07: 20/day).
     # 일일 한도 먼저 — 값싼 DB 카운트 (KST 기준일, 2026-07-07 결정: 20회).
-    if await remaining_today(session, current) == 0:
+    # The limit may be the account's own number set by an admin (2026-12-08).
+    # 한도는 관리자가 정한 계정 개인 숫자일 수 있다 (2026-12-08).
+    quota = await quota_status(session, current)
+    if quota.remaining == 0:
         raise ApiError(
             429,
             "daily_limit",
-            f"오늘 질문 한도({daily_limit(current.role)}회)를 초과했습니다. "
-            "내일 다시 이용해 주세요.",
+            f"오늘 질문 한도({quota.limit}회)를 초과했습니다. 내일 다시 이용해 주세요.",
         )
     if body.mode == "rag" and not _qdrant_ready():
         raise ApiError(503, "qdrant_down", "검색 시스템에 연결할 수 없습니다.")
