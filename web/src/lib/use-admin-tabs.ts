@@ -35,7 +35,9 @@ export function useInvitations() {
       const res = await fetch("/api/admin/invitations", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ note: note || null, days }),
+        // Staff codes only until the role picker lands (ADR-034, member-web PR).
+        // 역할 선택이 생길 때까지 집행부 코드만 발급한다 (ADR-034, member-web PR).
+        body: JSON.stringify({ role: "staff", note: note || null, days }),
       });
       if (!res.ok) await escalate(res);
       const created = (await res.json()) as InvitationCreatedOut;
