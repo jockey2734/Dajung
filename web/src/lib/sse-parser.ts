@@ -104,6 +104,11 @@ export type ChatSSEEvent =
       // 턴이 폴백 제안으로 끝났을 때만 존재 (webapp-spec S26 — 현재 유일한
       // 값은 "web_search").
       offer?: string;
+      // End of the paid window when Claude answered because the local model
+      // failed twice (ADR-033); absent on local answers.
+      // 로컬 모델이 두 번 실패해 Claude가 답했을 때 유료 창이 끝나는 시각
+      // (ADR-033). 로컬 답에는 없다.
+      paid_until?: string;
     }
   | { type: "error"; error: { code: string; message: string } };
 
@@ -135,6 +140,7 @@ export function toChatSSEEvent(raw: RawSSEEvent): ChatSSEEvent | null {
           session_id: String(data.session_id),
           remaining: data.remaining === null ? null : Number(data.remaining),
           ...(typeof data.offer === "string" ? { offer: data.offer } : {}),
+          ...(typeof data.paid_until === "string" ? { paid_until: data.paid_until } : {}),
         };
       case "error":
         return { type: "error", error: data.error as { code: string; message: string } };

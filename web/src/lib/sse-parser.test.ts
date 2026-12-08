@@ -141,6 +141,22 @@ describe("toChatSSEEvent", () => {
     ).toEqual({ type: "done", latency_ms: 120, model_used: "qwen3.5:9b", session_id: "s1", remaining: null });
   });
 
+  it("passes done.paid_until through on a paid fallback turn (ADR-033)", () => {
+    expect(
+      toChatSSEEvent({
+        event: "done",
+        data: '{"latency_ms":120,"model_used":"claude-haiku-5-5","session_id":"s1","remaining":17,"paid_until":"2026-12-08T06:42:00+00:00"}',
+      }),
+    ).toEqual({
+      type: "done",
+      latency_ms: 120,
+      model_used: "claude-haiku-5-5",
+      session_id: "s1",
+      remaining: 17,
+      paid_until: "2026-12-08T06:42:00+00:00",
+    });
+  });
+
   it("maps kind:web citation items unchanged (webapp-spec S26/S27)", () => {
     expect(
       toChatSSEEvent({
