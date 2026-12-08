@@ -110,3 +110,36 @@ export interface BackupStatusOut {
   backup_stale_hours: number;
   check_stale_days: number;
 }
+
+// Admin quota controls (2026-12-08): GET /admin/quota and every change return
+// the whole overview. `limit`/`remaining` null = no limit; `source` says why.
+// 관리자 한도 조절 (2026-12-08): GET /admin/quota와 모든 변경이 전체 현황을
+// 돌려준다. `limit`/`remaining`이 null이면 한도 없음. 이유는 `source`.
+export type QuotaSource = "global_off" | "unlimited" | "custom" | "role";
+
+export interface QuotaUserOut {
+  user_id: string;
+  name: string;
+  nickname: string | null;
+  role: Role;
+  status: string;
+  used_today: number;
+  limit: number | null;
+  remaining: number | null;
+  source: QuotaSource;
+  unlimited: boolean;
+  daily_limit_override: number | null;
+}
+
+export interface QuotaOverviewOut {
+  limits_enabled: boolean;
+  reset_all_at: string | null;
+  users: QuotaUserOut[];
+}
+
+// daily_limit null = back to the role default.
+// daily_limit이 null이면 역할 기본으로.
+export interface QuotaUserPatch {
+  unlimited: boolean;
+  daily_limit: number | null;
+}
