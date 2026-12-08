@@ -28,6 +28,8 @@ from sse_starlette.sse import EventSourceResponse
 from api.app.core.config import settings
 from api.app.core.deps import CurrentUser, SessionDep
 from api.app.core.errors import ApiError
+from api.app.core.logging import get_logger
+from api.app.core.paid_fallback import decide, load_recent
 from api.app.core.pii import mask_pii
 from api.app.core.quota import remaining_today
 from api.app.db.base import get_session_factory
@@ -36,6 +38,8 @@ from api.app.graph.history import truncate_history
 from api.app.graph.state import Route, State
 from api.app.jobs.answer_turn import TITLE_CHARS, Turn, stale_before, start_turn
 from api.app.schemas.chat import ChatStreamRequest
+
+log = get_logger(__name__)
 
 router = APIRouter(tags=["chat"])
 
@@ -223,6 +227,11 @@ async def chat_stream(
     # user 턴과 빈 답변 행을 먼저 기록 — 새로고침 뒤에도 행이 작성 중인 답을
     # 보여 준다. 마스킹 적용, 카운터는 같은 트랜잭션에서.
     now = datetime.now(UTC)
+    # Local or paid for this turn, decided once from the user's recent answers (ADR-033).
+    # 이번 턴을 로컬로 할지 유료로 할지 최근 답변으로 한 번 정한다 (ADR-033).
+    decision = decide(await load_recent(session, current.id, now), now, current.role)
+    if decision.started:
+        log.info("paid_fallback_started", user_id=str(current.id), failures=decision.failures)
     user_seq = chat.message_count + 1
     route_value: str = body.route if body.mode == "rag" else body.mode
     user_message = Message(
@@ -241,9 +250,9 @@ async def chat_stream(
         status="streaming",
         # Mode turns skip the router and rerank, so they have no stages.
         # mode 턴은 router·rerank를 건너뛰어 단계가 없다.
-        meta={"route": route_value, "stage": "routing"}
+        meta={"route": route_value, "stage": "routing", **decision.meta()}
         if body.mode == "rag"
-        else {"route": route_value},
+        else {"route": route_value, **decision.meta()},
     )
     session.add_all([user_message, answer_row])
     await session.flush()
@@ -271,6 +280,7 @@ async def chat_stream(
         "forced_route": (
             Route(f"{body.route}_query") if body.mode == "rag" and body.route != "auto" else None
         ),
+        "answer_backend": decision.backend,
     }
 
     turn = Turn(
@@ -282,6 +292,7 @@ async def chat_stream(
         route=route_value,
         is_new=is_new,
         state=state,
+        decision=decision,
     )
     feed = start_turn(turn, graph, factory)
 

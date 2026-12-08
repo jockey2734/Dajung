@@ -11,11 +11,13 @@ from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+import httpx
 import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from api.app.core.config import settings
+from api.app.core.paid_fallback import PAID_FAILURE, Decision, failure_message
 from api.app.core.security import create_access_token, hash_password
 from api.app.db.models import ChatSession, Message, ModelRun, RetrievalEvent, User, UserMemory
 from api.app.jobs import answer_turn
@@ -720,3 +722,115 @@ async def test_memory_switched_off_is_not_sent_to_the_answer(
 
     assert resp.status_code == 200
     assert seen_states[0]["user_memory"] is None
+
+
+class FailingLocalGraph:
+    """Fails like the local model when Ollama times out.
+
+    Ollama가 시간 초과될 때의 로컬 모델처럼 실패한다.
+    """
+
+    async def astream(
+        self, state: Any, config: Any, stream_mode: str
+    ) -> AsyncIterator[dict[str, Any]]:
+        raise httpx.ReadTimeout("ollama timed out")
+        yield {}
+
+
+@pytest.fixture
+def local_with_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(settings, "answer_backend", "local")
+    monkeypatch.setattr(settings, "anthropic_api_key", "set-in-env")
+
+
+async def _ask(
+    client: Any, headers: dict[str, str], query: str, session_id: str | None
+) -> list[tuple[str, dict[str, Any]]]:
+    body: dict[str, Any] = {"query": query}
+    if session_id is not None:
+        body["session_id"] = session_id
+    return _events((await client.post("/chat/stream", json=body, headers=headers)).text)
+
+
+async def _answers(factory: async_sessionmaker[AsyncSession]) -> list[Message]:
+    async with factory() as s:
+        rows = await s.execute(
+            select(Message).where(Message.role == "assistant").order_by(Message.sequence_no)
+        )
+        return list(rows.scalars().all())
+
+
+async def test_two_local_failures_then_the_next_turn_is_paid(
+    api_harness: ApiHarness, local_with_key: None
+) -> None:
+    client, factory, app = api_harness
+    _, headers = await _seed_user(factory)
+    app.dependency_overrides[chat_mod.get_graph] = lambda: FailingLocalGraph()
+
+    first = await _ask(client, headers, "q1", None)
+    session_id = first[0][1]["session_id"]
+    assert first[-1][1]["error"]["message"] == failure_message(
+        Decision(backend="local", failures=0, eligible=True)
+    )
+    second = await _ask(client, headers, "q2", session_id)
+    assert second[-1][1]["error"]["message"] == failure_message(
+        Decision(backend="local", failures=1, eligible=True)
+    )
+
+    states = _capture_graph_states(app, *_HAPPY)
+    third = await _ask(client, headers, "q3", session_id)
+    fourth = await _ask(client, headers, "q4", session_id)
+
+    assert [s["answer_backend"] for s in states] == ["anthropic", "anthropic"]
+    done3 = next(d for e, d in third if e == "done")
+    done4 = next(d for e, d in fourth if e == "done")
+    # Fixed window: the fourth turn keeps the third turn's end, not a later one.
+    # 고정 창: 네 번째 턴은 세 번째 턴의 끝 시각을 그대로 쓴다.
+    assert done3["paid_until"] == done4["paid_until"]
+    # Failed turns are free: only q3 and q4 used the budget.
+    # 실패한 턴은 세지 않는다: q3·q4만 한도를 썼다.
+    assert done4["remaining"] == settings.daily_chat_limit - 2
+    answers = await _answers(factory)
+    assert [a.meta["backend"] for a in answers] == ["local", "local", "anthropic", "anthropic"]
+    assert answers[2].meta["paid_until"] == done3["paid_until"]
+
+
+async def test_a_failed_paid_turn_keeps_the_window(
+    api_harness: ApiHarness, local_with_key: None
+) -> None:
+    client, factory, app = api_harness
+    _, headers = await _seed_user(factory)
+    app.dependency_overrides[chat_mod.get_graph] = lambda: FailingLocalGraph()
+
+    first = await _ask(client, headers, "q1", None)
+    session_id = first[0][1]["session_id"]
+    await _ask(client, headers, "q2", session_id)
+    third = await _ask(client, headers, "q3", session_id)
+    assert third[-1][1]["error"]["message"] == PAID_FAILURE
+
+    states = _capture_graph_states(app, *_HAPPY)
+    await _ask(client, headers, "q4", session_id)
+    assert states[0]["answer_backend"] == "anthropic"
+    answers = await _answers(factory)
+    assert answers[2].meta["paid_until"] == answers[3].meta["paid_until"]
+
+
+async def test_without_a_key_failures_stay_local(
+    api_harness: ApiHarness, local_with_key: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(settings, "anthropic_api_key", "")
+    client, factory, app = api_harness
+    _, headers = await _seed_user(factory)
+    app.dependency_overrides[chat_mod.get_graph] = lambda: FailingLocalGraph()
+
+    first = await _ask(client, headers, "q1", None)
+    session_id = first[0][1]["session_id"]
+    await _ask(client, headers, "q2", session_id)
+    states = _capture_graph_states(app, *_HAPPY)
+    third = await _ask(client, headers, "q3", session_id)
+
+    assert first[-1][1]["error"]["message"] == failure_message(
+        Decision(backend="local", failures=0)
+    )
+    assert states[0]["answer_backend"] == "local"
+    assert "paid_until" not in next(d for e, d in third if e == "done")

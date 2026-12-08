@@ -193,3 +193,40 @@ def test_anthropic_answers_are_never_checked(monkeypatch: pytest.MonkeyPatch) ->
     monkeypatch.setattr(anthropic_client, "complete", lambda *args: "茶情 그대로.")
     monkeypatch.setattr(ollama_client, "chat_once", _never)
     assert chat_backend.complete("claude-sonnet-5-5", _BLOCKS, "질문", 100) == "茶情 그대로."
+
+
+def test_turn_backend_overrides_the_local_setting(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: list[tuple[Any, ...]] = []
+
+    def fake_complete(*args: Any) -> str:
+        seen.append(args)
+        return "클로드 답."
+
+    monkeypatch.setattr(settings, "answer_backend", "local")
+    monkeypatch.setattr(anthropic_client, "complete", fake_complete)
+    monkeypatch.setattr(ollama_client, "chat_once", _never)
+    out = chat_backend.complete("claude-haiku-5-5", _BLOCKS, "질문", 200, None, backend="anthropic")
+    assert out == "클로드 답."
+    assert seen == [("claude-haiku-5-5", _BLOCKS, "질문", 200, None)]
+
+
+def test_turn_backend_local_overrides_the_anthropic_setting(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls = _local(monkeypatch)
+    monkeypatch.setattr(settings, "answer_backend", "anthropic")
+    out = chat_backend.complete("claude-haiku-5-5", _BLOCKS, "질문", 200, None, backend="local")
+    assert out == "로컬 답."
+    assert len(calls) == 1
+
+
+@pytest.mark.parametrize(
+    ("setting", "backend", "local"),
+    [("local", "anthropic", False), ("anthropic", "local", True), ("local", None, True)],
+)
+def test_answer_model_follows_the_turn_backend(
+    monkeypatch: pytest.MonkeyPatch, setting: str, backend: str | None, local: bool
+) -> None:
+    monkeypatch.setattr(settings, "answer_backend", setting)
+    expected = settings.local_answer_model if local else "claude-sonnet-5-5"
+    assert chat_backend.answer_model("claude-sonnet-5-5", backend) == expected  # type: ignore[arg-type]
