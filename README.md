@@ -1,8 +1,8 @@
 # Dajung Ark
 
-**EN** — A self-hosted knowledge & handover assistant for a university coffee/tea club ("Dajung", SKKU). Retrieval-augmented answers over the club's own documents, with a budget-drafting HITL agent planned next. Runs on a home server: indexing is fully local (parsing, scanned-page reading, context headers and embeddings never leave it), and answers are written either by the same local model (the club's own server runs this way, so nothing leaves it) or by the Anthropic API, which then receives only the question and the retrieved passages.
+**EN** — A self-hosted knowledge & handover assistant for a university coffee/tea club ("Dajung", SKKU). Retrieval-augmented answers over the club's own documents, with a budget-drafting HITL agent planned next. Runs on a home server: indexing is fully local (parsing, scanned-page reading, context headers and embeddings never leave it), and answers are written either by the same local model (the club's own server runs this way, so nothing leaves it) or by the Anthropic API, which then receives the question, recent turns of the chat, the user's short memory note and the retrieved passages.
 
-**KO** — 성균관대 커피·차 동아리 '다정'의 자가호스팅 지식·인수인계 어시스턴트. 동아리 자료 기반 RAG 답변을 제공하며, 다음 단계로 예산안 작성 HITL 에이전트를 붙인다. 홈서버에서 구동한다: 색인은 전부 로컬(파싱·스캔 쪽 판독·맥락 헤더·임베딩이 서버 밖으로 나가지 않음)이고, 답변은 같은 로컬 모델이 쓰거나(동아리 서버는 이렇게 돌려 아무것도 밖으로 나가지 않는다) Anthropic API가 쓴다. 후자일 때만 질문과 검색된 단락이 전달된다.
+**KO** — 성균관대 커피·차 동아리 '다정'의 자가호스팅 지식·인수인계 어시스턴트. 동아리 자료 기반 RAG 답변을 제공하며, 다음 단계로 예산안 작성 HITL 에이전트를 붙인다. 홈서버에서 구동한다: 색인은 전부 로컬(파싱·스캔 쪽 판독·맥락 헤더·임베딩이 서버 밖으로 나가지 않음)이고, 답변은 같은 로컬 모델이 쓰거나(동아리 서버는 이렇게 돌려 아무것도 밖으로 나가지 않는다) Anthropic API가 쓴다. 후자일 때만 질문·최근 대화·사용자 메모·검색된 단락이 전달된다.
 
 ## Status · 현재 상태
 
@@ -14,27 +14,45 @@
 
 ### Service topology · 서비스 토폴로지
 
-**EN** — Only Caddy publishes ports; every other service stays on the internal network. The only external call is the Anthropic API, used to write answers when `DAJUNG_ANSWER_BACKEND=anthropic` (the default) or during an executive's paid-fallback window; it receives the question and the retrieved passages. With `DAJUNG_ANSWER_BACKEND=local` (the club's server) answers come from Ollama and web search is off. The embedding model runs on the CPU with weights in the `hf_cache` volume; the reranker is a llama.cpp GPU service with an in-process CPU fallback ([ADR-032](docs/ADR/ADR-032-gpu-reranker-service.md)).
+**EN** — Only Caddy publishes ports (80/443); the dev overlay `compose.dev.yml` adds localhost-only ports, and every other service stays on the internal network. One GPU is shared by Ollama and the reranker service. The api container has no GPU, so BGE-M3 embeddings run on its CPU inside the api process (weights in the `hf_cache` volume, which also holds the reranker's CPU fallback model). The reranker is a llama.cpp GPU service; if it fails, the api scores on the CPU instead ([ADR-032](docs/ADR/ADR-032-gpu-reranker-service.md)).
 
-**KO** — 포트는 Caddy만 공개한다. 나머지 서비스는 내부 네트워크 전용이다. 유일한 외부 호출은 Anthropic API로, `DAJUNG_ANSWER_BACKEND=anthropic`(기본값)이거나 집행부 유료 대체 창일 때 답변을 쓰며 질문과 검색된 단락만 받는다. `DAJUNG_ANSWER_BACKEND=local`(동아리 서버)이면 답변은 Ollama가 쓰고 웹 검색은 꺼진다. 임베딩 모델은 CPU에서 돌고 가중치는 `hf_cache` 볼륨에 둔다. 리랭커는 llama.cpp GPU 서비스이며 프로세스 안 CPU 대체가 있다([ADR-032](docs/ADR/ADR-032-gpu-reranker-service.md)).
+Outbound calls:
+- **Anthropic API** — writes answers when `DAJUNG_ANSWER_BACKEND=anthropic` (the code default) or during an executive's paid-fallback window, and runs web search. It receives the question, recent chat turns, the user's memory note and the retrieved passages. With `DAJUNG_ANSWER_BACKEND=local` (the club's server) answers come from Ollama and web search is off.
+- **Korea Eximbank exchange-rate API** — only when a question needs a foreign price; sends the API key and a date, no chat text ([ADR-028](docs/ADR/ADR-028-exchange-rate.md)).
+- **Hugging Face Hub** — model files when the api loads BGE-M3; no club data.
+- **Let's Encrypt** — Caddy's TLS certificate when `PUBLIC_HOST` is a real domain.
+
+**KO** — 포트는 Caddy만 공개한다(80/443). 개발용 `compose.dev.yml`은 localhost 전용 포트를 더하고, 나머지 서비스는 내부 네트워크 전용이다. GPU 하나를 Ollama와 리랭커 서비스가 나눠 쓴다. api 컨테이너에는 GPU가 없어 BGE-M3 임베딩은 api 프로세스 안에서 CPU로 돈다(가중치는 `hf_cache` 볼륨, 리랭커의 CPU 대체 모델도 여기). 리랭커는 llama.cpp GPU 서비스이며, 실패하면 api가 CPU로 점수를 낸다([ADR-032](docs/ADR/ADR-032-gpu-reranker-service.md)).
+
+밖으로 나가는 호출:
+- **Anthropic API** — `DAJUNG_ANSWER_BACKEND=anthropic`(코드 기본값)이거나 집행부 유료 대체 창일 때 답변을 쓰고, 웹 검색을 한다. 질문·최근 대화·사용자 메모·검색된 단락을 받는다. `DAJUNG_ANSWER_BACKEND=local`(동아리 서버)이면 답변은 Ollama가 쓰고 웹 검색은 꺼진다.
+- **한국수출입은행 환율 API** — 질문에 외화 가격이 필요할 때만. API 키와 날짜만 보내고 대화 내용은 보내지 않는다([ADR-028](docs/ADR/ADR-028-exchange-rate.md)).
+- **Hugging Face Hub** — api가 BGE-M3를 올릴 때 모델 파일. 동아리 자료는 보내지 않는다.
+- **Let's Encrypt** — `PUBLIC_HOST`가 실제 도메인일 때 Caddy의 TLS 인증서.
 
 ```mermaid
 flowchart LR
     U["Browser / PWA"] -->|"HTTPS 443"| C[Caddy]
     C --> W["Next.js web (BFF)"]
-    W --> A["FastAPI api"]
+    W --> A["FastAPI api<br/>+ BGE-M3 embedder (CPU)"]
     A --> P[(PostgreSQL)]
     A --> Q[(Qdrant)]
-    A --> O["Ollama · qwen3.5:9b<br/>router · ingest headers · scan OCR<br/>answers (local backend)"]
-    A --> RS["reranker · llama.cpp GPU<br/>bge-reranker-v2-m3"]
+    subgraph GPU["one GPU"]
+        O["Ollama · qwen3.5:9b<br/>router · ingest headers · scan OCR<br/>answers (local backend)"]
+        RS["reranker · llama.cpp<br/>bge-reranker-v2-m3"]
+    end
+    A --> O
+    A --> RS
     A -.->|"answers (anthropic backend · paid fallback)<br/>+ web search tool"| X["Anthropic API"]
+    A -.->|"exchange rates"| FX["Korea Eximbank API"]
+    A -.->|"model files"| HF["Hugging Face Hub"]
 ```
 
 ### Chat turn — overview · 채팅 턴 개요
 
-**EN** — Each chat turn runs the LangGraph below. Permission filtering cuts restricted chunks before any LLM sees them; when retrieval stays below the confidence threshold after a retry, the turn ends with an explicit web-search offer instead of an ungrounded answer (`web`/`plain` are separate, user-chosen follow-up modes with their own disclaimers). A retry runs only when there is new search text to try (a follow-up merged with the previous question, then a standalone rewrite). Normal members never reach the router: their turns always run as `plain`.
+**EN** — Each chat turn runs the LangGraph below. A question that asks which files exist is answered from file metadata (`file_list`) before any search; otherwise `kg_expand` adds other names for the same thing from the document graph to the search text. Permission filtering cuts restricted chunks before any LLM sees them. A retry runs only when there is new search text to try (a follow-up merged with the previous question, then a standalone rewrite). When retrieval stays below the confidence threshold after that, the turn ends with an explicit web-search offer instead of an ungrounded answer — on the local backend, with a fixed "not in the club's documents" message instead. `fx_context` adds a live exchange rate when the answer needs a foreign price. `web`/`plain` are separate, user-chosen follow-up modes with their own disclaimers; normal members never reach the router: their turns always run as `plain`.
 
-**KO** — 채팅 턴마다 아래 LangGraph가 실행된다. 권한 필터가 restricted 청크를 LLM에 닿기 전에 잘라내며, 재시도 후에도 신뢰도 임계값에 못 미치면 근거 없는 답변 대신 명시적 웹 검색 제안으로 턴을 마친다(`web`/`plain`은 사용자가 직접 선택하는 별도 후속 모드로, 각자 고정 디스클레이머를 단다). 재시도는 새로 찾아볼 문장이 있을 때만 한다(앞 질문과 합친 후속 질문, 그다음 단독 문장 재작성). 일반 부원은 라우터에 가지 않고 늘 `plain`으로 돈다.
+**KO** — 채팅 턴마다 아래 LangGraph가 실행된다. 어떤 파일이 있는지 묻는 질문은 검색 전에 파일 메타데이터로 답한다(`file_list`). 그 밖에는 `kg_expand`가 문서 그래프에서 같은 대상의 다른 이름을 검색 문장에 더한다. 권한 필터가 restricted 청크를 LLM에 닿기 전에 잘라낸다. 재시도는 새로 찾아볼 문장이 있을 때만 한다(앞 질문과 합친 후속 질문, 그다음 단독 문장 재작성). 그래도 신뢰도 임계값에 못 미치면 근거 없는 답변 대신 명시적 웹 검색 제안으로 턴을 마친다 — 로컬 백엔드에서는 대신 '동아리 자료에 없다'는 고정 문구. 답에 외화 가격이 필요하면 `fx_context`가 실시간 환율을 더한다. `web`/`plain`은 사용자가 직접 고르는 별도 후속 모드로 각자 고정 디스클레이머를 달고, 일반 부원은 라우터에 가지 않고 늘 `plain`으로 돈다.
 
 ```mermaid
 flowchart TD
@@ -42,16 +60,20 @@ flowchart TD
     M -->|"rag (default)"| R["router · local qwen3.5:9b"]
     M -->|"web (anthropic backend)"| WG["web_generate · Anthropic web search"]
     M -->|"plain · always for members"| PG["plain_generate · no evidence"]
-    R -->|knowledge_query| RK[retrieve_knowledge]
-    R -->|handover_query| RH[retrieve_handover]
+    R -->|"knowledge_query · handover_query"| FL{"file_list<br/>which files exist?"}
     R -->|unclear| CL[clarify]
+    FL -->|"listing question"| CT
+    FL -->|otherwise| KG["kg_expand · other names"]
+    KG -->|knowledge_query| RK[retrieve_knowledge]
+    KG -->|handover_query| RH[retrieve_handover]
     RK --> PF["permission · cut restricted"]
     RH --> PF
     PF --> RR[rerank]
     RR -.->|"low score + new search text · retry (max 2)"| RK
     RR -.->|"low score + new search text · retry (max 2)"| RH
-    RR -->|"score ok"| G["generate / generate_handover"]
-    RR -->|"retries exhausted + low"| OW["offer_web · consent prompt"]
+    RR -->|"score ok"| FX["fx_context · exchange rate if needed"]
+    FX --> G["generate / generate_handover"]
+    RR -->|"retries exhausted + low"| OW["offer_web · consent prompt<br/>(local: fixed message)"]
     G --> CT["cite · citation markers"]
     CT --> E((END))
     CL --> E
@@ -62,26 +84,30 @@ flowchart TD
 
 ### LangGraph — nodes & state channels · 노드·상태 상세
 
-**EN** — The same graph with every node annotated: what it reads from and writes to the shared `State` (a `TypedDict`; keys are set only when present). On the `anthropic` backend the router is the only local-LLM call at question time; on the `local` backend every model call in the turn goes to `qwen3.5:9b`. `clarify` and `offer_web` are deterministic (no LLM at all).
+**EN** — The same graph with every node annotated: what it reads from and writes to the shared `State` (a `TypedDict`; keys are set only when present). On the `anthropic` backend the only local-LLM calls at question time are the router and the standalone-question rewrite; on the `local` backend every model call in the turn goes to `qwen3.5:9b`. `file_list`, `clarify` and `offer_web` are deterministic (no LLM at all).
 
-**KO** — 같은 그래프를 노드별로 주석화한 버전: 공유 `State`(`TypedDict`, 키는 있을 때만 설정)에서 무엇을 읽고 무엇을 쓰는지. `anthropic` 백엔드에서는 질문 시점의 로컬 LLM 호출이 라우터뿐이고, `local` 백엔드에서는 턴의 모든 모델 호출이 `qwen3.5:9b`로 간다. `clarify`·`offer_web`은 결정적 노드(LLM 없음)다.
+**KO** — 같은 그래프를 노드별로 주석화한 버전: 공유 `State`(`TypedDict`, 키는 있을 때만 설정)에서 무엇을 읽고 무엇을 쓰는지. `anthropic` 백엔드에서 질문 시점의 로컬 LLM 호출은 라우터와 단독 질문 재작성뿐이고, `local` 백엔드에서는 턴의 모든 모델 호출이 `qwen3.5:9b`로 간다. `file_list`·`clarify`·`offer_web`은 결정적 노드(LLM 없음)다.
 
 ```mermaid
 flowchart TD
     IN["State in · 입력<br/>query · user · mode<br/>+ history? · user_memory?"] --> M{"mode entry<br/>(no retrieval for web/plain)"}
-    M -->|rag| R["router — qwen3.5:9b (local, no thinking)<br/>reads: query, history(last user q)<br/>writes: route, retries=0,<br/>role_hint? · semester_hint? · topic_hint?"]
+    M -->|rag| R["router — qwen3.5:9b (local, no thinking)<br/>reads: query, history(last user q)<br/>writes: route, retries=0, followup_query?,<br/>role_hint? · semester_hint? · topic_hint?"]
     M -->|web| WG["web_generate — Sonnet + web_search tool (anthropic backend only)<br/>reads: query, history, user_memory<br/>writes: answer(+disclaimer), citations kind:web"]
     M -->|plain| PG["plain_generate — Sonnet or local qwen, no tools<br/>reads: query, history, user_memory<br/>writes: answer(+disclaimer), citations=[]"]
-    R -->|knowledge_query| RK["retrieve_knowledge — Qdrant hybrid<br/>reads: query<br/>writes: candidates"]
-    R -->|handover_query| RH["retrieve_handover — Qdrant hybrid, handover doc types<br/>reads: query, user (never filters by semester)<br/>writes: candidates"]
+    R -->|"knowledge_query · handover_query"| FL["file_list — metadata only<br/>reads: query, user<br/>writes: file_list_hit, answer, reranked(listed files)"]
     R -->|unclear| CL["clarify — deterministic re-ask<br/>writes: answer(fixed), citations=[]"]
+    FL -->|"file_list_hit"| CT
+    FL -->|otherwise| KG["kg_expand — document graph, no model<br/>reads: query<br/>writes: search_query, kg_block"]
+    KG -->|knowledge_query| RK["retrieve_knowledge — Qdrant hybrid<br/>reads: followup_query, else search_query, else query<br/>writes: candidates"]
+    KG -->|handover_query| RH["retrieve_handover — Qdrant hybrid, handover doc types<br/>reads: followup_query, else search_query, else query (never filters by semester)<br/>writes: candidates"]
     RK --> PF["permission — restricted cut, owner bypass<br/>reads: candidates, user<br/>writes: candidates(filtered)"]
     RH --> PF
-    PF --> RR["rerank — bge-reranker-v2-m3 (GPU llama.cpp service, CPU fallback)<br/>reads: candidates, retries, route<br/>writes: reranked, route_after, retries"]
-    RR -.->|"top < threshold ∧ retries left"| RK
-    RR -.->|"top < threshold ∧ retries left"| RH
-    RR -->|"top ≥ threshold"| G["generate — local qwen, or Haiku/Sonnet by complexity<br/>generate_handover — local qwen or Sonnet, + role_hint, semester_hint<br/>reads: query, reranked, history, user_memory<br/>writes: answer, model_used"]
-    RR -->|"exhausted ∧ top < threshold"| OW["offer_web — deterministic consent prompt<br/>writes: answer(fixed), offer=web_search"]
+    PF --> RR["rerank — bge-reranker-v2-m3 (GPU llama.cpp service, CPU fallback)<br/>reads: candidates, retries, route<br/>writes: reranked, route_after, retries, rerank_borderline,<br/>followup_query? · standalone_query? (next search text)"]
+    RR -.->|"top < threshold ∧ new search text"| RK
+    RR -.->|"top < threshold ∧ new search text"| RH
+    RR -->|"top ≥ threshold"| FX["fx_context — Korea Eximbank rate when needed<br/>reads: query, reranked<br/>writes: fx_block?"]
+    FX --> G["generate — local qwen, or Haiku/Sonnet by complexity<br/>generate_handover — local qwen or Sonnet, + role_hint, semester_hint<br/>reads: query, reranked, kg_block, fx_block, rerank_borderline,<br/>history, user_memory<br/>writes: answer, model_used"]
+    RR -->|"no new search text ∧ top < threshold"| OW["offer_web — deterministic<br/>anthropic: consent prompt, offer=web_search<br/>local: fixed 'not in the documents' answer"]
     G --> CT["cite — marker mapping<br/>reads: answer, reranked<br/>writes: citations kind:doc"]
     CT --> E((END))
     CL --> E
@@ -113,7 +139,7 @@ flowchart TD
     OCR --> CH
     TXT --> CH
     CH --> H["header · qwen3.5:9b<br/>metadata line + doc description + chunk role, term list"]
-    H --> E["BGE-M3 dense + sparse (CPU)"]
+    H --> E["BGE-M3 dense + sparse<br/>CPU, inside the api process"]
     E --> Q[("Qdrant — the file's old chunks replaced")]
     Q --> MF["manifest — content hash saved"]
     MF -.->|"after the whole run"| KG["document graph rebuild (ADR-031), no model<br/>reviewed lists + manifest → kg_nodes · kg_edges"]
@@ -141,6 +167,7 @@ sequenceDiagram
     A-->>B: token xN (PII-masked chunks)
     A-->>B: citations (kind doc | web, when any)
     A-->>B: done (remaining, offer?)
+    Note over A,B: on failure: error (code, message) instead of done
 ```
 
 ### MVP2 — budget agent with HITL · 예산 에이전트 (계획)
@@ -166,18 +193,20 @@ flowchart TD
 ## Stack · 스택
 
 - Python 3.12 · uv · typer CLI · LangGraph · FastAPI · PostgreSQL 16
-- Qdrant (hybrid dense + sparse, RRF) · BGE-M3 (CPU) / bge-reranker-v2-m3 (GPU via llama.cpp, CPU fallback — ADR-032)
+- Qdrant (hybrid dense + sparse, RRF) · BGE-M3 (CPU, in the api process) / bge-reranker-v2-m3 (GPU via llama.cpp, CPU fallback — ADR-032)
 - Parsers: MarkItDown (office) · opendataloader-pdf + PyMuPDF (PDF) · local vision OCR for scans
 - Ollama `qwen3.5:9b` (router, ingest headers, scan OCR, answers on the `local` backend) · Anthropic API — Haiku 5.5 / Sonnet 5.5 answers on the `anthropic` backend and in the paid fallback (ADR-033), Opus 5.5 planned for budgets
+- Korea Eximbank exchange-rate API (ADR-028) · document graph in PostgreSQL (ADR-031)
 - Next.js 15 PWA · Caddy · Docker Compose
 
 ## Layout · 구조
 
 ```
-api/app/    core/ ingest/ rag/ llm/ graph/ db/ routes/ jobs/   # Python package
+api/app/    core/ ingest/ rag/ llm/ graph/ kg/ db/ routes/ schemas/ jobs/   # Python package
 api/tests/                                    # pytest only — no tests in source dirs
 web/                                          # Next.js 15 PWA
 alembic/    prompts/    scripts/
+models/     # local only, gitignored — reranker GGUF built by scripts/build_reranker_gguf.sh
 data/       # local only, gitignored — real club documents
 ```
 
@@ -198,6 +227,8 @@ cp .env.example .env              # fill secrets and PUBLIC_HOST before producti
 docker compose config             # validate caddy-only public ports and env wiring
 docker compose up -d --build       # run on the server after docs/SECURITY.md §5.7 gates
 make router                        # pull qwen3.5:9b into Ollama once · 로컬 모델 1회 받기
+scripts/build_reranker_gguf.sh     # build models/reranker GGUF once (ADR-032) · 리랭커 모델 파일 1회 생성
+docker compose restart reranker    # load the new model file · 새 모델 파일 적재
 make dry DIR=data/knowledge        # parse without Qdrant upserts · Qdrant 업서트 없이 파싱
 make ingest DIR=data/knowledge     # index from inside the API container · API 컨테이너에서 인덱싱
 make stats                         # inspect the server index · 서버 인덱스 통계
