@@ -218,3 +218,33 @@ async def test_link_added_by_patch_extends_term_and_delete_does_not_reverse_it(
         stored = await session.get(User, staff.id)
         assert stored is not None and stored.expires_at is not None
         assert to_utc(stored.expires_at) == extended
+
+
+async def test_linking_a_member_neither_promotes_nor_gives_a_term(
+    api_harness: ApiHarness,
+) -> None:
+    client, factory, _ = api_harness
+    _, headers = await _seed_user(factory, email="owner@example.com", role="owner")
+    member, _ = await _seed_user(factory, email="member@example.com", role="member")
+    async with factory() as session:
+        stored = await session.get(User, member.id)
+        assert stored is not None
+        stored.expires_at = None
+        await session.commit()
+
+    response = await client.post(
+        "/admin/roster",
+        headers=headers,
+        json={
+            "semester": "2026-1",
+            "department": "기획부",
+            "member_name": "일반 부원",
+            "user_id": str(member.id),
+        },
+    )
+
+    assert response.status_code == 201
+    async with factory() as session:
+        stored = await session.get(User, member.id)
+        assert stored is not None
+        assert (stored.role, stored.expires_at) == ("member", None)
