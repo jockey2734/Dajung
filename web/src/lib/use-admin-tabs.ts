@@ -7,6 +7,7 @@ import type {
   DocumentUploadOut,
   InvitationCreatedOut,
   InvitationOut,
+  InvitationRole,
   RosterOut,
 } from "@/types/admin";
 
@@ -31,13 +32,11 @@ export function useInvitations() {
   }, [refresh]);
 
   const issue = useCallback(
-    async (note: string, days: number) => {
+    async (role: InvitationRole, note: string, days: number) => {
       const res = await fetch("/api/admin/invitations", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        // Staff codes only until the role picker lands (ADR-034, member-web PR).
-        // 역할 선택이 생길 때까지 집행부 코드만 발급한다 (ADR-034, member-web PR).
-        body: JSON.stringify({ role: "staff", note: note || null, days }),
+        body: JSON.stringify({ role, note: note || null, days }),
       });
       if (!res.ok) await escalate(res);
       const created = (await res.json()) as InvitationCreatedOut;

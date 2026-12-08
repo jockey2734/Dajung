@@ -15,10 +15,29 @@ import {
 } from "@/components/ui/dialog";
 import { useInvitations } from "@/lib/use-admin-tabs";
 import { formatRelativeTime } from "@/lib/relative-time";
-import type { InvitationOut } from "@/types/admin";
+import { cn } from "@/lib/utils";
+import type { InvitationOut, InvitationRole } from "@/types/admin";
 
 const ACTION_ERROR_FALLBACK = "요청을 처리하지 못했습니다.";
 const DEFAULT_DAYS = 7;
+
+// Mirrors api/app/invitations.py DAY_RANGE (운하 2026-12-08, ADR-034).
+// api/app/invitations.py DAY_RANGE와 같다 (운하 2026-12-08, ADR-034).
+const MAX_DAYS: Record<InvitationRole, number> = { staff: 14, member: 30 };
+const ROLE_NAMES: Record<InvitationRole, string> = { staff: "집행부", member: "일반 부원" };
+
+function RoleBadge({ role }: { role: InvitationRole }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center rounded-full px-2 py-0.5 text-caption-bold",
+        role === "staff" ? "bg-primary-soft text-ink" : "border border-hairline bg-surface text-taupe",
+      )}
+    >
+      {ROLE_NAMES[role]}
+    </span>
+  );
+}
 
 function StatusBadge({ status }: { status: InvitationOut["status"] }) {
   const style =
@@ -37,6 +56,7 @@ function StatusBadge({ status }: { status: InvitationOut["status"] }) {
 export function InvitationsTab() {
   const { invitations, loading, issue, revoke } = useInvitations();
   const [issueOpen, setIssueOpen] = useState(false);
+  const [role, setRole] = useState<InvitationRole>("staff");
   const [note, setNote] = useState("");
   const [days, setDays] = useState(String(DEFAULT_DAYS));
   // Same one-time rule as the S20 temporary password: the plaintext code
@@ -55,6 +75,7 @@ export function InvitationsTab() {
     setCopied(false);
     setActionError(null);
     if (nextOpen) {
+      setRole("staff");
       setNote("");
       setDays(String(DEFAULT_DAYS));
     }
@@ -64,7 +85,8 @@ export function InvitationsTab() {
     setBusy(true);
     setActionError(null);
     try {
-      const created = await issue(note, Math.max(1, Math.floor(Number(days)) || DEFAULT_DAYS));
+      const wanted = Math.floor(Number(days)) || DEFAULT_DAYS;
+      const created = await issue(role, note, Math.min(MAX_DAYS[role], Math.max(1, wanted)));
       setIssuedCode(created.code);
     } catch (err) {
       setActionError(err instanceof Error ? err.message : ACTION_ERROR_FALLBACK);
@@ -99,9 +121,10 @@ export function InvitationsTab() {
             <thead>
               <tr className="border-b border-hairline bg-surface text-caption-bold text-taupe">
                 <th className="px-4 py-2.5">상태</th>
+                <th className="px-4 py-2.5">역할</th>
                 <th className="px-4 py-2.5">메모</th>
                 <th className="px-4 py-2.5">만료</th>
-                <th className="px-4 py-2.5">사용</th>
+                <th className="px-4 py-2.5">가입</th>
                 <th className="px-4 py-2.5 w-20" />
               </tr>
             </thead>
@@ -111,12 +134,19 @@ export function InvitationsTab() {
                   <td className="px-4 py-2.5">
                     <StatusBadge status={row.status} />
                   </td>
+                  <td className="px-4 py-2.5">
+                    <RoleBadge role={row.role} />
+                  </td>
                   <td className="px-4 py-2.5">{row.note ?? "-"}</td>
                   <td className="whitespace-nowrap px-4 py-2.5 text-taupe">
                     {row.expires_at.slice(0, 10)}
                   </td>
                   <td className="whitespace-nowrap px-4 py-2.5 text-taupe">
-                    {row.used_at ? formatRelativeTime(row.used_at) : "-"}
+                    {/* Codes from before ADR-034 were single-use: their one signup
+                        shows as 사용됨 with a time, not a count. */}
+                    {/* ADR-034 이전 코드는 일회용: 그 한 번의 가입은 개수 대신
+                        사용됨과 시각으로 보인다. */}
+                    {row.used_at ? formatRelativeTime(row.used_at) : `${row.signups}명`}
                   </td>
                   <td className="px-4 py-2.5 text-right">
                     {row.status === "활성" && (
@@ -144,7 +174,10 @@ export function InvitationsTab() {
         <DialogContent className="sm:max-w-[425px]">
           <DialogHeader>
             <DialogTitle>통과번호 발급</DialogTitle>
-            <DialogDescription>가입에 필요한 1회용 통과번호를 발급합니다.</DialogDescription>
+            <DialogDescription>
+              가입에 필요한 통과번호를 발급합니다. 만료 전까지 여러 명이 같은 통과번호로 가입할 수
+              있습니다.
+            </DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-4 py-2">
             {issuedCode ? (
@@ -163,11 +196,23 @@ export function InvitationsTab() {
                 {copied && <p className="text-caption text-semantic-success">복사되었습니다.</p>}
                 <p className="text-body-sm text-semantic-error">
                   이 통과번호는 지금 한 번만 표시됩니다. 카톡·문자로만 전달하고 다른 곳에 기록하지
-                  마세요.
+                  마세요. 만료 전까지 누구나 쓸 수 있으니 받을 사람에게만 보내 주세요.
                 </p>
               </>
             ) : (
               <>
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="invite-role">역할</Label>
+                  <select
+                    id="invite-role"
+                    value={role}
+                    onChange={(e) => setRole(e.target.value as InvitationRole)}
+                    className="h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm"
+                  >
+                    <option value="staff">집행부 (최대 14일)</option>
+                    <option value="member">일반 부원 (최대 30일)</option>
+                  </select>
+                </div>
                 <div className="flex flex-col gap-1.5">
                   <Label htmlFor="invite-note">메모 (수신자, 선택)</Label>
                   <Input
@@ -183,6 +228,7 @@ export function InvitationsTab() {
                     id="invite-days"
                     type="number"
                     min={1}
+                    max={MAX_DAYS[role]}
                     value={days}
                     onChange={(e) => setDays(e.target.value)}
                   />

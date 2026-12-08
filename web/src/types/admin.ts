@@ -51,17 +51,26 @@ export interface TemporaryPasswordOut {
 
 // S19 backend renders status in Korean already — the FE maps colors only.
 // S19 백엔드가 상태를 한국어로 반환 — FE는 색만 입힌다.
+// A code signs people up as 집행부 or 일반 부원 (ADR-034).
+// 통과번호는 집행부 또는 일반 부원으로 가입시킨다 (ADR-034).
+export type InvitationRole = "staff" | "member";
+
 export interface InvitationOut {
   id: string;
+  role: InvitationRole;
   note: string | null;
   expires_at: string;
   status: "활성" | "만료" | "사용됨";
   used_at: string | null;
+  // Accounts that signed up with this code — codes are reusable until they expire.
+  // 이 코드로 가입한 계정 수 — 코드는 만료 전까지 재사용된다.
+  signups: number;
 }
 
 export interface InvitationCreatedOut {
   id: string;
   code: string;
+  role: InvitationRole;
   note: string | null;
   expires_at: string;
 }
