@@ -1,7 +1,8 @@
 // Mirrors api/app/schemas/admin.py + admin_accounts.py exactly (S18/S19).
 // api/app/schemas/admin.py + admin_accounts.py를 그대로 반영 (S18/S19).
 
-export type Role = "owner" | "president" | "staff";
+// owner 운영자 · president 회장 · staff 집행부 · member 일반 부원 (ADR-034).
+export type Role = "owner" | "president" | "staff" | "member";
 
 export interface AdminUserOut {
   id: string;

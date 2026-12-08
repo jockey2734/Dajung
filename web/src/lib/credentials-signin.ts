@@ -1,4 +1,5 @@
 import { CredentialsSignin } from "next-auth";
+import type { Role } from "@/types/admin";
 
 const API_BASE_URL = process.env.API_BASE_URL ?? "http://api:8000";
 
@@ -6,7 +7,7 @@ interface SigninUser {
   id: string;
   email: string;
   name: string;
-  role: "owner" | "president" | "staff";
+  role: Role;
 }
 
 interface SigninResponse {

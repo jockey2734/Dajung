@@ -1,4 +1,5 @@
 import type { DefaultSession } from "next-auth";
+import type { Role } from "@/types/admin";
 
 // "president" joined the role set in S18. The session claim is only a
 // snapshot from sign-in time — anything privilege-related must re-check
@@ -8,14 +9,14 @@ import type { DefaultSession } from "next-auth";
 // 유니온은 타입용이지 인가용이 아니다.
 declare module "next-auth" {
   interface User {
-    role: "owner" | "president" | "staff";
+    role: Role;
     accessToken: string;
   }
 
   interface Session {
     user: {
       id: string;
-      role: "owner" | "president" | "staff";
+      role: Role;
     } & DefaultSession["user"];
   }
 }
