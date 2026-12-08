@@ -297,3 +297,20 @@ describe("MessageList message time (webapp-spec S29)", () => {
     expect(screen.getByRole("button", { name: "좋아요" })).toBeInTheDocument();
   });
 });
+
+describe("MessageList paid badge (ADR-033)", () => {
+  it("shows the paid badge under a paid answer", () => {
+    render(
+      <MessageList
+        messages={[doneAssistant({ paidUntil: "2026-12-08T06:42:00+00:00" })]}
+        onFeedback={vi.fn()}
+      />,
+    );
+    expect(screen.getByText("유료 모델(Claude) · 15:42까지")).toBeInTheDocument();
+  });
+
+  it("shows no paid badge on a local answer", () => {
+    render(<MessageList messages={[doneAssistant()]} onFeedback={vi.fn()} />);
+    expect(screen.queryByText(/유료 모델/)).not.toBeInTheDocument();
+  });
+});

@@ -69,6 +69,9 @@ export interface ChatMessage {
   // 스트리밍된 턴은 클라이언트 시각 (webapp-spec S29). 서버 값 해석 실패 시에만
   // undefined이며 그땐 아무것도 렌더하지 않는다.
   createdAt?: string;
+  // End of the paid window when Claude wrote this answer (ADR-033).
+  // Claude가 이 답을 썼을 때 유료 창이 끝나는 시각 (ADR-033).
+  paidUntil?: string;
 }
 
 // A just-streamed message carries a client-only turn id (see nextTurnId in
