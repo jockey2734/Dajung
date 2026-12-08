@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Coffee, FileText, MessageSquare } from "lucide-react";
+import { ClipboardList, Coffee, FileText, MessageSquare } from "lucide-react";
 import { isExecutive } from "@/lib/roles";
 import { cn } from "@/lib/utils";
 import type { Role } from "@/types/admin";
@@ -11,6 +11,7 @@ const PAGES = [
   { href: "/chat", label: "채팅", icon: MessageSquare },
   { href: "/pantry", label: "찻장", icon: Coffee },
   { href: "/files", label: "자료", icon: FileText },
+  { href: "/info", label: "정보", icon: ClipboardList },
 ] as const;
 
 export function PageSwitcher({ role }: { role: Role | null }) {

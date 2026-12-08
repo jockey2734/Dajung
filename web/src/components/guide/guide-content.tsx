@@ -159,11 +159,12 @@ export function GuideContent({
       </Section>
 
       {executive && (
-        <Section title="찻장·자료">
+        <Section title="찻장·자료·정보">
           <Points
             items={[
               "찻장: 동아리 차 재고(봉지·통 수, 남은 양)를 보고 기록합니다.",
               "자료: 다정 AI가 근거로 쓰는 동아리 자료 목록입니다. 볼 수 있는 자료만 답의 근거가 됩니다.",
+              "정보: 회비·쓰는 플랫폼·집행부 결정 같은 지금 기준의 동아리 정보를 고칩니다. 저장하면 잠시 뒤 답에 반영되고, 고친 기록이 남습니다.",
             ]}
           />
         </Section>

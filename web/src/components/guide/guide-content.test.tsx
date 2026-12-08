@@ -24,14 +24,15 @@ describe("GuideContent sections by role (ADR-034)", () => {
   it("tells normal members about general-knowledge answers and nothing about documents", () => {
     render(<GuideContent role="member" contact={contact} />);
     expect(screen.getAllByText(/일반 지식으로/).length).toBeGreaterThan(0);
-    expect(heading("찻장·자료")).not.toBeInTheDocument();
+    expect(heading("찻장·자료·정보")).not.toBeInTheDocument();
     expect(heading("관리")).not.toBeInTheDocument();
     expect(screen.queryByText(/\[1\]/)).not.toBeInTheDocument();
   });
 
   it("shows 집행부 the documents, pantry and term rules but not admin work", () => {
     render(<GuideContent role="staff" contact={contact} />);
-    expect(heading("찻장·자료")).toBeInTheDocument();
+    expect(heading("찻장·자료·정보")).toBeInTheDocument();
+    expect(screen.getByText(/정보: 회비·쓰는 플랫폼·집행부 결정/)).toBeInTheDocument();
     expect(screen.getByText(/\[1\]/)).toBeInTheDocument();
     expect(screen.getByText(/임기가 끝나면 일반 부원/)).toBeInTheDocument();
     expect(heading("관리")).not.toBeInTheDocument();

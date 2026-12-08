@@ -66,3 +66,14 @@ describe("TopBar guide entry", () => {
     },
   );
 });
+
+describe("TopBar current-info pill (ADR-035)", () => {
+  it("shows 정보 to 집행부 and hides it from normal members", () => {
+    render(<TopBar userName="집행부" role="staff" />);
+    expect(screen.getByRole("link", { name: "정보" })).toHaveAttribute("href", "/info");
+    cleanup();
+
+    render(<TopBar userName="부원" role="member" />);
+    expect(screen.queryByRole("link", { name: "정보" })).not.toBeInTheDocument();
+  });
+});
