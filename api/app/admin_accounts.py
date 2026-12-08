@@ -89,7 +89,13 @@ async def update_admin_user(
     _ensure_target_allowed(actor, target)
     if changes.status_supplied and changes.status == "suspended" and target.id == actor.id:
         raise AdminAccountValidationError("자기 자신을 정지할 수 없습니다.")
-    if changes.expires_at_supplied and changes.expires_at is None and target.role != "owner":
+    if target.role == "member" and changes.expires_at_supplied and changes.expires_at is not None:
+        raise AdminAccountValidationError("일반 부원은 임기가 없습니다. 먼저 집행부로 지정하세요.")
+    if (
+        changes.expires_at_supplied
+        and changes.expires_at is None
+        and target.role not in ("owner", "member")
+    ):
         raise AdminAccountValidationError("owner 외 계정의 임기는 비워둘 수 없습니다.")
 
     name = (changes.name or "").strip()
