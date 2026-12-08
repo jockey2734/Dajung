@@ -15,6 +15,7 @@ from typing import Any, Literal
 from api.app.core.clock import date_context
 from api.app.core.config import Effort, settings
 from api.app.core.logging import get_logger
+from api.app.llm import usage
 
 log = get_logger(__name__)
 
@@ -214,6 +215,14 @@ def _create(**kwargs: Any) -> Any:
     return _client().messages.create(**kwargs)
 
 
+def _record_usage(response: Any) -> None:
+    # Token counts for the running chat turn, if any (llm/usage).
+    # 진행 중인 채팅 턴이 있으면 토큰 수를 더한다 (llm/usage).
+    counts = getattr(response, "usage", None)
+    if counts is not None:
+        usage.record(getattr(counts, "input_tokens", 0), getattr(counts, "output_tokens", 0))
+
+
 def _raise_on_refusal(response: Any) -> None:
     """Raise ModelRefusalError when the whole chain declined; log the category only.
 
@@ -241,6 +250,7 @@ def complete(
     거절이면 ModelRefusalError를 내고, 일부 생성된 텍스트는 버린다.
     """
     response = _create(**_request_kwargs(model, system_blocks, user_text, max_tokens, effort))
+    _record_usage(response)
     _raise_on_refusal(response)
     parts = [block.text for block in response.content if block.type == "text"]
     return "".join(parts)
@@ -264,6 +274,7 @@ def complete_with_web_search(
         **_request_kwargs(model, system_blocks, user_text, max_tokens, effort),
         tools=[{"type": "web_search_20250305", "name": "web_search", "max_uses": max_uses}],
     )
+    _record_usage(response)
     _raise_on_refusal(response)
     parts: list[str] = []
     citations: list[dict[str, str]] = []

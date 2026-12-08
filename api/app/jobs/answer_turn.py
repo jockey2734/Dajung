@@ -18,7 +18,7 @@ import asyncio
 import json
 import time
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -38,6 +38,7 @@ from api.app.core.pii import mask_pii
 from api.app.core.quota import remaining_today
 from api.app.db.models import ChatSession, Message, ModelRun, RetrievalEvent, User
 from api.app.graph.state import State
+from api.app.llm import usage
 from api.app.llm.chat_backend import provider_of
 
 log = get_logger(__name__)
@@ -198,6 +199,13 @@ class _Outcome:
     offer: str = ""
     citations: list[dict[str, Any]] | None = None
     reranked: list[dict[str, Any]] | None = None
+    # Search time = router done → last rerank done (retries included); None if no rerank.
+    # 검색 시간 = 라우터 끝 → 마지막 리랭크 끝 (재시도 포함). 리랭크가 없으면 None.
+    search_started: float | None = None
+    search_ms: int | None = None
+    # Token counts of every model call in this turn (llm/usage).
+    # 이 턴의 모든 모델 호출 토큰 수 (llm/usage).
+    tokens: usage.TokenTally = field(default_factory=usage.TokenTally)
 
 
 async def run_turn(
@@ -212,7 +220,7 @@ async def run_turn(
     error. `session`은 라우트가 전달 전에 직접 보낸다.
     """
     started = time.monotonic()
-    outcome = _Outcome(route=turn.route)
+    outcome = _Outcome(route=turn.route, tokens=usage.start_tally())
     try:
         await feed.put(_status("routing"))
         config = {"configurable": {"thread_id": str(turn.session_id)}}
@@ -256,11 +264,14 @@ async def _relay(
 ) -> None:
     if node == "router":
         outcome.route = str(out.get("route", ""))
+        outcome.search_started = time.monotonic()
         await feed.put(_sse("route", {"route": outcome.route}))
         await _set_stage(factory, turn.message_id, "retrieving")
         await feed.put(_status("retrieving"))
     elif node == "rerank":
         outcome.reranked = list(out.get("reranked", []))
+        if outcome.search_started is not None:
+            outcome.search_ms = int((time.monotonic() - outcome.search_started) * 1000)
         await _set_stage(factory, turn.message_id, "generating")
         await feed.put(_status("generating"))
     elif node in _ANSWER_NODES or (node == "file_list" and out.get("file_list_hit")):
@@ -319,9 +330,9 @@ async def _save_answer(
             model_provider=provider_of(outcome.model_used),
             model_name=outcome.model_used or "none",
             prompt_version="answer_rules_v1",
-            input_tokens=0,
-            output_tokens=0,
-            total_tokens=0,
+            input_tokens=outcome.tokens.input_tokens,
+            output_tokens=outcome.tokens.output_tokens,
+            total_tokens=outcome.tokens.total_tokens,
             latency_ms=latency_ms,
             cost_usd=None,
             finish_reason=None,
@@ -352,6 +363,13 @@ async def _save_answer(
 def _retrieval_event(
     turn: Turn, outcome: _Outcome, message_id: uuid.UUID, model_run_id: uuid.UUID
 ) -> RetrievalEvent:
+    # A doc citation's marker [n] is the n-th reranked source (rag/answer.citations_for).
+    # 문서 인용 마커 [n]은 리랭크 n번째 자료다 (rag/answer.citations_for).
+    cited = {
+        citation.get("marker")
+        for citation in outcome.citations or []
+        if citation.get("kind") == "doc"
+    }
     return RetrievalEvent(
         message_id=message_id,
         model_run_id=model_run_id,
@@ -364,11 +382,11 @@ def _retrieval_event(
                 "chunk_id": item.get("payload", {}).get("chunk_index"),
                 "score": item.get("rerank_score"),
                 "rank": index + 1,
-                "cited": False,
+                "cited": index + 1 in cited,
             }
             for index, item in enumerate(outcome.reranked or [])
         ],
-        latency_ms=None,
+        latency_ms=outcome.search_ms,
     )
 
 

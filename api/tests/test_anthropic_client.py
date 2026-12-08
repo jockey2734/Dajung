@@ -11,7 +11,7 @@ from typing import Any
 import pytest
 
 from api.app.core.config import settings
-from api.app.llm import anthropic_client
+from api.app.llm import anthropic_client, usage
 
 
 def test_web_search_tool_and_citations_are_normalized(
@@ -285,3 +285,22 @@ def test_fallback_switch_block_is_not_answer_text(monkeypatch: pytest.MonkeyPatc
         model="claude-sonnet-5-5", system_blocks=[], user_text="질문", max_tokens=50
     )
     assert out == "답변"
+
+
+async def test_complete_adds_its_token_counts_to_the_turn_tally(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def create(**kwargs: Any) -> Any:
+        return SimpleNamespace(
+            content=[SimpleNamespace(type="text", text="답")],
+            stop_reason="end_turn",
+            usage=SimpleNamespace(input_tokens=1200, output_tokens=300),
+        )
+
+    fake_client = SimpleNamespace(messages=SimpleNamespace(create=create))
+    monkeypatch.setattr(anthropic_client, "_client", lambda: fake_client)
+    tally = usage.start_tally()
+
+    anthropic_client.complete(settings.model_haiku, [], "질문", 500)
+
+    assert (tally.input_tokens, tally.output_tokens) == (1200, 300)
