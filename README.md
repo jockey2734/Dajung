@@ -1,22 +1,22 @@
 # Dajung Ark
 
-**EN** — A self-hosted knowledge & handover assistant for a university coffee/tea club ("Dajung", SKKU). Retrieval-augmented answers over the club's own documents, with a budget-drafting HITL agent planned next. Runs on a home server: indexing is fully local (parsing, scanned-page reading, context headers and embeddings never leave it), and at question time only the retrieved passages are sent to the Anthropic API to write the answer.
+**EN** — A self-hosted knowledge & handover assistant for a university coffee/tea club ("Dajung", SKKU). Retrieval-augmented answers over the club's own documents, with a budget-drafting HITL agent planned next. Runs on a home server: indexing is fully local (parsing, scanned-page reading, context headers and embeddings never leave it), and answers are written either by the same local model (the club's own server runs this way, so nothing leaves it) or by the Anthropic API, which then receives only the question and the retrieved passages.
 
-**KO** — 성균관대 커피·차 동아리 '다정'의 자가호스팅 지식·인수인계 어시스턴트. 동아리 자료 기반 RAG 답변을 제공하며, 다음 단계로 예산안 작성 HITL 에이전트를 붙인다. 홈서버에서 구동한다: 색인은 전부 로컬(파싱·스캔 쪽 판독·맥락 헤더·임베딩이 서버 밖으로 나가지 않음)이고, 질문할 때만 검색된 단락이 답변 작성을 위해 Anthropic API로 전달된다.
+**KO** — 성균관대 커피·차 동아리 '다정'의 자가호스팅 지식·인수인계 어시스턴트. 동아리 자료 기반 RAG 답변을 제공하며, 다음 단계로 예산안 작성 HITL 에이전트를 붙인다. 홈서버에서 구동한다: 색인은 전부 로컬(파싱·스캔 쪽 판독·맥락 헤더·임베딩이 서버 밖으로 나가지 않음)이고, 답변은 같은 로컬 모델이 쓰거나(동아리 서버는 이렇게 돌려 아무것도 밖으로 나가지 않는다) Anthropic API가 쓴다. 후자일 때만 질문과 검색된 단락이 전달된다.
 
 ## Status · 현재 상태
 
-**EN** — MVP1 web serving complete: SSE chat with cited RAG answers, session history context, a consent-gated web-search fallback, a three-tier admin surface (accounts, president transfer, invitations, semester rosters, document management), and PWA packaging. The club archive is indexed with zero external calls: one local model (`qwen3.5:9b` on Ollama) routes questions, writes the contextual-retrieval headers ([ADR-031](docs/ADR/ADR-031-local-headers-and-document-graph.md)) and reads scanned PDFs page by page ([ADR-030](docs/ADR/ADR-030-pdf-parser-opendataloader.md)). Next: a reviewed-list document graph used as retrieval metadata (other names for the same thing, newest edition of a series — ADR-031), then the MVP2 budget-drafting agent with human-in-the-loop approval.
+**EN** — MVP1 web serving complete: SSE chat with cited RAG answers, session history context, a consent-gated web-search fallback (Anthropic backend only), a three-tier admin surface (accounts, president transfer, invitations, semester rosters, document management, per-account daily question limits), an in-app usage guide, and PWA packaging. Normal club members can sign in too, with general-knowledge answers only — no club documents, no search ([ADR-034](docs/ADR/ADR-034-member-role.md)). Answers run on the local model by default on the club's server; when local answers keep failing for an executive account, that account gets Claude for a short window ([ADR-033](docs/ADR/ADR-033-paid-fallback.md)). The club archive is indexed with zero external calls: one local model (`qwen3.5:9b` on Ollama) routes questions, writes the contextual-retrieval headers ([ADR-031](docs/ADR/ADR-031-local-headers-and-document-graph.md)) and reads scanned PDFs page by page ([ADR-030](docs/ADR/ADR-030-pdf-parser-opendataloader.md)). Next: a reviewed-list document graph used as retrieval metadata (other names for the same thing, newest edition of a series — ADR-031), then the MVP2 budget-drafting agent with human-in-the-loop approval.
 
-**KO** — MVP1 웹 서빙 완료: 인용 포함 RAG 답변의 SSE 채팅, 세션 히스토리 맥락, 사용자 동의 기반 웹 검색 폴백, 3계층 관리자 기능(계정·회장 이양·통과번호·학기 명단·문서 관리), PWA 패키징. 동아리 자료 색인은 외부 호출 0회로 끝났다: 로컬 모델 하나(Ollama의 `qwen3.5:9b`)가 질문 라우팅, Contextual Retrieval 헤더 작성([ADR-031](docs/ADR/ADR-031-local-headers-and-document-graph.md)), 스캔 PDF 쪽별 판독([ADR-030](docs/ADR/ADR-030-pdf-parser-opendataloader.md))을 맡는다. 다음: 사람이 검토한 목록 기반 문서 그래프를 검색 메타데이터로 도입(같은 대상의 다른 이름, 시리즈 문서의 최신 판 — ADR-031), 그다음 운영진 승인 루프(HITL)를 갖춘 MVP2 예산안 에이전트.
+**KO** — MVP1 웹 서빙 완료: 인용 포함 RAG 답변의 SSE 채팅, 세션 히스토리 맥락, 사용자 동의 기반 웹 검색 폴백(Anthropic 백엔드에서만), 3계층 관리자 기능(계정·회장 이양·통과번호·학기 명단·문서 관리·계정별 하루 질문 한도), 앱 안 이용 안내, PWA 패키징. 일반 부원도 로그인할 수 있으며 일반 지식 답만 받는다 — 동아리 자료·검색 없음([ADR-034](docs/ADR/ADR-034-member-role.md)). 동아리 서버는 답변을 로컬 모델로 돌리고, 집행부 계정의 로컬 답이 거듭 실패하면 그 계정만 잠시 Claude로 답한다([ADR-033](docs/ADR/ADR-033-paid-fallback.md)). 동아리 자료 색인은 외부 호출 0회로 끝났다: 로컬 모델 하나(Ollama의 `qwen3.5:9b`)가 질문 라우팅, Contextual Retrieval 헤더 작성([ADR-031](docs/ADR/ADR-031-local-headers-and-document-graph.md)), 스캔 PDF 쪽별 판독([ADR-030](docs/ADR/ADR-030-pdf-parser-opendataloader.md))을 맡는다. 다음: 사람이 검토한 목록 기반 문서 그래프를 검색 메타데이터로 도입(같은 대상의 다른 이름, 시리즈 문서의 최신 판 — ADR-031), 그다음 운영진 승인 루프(HITL)를 갖춘 MVP2 예산안 에이전트.
 
 ## Architecture · 아키텍처
 
 ### Service topology · 서비스 토폴로지
 
-**EN** — Only Caddy publishes ports; every other service stays on the internal network. The single external call is the Anthropic API at answer time, which receives the question and the retrieved passages; embedding and rerank models run on the CPU and their weights persist in the `hf_cache` volume.
+**EN** — Only Caddy publishes ports; every other service stays on the internal network. The only external call is the Anthropic API, used to write answers when `DAJUNG_ANSWER_BACKEND=anthropic` (the default) or during an executive's paid-fallback window; it receives the question and the retrieved passages. With `DAJUNG_ANSWER_BACKEND=local` (the club's server) answers come from Ollama and web search is off. The embedding model runs on the CPU with weights in the `hf_cache` volume; the reranker is a llama.cpp GPU service with an in-process CPU fallback ([ADR-032](docs/ADR/ADR-032-gpu-reranker-service.md)).
 
-**KO** — 포트는 Caddy만 공개한다. 나머지 서비스는 내부 네트워크 전용이다. 유일한 외부 호출은 답변 시점의 Anthropic API이며 질문과 검색된 단락만 받는다. 임베딩·리랭크 모델은 CPU에서 돌고 가중치는 `hf_cache` 볼륨에 유지된다.
+**KO** — 포트는 Caddy만 공개한다. 나머지 서비스는 내부 네트워크 전용이다. 유일한 외부 호출은 Anthropic API로, `DAJUNG_ANSWER_BACKEND=anthropic`(기본값)이거나 집행부 유료 대체 창일 때 답변을 쓰며 질문과 검색된 단락만 받는다. `DAJUNG_ANSWER_BACKEND=local`(동아리 서버)이면 답변은 Ollama가 쓰고 웹 검색은 꺼진다. 임베딩 모델은 CPU에서 돌고 가중치는 `hf_cache` 볼륨에 둔다. 리랭커는 llama.cpp GPU 서비스이며 프로세스 안 CPU 대체가 있다([ADR-032](docs/ADR/ADR-032-gpu-reranker-service.md)).
 
 ```mermaid
 flowchart LR
@@ -25,30 +25,31 @@ flowchart LR
     W --> A["FastAPI api"]
     A --> P[(PostgreSQL)]
     A --> Q[(Qdrant)]
-    A --> O["Ollama · qwen3.5:9b<br/>router · ingest headers · scan OCR"]
-    A -.->|"generation + web search tool"| X["Anthropic API"]
+    A --> O["Ollama · qwen3.5:9b<br/>router · ingest headers · scan OCR<br/>answers (local backend)"]
+    A --> RS["reranker · llama.cpp GPU<br/>bge-reranker-v2-m3"]
+    A -.->|"answers (anthropic backend · paid fallback)<br/>+ web search tool"| X["Anthropic API"]
 ```
 
 ### Chat turn — overview · 채팅 턴 개요
 
-**EN** — Each chat turn runs the LangGraph below. Permission filtering cuts restricted chunks before any LLM sees them; when retrieval stays below the confidence threshold after a retry, the turn ends with an explicit web-search offer instead of an ungrounded answer (`web`/`plain` are separate, user-chosen follow-up modes with their own disclaimers).
+**EN** — Each chat turn runs the LangGraph below. Permission filtering cuts restricted chunks before any LLM sees them; when retrieval stays below the confidence threshold after a retry, the turn ends with an explicit web-search offer instead of an ungrounded answer (`web`/`plain` are separate, user-chosen follow-up modes with their own disclaimers). A retry runs only when there is new search text to try (a follow-up merged with the previous question, then a standalone rewrite). Normal members never reach the router: their turns always run as `plain`.
 
-**KO** — 채팅 턴마다 아래 LangGraph가 실행된다. 권한 필터가 restricted 청크를 LLM에 닿기 전에 잘라내며, 재시도 후에도 신뢰도 임계값에 못 미치면 근거 없는 답변 대신 명시적 웹 검색 제안으로 턴을 마친다(`web`/`plain`은 사용자가 직접 선택하는 별도 후속 모드로, 각자 고정 디스클레이머를 단다).
+**KO** — 채팅 턴마다 아래 LangGraph가 실행된다. 권한 필터가 restricted 청크를 LLM에 닿기 전에 잘라내며, 재시도 후에도 신뢰도 임계값에 못 미치면 근거 없는 답변 대신 명시적 웹 검색 제안으로 턴을 마친다(`web`/`plain`은 사용자가 직접 선택하는 별도 후속 모드로, 각자 고정 디스클레이머를 단다). 재시도는 새로 찾아볼 문장이 있을 때만 한다(앞 질문과 합친 후속 질문, 그다음 단독 문장 재작성). 일반 부원은 라우터에 가지 않고 늘 `plain`으로 돈다.
 
 ```mermaid
 flowchart TD
     IN["query + mode"] --> M{mode}
     M -->|"rag (default)"| R["router · local qwen3.5:9b"]
-    M -->|web| WG["web_generate · Anthropic web search"]
-    M -->|plain| PG["plain_generate · no evidence"]
+    M -->|"web (anthropic backend)"| WG["web_generate · Anthropic web search"]
+    M -->|"plain · always for members"| PG["plain_generate · no evidence"]
     R -->|knowledge_query| RK[retrieve_knowledge]
     R -->|handover_query| RH[retrieve_handover]
     R -->|unclear| CL[clarify]
     RK --> PF["permission · cut restricted"]
     RH --> PF
     PF --> RR[rerank]
-    RR -.->|"low score · retry (max 2)"| RK
-    RR -.->|"low score · retry (max 2)"| RH
+    RR -.->|"low score + new search text · retry (max 2)"| RK
+    RR -.->|"low score + new search text · retry (max 2)"| RH
     RR -->|"score ok"| G["generate / generate_handover"]
     RR -->|"retries exhausted + low"| OW["offer_web · consent prompt"]
     G --> CT["cite · citation markers"]
@@ -61,16 +62,16 @@ flowchart TD
 
 ### LangGraph — nodes & state channels · 노드·상태 상세
 
-**EN** — The same graph with every node annotated: what it reads from and writes to the shared `State` (a `TypedDict`; keys are set only when present). The router is the only local-LLM call at question time; `clarify` and `offer_web` are deterministic (no LLM at all).
+**EN** — The same graph with every node annotated: what it reads from and writes to the shared `State` (a `TypedDict`; keys are set only when present). On the `anthropic` backend the router is the only local-LLM call at question time; on the `local` backend every model call in the turn goes to `qwen3.5:9b`. `clarify` and `offer_web` are deterministic (no LLM at all).
 
-**KO** — 같은 그래프를 노드별로 주석화한 버전: 공유 `State`(`TypedDict`, 키는 있을 때만 설정)에서 무엇을 읽고 무엇을 쓰는지. 질문 시점의 로컬 LLM 호출은 라우터뿐이고, `clarify`·`offer_web`은 결정적 노드(LLM 없음)다.
+**KO** — 같은 그래프를 노드별로 주석화한 버전: 공유 `State`(`TypedDict`, 키는 있을 때만 설정)에서 무엇을 읽고 무엇을 쓰는지. `anthropic` 백엔드에서는 질문 시점의 로컬 LLM 호출이 라우터뿐이고, `local` 백엔드에서는 턴의 모든 모델 호출이 `qwen3.5:9b`로 간다. `clarify`·`offer_web`은 결정적 노드(LLM 없음)다.
 
 ```mermaid
 flowchart TD
     IN["State in · 입력<br/>query · user · mode<br/>+ history? · user_memory?"] --> M{"mode entry<br/>(no retrieval for web/plain)"}
     M -->|rag| R["router — qwen3.5:9b (local, no thinking)<br/>reads: query, history(last user q)<br/>writes: route, retries=0,<br/>role_hint? · semester_hint? · topic_hint?"]
-    M -->|web| WG["web_generate — Sonnet + web_search tool<br/>reads: query, history, user_memory<br/>writes: answer(+disclaimer), citations kind:web"]
-    M -->|plain| PG["plain_generate — Sonnet, no tools<br/>reads: query, history, user_memory<br/>writes: answer(+disclaimer), citations=[]"]
+    M -->|web| WG["web_generate — Sonnet + web_search tool (anthropic backend only)<br/>reads: query, history, user_memory<br/>writes: answer(+disclaimer), citations kind:web"]
+    M -->|plain| PG["plain_generate — Sonnet or local qwen, no tools<br/>reads: query, history, user_memory<br/>writes: answer(+disclaimer), citations=[]"]
     R -->|knowledge_query| RK["retrieve_knowledge — Qdrant hybrid<br/>reads: query<br/>writes: candidates"]
     R -->|handover_query| RH["retrieve_handover — Qdrant hybrid, handover doc types<br/>reads: query, user (never filters by semester)<br/>writes: candidates"]
     R -->|unclear| CL["clarify — deterministic re-ask<br/>writes: answer(fixed), citations=[]"]
@@ -79,7 +80,7 @@ flowchart TD
     PF --> RR["rerank — bge-reranker-v2-m3 (GPU llama.cpp service, CPU fallback)<br/>reads: candidates, retries, route<br/>writes: reranked, route_after, retries"]
     RR -.->|"top < threshold ∧ retries left"| RK
     RR -.->|"top < threshold ∧ retries left"| RH
-    RR -->|"top ≥ threshold"| G["generate — Haiku/Sonnet by complexity<br/>generate_handover — Sonnet + role_hint, semester_hint<br/>reads: query, reranked, history, user_memory<br/>writes: answer, model_used"]
+    RR -->|"top ≥ threshold"| G["generate — local qwen, or Haiku/Sonnet by complexity<br/>generate_handover — local qwen or Sonnet, + role_hint, semester_hint<br/>reads: query, reranked, history, user_memory<br/>writes: answer, model_used"]
     RR -->|"exhausted ∧ top < threshold"| OW["offer_web — deterministic consent prompt<br/>writes: answer(fixed), offer=web_search"]
     G --> CT["cite — marker mapping<br/>reads: answer, reranked<br/>writes: citations kind:doc"]
     CT --> E((END))
@@ -128,7 +129,7 @@ sequenceDiagram
     participant G as LangGraph
     B->>W: POST /api/chat/stream (query, mode?, session_id?)
     W->>A: proxy + auth (JWT re-checked against DB)
-    A->>A: daily limit · Qdrant readiness (rag only)
+    A->>A: daily limit (role or account) · member → plain · Qdrant readiness (rag only)
     A->>G: astream(State)
     A-->>B: session (new session only)
     A-->>B: status xN (routing → retrieving → generating — rag only)
@@ -163,7 +164,7 @@ flowchart TD
 - Python 3.12 · uv · typer CLI · LangGraph · FastAPI · PostgreSQL 16
 - Qdrant (hybrid dense + sparse, RRF) · BGE-M3 (CPU) / bge-reranker-v2-m3 (GPU via llama.cpp, CPU fallback — ADR-032)
 - Parsers: MarkItDown (office) · opendataloader-pdf + PyMuPDF (PDF) · local vision OCR for scans
-- Ollama `qwen3.5:9b` (router, ingest headers, scan OCR) · Anthropic API — Haiku 5.5 / Sonnet 5.5 answers, Opus 5.5 planned for budgets
+- Ollama `qwen3.5:9b` (router, ingest headers, scan OCR, answers on the `local` backend) · Anthropic API — Haiku 5.5 / Sonnet 5.5 answers on the `anthropic` backend and in the paid fallback (ADR-033), Opus 5.5 planned for budgets
 - Next.js 15 PWA · Caddy · Docker Compose
 
 ## Layout · 구조
@@ -214,11 +215,11 @@ API 재시작 후에도 호스트에 남는다. `make` RAG 명령은 Compose 스
 **EN** — On a fresh database, issue one invitation and complete web signup for the initial
 account. Then claim the one-time owner slot from the server shell. After that, invite the
 current president and appoint that signed-up account as president. Replace the example
-emails below; never record the plaintext invitation codes in files or logs.
+emails below; never record the plaintext invitation codes in files or logs. Invitation codes are per role and reusable until they expire: `--role staff` (1–14 days) for executives, `--role member` (1–30 days) for normal members (ADR-034).
 
 **KO** — fresh DB에서는 통과번호 하나를 발급해 최초 계정의 웹 가입을 마친 뒤 서버 셸에서
 1회용 owner 자리를 승격한다. 이후 현 회장을 초대해 가입을 마치고 president로 임명한다.
-아래 이메일은 실제 가입 이메일로 바꾸며, 통과번호 평문은 파일이나 로그에 기록하지 않는다.
+아래 이메일은 실제 가입 이메일로 바꾸며, 통과번호 평문은 파일이나 로그에 기록하지 않는다. 통과번호는 역할별이며 만료 전까지 여러 명이 쓸 수 있다: 집행부 `--role staff`(1–14일), 일반 부원 `--role member`(1–30일) (ADR-034).
 
 ```sh
 docker compose exec api dajung invite create --role staff --note "owner"
