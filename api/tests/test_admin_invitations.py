@@ -7,11 +7,13 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 
+import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from api.app.core.security import create_access_token, hash_password
 from api.app.db.models import InvitationCode, User
+from api.app.invitations import InvitationDaysError, check_days
 from api.tests.conftest import ApiHarness
 
 
@@ -51,7 +53,7 @@ async def test_created_code_is_returned_once_and_allows_signup(api_harness: ApiH
     created = await client.post(
         "/admin/invitations",
         headers=headers,
-        json={"note": "신규 운영진", "days": 7},
+        json={"role": "staff", "note": "신규 운영진", "days": 7},
     )
 
     assert created.status_code == 201
@@ -79,7 +81,9 @@ async def test_created_code_is_returned_once_and_allows_signup(api_harness: ApiH
 async def test_revoke_expires_without_deleting_invitation(api_harness: ApiHarness) -> None:
     client, factory, _ = api_harness
     _, headers = await _seed_user(factory, email="owner@example.com", role="owner")
-    created = await client.post("/admin/invitations", headers=headers, json={"days": 7})
+    created = await client.post(
+        "/admin/invitations", headers=headers, json={"role": "staff", "days": 7}
+    )
     invitation_id = created.json()["id"]
     code = created.json()["code"]
 
@@ -113,3 +117,73 @@ async def test_revoke_unknown_id_returns_404(api_harness: ApiHarness) -> None:
     )
 
     assert response.status_code == 404
+
+
+@pytest.mark.parametrize(
+    ("role", "days", "ok"),
+    [
+        ("staff", 0, False),
+        ("staff", 1, True),
+        ("staff", 14, True),
+        ("staff", 15, False),
+        ("member", 0, False),
+        ("member", 1, True),
+        ("member", 30, True),
+        ("member", 31, False),
+        ("president", 7, False),
+    ],
+)
+def test_days_must_fit_the_role(role: str, days: int, ok: bool) -> None:
+    if ok:
+        check_days(role, days)
+    else:
+        with pytest.raises(InvitationDaysError):
+            check_days(role, days)
+
+
+async def test_out_of_range_days_are_refused(api_harness: ApiHarness) -> None:
+    client, factory, _ = api_harness
+    _, headers = await _seed_user(factory, email="owner@example.com", role="owner")
+
+    response = await client.post(
+        "/admin/invitations", headers=headers, json={"role": "staff", "days": 15}
+    )
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "invalid_days"
+    async with factory() as session:
+        assert (await session.execute(select(InvitationCode))).scalars().all() == []
+
+
+async def test_a_code_needs_a_role(api_harness: ApiHarness) -> None:
+    client, factory, _ = api_harness
+    _, headers = await _seed_user(factory, email="owner@example.com", role="owner")
+
+    response = await client.post("/admin/invitations", headers=headers, json={"days": 7})
+
+    assert response.status_code == 422
+
+
+async def test_member_code_lists_its_role_and_signups(api_harness: ApiHarness) -> None:
+    client, factory, _ = api_harness
+    _, headers = await _seed_user(factory, email="owner@example.com", role="owner")
+    created = await client.post(
+        "/admin/invitations", headers=headers, json={"role": "member", "days": 30}
+    )
+    assert created.status_code == 201
+    assert created.json()["role"] == "member"
+    code = created.json()["code"]
+    for email in ("a@example.com", "b@example.com"):
+        signup = await client.post(
+            "/auth/signup",
+            json={
+                "email": email,
+                "password": "signup-password",  # pragma: allowlist secret
+                "name": "일반 부원",
+                "invitation_code": code,
+            },
+        )
+        assert signup.status_code == 201
+
+    listed = (await client.get("/admin/invitations", headers=headers)).json()
+    assert (listed[0]["role"], listed[0]["signups"], listed[0]["status"]) == ("member", 2, "활성")

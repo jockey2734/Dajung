@@ -60,11 +60,13 @@ async def _seed_code(
     code: str = GOOD_CODE,
     expires_in_days: int = 7,
     used: bool = False,
+    role: str = "staff",
 ) -> None:
     async with factory() as session:
         session.add(
             InvitationCode(
                 code_hash=hash_invitation_code(code),
+                role=role,
                 expires_at=datetime.now(UTC) + timedelta(days=expires_in_days),
                 used_at=datetime.now(UTC) if used else None,
             )
@@ -107,7 +109,7 @@ def _signup_body(**overrides: Any) -> dict[str, Any]:
 
 
 class TestSignup:
-    async def test_happy_path_creates_user_and_consumes_code(
+    async def test_staff_code_makes_a_staff_account_with_a_term(
         self, harness: tuple[AsyncClient, async_sessionmaker[AsyncSession], FastAPI]
     ) -> None:
         client, factory, _ = harness
@@ -122,9 +124,32 @@ class TestSignup:
             assert user.expires_at is not None
             expected = add_months(datetime.now(UTC), ACCOUNT_TERM_MONTHS)
             assert abs((to_utc(user.expires_at) - expected).total_seconds()) < 5
-            codes = (await session.execute(InvitationCode.__table__.select())).all()
-            assert codes[0].used_at is not None
-            assert codes[0].used_by == user_id
+            code = (await session.execute(select(InvitationCode))).scalar_one()
+            assert user.invitation_id == code.id
+            # Reusable codes are never marked used (ADR-034).
+            # 재사용 코드는 사용 표시를 하지 않는다 (ADR-034).
+            assert (code.used_at, code.used_by) == (None, None)
+
+    async def test_member_code_makes_a_permanent_member(
+        self, harness: tuple[AsyncClient, async_sessionmaker[AsyncSession], FastAPI]
+    ) -> None:
+        client, factory, _ = harness
+        await _seed_code(factory, role="member")
+        response = await client.post("/auth/signup", json=_signup_body())
+        assert response.status_code == 201
+        async with factory() as session:
+            user = await session.get(User, uuid.UUID(response.json()["user_id"]))
+            assert user is not None
+            assert (user.role, user.expires_at) == ("member", None)
+
+    async def test_one_code_signs_up_many_people(
+        self, harness: tuple[AsyncClient, async_sessionmaker[AsyncSession], FastAPI]
+    ) -> None:
+        client, factory, _ = harness
+        await _seed_code(factory, role="member")
+        first = await client.post("/auth/signup", json=_signup_body(email="a@example.com"))
+        second = await client.post("/auth/signup", json=_signup_body(email="b@example.com"))
+        assert (first.status_code, second.status_code) == (201, 201)
 
     async def test_unknown_code_rejected(
         self, harness: tuple[AsyncClient, async_sessionmaker[AsyncSession], FastAPI]

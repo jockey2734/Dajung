@@ -107,7 +107,9 @@ def _seed_codes(factory: async_sessionmaker[AsyncSession], rows: list[Invitation
 def test_create_prints_once_stores_hash_and_allows_signup(
     invite_db: async_sessionmaker[AsyncSession],
 ) -> None:
-    result = runner.invoke(app, ["invite", "create", "--note", "신규", "--days", "7"])
+    result = runner.invoke(
+        app, ["invite", "create", "--role", "staff", "--note", "신규", "--days", "7"]
+    )
 
     assert result.exit_code == 0
     code = _extract_code(result.output)
@@ -120,13 +122,35 @@ def test_create_prints_once_stores_hash_and_allows_signup(
     assert _signup(invite_db, code).status_code == 201
 
 
-def test_create_with_zero_days_is_immediately_expired(
+@pytest.mark.parametrize(
+    ("role", "days"), [("staff", "0"), ("staff", "15"), ("member", "31"), ("guest", "7")]
+)
+def test_create_refuses_bad_role_or_days(
+    invite_db: async_sessionmaker[AsyncSession], role: str, days: str
+) -> None:
+    result = runner.invoke(app, ["invite", "create", "--role", role, "--days", days])
+
+    assert result.exit_code == 1
+    assert _load_codes(invite_db) == []
+
+
+def test_member_code_from_the_cli_is_reusable(
     invite_db: async_sessionmaker[AsyncSession],
 ) -> None:
-    result = runner.invoke(app, ["invite", "create", "--days", "0"])
+    result = runner.invoke(app, ["invite", "create", "--role", "member", "--days", "30"])
 
     assert result.exit_code == 0
-    assert _signup(invite_db, _extract_code(result.output)).status_code == 400
+    assert "일반 부원" in result.output
+    code = _extract_code(result.output)
+    assert _signup(invite_db, code).status_code == 201
+    assert _signup(invite_db, code).status_code == 201
+
+
+def test_create_requires_a_role(invite_db: async_sessionmaker[AsyncSession]) -> None:
+    result = runner.invoke(app, ["invite", "create", "--days", "7"])
+
+    assert result.exit_code != 0
+    assert _load_codes(invite_db) == []
 
 
 def test_list_shows_active_expired_and_used(
@@ -175,7 +199,7 @@ def test_list_shows_active_expired_and_used(
 def test_revoke_expires_without_deleting(
     invite_db: async_sessionmaker[AsyncSession],
 ) -> None:
-    create_result = runner.invoke(app, ["invite", "create", "--days", "7"])
+    create_result = runner.invoke(app, ["invite", "create", "--role", "staff", "--days", "7"])
     code = _extract_code(create_result.output)
     row = _load_codes(invite_db)[0]
 

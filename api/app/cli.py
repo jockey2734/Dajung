@@ -21,7 +21,9 @@ from api.app.core.config import settings
 from api.app.core.logging import configure_logging
 from api.app.db.models import User
 from api.app.invitations import (
+    ROLE_NAMES,
     CreatedInvitation,
+    InvitationDaysError,
     InvitationPrefixAmbiguousError,
     InvitationPrefixNotFoundError,
     InvitationSummary,
@@ -70,10 +72,10 @@ def _session_factory() -> async_sessionmaker[AsyncSession]:
     return SessionLocal
 
 
-async def _create_code(note: str | None, days: int) -> CreatedInvitation:
+async def _create_code(role: str, note: str | None, days: int) -> CreatedInvitation:
     factory = _session_factory()
     async with factory() as session:
-        return await create_invitation(session, note=note, days=days)
+        return await create_invitation(session, role=role, note=note, days=days)
 
 
 async def _list_codes() -> list[InvitationSummary]:
@@ -139,17 +141,27 @@ async def _president_history() -> list[PresidentTransferSummary]:
 
 @invite_app.command("create")
 def invite_create(
+    role: Annotated[
+        str,
+        typer.Option("--role", help="staff(집행부, 1–14일) 또는 member(일반 부원, 1–30일)"),
+    ],
     note: Annotated[str | None, typer.Option("--note", help="수신자 메모")] = None,
     days: Annotated[int, typer.Option("--days", help="유효 기간(일)")] = 7,
 ) -> None:
-    """Issue a code and show its plaintext exactly once.
+    """Issue a reusable code for one role and show its plaintext exactly once.
 
-    통과번호를 발급하고 평문을 정확히 한 번 표시한다.
+    한 역할의 재사용 통과번호를 발급하고 평문을 정확히 한 번 표시한다.
     """
-    created = asyncio.run(_create_code(note, days))
+    try:
+        created = asyncio.run(_create_code(role, note, days))
+    except InvitationDaysError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(code=1) from None
     typer.echo(f"통과번호: {created.code}")
+    typer.echo(f"역할: {ROLE_NAMES[created.role]}")
     typer.echo(f"만료: {created.expires_at.isoformat()}")
     typer.echo(f"메모: {created.note or '-'}")
+    typer.echo("만료 전까지 여러 명이 쓸 수 있습니다.")
     typer.echo("주의: 카카오톡·문자로만 전달하고 로그·파일에 기록하지 마세요.")
 
 
@@ -161,16 +173,16 @@ def invite_list() -> None:
     """
     rows = asyncio.run(_list_codes())
     typer.echo("평문 복원 불가 — SHA-256 해시만 저장됩니다.")
-    typer.echo("ID       메모                 만료                       상태    사용 시각")
+    typer.echo("ID       역할     메모                 만료                       상태    가입")
     if not rows:
         typer.echo("(없음)")
         return
     for row in rows:
         note = (row.note or "-")[:20]
-        used_at = row.used_at.isoformat() if row.used_at is not None else "-"
+        role_name = ROLE_NAMES.get(row.role, row.role)
         typer.echo(
-            f"{str(row.id)[:8]} {note:<20} "
-            f"{row.expires_at.isoformat():<26} {row.status:<5} {used_at}"
+            f"{str(row.id)[:8]} {role_name:<6} {note:<20} "
+            f"{row.expires_at.isoformat():<26} {row.status:<5} {row.signups}명"
         )
 
 

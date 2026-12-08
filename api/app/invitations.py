@@ -1,6 +1,8 @@
-"""Invitation-code lifecycle operations shared by the owner CLI.
+"""Invitation-code lifecycle shared by the admin API and the owner CLI.
 
-owner CLI가 사용하는 통과번호 생명주기 작업.
+관리자 API와 owner CLI가 함께 쓰는 통과번호 생명주기 작업.
+Codes are per role and reusable until they expire (ADR-034).
+코드는 역할별이고 만료 전까지 재사용된다 (ADR-034).
 """
 
 from __future__ import annotations
@@ -11,13 +13,37 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Literal
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.app.core.security import hash_invitation_code
-from api.app.db.models import InvitationCode
+from api.app.db.models import InvitationCode, User
 
 InvitationStatus = Literal["활성", "만료", "사용됨"]
+
+# Allowed validity per role in days (운하 2026-12-08): 집행부 1–14, 일반 부원 1–30.
+# 역할별 유효 일수 (운하 2026-12-08): 집행부 1–14일, 일반 부원 1–30일.
+DAY_RANGE: dict[str, tuple[int, int]] = {"staff": (1, 14), "member": (1, 30)}
+ROLE_NAMES = {"staff": "집행부", "member": "일반 부원"}
+
+
+class InvitationDaysError(ValueError):
+    """Raised for an unknown role or days outside the role's range.
+
+    알 수 없는 역할이거나 일수가 역할 범위를 벗어날 때 발생한다.
+    """
+
+
+def check_days(role: str, days: int) -> None:
+    """Refuse an unknown role or a validity outside its range.
+
+    알 수 없는 역할이나 범위 밖 유효 기간을 거절한다.
+    """
+    if role not in DAY_RANGE:
+        raise InvitationDaysError("역할은 staff(집행부) 또는 member(일반 부원)입니다.")
+    low, high = DAY_RANGE[role]
+    if not low <= days <= high:
+        raise InvitationDaysError(f"{ROLE_NAMES[role]} 통과번호는 {low}–{high}일만 가능합니다.")
 
 
 @dataclass(frozen=True)
@@ -29,6 +55,7 @@ class CreatedInvitation:
 
     id: uuid.UUID
     code: str
+    role: str
     note: str | None
     expires_at: datetime
 
@@ -41,10 +68,14 @@ class InvitationSummary:
     """
 
     id: uuid.UUID
+    role: str
     note: str | None
     expires_at: datetime
     status: InvitationStatus
     used_at: datetime | None
+    # Accounts that signed up with this code.
+    # 이 코드로 가입한 계정 수.
+    signups: int
 
 
 class InvitationPrefixNotFoundError(Exception):
@@ -75,27 +106,44 @@ def _status(row: InvitationCode, now: datetime) -> InvitationStatus:
     return "활성"
 
 
-def _summary(row: InvitationCode, now: datetime) -> InvitationSummary:
+def _summary(row: InvitationCode, now: datetime, signups: int) -> InvitationSummary:
     return InvitationSummary(
         id=row.id,
+        role=row.role,
         note=row.note,
         expires_at=_as_utc(row.expires_at),
         status=_status(row, now),
         used_at=_as_utc(row.used_at) if row.used_at is not None else None,
+        signups=signups,
     )
 
 
-async def create_invitation(
-    session: AsyncSession, *, note: str | None, days: int
-) -> CreatedInvitation:
-    """Create a single-use code and persist only its SHA-256 digest.
+async def _signup_counts(session: AsyncSession) -> dict[uuid.UUID, int]:
+    rows = await session.execute(
+        select(User.invitation_id, func.count())
+        .where(User.invitation_id.is_not(None))
+        .group_by(User.invitation_id)
+    )
+    return {
+        invitation_id: int(count)
+        for invitation_id, count in rows.tuples()
+        if invitation_id is not None
+    }
 
-    단일 사용 코드를 만들고 SHA-256 해시만 저장한다.
+
+async def create_invitation(
+    session: AsyncSession, *, role: str, note: str | None, days: int
+) -> CreatedInvitation:
+    """Create a reusable code for one role and persist only its SHA-256 digest.
+
+    한 역할의 재사용 코드를 만들고 SHA-256 해시만 저장한다.
     """
+    check_days(role, days)
     code = secrets.token_urlsafe(9)
     expires_at = datetime.now(UTC) + timedelta(days=days)
     row = InvitationCode(
         code_hash=hash_invitation_code(code),
+        role=role,
         note=note,
         expires_at=expires_at,
     )
@@ -104,6 +152,7 @@ async def create_invitation(
     return CreatedInvitation(
         id=row.id,
         code=code,
+        role=role,
         note=row.note,
         expires_at=expires_at,
     )
@@ -126,7 +175,8 @@ async def list_invitations(session: AsyncSession) -> list[InvitationSummary]:
         .all()
     )
     now = datetime.now(UTC)
-    return [_summary(row, now) for row in rows]
+    counts = await _signup_counts(session)
+    return [_summary(row, now, counts.get(row.id, 0)) for row in rows]
 
 
 async def revoke_invitation(session: AsyncSession, prefix: str) -> InvitationSummary:
@@ -146,4 +196,4 @@ async def revoke_invitation(session: AsyncSession, prefix: str) -> InvitationSum
     now = datetime.now(UTC)
     row.expires_at = now
     await session.commit()
-    return _summary(row, now)
+    return _summary(row, now, (await _signup_counts(session)).get(row.id, 0))
