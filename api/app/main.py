@@ -33,6 +33,7 @@ from api.app.routes import (
     admin_accounts,
     admin_docs,
     admin_invitations,
+    admin_quota,
     admin_roster,
     admin_system,
     auth,
@@ -123,6 +124,7 @@ def create_app() -> FastAPI:
     app.include_router(admin_accounts.router)
     app.include_router(admin_docs.router)
     app.include_router(admin_invitations.router)
+    app.include_router(admin_quota.router)
     app.include_router(admin_roster.router)
     app.include_router(admin_system.router)
     app.include_router(chat.router)
