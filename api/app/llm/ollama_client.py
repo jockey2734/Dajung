@@ -12,6 +12,7 @@ import os
 import httpx
 
 from api.app.core.config import settings
+from api.app.llm import usage
 
 # ==========================================================================
 # Local Model Registry — Dajung Ark   (조사 기준: 2026-05)
@@ -199,7 +200,11 @@ def chat_once(
     with _make_sync_client(timeout_s) as client:
         resp = client.post(f"{host.rstrip('/')}/api/chat", json=body)
         resp.raise_for_status()
-        content: str = resp.json()["message"]["content"]
+        data = resp.json()
+        content: str = data["message"]["content"]
+    # Prompt and reply token counts for the running chat turn, if any (llm/usage).
+    # 진행 중인 채팅 턴이 있으면 프롬프트·응답 토큰 수를 더한다 (llm/usage).
+    usage.record(data.get("prompt_eval_count"), data.get("eval_count"))
     return content
 
 
