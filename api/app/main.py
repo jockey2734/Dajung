@@ -26,6 +26,7 @@ from api.app.core.lockout import LoginLockout
 from api.app.core.logging import get_logger
 from api.app.core.ratelimit import limiter
 from api.app.db.base import SessionLocal
+from api.app.info.indexing import fail_unfinished_index
 from api.app.jobs.answer_turn import cancel_turns, fail_unfinished_answers
 from api.app.jobs.memory import create_memory_scheduler
 from api.app.routes import (
@@ -40,6 +41,7 @@ from api.app.routes import (
     chat,
     feedback,
     files,
+    info,
     me,
     pantry,
     privacy,
@@ -64,6 +66,20 @@ async def _fail_unfinished_answers() -> None:
         log.info("unfinished answers marked failed", count=count)
 
 
+async def _fail_unfinished_info_index() -> None:
+    """Mark current-info versions the last process left unindexed as failed (ADR-035).
+
+    지난 프로세스가 색인을 끝내지 못한 현재 정보 판을 실패로 표시한다 (ADR-035).
+    """
+    try:
+        count = await fail_unfinished_index(SessionLocal)
+    except Exception as exc:
+        log.warning("unfinished info-index cleanup failed", error=type(exc).__name__)
+        return
+    if count:
+        log.info("unfinished info index marked failed", count=count)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """Initialize optional serving-phase process resources.
@@ -74,6 +90,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.memory_scheduler = create_memory_scheduler()
     app.state.memory_scheduler.start()
     await _fail_unfinished_answers()
+    await _fail_unfinished_info_index()
     try:
         if settings.database_url.startswith("postgresql"):
             checkpoint_url = settings.database_url.replace("postgresql+asyncpg://", "postgresql://")
@@ -131,6 +148,7 @@ def create_app() -> FastAPI:
     app.include_router(feedback.router)
     app.include_router(sessions.router)
     app.include_router(files.router)
+    app.include_router(info.router)
     app.include_router(me.router)
     app.include_router(privacy.router)
     app.include_router(pantry.router)
