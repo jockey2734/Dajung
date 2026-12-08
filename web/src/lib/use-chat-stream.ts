@@ -82,7 +82,7 @@ interface SessionDetailApiResponse {
     // completed | streaming (answer still being written) | failed; absent on older API builds.
     // completed | streaming (답 작성 중) | failed. 예전 API 응답에는 없다.
     status?: string;
-    metadata: { route?: string; citations?: Citation[]; stage?: string };
+    metadata: { route?: string; citations?: Citation[]; stage?: string; paid_until?: string };
     created_at: string;
     my_feedback: -1 | 1 | null;
   }>;
@@ -114,6 +114,7 @@ function mapSessionMessages(messages: ApiMessage[]): ChatMessage[] {
       citations: m.metadata.citations,
       myFeedback: m.my_feedback,
       createdAt: normalizeTimestamp(m.created_at),
+      paidUntil: m.metadata.paid_until,
     };
     if (m.role === "user") return base;
     if (m.status === "streaming") return { ...base, status: "streaming" };
@@ -493,7 +494,7 @@ export function useChatStream() {
               patchAssistant({ citations: event.citations });
               break;
             case "done":
-              patchAssistant({ status: "done", offer: event.offer });
+              patchAssistant({ status: "done", offer: event.offer, paidUntil: event.paid_until });
               setRemaining(event.remaining);
               void loadSessions();
               void refreshMessages(event.session_id);

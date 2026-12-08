@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { RagProgress } from "@/components/chat/rag-progress";
 import { RoutePill } from "@/components/chat/route-pill";
 import { CitationBadge } from "@/components/chat/citation-badge";
+import { PaidBadge } from "@/components/chat/paid-badge";
 import { formatRelativeTime } from "@/lib/relative-time";
 import { cn } from "@/lib/utils";
 import {
@@ -289,9 +290,10 @@ export function MessageList({
                   icon-xs size-6): done 시점엔 id가 아직 턴 로컬이라 버튼은
                   refreshMessages가 실제 id로 바꾼 뒤 오른쪽에 덧붙기만 한다 —
                   가로·세로 밀림 없음 (webapp-spec S29). */}
-              {message.status === "done" && (showFeedback || message.createdAt) && (
+              {message.status === "done" && (showFeedback || message.createdAt || message.paidUntil) && (
                 <div className="flex min-h-6 items-center gap-2">
                   <MessageTime createdAt={message.createdAt} />
+                  <PaidBadge paidUntil={message.paidUntil} />
                   {showFeedback && onFeedback && (
                     <FeedbackButtons
                       rating={message.myFeedback}
