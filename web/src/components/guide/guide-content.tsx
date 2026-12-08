@@ -1,0 +1,187 @@
+import { canAccessAdmin } from "@/lib/admin-access";
+import { isExecutive } from "@/lib/roles";
+import { type SupportContact, telHref } from "@/lib/support";
+import type { Role } from "@/types/admin";
+
+// How to use Dajung AI, by role (ADR-034). Limits are never written as numbers
+// here — they live in api config and would go stale; the composer shows them.
+// 역할별 다정 AI 사용법 (ADR-034). 한도 숫자는 여기 쓰지 않는다 — api 설정에
+// 있어 바뀌면 낡는다. 남은 횟수는 입력창 아래에 보인다.
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="flex flex-col gap-3 rounded-lg border border-hairline bg-surface p-5">
+      <h2 className="text-body-md font-semibold text-ink">{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+function Points({ items }: { items: React.ReactNode[] }) {
+  return (
+    <ul className="flex list-disc flex-col gap-1.5 pl-5 text-body-sm text-ink">
+      {items.map((item, index) => (
+        <li key={index}>{item}</li>
+      ))}
+    </ul>
+  );
+}
+
+function SupportCard({ contact }: { contact: SupportContact | null }) {
+  if (!contact) {
+    return (
+      <p className="text-body-sm text-taupe">
+        문의처가 아직 설정되지 않았습니다. 집행부에 문의해 주세요.
+      </p>
+    );
+  }
+  const tel = contact.phone ? telHref(contact.phone) : null;
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="text-body-sm text-taupe">
+        오류가 나거나 쓰다가 막히면 편하게 연락 주세요.
+      </p>
+      {contact.name && <p className="text-body-sm font-medium text-ink">{contact.name}</p>}
+      <dl className="grid grid-cols-[4rem_1fr] gap-x-3 gap-y-1.5 text-body-sm">
+        {contact.email && (
+          <>
+            <dt className="text-taupe">이메일</dt>
+            <dd>
+              <a href={`mailto:${contact.email}`} className="text-ink underline underline-offset-2">
+                {contact.email}
+              </a>
+            </dd>
+          </>
+        )}
+        {contact.phone && (
+          <>
+            <dt className="text-taupe">전화</dt>
+            <dd>
+              {tel ? (
+                <a href={tel} className="text-ink underline underline-offset-2">
+                  {contact.phone}
+                </a>
+              ) : (
+                contact.phone
+              )}
+            </dd>
+          </>
+        )}
+      </dl>
+      {contact.issuesUrl && (
+        <div className="flex flex-col gap-1">
+          <a
+            href={contact.issuesUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="text-body-sm text-ink underline underline-offset-2"
+          >
+            GitHub Issues에 버그·제안 남기기
+          </a>
+          <p className="text-caption text-taupe">
+            누구나 볼 수 있는 공개 페이지입니다 — 개인정보나 동아리 자료는 올리지 마세요.
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function GuideContent({
+  role,
+  contact,
+}: {
+  // null = /auth/me failed: show the 집행부 guide, never the admin part.
+  // null = /auth/me 실패: 집행부 안내를 보이고 관리 부분은 보이지 않는다.
+  role: Role | null;
+  contact: SupportContact | null;
+}) {
+  const member = role === "member";
+  const executive = role === null || isExecutive(role);
+  const admin = role !== null && canAccessAdmin(role);
+
+  const askPoints: React.ReactNode[] = [
+    "질문은 한 번에 하나씩, 구체적으로 쓸수록 답이 정확해집니다.",
+  ];
+  if (member) {
+    askPoints.push(
+      "일반 부원 계정은 동아리 자료 없이 일반 지식으로만 답합니다. 동아리 규칙·인수인계는 집행부에 물어보세요.",
+    );
+  } else {
+    askPoints.push(
+      "답 속 [1] 같은 번호는 근거 자료입니다. 마우스를 올리면 어느 자료의 어느 부분인지 보입니다.",
+      "자료에서 답을 찾지 못하면 '웹 검색'이나 '일반 답변'을 고를 수 있습니다. 이때 답은 동아리 자료 근거가 없습니다.",
+      "파일을 끌어다 놓거나 클립 버튼으로 첨부하면, 그 대화의 질문에 함께 참고합니다.",
+      "로컬 모델이 연달아 실패하면 잠시 유료 모델(Claude)이 대신 답하고, 답에 표시가 붙습니다.",
+    );
+  }
+  askPoints.push(
+    "오늘 남은 질문 수는 입력창 아래에 보입니다. 한국 시간 자정에 다시 채워지고, 실패한 답은 세지 않습니다.",
+    "왼쪽 목록에서 지난 대화를 다시 열거나, 이름을 바꾸거나, 지울 수 있습니다.",
+  );
+
+  const accountPoints: React.ReactNode[] = [
+    "오른쪽 위 이름을 누르면 '내 정보'에서 별명과 비밀번호를 바꿀 수 있습니다.",
+    "메모리는 다정 AI가 내 대화에서 기억해 두는 요약입니다. 내 정보에서 고치거나 끌 수 있습니다.",
+  ];
+  if (role === "staff" || role === null) {
+    accountPoints.push(
+      "집행부 계정은 임기가 끝나면 일반 부원 계정으로 바뀝니다. 학기별 명단에 오르면 임기가 학기 말까지 늘어나고, 예전 대화는 그대로 남습니다.",
+    );
+  }
+
+  const adminPoints: React.ReactNode[] = [
+    "권한 이양: 다음 회장을 지정합니다. 넘긴 회장은 집행부 계정이 됩니다.",
+    "계정: 정보 수정, 임기 연장, 중지, 비밀번호 재설정, 집행부로 지정·일반 부원으로 변경.",
+    "통과번호: 집행부용(1–14일)·일반 부원용(1–30일). 만료 전까지 여러 명이 같은 번호로 가입하니 카톡·문자로 받을 사람에게만 보내세요.",
+    "학기별 명단: 명단에 오른 집행부는 임기가 학기 말까지 늘어납니다.",
+    "문서: 동아리 자료를 올리거나 지웁니다. 올린 자료는 잠시 뒤 검색에 반영됩니다.",
+  ];
+  if (role === "owner") {
+    adminPoints.push("시스템: 백업과 복구 점검 상태를 봅니다.");
+  }
+
+  return (
+    <div className="flex w-full max-w-2xl flex-col gap-6">
+      <h1 className="text-heading-2 font-semibold text-ink">이용 안내</h1>
+
+      <Section title="다정 AI란">
+        <p className="text-body-sm text-ink">
+          {member
+            ? "차·커피에 관한 질문에 일반 지식으로 답하는 다정 동아리의 도우미입니다."
+            : "차 지식·장비 사용법·운영 규칙·인수인계 같은 동아리 자료를 찾아, 근거와 함께 답하는 다정 동아리의 도우미입니다."}
+        </p>
+      </Section>
+
+      <Section title="질문하기">
+        <Points items={askPoints} />
+      </Section>
+
+      {executive && (
+        <Section title="찻장·자료">
+          <Points
+            items={[
+              "찻장: 동아리 차 재고(봉지·통 수, 남은 양)를 보고 기록합니다.",
+              "자료: 다정 AI가 근거로 쓰는 동아리 자료 목록입니다. 볼 수 있는 자료만 답의 근거가 됩니다.",
+            ]}
+          />
+        </Section>
+      )}
+
+      <Section title="내 정보">
+        <Points items={accountPoints} />
+      </Section>
+
+      {admin && (
+        <Section title="관리">
+          <p className="text-body-sm text-taupe">오른쪽 위 방패 버튼의 관리자 페이지에서 합니다.</p>
+          <Points items={adminPoints} />
+        </Section>
+      )}
+
+      <Section title="문의">
+        <SupportCard contact={contact} />
+      </Section>
+    </div>
+  );
+}
