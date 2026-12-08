@@ -34,3 +34,13 @@ describe("ChatEmptyState (webapp-spec S12)", () => {
     expect(container).toBeEmptyDOMElement();
   });
 });
+
+describe("ChatEmptyState for normal members (ADR-034)", () => {
+  it("says answers come from general knowledge and drops the club-material examples", () => {
+    render(<ChatEmptyState show member onPickExample={vi.fn()} />);
+    expect(screen.getByText(/동아리 자료 없이 일반 지식으로 답/)).toBeInTheDocument();
+    expect(screen.getByText("녹차는 몇 도 물에 우려요?")).toBeInTheDocument();
+    expect(screen.queryByText("총무 인수인계 때 계좌·비품 뭘 넘겨야 해요?")).not.toBeInTheDocument();
+    expect(screen.queryByText("다정은 어떤 동아리예요?")).not.toBeInTheDocument();
+  });
+});

@@ -99,3 +99,27 @@ describe("ChatComposer", () => {
     expect(screen.queryByText(/앞 질문에 답하는 중이에요/)).not.toBeInTheDocument();
   });
 });
+
+describe("ChatComposer for normal members (ADR-034)", () => {
+  it("offers the attach button by default", () => {
+    render(
+      <ChatComposer attachments={[]} onAttach={noop} onRemoveAttachment={noop} remaining={5} onSend={noop} />,
+    );
+    expect(screen.getByRole("button", { name: "파일 첨부" })).toBeInTheDocument();
+  });
+
+  it("hides the attach button when uploads are not allowed", () => {
+    render(
+      <ChatComposer
+        attachments={[]}
+        onAttach={noop}
+        onRemoveAttachment={noop}
+        remaining={5}
+        onSend={noop}
+        canAttach={false}
+      />,
+    );
+    expect(screen.queryByRole("button", { name: "파일 첨부" })).not.toBeInTheDocument();
+    expect(screen.getByText("오늘 남은 질문 5회")).toBeInTheDocument();
+  });
+});

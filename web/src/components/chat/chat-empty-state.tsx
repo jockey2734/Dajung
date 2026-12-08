@@ -24,6 +24,15 @@ const EXAMPLES: ExampleQuestion[] = [
   { route: "unclear", text: "다정은 어떤 동아리예요?" },
 ];
 
+// Normal members get general-knowledge answers only (ADR-034): no handover or
+// club-intro cards, which would come back without the club's material.
+// 일반 부원은 일반 지식 답만 받는다 (ADR-034): 인수인계·동아리 소개 카드는 동아리
+// 자료 없이 답하게 되므로 뺀다.
+const MEMBER_EXAMPLES: ExampleQuestion[] = [
+  { route: "knowledge_query", text: "녹차는 몇 도 물에 우려요?" },
+  { route: "knowledge_query", text: "홍차와 녹차는 뭐가 달라요?" },
+];
+
 const ROUTE_CARD_STYLES: Record<ExampleQuestion["route"], { bg: string; text: string }> = {
   knowledge_query: { bg: "bg-route-knowledge", text: "text-route-knowledge-ink" },
   handover_query: { bg: "bg-route-handover", text: "text-route-handover-ink" },
@@ -32,12 +41,15 @@ const ROUTE_CARD_STYLES: Record<ExampleQuestion["route"], { bg: string; text: st
 
 export function ChatEmptyState({
   show,
+  member = false,
   onPickExample,
 }: {
   show: boolean;
+  member?: boolean;
   onPickExample: (text: string) => void;
 }) {
   if (!show) return null;
+  const examples = member ? MEMBER_EXAMPLES : EXAMPLES;
 
   return (
     <div className="flex h-full flex-col items-center justify-center gap-6 rounded-lg bg-cream px-6 py-10 text-center">
@@ -46,13 +58,22 @@ export function ChatEmptyState({
       {/* unoptimized — top-bar.tsx 참고: standalone 이미지에 sharp 없고, 고정
           크기 원본이라 변환이 불필요. */}
       <Image src="/icons/mascot-192.png" alt="다정 마스코트" width={48} height={48} unoptimized />
-      <p className="text-body text-taupe">다정 AI에게 지식·인수인계·찻장 관련 질문을 해보세요.</p>
-      <div className="grid w-full max-w-2xl gap-3 sm:grid-cols-3">
-        {EXAMPLES.map((example) => {
+      <p className="text-body text-taupe">
+        {member
+          ? "일반 부원 계정은 동아리 자료 없이 일반 지식으로 답해요. 차에 관해 무엇이든 물어보세요."
+          : "다정 AI에게 지식·인수인계·찻장 관련 질문을 해보세요."}
+      </p>
+      <div
+        className={cn(
+          "grid w-full max-w-2xl gap-3",
+          examples.length === 3 ? "sm:grid-cols-3" : "sm:grid-cols-2",
+        )}
+      >
+        {examples.map((example) => {
           const style = ROUTE_CARD_STYLES[example.route];
           return (
             <button
-              key={example.route}
+              key={example.text}
               type="button"
               onClick={() => onPickExample(example.text)}
               className={cn(

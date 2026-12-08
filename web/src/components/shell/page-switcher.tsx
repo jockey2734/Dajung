@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Coffee, FileText, MessageSquare } from "lucide-react";
+import { isExecutive } from "@/lib/roles";
 import { cn } from "@/lib/utils";
+import type { Role } from "@/types/admin";
 
 const PAGES = [
   { href: "/chat", label: "채팅", icon: MessageSquare },
@@ -11,8 +13,13 @@ const PAGES = [
   { href: "/files", label: "자료", icon: FileText },
 ] as const;
 
-export function PageSwitcher() {
+export function PageSwitcher({ role }: { role: Role | null }) {
   const pathname = usePathname();
+  // Normal members only have chat, so there is nothing to switch to (ADR-034).
+  // null (me failed) keeps every page — the API still guards them.
+  // 일반 부원은 채팅뿐이라 바꿀 페이지가 없다 (ADR-034).
+  // null(me 실패)은 다 보여 준다 — API가 여전히 막는다.
+  if (role !== null && !isExecutive(role)) return null;
 
   return (
     <div className="flex items-center gap-1 rounded-full bg-surface p-1">
