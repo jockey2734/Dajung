@@ -933,12 +933,38 @@ async def test_without_a_key_failures_stay_local(
     assert "paid_until" not in next(d for e, d in third if e == "done")
 
 
-async def test_member_questions_always_get_plain_answers(
+async def test_member_questions_search_curated_knowledge_only(
+    api_harness: ApiHarness, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Members skip the router and handover search: every RAG turn is a knowledge search,
+    # which the permission filter limits to curated tea/coffee/equipment notes
+    # (ADR-034 amendment, 2026-12-09).
+    # 일반 부원은 라우터·인수인계 검색을 건너뛴다: RAG 턴은 늘 지식 검색이고, 권한 필터가
+    # 차·커피·도구 정리 노트로 좁힌다 (ADR-034 개정, 2026-12-09).
+    client, factory, app = api_harness
+    monkeypatch.setattr(chat_mod, "_qdrant_ready", lambda: True)
+    _, headers = await _seed_user(factory, role="member")
+    states = _capture_graph_states(app, *_HAPPY)
+
+    response = await client.post(
+        "/chat/stream",
+        json={"query": "녹차 온도", "mode": "rag", "route": "handover"},
+        headers=headers,
+    )
+
+    assert response.status_code == 200
+    assert states[0]["mode"] == "rag"
+    assert states[0]["forced_route"] == "knowledge_query"
+    answers = await _answers(factory)
+    assert answers[0].meta["route"] == "knowledge_query"
+
+
+async def test_member_web_requests_become_plain_answers(
     api_harness: ApiHarness, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     client, factory, app = api_harness
-    # Members never search, so a dead Qdrant must not matter.
-    # 일반 부원은 검색하지 않으니 Qdrant가 죽어도 상관없어야 한다.
+    # A plain answer never searches, so a dead Qdrant must not matter.
+    # 일반 답은 검색하지 않으니 Qdrant가 죽어도 상관없어야 한다.
     monkeypatch.setattr(chat_mod, "_qdrant_ready", lambda: False)
     _, headers = await _seed_user(factory, role="member")
     states = _capture_graph_states(
@@ -953,9 +979,7 @@ async def test_member_questions_always_get_plain_answers(
     )
 
     response = await client.post(
-        "/chat/stream",
-        json={"query": "녹차 온도", "mode": "rag", "route": "handover"},
-        headers=headers,
+        "/chat/stream", json={"query": "녹차 온도", "mode": "web"}, headers=headers
     )
 
     assert response.status_code == 200

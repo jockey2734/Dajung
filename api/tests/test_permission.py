@@ -17,7 +17,8 @@ from qdrant_client.models import FieldCondition, Filter, MatchAny, MatchValue
 from api.app.graph.nodes.permission import permission_node
 from api.app.graph.state import State
 from api.app.rag import file_list
-from api.app.rag.qdrant_store import NO_DOCUMENT, build_permission_filter
+from api.app.rag.member_scope import member_filter
+from api.app.rag.qdrant_store import build_permission_filter
 
 # ── layer 1: Qdrant filter ──────────────────────────────────────────────────
 
@@ -158,22 +159,56 @@ def test_file_list_scans_with_the_users_permission_filter(
     assert filters == [build_permission_filter(fake_user_staff)]
 
 
-# --- normal members see no documents at all (ADR-034) ---
-# --- 일반 부원은 자료를 전혀 못 본다 (ADR-034) ---
+# --- normal members see curated tea/coffee/equipment notes only (ADR-034 amendment) ---
+# --- 일반 부원은 차·커피·도구 정리 노트만 본다 (ADR-034 개정) ---
 
 _MEMBER = {"id": "member-1", "role": "member"}
 
 
-def test_member_filter_matches_no_document() -> None:
-    member_filter = build_permission_filter(_MEMBER)
-    assert member_filter is not None
-    assert member_filter.should is None
-    assert member_filter.must == [FieldCondition(key="doc_id", match=MatchValue(value=NO_DOCUMENT))]
+def _member_payload(**extra: Any) -> dict[str, Any]:
+    base: dict[str, Any] = {
+        "doc_id": "d",
+        "curated": True,
+        "restricted": False,
+        "allowed_users": [],
+        "doc_type": "tea_knowledge",
+        "sensitivity": "low",
+    }
+    return {**base, **extra}
 
 
-def test_member_gets_no_candidates_even_unrestricted(
-    fake_chunks: list[dict[str, Any]],
-) -> None:
+def test_member_filter_is_curated_open_tea_coffee_equipment() -> None:
+    flt = build_permission_filter(_MEMBER)
+    assert flt == member_filter()
+    assert flt is not None and flt.should is None
+    assert FieldCondition(key="curated", match=MatchValue(value=True)) in (flt.must or [])
+    assert FieldCondition(key="restricted", match=MatchValue(value=False)) in (flt.must or [])
+    assert FieldCondition(key="sensitivity", match=MatchValue(value="high")) in (flt.must_not or [])
+
+
+def test_member_node_keeps_only_curated_tea_coffee_equipment() -> None:
+    keep = [
+        _member_payload(doc_id="tea"),
+        _member_payload(doc_id="coffee", doc_type="coffee_knowledge"),
+        _member_payload(doc_id="tools", doc_type="equipment"),
+    ]
+    drop = [
+        _member_payload(doc_id="handover", doc_type="handover"),
+        _member_payload(doc_id="budget", doc_type="budget"),
+        _member_payload(doc_id="rules", doc_type="operation_rule"),
+        _member_payload(doc_id="raw", curated=False),
+        _member_payload(doc_id="no-flag", curated=None),
+        _member_payload(doc_id="restricted", restricted=True, allowed_users=["member-1"]),
+        _member_payload(doc_id="sensitive", sensitivity="high"),
+    ]
+    chunks = [{"payload": p, "score": 0.9} for p in keep + drop]
+    kept = _run_node(_MEMBER, chunks)
+    assert [c["payload"]["doc_id"] for c in kept] == ["tea", "coffee", "tools"]
+
+
+def test_member_gets_no_raw_files(fake_chunks: list[dict[str, Any]]) -> None:
+    # The shared fixture holds raw (non-curated) chunks only.
+    # 공용 픽스처는 원자료(비정리) 청크뿐이다.
     assert _run_node(_MEMBER, fake_chunks) == []
 
 

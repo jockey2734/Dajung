@@ -21,12 +21,15 @@ function heading(name: string) {
 }
 
 describe("GuideContent sections by role (ADR-034)", () => {
-  it("tells normal members about general-knowledge answers and nothing about documents", () => {
+  it("tells normal members they get curated tea/coffee/equipment answers, not the docs pages", () => {
     render(<GuideContent role="member" contact={contact} />);
-    expect(screen.getAllByText(/일반 지식으로/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/차·커피·도구/).length).toBeGreaterThan(0);
+    // Members now get cited answers (ADR-034 amendment), so the [1] hint applies to them too.
+    // 일반 부원도 이제 인용 있는 답을 받는다 (ADR-034 개정) — [1] 안내도 해당된다.
+    expect(screen.getByText(/\[1\]/)).toBeInTheDocument();
     expect(heading("찻장·자료·정보")).not.toBeInTheDocument();
     expect(heading("관리")).not.toBeInTheDocument();
-    expect(screen.queryByText(/\[1\]/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/첨부/)).not.toBeInTheDocument();
   });
 
   it("shows 집행부 the documents, pantry and term rules but not admin work", () => {
