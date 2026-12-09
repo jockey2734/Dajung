@@ -131,7 +131,14 @@ export function SessionSidebar({
       )}
     >
       <div className="flex items-center gap-2 p-3">
-        <Button className="flex-1 justify-start gap-2" onClick={onNewChat}>
+        {/* Phones: a "대화" heading with a light 새 채팅 button; wide screens keep the
+            full-width dark button.
+            휴대폰: "대화" 제목과 옅은 새 채팅 버튼. 넓은 화면은 꽉 찬 진한 버튼 그대로. */}
+        <span className="flex-1 pl-1 text-body-lg font-semibold text-ink sm:hidden">대화</span>
+        <Button
+          className="justify-start gap-2 max-sm:h-8 max-sm:border max-sm:border-hairline-strong max-sm:bg-transparent max-sm:px-3 max-sm:text-ink sm:flex-1"
+          onClick={onNewChat}
+        >
           <Plus className="size-4" />새 채팅
         </Button>
         <Button
@@ -165,14 +172,18 @@ export function SessionSidebar({
         )}
         {groupSessionsByShelf(sessions).map((shelf) => (
           <section key={shelf.label} aria-label={shelf.label}>
-            <h2 className="border-b border-hairline-strong px-3.5 pt-4 pb-1.5 text-caption-bold text-mocha">
+            {/* Phones drop the shelf and book lines: in a narrow drawer they read as a
+                spreadsheet. Wide screens keep the bookshelf.
+                휴대폰은 선반·책 선을 뺀다 — 좁은 서랍에선 표처럼 보인다. 넓은 화면은 책장 그대로. */}
+            <h2 className="px-4 pt-4 pb-1 text-caption-bold text-taupe sm:border-b sm:border-hairline-strong sm:px-3.5 sm:pb-1.5 sm:text-mocha">
               {shelf.label}
             </h2>
             {shelf.sessions.map((session) => (
               <div
                 key={session.id}
                 className={cn(
-                  "group flex items-center gap-1 border-b border-hairline px-3.5 py-2.5 text-body-sm text-ink",
+                  "group mx-2 flex min-h-11 items-center gap-1 rounded-md px-2 py-1 text-body text-ink",
+                  "sm:mx-0 sm:min-h-0 sm:rounded-none sm:border-b sm:border-hairline sm:px-3.5 sm:py-2.5 sm:text-body-sm",
                   session.id === activeSessionId
                     ? "bg-shelf-active font-semibold"
                     : "hover:bg-hairline-soft",
@@ -213,7 +224,11 @@ export function SessionSidebar({
                       </span>
                     ) : (
                       session.lastMessageAt && (
-                        <span className="text-micro font-normal text-taupe">{formatRelativeTime(session.lastMessageAt)}</span>
+                        // Phones hide the time: the shelf name already dates the chat.
+                        // 휴대폰은 시간을 숨긴다 — 선반 이름이 이미 날짜를 알려 준다.
+                        <span className="hidden text-micro font-normal text-taupe sm:inline">
+                          {formatRelativeTime(session.lastMessageAt)}
+                        </span>
                       )
                     )}
                   </button>
@@ -226,7 +241,7 @@ export function SessionSidebar({
                       aria-label={`${session.title} 메뉴`}
                       // Touch has no hover, so phones always show the menu.
                       // 터치에는 hover가 없어 휴대폰은 메뉴를 늘 보여 준다.
-                      className="sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
+                      className="max-sm:text-taupe sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
                     >
                       <MoreHorizontal className="size-4" />
                     </Button>
