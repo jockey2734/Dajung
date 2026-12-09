@@ -11,6 +11,7 @@ import json as jsonlib
 import re
 from typing import Any
 
+from api.app.core.clock import now_kst
 from api.app.core.config import Effort, settings
 from api.app.core.logging import get_logger
 from api.app.ingest.metadata import CURRENT_INFO_FILENAME
@@ -149,7 +150,40 @@ def source_kind(payload: dict[str, Any]) -> str | None:
     return "현재 정보" if payload.get("source_file") == CURRENT_INFO_FILENAME else "정리 자료"
 
 
-def build_context(reranked: list[dict[str, Any]]) -> str:
+# Stated on the material line itself: the local model follows a label next to the text
+# far better than a general rule (2026-12-09 probe: "지금 소모임" still read an undated
+# notice as current with the rule alone).
+# 자료 줄 자체에 적는다: 로컬 모델은 일반 규칙보다 본문 옆 표시를 훨씬 잘 따른다
+# (2026-12-09 시험: 규칙만으로는 "지금 소모임"에 시기 미상 공지를 현재로 읽었다).
+STALE_SUFFIX = "지금 사실 아님, 시점을 붙여 과거 기록으로만"
+STALE_UNDATED = f"작성 시기 미상 — {STALE_SUFFIX}"
+
+
+def age_note(payload: dict[str, Any], year: int | None = None) -> str | None:
+    """Label old or undated raw material so ANSWER_RULES 8 keeps it in the past.
+
+    오래됐거나 시기를 모르는 원자료에 표시를 달아 ANSWER_RULES 8이 과거 일로만 말하게 한다.
+    Curated notes are kept current by hand, so they get no label. A 2026-12-09 "안녕"
+    answer told a 2017 speech's Tuesday seminars and 대동제 booth as today's.
+    정리 자료는 손으로 최신을 유지하므로 표시하지 않는다. 2026-12-09 "안녕" 답이 2017
+    발표문의 화요일 세미나·대동제 부스를 지금 일처럼 말했다.
+    """
+    if payload.get("curated"):
+        return None
+    semester = payload.get("semester")
+    if not semester:
+        return STALE_UNDATED
+    now_year = year if year is not None else now_kst().year
+    try:
+        material_year = int(str(semester)[:4])
+    except ValueError:
+        return STALE_UNDATED
+    if now_year - material_year >= settings.stale_material_years:
+        return f"옛 자료: {material_year}년 — {STALE_SUFFIX}"
+    return None
+
+
+def build_context(reranked: list[dict[str, Any]], year: int | None = None) -> str:
     parts = []
     for index, candidate in enumerate(reranked, start=1):
         payload = candidate["payload"]
@@ -157,9 +191,11 @@ def build_context(reranked: list[dict[str, Any]]) -> str:
         last_modified = payload.get("last_modified") or "미상"
         kind = source_kind(payload)
         label = f"{kind}, " if kind else ""
+        note = age_note(payload, year)
+        aged = f", {note}" if note else ""
         parts.append(
             f"[{index}] {payload['context_header']}  "
-            f"({label}학기: {semester}, 수정: {last_modified})\n{payload['text']}"
+            f"({label}학기: {semester}, 수정: {last_modified}{aged})\n{payload['text']}"
         )
     return "\n\n".join(parts)
 

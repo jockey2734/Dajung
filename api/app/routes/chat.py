@@ -38,6 +38,7 @@ from api.app.db.models import Attachment, ChatSession, Message, User, UserMemory
 from api.app.graph.history import truncate_history
 from api.app.graph.state import Route, State
 from api.app.jobs.answer_turn import TITLE_CHARS, Turn, stale_before, start_turn
+from api.app.rag.small_talk import is_small_talk
 from api.app.schemas.chat import ChatStreamRequest
 
 log = get_logger(__name__)
@@ -200,6 +201,10 @@ async def chat_stream(
         body = body.model_copy(
             update={"mode": "rag" if rag else "plain", "route": "knowledge" if rag else "auto"}
         )
+    # A bare greeting or thanks gets a short plain reply, not a document search (2026-12-09).
+    # 인사·감사만 있으면 자료 검색 대신 짧은 일반 답 (2026-12-09).
+    if body.mode == "rag" and is_small_talk(body.query):
+        body = body.model_copy(update={"mode": "plain", "route": "auto"})
     # Daily budget first — cheap DB count (KST day, 2026-07-07: 20/day).
     # 일일 한도 먼저 — 값싼 DB 카운트 (KST 기준일, 2026-07-07 결정: 20회).
     # The limit may be the account's own number set by an admin (2026-12-08).

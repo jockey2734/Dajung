@@ -989,6 +989,47 @@ async def test_member_web_requests_become_plain_answers(
     assert answers[0].meta["route"] == "plain"
 
 
+async def test_bare_greeting_gets_a_plain_reply_without_search(
+    api_harness: ApiHarness, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # 2026-12-09: "안녕" went to the knowledge search and listed a member roster.
+    # 2026-12-09: "안녕"이 지식 검색으로 가서 부원 명단을 나열했다.
+    client, factory, app = api_harness
+    monkeypatch.setattr(chat_mod, "_qdrant_ready", lambda: True)
+    _, headers = await _seed_user(factory, role="staff")
+    states = _capture_graph_states(
+        app,
+        {"plain_generate": {"answer": "안녕하세요!", "model_used": "qwen3.5:9b", "citations": []}},
+    )
+
+    response = await client.post(
+        "/chat/stream", json={"query": "안녕", "mode": "rag", "route": "auto"}, headers=headers
+    )
+
+    assert response.status_code == 200
+    assert states[0]["mode"] == "plain"
+    answers = await _answers(factory)
+    assert answers[0].meta["route"] == "plain"
+
+
+async def test_greeting_with_a_question_still_searches(
+    api_harness: ApiHarness, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client, factory, app = api_harness
+    monkeypatch.setattr(chat_mod, "_qdrant_ready", lambda: True)
+    _, headers = await _seed_user(factory, role="staff")
+    states = _capture_graph_states(app, *_HAPPY)
+
+    response = await client.post(
+        "/chat/stream",
+        json={"query": "안녕 회비 얼마야?", "mode": "rag", "route": "auto"},
+        headers=headers,
+    )
+
+    assert response.status_code == 200
+    assert states[0]["mode"] == "rag"
+
+
 async def test_member_limit_message_names_the_member_cap(
     api_harness: ApiHarness, monkeypatch: pytest.MonkeyPatch
 ) -> None:
