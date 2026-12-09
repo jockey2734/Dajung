@@ -82,9 +82,9 @@ class User(Base):
     status: Mapped[str] = mapped_column(String(10), default="active")
     profile: Mapped[dict[str, Any]] = mapped_column(PortableJSON, default=dict)
     # Only staff (집행부) terms end — then the account becomes a member (ADR-034).
-    # NULL for owner and members; the president's term is ignored until handover.
+    # NULL for owner, president and members (2026-12-10).
     # 집행부(staff) 임기만 끝나고, 끝나면 일반 부원이 된다 (ADR-034).
-    # owner·일반 부원은 NULL, 회장 임기는 인계 전까지 무시한다.
+    # owner·회장·일반 부원은 NULL (2026-12-10).
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # The invitation code this account signed up with (ADR-034); NULL before 2026-12-08.
     # use_alter: invitation_codes.used_by points back at users, so the two tables form a cycle.

@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.app.core.account_term import ACCOUNT_TERM_MONTHS, add_months, to_utc
 from api.app.core.clock import KST, current_semester
-from api.app.core.roles import MEMBER, OWNER
+from api.app.core.roles import MEMBER, OWNER, PRESIDENT
 from api.app.db.models import StaffSemester, User
 
 
@@ -104,9 +104,12 @@ async def _extend_linked_user(
     user = await session.get(User, row.user_id)
     if user is None:
         raise RosterUserNotFoundError(row.user_id)
-    # Owner and members have no term; promotion is the admin button, never the roster.
-    # owner·일반 부원은 임기가 없다. 승격은 관리자 버튼이지 명단이 아니다.
-    if user.role in (OWNER, MEMBER) or semester_key(row.semester) < current_semester(now):
+    # Owner, president and members have no term (2026-12-10); promotion is the admin
+    # button, never the roster.
+    # owner·회장·일반 부원은 임기가 없다 (2026-12-10). 승격은 관리자 버튼이지 명단이 아니다.
+    if user.role in (OWNER, PRESIDENT, MEMBER):
+        return
+    if semester_key(row.semester) < current_semester(now):
         return
     target = semester_expiry(row.semester)
     if user.expires_at is None or to_utc(user.expires_at) < target:

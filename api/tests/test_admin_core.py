@@ -14,6 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from api.app.core.account_term import ACCOUNT_TERM_MONTHS, add_months, to_utc
 from api.app.core.security import create_access_token
 from api.app.db.models import PresidentTransfer, User
 from api.app.presidents import transfer_president
@@ -150,6 +151,42 @@ async def test_owner_can_appoint_and_replace_president_with_audit_history(
     assert rows[0]["to_user"]["name"] == "둘째 회장"
     assert rows[0]["actor"]["name"] == "관리자"
     assert rows[1]["from_user"] is None
+
+
+@pytest.mark.asyncio
+async def test_handover_clears_new_term_and_gives_old_president_seven_months(
+    api_harness: ApiHarness,
+) -> None:
+    """Presidents have no end date; the outgoing one becomes staff for 7 months (2026-12-10).
+
+    회장은 임기가 없다. 물러난 회장은 7개월 집행부 임기를 받는다 (2026-12-10).
+    """
+    client, factory, _ = api_harness
+    owner = await _seed_user(factory, email="owner@example.com", name="관리자", role="owner")
+    old = await _seed_user(factory, email="old@example.com", name="전 회장", role="president")
+    new = await _seed_user(factory, email="new@example.com", name="새 회장", role="staff")
+    async with factory() as session:
+        stored = await session.get(User, old.id)
+        assert stored is not None
+        stored.expires_at = None
+        await session.commit()
+    before = datetime.now(UTC)
+
+    response = await client.post(
+        "/admin/president/transfer",
+        headers=_headers(owner),
+        json={"to_user_id": str(new.id)},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["expires_at"] is None
+    async with factory() as session:
+        stored = await session.get(User, old.id)
+        assert stored is not None and stored.role == "staff"
+        assert stored.expires_at is not None
+        term_end = to_utc(stored.expires_at)
+        assert add_months(before, ACCOUNT_TERM_MONTHS) <= term_end
+        assert term_end <= add_months(datetime.now(UTC), ACCOUNT_TERM_MONTHS)
 
 
 @pytest.mark.asyncio

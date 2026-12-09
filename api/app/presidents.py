@@ -13,7 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
-from api.app.core.account_term import is_account_expired
+from api.app.core.account_term import ACCOUNT_TERM_MONTHS, add_months, is_account_expired
 from api.app.db.models import PresidentTransfer, User
 
 
@@ -96,21 +96,26 @@ async def transfer_president(
     if actor.role == "president" and (current is None or current.id != actor.id):
         raise PresidentTransferValidationError("현재 회장만 권한을 인계할 수 있습니다.")
 
+    now = datetime.now(UTC)
     try:
         if current is not None:
             current.role = "staff"
+            # Presidents have no end date, so the outgoing one starts a fresh staff term.
+            # 회장은 임기가 없으므로 물러난 회장은 새 집행부 임기를 받는다.
+            current.expires_at = add_months(now, ACCOUNT_TERM_MONTHS)
             # Release the partial unique index slot before promoting the successor.
             # 후임 승격 전에 부분 unique index의 기존 회장 자리를 비운다.
             await session.flush()
 
         target.role = "president"
+        target.expires_at = None
         session.add(
             PresidentTransfer(
                 from_user_id=current.id if current is not None else None,
                 to_user_id=target.id,
                 actor_id=actor.id,
                 note=note,
-                created_at=datetime.now(UTC),
+                created_at=now,
             )
         )
         await session.commit()
