@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { formatRelativeTime } from "@/lib/relative-time";
+import { groupSessionsByShelf } from "@/lib/session-shelves";
 import type { SessionSummary } from "@/lib/chat-types";
 
 // webapp-spec S4: exact key so a saved preference survives across sessions.
@@ -99,92 +100,108 @@ export function SessionSidebar({
           <PanelLeft className="size-4" />
         </Button>
       </div>
-      <div className="flex-1 overflow-y-auto px-2 pb-3">
-        {sessions.map((session) => (
-          <div
-            key={session.id}
-            className={cn(
-              "group flex items-center gap-1 rounded-md px-2.5 py-2 text-body-sm text-ink hover:bg-hairline-soft",
-              session.id === activeSessionId && "bg-primary-soft",
-            )}
-          >
-            {session.id === renamingId ? (
-              <input
-                aria-label="대화 이름"
-                value={draft}
-                maxLength={SESSION_TITLE_MAX}
-                autoFocus
-                onFocus={(event) => event.currentTarget.select()}
-                onChange={(event) => setDraft(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") {
-                    event.preventDefault();
-                    finishRename(session, true);
-                  } else if (event.key === "Escape") {
-                    event.preventDefault();
-                    finishRename(session, false);
-                  }
-                }}
-                onBlur={() => finishRename(session, true)}
-                className="min-w-0 flex-1 rounded-sm border border-input bg-canvas px-1.5 py-1 text-body-sm text-ink outline-none focus:ring-1 focus:ring-ring"
-              />
-            ) : (
-              <button
-                type="button"
-                onClick={() => onSelect(session.id)}
-                className="flex min-w-0 flex-1 flex-col items-start text-left"
-              >
-                <span className="w-full truncate">{session.title}</span>
-                {session.answering ? (
-                  <span className="flex items-center gap-1 text-micro text-primary">
-                    <span aria-hidden className="size-1.5 animate-pulse rounded-full bg-primary" />
-                    답변 중
-                  </span>
-                ) : (
-                  session.lastMessageAt && (
-                    <span className="text-micro text-taupe">{formatRelativeTime(session.lastMessageAt)}</span>
-                  )
+      {/* A bookshelf: chats sit on dated shelves (session-shelves.ts). Each shelf
+          name rests on a stronger "plank" line and each chat is a book
+          separated by a hairline; the open chat is pulled out a shade darker.
+          책장: 대화는 날짜 선반에 놓인다 (session-shelves.ts). 선반 이름은 진한
+          "선반" 선 위에, 대화마다 얇은 선으로 나뉜 책 한 권, 열린 대화는 한 단계
+          진하게 꺼내 둔다. */}
+      <div className="flex-1 overflow-y-auto pb-3">
+        {groupSessionsByShelf(sessions).map((shelf) => (
+          <section key={shelf.label} aria-label={shelf.label}>
+            <h2 className="border-b border-hairline-strong px-3.5 pt-4 pb-1.5 text-caption-bold text-mocha">
+              {shelf.label}
+            </h2>
+            {shelf.sessions.map((session) => (
+              <div
+                key={session.id}
+                className={cn(
+                  "group flex items-center gap-1 border-b border-hairline px-3.5 py-2.5 text-body-sm text-ink",
+                  session.id === activeSessionId
+                    ? "bg-shelf-active font-semibold"
+                    : "hover:bg-hairline-soft",
                 )}
-              </button>
-            )}
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label={`${session.title} 메뉴`}
-                  className="opacity-0 group-hover:opacity-100"
-                >
-                  <MoreHorizontal className="size-4" />
-                </Button>
-              </DropdownMenuTrigger>
-              {/* After 이름 바꾸기, focus goes to the name field instead of the menu button. */}
-              {/* 이름 바꾸기 뒤에는 포커스가 메뉴 버튼 대신 이름 칸으로 간다. */}
-              <DropdownMenuContent
-                align="end"
-                onCloseAutoFocus={(event) => {
-                  const pending = pendingRenameRef.current;
-                  if (!pending) return;
-                  event.preventDefault();
-                  pendingRenameRef.current = null;
-                  startRename(pending);
-                }}
               >
-                <DropdownMenuItem
-                  onSelect={() => {
-                    pendingRenameRef.current = session;
-                  }}
-                >
-                  <Pencil />
-                  이름 바꾸기
-                </DropdownMenuItem>
-                <DropdownMenuItem variant="destructive" onSelect={() => onDelete(session.id)}>
-                  <Trash2 />
-                  삭제
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
+                {session.id === renamingId ? (
+                  <input
+                    aria-label="대화 이름"
+                    value={draft}
+                    maxLength={SESSION_TITLE_MAX}
+                    autoFocus
+                    onFocus={(event) => event.currentTarget.select()}
+                    onChange={(event) => setDraft(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter") {
+                        event.preventDefault();
+                        finishRename(session, true);
+                      } else if (event.key === "Escape") {
+                        event.preventDefault();
+                        finishRename(session, false);
+                      }
+                    }}
+                    onBlur={() => finishRename(session, true)}
+                    className="min-w-0 flex-1 rounded-sm border border-input bg-canvas px-1.5 py-1 text-body-sm text-ink outline-none focus:ring-1 focus:ring-ring"
+                  />
+                ) : (
+                  <button
+                    type="button"
+                    aria-current={session.id === activeSessionId ? "true" : undefined}
+                    onClick={() => onSelect(session.id)}
+                    className="flex min-w-0 flex-1 flex-col items-start text-left"
+                  >
+                    <span className="w-full truncate">{session.title}</span>
+                    {session.answering ? (
+                      <span className="flex items-center gap-1 text-micro font-normal text-primary">
+                        <span aria-hidden className="size-1.5 animate-pulse rounded-full bg-primary" />
+                        답변 중
+                      </span>
+                    ) : (
+                      session.lastMessageAt && (
+                        <span className="text-micro font-normal text-taupe">{formatRelativeTime(session.lastMessageAt)}</span>
+                      )
+                    )}
+                  </button>
+                )}
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label={`${session.title} 메뉴`}
+                      className="opacity-0 group-hover:opacity-100"
+                    >
+                      <MoreHorizontal className="size-4" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  {/* After 이름 바꾸기, focus goes to the name field instead of the menu button. */}
+                  {/* 이름 바꾸기 뒤에는 포커스가 메뉴 버튼 대신 이름 칸으로 간다. */}
+                  <DropdownMenuContent
+                    align="end"
+                    onCloseAutoFocus={(event) => {
+                      const pending = pendingRenameRef.current;
+                      if (!pending) return;
+                      event.preventDefault();
+                      pendingRenameRef.current = null;
+                      startRename(pending);
+                    }}
+                  >
+                    <DropdownMenuItem
+                      onSelect={() => {
+                        pendingRenameRef.current = session;
+                      }}
+                    >
+                      <Pencil />
+                      이름 바꾸기
+                    </DropdownMenuItem>
+                    <DropdownMenuItem variant="destructive" onSelect={() => onDelete(session.id)}>
+                      <Trash2 />
+                      삭제
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
+            ))}
+          </section>
         ))}
       </div>
     </div>
