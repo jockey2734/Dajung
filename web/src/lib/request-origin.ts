@@ -2,6 +2,22 @@ import { NextRequest } from "next/server";
 
 const first = (value: string | null) => value?.split(",")[0]?.trim() || null;
 
+/** Whether the browser reached the site over HTTPS (Caddy sets X-Forwarded-Proto).
+ *
+ * Auth.js names the session cookie `__Secure-authjs.session-token` on HTTPS and
+ * `authjs.session-token` on plain HTTP. getToken() does not look at the request for
+ * that, so every caller must pass `secureCookie` or it reads the wrong cookie and
+ * treats a signed-in HTTPS visitor as logged out.
+ *
+ * 브라우저가 HTTPS로 왔는지 (Caddy가 X-Forwarded-Proto를 단다). Auth.js는 HTTPS에서
+ * 세션 쿠키를 `__Secure-authjs.session-token`, HTTP에서 `authjs.session-token`으로
+ * 부른다. getToken()은 이를 요청에서 알아내지 않아, 호출마다 `secureCookie`를 넘기지
+ * 않으면 엉뚱한 쿠키를 읽어 로그인한 HTTPS 방문자를 로그아웃 상태로 본다.
+ */
+export function isSecureRequest(headers: Headers): boolean {
+  return first(headers.get("x-forwarded-proto")) === "https";
+}
+
 /** Rebuild a request's URL from the address the browser actually used.
  *
  * next dev and the standalone server put their bind address (HOSTNAME=0.0.0.0)

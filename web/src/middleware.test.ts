@@ -1,10 +1,12 @@
 import { readdirSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
+import { NextRequest, type NextFetchEvent } from "next/server";
 
-vi.mock("@/auth", () => ({ auth: vi.fn() }));
+const authMock = vi.fn();
+vi.mock("@/auth", () => ({ auth: (...args: unknown[]) => authMock(...args) }));
 
-const { config } = await import("@/middleware");
+const { config, middleware } = await import("@/middleware");
 
 describe("login guard (middleware matcher)", () => {
   it("covers every page in the signed-in app", () => {
@@ -22,3 +24,15 @@ describe("login guard (middleware matcher)", () => {
     }
   });
 });
+
+describe("login guard behind Caddy", () => {
+  it("hands Auth.js the address the browser used, so HTTPS cookies and redirects match", () => {
+    const req = new NextRequest("http://0.0.0.0:3000/chat", {
+      headers: { host: "dajung.example.org", "x-forwarded-proto": "https" },
+    });
+    middleware(req, {} as NextFetchEvent);
+    const seen = authMock.mock.calls[0]?.[0] as NextRequest;
+    expect(seen.nextUrl.href).toBe("https://dajung.example.org/chat");
+  });
+});
+

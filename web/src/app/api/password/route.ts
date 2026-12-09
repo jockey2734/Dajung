@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { getToken } from "next-auth/jwt";
+import { isSecureRequest } from "@/lib/request-origin";
 
 const API_BASE_URL = process.env.API_BASE_URL ?? "http://api:8000";
 
@@ -10,7 +11,11 @@ const API_BASE_URL = process.env.API_BASE_URL ?? "http://api:8000";
 // 쓰면 /api/auth/password가 되고, 그 경로는 NextAuth 자체 catch-all이 이미
 // 점유한다. 그래서 /api/password에 전용 프록시를 둔다.
 export async function PATCH(request: NextRequest) {
-  const token = await getToken({ req: request, secret: process.env.AUTH_SECRET });
+  const token = await getToken({
+    req: request,
+    secret: process.env.AUTH_SECRET,
+    secureCookie: isSecureRequest(request.headers),
+  });
   if (!token) {
     return Response.json(
       { error: { code: "unauthenticated", message: "로그인이 필요합니다." } },

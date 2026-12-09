@@ -221,7 +221,7 @@ run_live() {
     verify_counts "$LIVE_PROJECT" || log "WARNING: counts differ, see above"
     compose "$LIVE_PROJECT" start api web
     log "live restore done. If the code is newer than alembic $(manifest alembic), run:"
-    log "  docker compose -f compose.yml -f compose.dev.yml exec -T api alembic upgrade head"
+    log "  docker compose -f compose.yml -f compose.live.yml exec -T api alembic upgrade head"
 }
 
 mode="${1:-}"

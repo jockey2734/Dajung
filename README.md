@@ -14,7 +14,7 @@
 
 ### Service topology · 서비스 토폴로지
 
-**EN** — Only Caddy publishes ports (80/443); the dev overlay `compose.dev.yml` adds localhost-only ports, and every other service stays on the internal network. One GPU is shared by Ollama and the reranker service. The api container has no GPU, so BGE-M3 embeddings run on its CPU inside the api process (weights in the `hf_cache` volume, which also holds the reranker's CPU fallback model). The reranker is a llama.cpp GPU service; if it fails, the api scores on the CPU instead ([ADR-032](docs/ADR/ADR-032-gpu-reranker-service.md)).
+**EN** — Only Caddy publishes ports (80/443); the dev overlay `compose.dev.yml` adds localhost-only ports (and keeps Caddy on localhost), the live overlay `compose.live.yml` runs the production web build behind a public Caddy, and every other service stays on the internal network. One GPU is shared by Ollama and the reranker service. The api container has no GPU, so BGE-M3 embeddings run on its CPU inside the api process (weights in the `hf_cache` volume, which also holds the reranker's CPU fallback model). The reranker is a llama.cpp GPU service; if it fails, the api scores on the CPU instead ([ADR-032](docs/ADR/ADR-032-gpu-reranker-service.md)).
 
 Outbound calls:
 - **Anthropic API** — writes answers when `DAJUNG_ANSWER_BACKEND=anthropic` (the code default) or during an executive's paid-fallback window, and runs web search. It receives the question, recent chat turns, the user's memory note and the retrieved passages. With `DAJUNG_ANSWER_BACKEND=local` (the club's server) answers come from Ollama and web search is off.
@@ -22,7 +22,7 @@ Outbound calls:
 - **Hugging Face Hub** — model files when the api loads BGE-M3; no club data.
 - **Let's Encrypt** — Caddy's TLS certificate when `PUBLIC_HOST` is a real domain.
 
-**KO** — 포트는 Caddy만 공개한다(80/443). 개발용 `compose.dev.yml`은 localhost 전용 포트를 더하고, 나머지 서비스는 내부 네트워크 전용이다. GPU 하나를 Ollama와 리랭커 서비스가 나눠 쓴다. api 컨테이너에는 GPU가 없어 BGE-M3 임베딩은 api 프로세스 안에서 CPU로 돈다(가중치는 `hf_cache` 볼륨, 리랭커의 CPU 대체 모델도 여기). 리랭커는 llama.cpp GPU 서비스이며, 실패하면 api가 CPU로 점수를 낸다([ADR-032](docs/ADR/ADR-032-gpu-reranker-service.md)).
+**KO** — 포트는 Caddy만 공개한다(80/443). 개발용 `compose.dev.yml`은 localhost 전용 포트를 더하고(Caddy도 localhost), 라이브용 `compose.live.yml`은 공개 Caddy 뒤에서 운영 빌드 web을 돌린다, 나머지 서비스는 내부 네트워크 전용이다. GPU 하나를 Ollama와 리랭커 서비스가 나눠 쓴다. api 컨테이너에는 GPU가 없어 BGE-M3 임베딩은 api 프로세스 안에서 CPU로 돈다(가중치는 `hf_cache` 볼륨, 리랭커의 CPU 대체 모델도 여기). 리랭커는 llama.cpp GPU 서비스이며, 실패하면 api가 CPU로 점수를 낸다([ADR-032](docs/ADR/ADR-032-gpu-reranker-service.md)).
 
 밖으로 나가는 호출:
 - **Anthropic API** — `DAJUNG_ANSWER_BACKEND=anthropic`(코드 기본값)이거나 집행부 유료 대체 창일 때 답변을 쓰고, 웹 검색을 한다. 질문·최근 대화·사용자 메모·검색된 단락을 받는다. `DAJUNG_ANSWER_BACKEND=local`(동아리 서버)이면 답변은 Ollama가 쓰고 웹 검색은 꺼진다.
