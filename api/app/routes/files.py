@@ -20,7 +20,7 @@ from api.app.schemas.chat import FileEntry, FileListResponse
 router = APIRouter(tags=["files"])
 
 _PAGE = 256
-_FIELDS = ["doc_id", "source_file", "doc_type", "semester", "restricted", "total_chunks"]
+_FIELDS = ["doc_id", "source_file", "doc_type", "semester", "restricted", "total_chunks", "curated"]
 
 
 def _scan_files() -> list[dict[str, Any]]:
@@ -56,6 +56,9 @@ def _scan_files() -> list[dict[str, Any]]:
                     "doc_type": str(payload.get("doc_type", "misc")),
                     "semester": payload.get("semester"),
                     "restricted": bool(payload.get("restricted", False)),
+                    # Curated notes get a 정리 badge and an edit link (ADR-036).
+                    # 정리 노트는 정리 배지와 편집 링크를 받는다 (ADR-036).
+                    "curated": bool(payload.get("curated", False)),
                     "chunk_count": 0,
                 },
             )

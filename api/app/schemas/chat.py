@@ -84,6 +84,7 @@ class FileEntry(BaseModel):
     semester: str | None
     restricted: bool
     chunk_count: int
+    curated: bool = False
 
 
 class FileListResponse(BaseModel):

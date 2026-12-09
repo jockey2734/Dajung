@@ -44,7 +44,16 @@ async def test_files_aggregated_per_doc(
                 "semester": "2025-1",
                 "restricted": False,
                 "chunk_count": 3,
-            }
+            },
+            {
+                "doc_id": "d2",
+                "source_file": "녹차.md",
+                "doc_type": "tea_knowledge",
+                "semester": None,
+                "restricted": False,
+                "chunk_count": 2,
+                "curated": True,
+            },
         ]
 
     monkeypatch.setattr(files_mod, "_scan_files", fake_scan)
@@ -53,6 +62,9 @@ async def test_files_aggregated_per_doc(
     files = resp.json()["files"]
     assert files[0]["source_file"] == "예산안.xlsx"
     assert files[0]["chunk_count"] == 3
+    # Curated notes are flagged for the 정리 badge and edit link (ADR-036).
+    # 정리 노트는 정리 배지·편집 링크용으로 표시된다 (ADR-036).
+    assert [f["curated"] for f in files] == [False, True]
 
 
 async def test_files_qdrant_down_503(
