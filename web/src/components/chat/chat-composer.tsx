@@ -78,8 +78,8 @@ export function ChatComposer({
         centered
           ? // 45rem minus the px-6 padding = 42rem, the example list width (max-w-2xl).
             // 45rem에서 px-6 여백을 빼면 42rem — 예시 목록 너비(max-w-2xl)와 같다.
-            "mx-auto w-full max-w-[45rem] px-6"
-          : "border-t border-hairline-strong bg-canvas p-4",
+            "mx-auto w-full max-w-[45rem] px-4 sm:px-6"
+          : "border-t border-hairline-strong bg-canvas p-3 sm:p-4",
       )}
     >
       {attachments.length > 0 && (
@@ -139,7 +139,9 @@ export function ChatComposer({
           onKeyDown={handleKeyDown}
           rows={1}
           placeholder="질문을 입력하세요"
-          className="max-h-40 flex-1 resize-none bg-transparent text-body text-ink outline-none placeholder:text-taupe"
+          // 16px on phones: iPhone Safari zooms in on any smaller input and stays zoomed.
+          // 휴대폰은 16px: 아이폰 Safari는 그보다 작은 입력칸을 누르면 확대하고 그대로 둔다.
+          className="max-h-40 flex-1 resize-none bg-transparent text-base text-ink outline-none placeholder:text-taupe sm:text-body"
         />
         <Button type="button" size="icon" aria-label="전송" disabled={busy || !value.trim()} onClick={handleSend}>
           <Send className="size-4" />

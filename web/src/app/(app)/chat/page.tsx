@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Menu, SquarePen } from "lucide-react";
 import { SessionSidebar } from "@/components/chat/session-sidebar";
 import { MessageList } from "@/components/chat/message-list";
 import { ChatComposer } from "@/components/chat/chat-composer";
 import { ChatEmptyState, ChatExampleList } from "@/components/chat/chat-empty-state";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useRole } from "@/lib/role-context";
 import { isExecutive } from "@/lib/roles";
@@ -37,6 +39,7 @@ export default function ChatPage() {
   // 일반 부원은 업로드할 수 없다 (ADR-034). null(me 실패)은 업로드를 그대로 둔다.
   const member = role !== null && !isExecutive(role);
   const [isDragging, setIsDragging] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [prefill, setPrefill] = useState<{ text: string } | null>(null);
   const dragDepth = useRef(0);
   const scrollAnchorRef = useRef<HTMLDivElement>(null);
@@ -72,10 +75,18 @@ export default function ChatPage() {
       <SessionSidebar
         sessions={sessions}
         activeSessionId={activeSessionId}
-        onSelect={(id) => void selectSession(id)}
-        onNewChat={newChat}
+        onSelect={(id) => {
+          setDrawerOpen(false);
+          void selectSession(id);
+        }}
+        onNewChat={() => {
+          setDrawerOpen(false);
+          newChat();
+        }}
         onDelete={(id) => void deleteSession(id)}
         onRename={(id, title) => void renameSession(id, title)}
+        mobileOpen={drawerOpen}
+        onMobileClose={() => setDrawerOpen(false)}
       />
       {/* Children stay in fixed slots (overlay, top, composer, bottom) so React
           keeps the composer mounted when the first message arrives: only the
@@ -85,23 +96,36 @@ export default function ChatPage() {
           그대로 둔다 — 주변만 바뀐다. 빈 채팅에선 위·아래 절반이 같이 늘어나 입력창이
           세로 가운데에 온다. */}
       <div
-        className={cn("relative flex flex-1 flex-col", isEmpty && "overflow-y-auto bg-cream")}
+        className={cn("relative flex min-w-0 flex-1 flex-col", isEmpty && "overflow-y-auto bg-cream")}
         onDragEnter={handleDragEnter}
         onDragOver={(event) => event.preventDefault()}
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
       >
+        {/* Phones: the chat list is a drawer, opened here (2026-12-09 mobile layout).
+            휴대폰: 대화 목록은 서랍이고 여기서 연다 (2026-12-09 모바일 배치). */}
+        <div className="flex h-11 shrink-0 items-center justify-between border-b border-hairline bg-canvas px-2 sm:hidden">
+          <Button variant="ghost" size="icon" aria-label="대화 목록 열기" onClick={() => setDrawerOpen(true)}>
+            <Menu className="size-5" />
+          </Button>
+          <span className="min-w-0 flex-1 truncate px-1 text-center text-body-sm-medium text-ink">
+            {sessions.find((s) => s.id === activeSessionId)?.title ?? "새 채팅"}
+          </span>
+          <Button variant="ghost" size="icon" aria-label="새 채팅" onClick={newChat}>
+            <SquarePen className="size-5" />
+          </Button>
+        </div>
         {isDragging && (
           <div className="absolute inset-2 z-10 flex items-center justify-center rounded-lg border-[1.5px] border-dashed border-primary bg-primary-soft/80 text-body-lg text-ink">
             파일을 여기에 놓으세요
           </div>
         )}
         {isEmpty ? (
-          <div className="flex flex-1 flex-col justify-end px-6 pt-10 pb-6">
+          <div className="flex flex-1 flex-col justify-end px-4 pt-6 pb-6 sm:px-6 sm:pt-10">
             <ChatEmptyState member={member} />
           </div>
         ) : (
-          <div className="flex-1 overflow-y-auto px-6 py-6">
+          <div className="flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-6">
             <MessageList
               messages={messages}
               ragLabel={ragLabel}
@@ -126,7 +150,7 @@ export default function ChatPage() {
           centered={isEmpty}
         />
         {isEmpty && (
-          <div className="flex flex-1 flex-col px-6 pt-4 pb-10">
+          <div className="flex flex-1 flex-col px-4 pt-4 pb-10 sm:px-6">
             <div className="mx-auto w-full max-w-2xl">
               <ChatExampleList member={member} onPickExample={(text) => setPrefill({ text })} />
             </div>
