@@ -43,6 +43,9 @@ export const metadata: Metadata = {
 // 옮겨졌다(브라우저 설치 프롬프트 크롬이 이걸 읽는다).
 export const viewport: Viewport = {
   themeColor: "#422A1E",
+  // Lets env(safe-area-inset-*) report the iPhone home-bar inset (bottom tab bar).
+  // env(safe-area-inset-*)가 아이폰 홈 바 여백을 알려 주게 한다 (아래 탭 바).
+  viewportFit: "cover",
 };
 
 export default function RootLayout({

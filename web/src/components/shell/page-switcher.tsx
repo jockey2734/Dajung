@@ -4,27 +4,25 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ClipboardList, Coffee, FileText, MessageSquare } from "lucide-react";
 import { pageThemeFor } from "@/components/shell/page-theme";
-import { isExecutive } from "@/lib/roles";
+import { showsPageNav } from "@/lib/roles";
 import { cn } from "@/lib/utils";
 import type { Role } from "@/types/admin";
 
-const PAGES = [
+export const PAGES = [
   { href: "/chat", label: "채팅", icon: MessageSquare },
   { href: "/pantry", label: "찻장", icon: Coffee },
   { href: "/files", label: "자료", icon: FileText },
   { href: "/info", label: "정보", icon: ClipboardList },
 ] as const;
 
+// Wide screens only; phones get BottomTabBar instead (2026-12-09 mobile layout).
+// 넓은 화면 전용. 휴대폰은 대신 BottomTabBar를 쓴다 (2026-12-09 모바일 배치).
 export function PageSwitcher({ role }: { role: Role | null }) {
   const pathname = usePathname();
-  // Normal members only have chat, so there is nothing to switch to (ADR-034).
-  // null (me failed) keeps every page — the API still guards them.
-  // 일반 부원은 채팅뿐이라 바꿀 페이지가 없다 (ADR-034).
-  // null(me 실패)은 다 보여 준다 — API가 여전히 막는다.
-  if (role !== null && !isExecutive(role)) return null;
+  if (!showsPageNav(role)) return null;
 
   return (
-    <div className="flex items-center gap-0.5 rounded-[11px] border border-hairline-strong bg-canvas p-0.5">
+    <div className="hidden items-center gap-0.5 rounded-[11px] border border-hairline-strong bg-canvas p-0.5 sm:flex">
       {PAGES.map(({ href, label, icon: Icon }) => {
         const active = pathname.startsWith(href);
         return (

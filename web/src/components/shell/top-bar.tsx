@@ -8,8 +8,8 @@ import type { Role } from "@/types/admin";
 
 export function TopBar({ userName, role }: { userName: string; role: Role | null }) {
   return (
-    <header className="flex h-14 items-center justify-between border-b border-border bg-canvas px-5">
-      <div className="flex items-center gap-4">
+    <header className="flex h-14 items-center justify-between border-b border-border bg-canvas px-3 sm:px-5">
+      <div className="flex min-w-0 items-center gap-4">
         <Link href="/chat" className="flex items-center gap-2 font-heading text-heading-3 font-bold text-ink">
           {/* unoptimized: sharp isn't in the standalone image (S8 Dockerfile) —
               Next's optimizer needs it in prod, and this fixed-size 192px
@@ -18,7 +18,9 @@ export function TopBar({ userName, role }: { userName: string; role: Role | null
               옵티마이저는 프로덕션에서 sharp를 요구하는데, 이 고정 192px 원본은
               20px에서 어차피 변환이 불필요하다 (webapp-spec S17). */}
           <Image src="/icons/mascot-192.png" alt="다정 마스코트" width={20} height={20} unoptimized />
-          다정 AI
+          {/* Phones show the mascot only; the name would crowd the icons.
+              휴대폰은 마스코트만 — 이름까지 두면 아이콘과 부딪힌다. */}
+          <span className="hidden whitespace-nowrap sm:inline">다정 AI</span>
         </Link>
         <PageSwitcher role={role} />
       </div>

@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { PageThemeScope } from "@/components/shell/page-theme";
+import { BottomTabBar } from "@/components/shell/bottom-tab-bar";
 import { TopBar } from "@/components/shell/top-bar";
 import { PrivacyConsentModal } from "@/components/shell/privacy-consent-modal";
 import { ToastProvider } from "@/components/shell/toast-provider";
@@ -8,7 +9,9 @@ import { resolveAppGate } from "@/lib/admin-access";
 import { displayName } from "@/lib/display-name";
 import { getPrivacyConsentStatus, PRIVACY_POLICY_VERSION } from "@/lib/privacy-consent";
 import { RoleProvider } from "@/lib/role-context";
+import { showsPageNav } from "@/lib/roles";
 import { getMe } from "@/lib/server-me";
+import { cn } from "@/lib/utils";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   // middleware.ts already redirects unauthenticated requests to /login, so
@@ -29,25 +32,38 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // 리다이렉트가 루프하지 않는다.
   const gate = resolveAppGate(me);
   if (gate) redirect(gate);
+  const role = me?.role ?? null;
 
   return (
     // The page colour theme wraps the top bar too, so the selected page pill
     // takes the page colour.
     // 페이지 색 테마는 상단 바까지 감싸 선택된 페이지 버튼도 그 색을 따른다.
-    <PageThemeScope className="flex min-h-screen flex-col">
+    // --tabbar-h is the phone bottom tab bar's height (0 on wide screens or when there
+    // is no tab bar); main pads by it and the chat page subtracts it. dvh is the height
+    // a phone actually shows, without the area under the browser's toolbars.
+    // --tabbar-h는 휴대폰 아래 탭 바 높이(넓은 화면·탭 바 없음이면 0). main이 그만큼
+    // 띄우고 채팅 페이지가 그만큼 뺀다. dvh는 브라우저 도구 막대 밑을 뺀 실제 높이.
+    <PageThemeScope
+      className={cn(
+        "flex min-h-dvh flex-col",
+        showsPageNav(role) &&
+          "[--tabbar-h:calc(4rem+env(safe-area-inset-bottom))] sm:[--tabbar-h:0px]",
+      )}
+    >
       {/* Live from the DB so a new nickname shows on the next refresh (plan I-2).
           DB에서 바로 읽어 바꾼 별명이 다음 새로고침에 바로 보인다 (계획 I-2). */}
       <TopBar
         userName={me ? displayName(me) : (session?.user.name ?? "")}
-        role={me?.role ?? null}
+        role={role}
       />
       {/* A flex column, so a page can grow to fill the screen with flex-1 (h-full
           resolved to nothing here, and the page background stopped at its content).
           세로 flex라 페이지가 flex-1로 화면을 채운다 (h-full은 여기서 높이가 없어
           페이지 배경이 내용 끝에서 멈췄다). */}
-      <main className="flex flex-1 flex-col">
-        <RoleProvider role={me?.role ?? null}>{children}</RoleProvider>
+      <main className="flex flex-1 flex-col pb-(--tabbar-h)">
+        <RoleProvider role={role}>{children}</RoleProvider>
       </main>
+      <BottomTabBar role={role} />
       {!consent.consented && <PrivacyConsentModal version={PRIVACY_POLICY_VERSION} />}
       <ToastProvider />
     </PageThemeScope>

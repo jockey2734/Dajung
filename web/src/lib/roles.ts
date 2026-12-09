@@ -16,3 +16,11 @@ export const ROLE_LABELS: Record<Role, string> = {
 export function isExecutive(role: Role): boolean {
   return role !== "member";
 }
+
+// Normal members only have chat, so there is nothing to switch to (ADR-034).
+// null (me failed) keeps every page — the API still guards them.
+// 일반 부원은 채팅뿐이라 바꿀 페이지가 없다 (ADR-034).
+// null(me 실패)은 다 보여 준다 — API가 여전히 막는다.
+export function showsPageNav(role: Role | null): boolean {
+  return role === null || isExecutive(role);
+}
