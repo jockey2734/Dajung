@@ -77,3 +77,14 @@ describe("TopBar current-info pill (ADR-035)", () => {
     expect(screen.queryByRole("link", { name: "정보" })).not.toBeInTheDocument();
   });
 });
+
+describe("PageSwitcher page colours", () => {
+  it("gives each page pill its own theme, so hover previews that page's colour", () => {
+    render(<TopBar userName="집행부" role="staff" />);
+    expect(screen.getByRole("link", { name: "채팅" })).toHaveAttribute("data-page", "chat");
+    expect(screen.getByRole("link", { name: "찻장" })).toHaveAttribute("data-page", "pantry");
+    expect(screen.getByRole("link", { name: "자료" })).toHaveAttribute("data-page", "files");
+    expect(screen.getByRole("link", { name: "정보" })).toHaveAttribute("data-page", "info");
+    expect(screen.getByRole("link", { name: "찻장" }).className).toContain("hover:bg-primary-soft");
+  });
+});

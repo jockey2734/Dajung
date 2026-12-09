@@ -10,7 +10,7 @@ import { getSupportContact } from "@/lib/support";
 export default async function GuidePage() {
   const me = await getMe();
   return (
-    <main className="flex h-full flex-col items-center overflow-y-auto bg-surface-soft px-4 py-8">
+    <main className="flex flex-1 flex-col items-center overflow-y-auto bg-page px-4 py-8">
       <GuideContent role={me?.role ?? null} contact={getSupportContact()} />
     </main>
   );

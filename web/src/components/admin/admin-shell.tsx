@@ -1,5 +1,7 @@
 "use client";
 
+import { Shield } from "lucide-react";
+import { PageHeader } from "@/components/shell/page-header";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TransferTab } from "@/components/admin/transfer-tab";
 import { AccountsTab } from "@/components/admin/accounts-tab";
@@ -34,7 +36,9 @@ export function AdminShell({ viewerId, viewerRole }: { viewerId: string; viewerR
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 p-4 sm:p-6">
-      <h1 className="text-heading-2 font-semibold tracking-tight text-ink">관리자</h1>
+      <PageHeader icon={Shield} title="관리자">
+        <p>권한 이양·계정·질문 한도·통과번호·학기별 명단·문서</p>
+      </PageHeader>
       {error && (
         <div className="rounded-md border border-semantic-error/20 bg-semantic-error-soft p-3 text-sm text-semantic-error">
           {error}

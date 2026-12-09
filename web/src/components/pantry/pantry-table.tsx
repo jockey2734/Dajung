@@ -110,9 +110,9 @@ export function PantryTable({ items, sort, order, onSortChange, onUpdate, onDele
       <div className="w-full overflow-x-auto rounded-md border border-card-border bg-canvas">
         <table className="w-full text-left border-collapse">
           <thead>
-            <tr className="bg-surface text-caption-bold text-taupe border-b border-hairline">
+            <tr className="bg-primary-soft text-caption-bold text-primary border-b border-hairline">
               <th 
-                className="px-4 py-3 cursor-pointer hover:bg-surface-soft"
+                className="px-4 py-3 cursor-pointer hover:bg-primary-soft/60"
                 onClick={() => onSortChange("name")}
               >
                 이름 <SortIcon field="name" />
@@ -120,7 +120,7 @@ export function PantryTable({ items, sort, order, onSortChange, onUpdate, onDele
               <th className="px-4 py-3">종류</th>
               <th className="px-4 py-3" title="봉지·통 수. 남은 양(%)은 연 한 개 기준">수량</th>
               <th 
-                className="px-4 py-3 cursor-pointer hover:bg-surface-soft"
+                className="px-4 py-3 cursor-pointer hover:bg-primary-soft/60"
                 onClick={() => onSortChange("remaining_pct")}
               >
                 남은 양 <SortIcon field="remaining_pct" />
@@ -128,7 +128,7 @@ export function PantryTable({ items, sort, order, onSortChange, onUpdate, onDele
               <th className="px-4 py-3">용량(g)</th>
               <th className="px-4 py-3">메모</th>
               <th 
-                className="px-4 py-3 cursor-pointer hover:bg-surface-soft"
+                className="px-4 py-3 cursor-pointer hover:bg-primary-soft/60"
                 onClick={() => onSortChange("updated_at")}
               >
                 수정 <SortIcon field="updated_at" />
@@ -285,7 +285,7 @@ function EditableRow({
   const timeStr = formatRelativeTime(item.updated_at);
 
   return (
-    <tr className="border-b border-hairline hover:bg-surface-soft/50 transition-colors group">
+    <tr className="border-b border-hairline hover:bg-primary-soft/40 transition-colors group">
       <td className="px-4 py-2">
         <Input 
           value={name}

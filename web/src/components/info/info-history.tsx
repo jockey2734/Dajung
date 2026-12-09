@@ -115,7 +115,7 @@ export function InfoHistory({ canRestore, listVersions, getVersion, onRestore }:
         <div
           role="region"
           aria-label={`판 ${viewing.seq} 내용`}
-          className="flex flex-col gap-3 rounded-lg border border-card-border bg-surface p-4"
+          className="flex flex-col gap-3 rounded-lg border border-card-border bg-canvas p-4"
         >
           {viewing.sections.map((s) => (
             <div key={s.title} className="flex flex-col gap-1">
