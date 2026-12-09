@@ -12,8 +12,8 @@ describe("public/manifest.json", () => {
     const manifest = JSON.parse(raw);
 
     expect(manifest).toEqual({
-      name: "Dajung AI",
-      short_name: "Dajung AI",
+      name: "다정 AI",
+      short_name: "다정 AI",
       start_url: "/",
       display: "standalone",
       background_color: "#FFF5DA",

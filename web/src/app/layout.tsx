@@ -30,7 +30,7 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Dajung AI",
+  title: "다정 AI",
   description: "다정 운영진 지식관리·인수인계·예산 보조 AI",
   manifest: "/manifest.json",
 };

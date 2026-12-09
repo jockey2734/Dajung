@@ -19,6 +19,7 @@ export function ChatComposer({
   onSend,
   prefill,
   canAttach = true,
+  centered = false,
 }: {
   attachments: AttachmentChip[];
   onAttach: (files: FileList) => void;
@@ -39,6 +40,12 @@ export function ChatComposer({
   // Normal members cannot upload (API 403, ADR-034), so the button goes away.
   // 일반 부원은 업로드할 수 없어(API 403, ADR-034) 버튼을 없앤다.
   canAttach?: boolean;
+  // An empty chat shows the composer in the middle of the page, between the
+  // greeting and the examples; it docks at the bottom once messages exist. The
+  // page keeps this one element mounted, so a half-typed question survives.
+  // 빈 채팅에선 입력창이 인사말과 예시 사이 화면 가운데에, 메시지가 생기면 아래에
+  // 붙는다. 페이지가 같은 요소를 계속 마운트해 두므로 쓰던 질문이 지워지지 않는다.
+  centered?: boolean;
 }) {
   const [value, setValue] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -65,7 +72,16 @@ export function ChatComposer({
   }
 
   return (
-    <div className="flex flex-col gap-2 border-t border-hairline-strong bg-canvas p-4">
+    <div
+      className={cn(
+        "flex flex-col gap-2",
+        centered
+          ? // 45rem minus the px-6 padding = 42rem, the example list width (max-w-2xl).
+            // 45rem에서 px-6 여백을 빼면 42rem — 예시 목록 너비(max-w-2xl)와 같다.
+            "mx-auto w-full max-w-[45rem] px-6"
+          : "border-t border-hairline-strong bg-canvas p-4",
+      )}
+    >
       {attachments.length > 0 && (
         <div className="flex flex-wrap gap-2">
           {attachments.map((attachment) => (
