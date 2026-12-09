@@ -1,24 +1,32 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import {
-  ArrowDown,
-  ArrowUp,
-  ChevronDown,
-  ChevronUp,
-  ClipboardList,
-  Plus,
-  Trash2,
-} from "lucide-react";
+import { ClipboardList, Plus, Trash2 } from "lucide-react";
 import { InfoHistory } from "@/components/info/info-history";
 import { PageHeader } from "@/components/shell/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { cn } from "@/lib/utils";
+import {
+  MAX_SECTIONS,
+  formFromSections,
+  newFieldKey,
+  sectionsFromForm,
+  type InfoForm,
+} from "@/lib/info-form";
 import { formatSaved, useInfo } from "@/lib/use-info";
 import type { IndexStatus, InfoOut } from "@/types/info";
 
-const MAX_SECTIONS = 20;
+// A one-line answer stays short; the free box takes anything longer.
+// 한 줄 답은 짧게. 긴 내용은 자유 칸에.
+const MAX_FIELD_CHARS = 200;
+const MAX_EXTRA_CHARS = 4000;
+const EXTRA_HINT = "다정 AI가 추가로 알아야 할 정보가 있으면 입력해 주세요.";
+// Example answers for the fixed fields; an added field just asks for one line.
+// 고정 항목의 예시 답. 더한 항목은 한 줄만 청한다.
+const FIELD_EXAMPLES: Record<string, string> = {
+  회비: "예: 학기 3만 원",
+  "쓰는 플랫폼": "예: Teams, 구글 시트",
+};
 
 const STATUS_TEXT: Record<IndexStatus, string> = {
   pending: "답변 반영 중…",
@@ -26,67 +34,33 @@ const STATUS_TEXT: Record<IndexStatus, string> = {
   failed: "반영 실패 — 운영자에게 알려 주세요",
 };
 
-// origin = the saved title and body this section started from (null = added in
-// this edit), so a row can show it has unsaved changes.
-// origin = 이 섹션이 시작한 저장본 제목·본문 (null = 이번 편집에서 추가), 행에 안
-// 저장한 고침이 있는지 보여 주는 데 쓴다.
-type Draft = {
-  key: number;
-  title: string;
-  body: string;
-  origin: { title: string; body: string } | null;
-};
 type Base = { id: string | null; content: string };
 
-let lastKey = 0;
-const newKey = () => ++lastKey;
-
 // What a save would send, normalized like the server (title spaces, body ends).
-// 저장하면 보낼 내용. 서버처럼 다듬는다 (제목 공백, 본문 앞뒤).
-function contentOf(sections: { title: string; body: string }[]): string {
-  return JSON.stringify(sections.map((s) => [s.title.split(/\s+/).join(" ").trim(), s.body.trim()]));
-}
-
-function isChanged(s: Draft): boolean {
-  return s.origin === null || contentOf([s]) !== contentOf([s.origin]);
-}
-
-// A collapsed row shows the section's first non-empty line, so the page reads as
-// a short list; the full text opens on click.
-// 접힌 행은 첫 줄(빈 줄 제외)만 보여 페이지가 짧은 목록으로 읽힌다. 전체는 클릭하면 열린다.
-export function summaryOf(body: string): string {
-  return (
-    body
-      .split("\n")
-      .map((line) => line.replace(/^[-*#>\s]+/, "").trim())
-      .find((line) => line.length > 0) ?? ""
+// The base is the saved version seen through the form, so an old multi-line
+// version that the form rearranges does not count as an unsaved change.
+// 저장하면 보낼 내용. 서버처럼 다듬는다 (제목 공백, 본문 앞뒤). 기준은 폼을 거친
+// 저장본이라, 폼이 다시 배치한 예전 여러 줄 판을 안 저장한 고침으로 치지 않는다.
+function contentOf(form: InfoForm): string {
+  return JSON.stringify(
+    sectionsFromForm(form).map((s) => [s.title.split(/\s+/).join(" ").trim(), s.body.trim()]),
   );
 }
 
-function fromInfo(info: InfoOut): { draft: Draft[]; base: Base } {
-  return {
-    draft: info.sections.map((s) => ({
-      key: newKey(),
-      title: s.title,
-      body: s.body,
-      origin: { title: s.title, body: s.body },
-    })),
-    base: { id: info.version_id, content: contentOf(info.sections) },
-  };
+function fromInfo(info: InfoOut): { form: InfoForm; base: Base } {
+  const form = formFromSections(info.sections);
+  return { form, base: { id: info.version_id, content: contentOf(form) } };
 }
 
 export function InfoEditor() {
   const { info, loading, error, pollStopped, save, listVersions, getVersion, restore } = useInfo();
-  const [draft, setDraft] = useState<Draft[]>([]);
+  const [form, setForm] = useState<InfoForm>({ fields: [], extra: "" });
   const [base, setBase] = useState<Base | null>(null);
   const [syncedKey, setSyncedKey] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  // Keys of the sections opened for editing; every section starts collapsed.
-  // 편집하려고 연 섹션의 키. 모든 섹션은 접힌 채로 시작한다.
-  const [open, setOpen] = useState<ReadonlySet<number>>(new Set());
 
-  const dirty = base !== null && contentOf(draft) !== base.content;
+  const dirty = base !== null && contentOf(form) !== base.content;
 
   // Take a newly loaded version unless the user is mid-edit; an edit keeps its own
   // base, so a save after someone else's version becomes a 409, not an overwrite.
@@ -96,7 +70,7 @@ export function InfoEditor() {
   if (info && infoKey !== syncedKey && !dirty) {
     const next = fromInfo(info);
     setSyncedKey(infoKey);
-    setDraft(next.draft);
+    setForm(next.form);
     setBase(next.base);
   }
 
@@ -110,47 +84,33 @@ export function InfoEditor() {
   function adopt(next: InfoOut) {
     const fresh = fromInfo(next);
     setSyncedKey(next.version_id ?? "none");
-    setDraft(fresh.draft);
+    setForm(fresh.form);
     setBase(fresh.base);
   }
 
-  function toggle(key: number) {
-    setOpen((current) => {
-      const next = new Set(current);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
+  function editField(key: number, change: { title?: string; value?: string }) {
+    setForm((f) => ({
+      ...f,
+      fields: f.fields.map((field) => (field.key === key ? { ...field, ...change } : field)),
+    }));
   }
 
-  function addSection() {
-    const key = newKey();
-    setDraft((d) => [...d, { key, title: "", body: "", origin: null }]);
-    setOpen((current) => new Set(current).add(key));
+  function addField() {
+    setForm((f) => ({
+      ...f,
+      fields: [...f.fields, { key: newFieldKey(), title: "", value: "", fixed: false }],
+    }));
   }
 
-  function edit(key: number, field: "title" | "body", value: string) {
-    setDraft((d) => d.map((s) => (s.key === key ? { ...s, [field]: value } : s)));
-  }
-
-  function move(index: number, delta: -1 | 1) {
-    setDraft((d) => {
-      const target = index + delta;
-      if (target < 0 || target >= d.length) return d;
-      const next = [...d];
-      [next[index], next[target]] = [next[target], next[index]];
-      return next;
-    });
+  function removeField(key: number) {
+    setForm((f) => ({ ...f, fields: f.fields.filter((field) => field.key !== key) }));
   }
 
   async function handleSave() {
     setSaving(true);
     setMessage(null);
     try {
-      const result = await save(
-        base?.id ?? null,
-        draft.map((s) => ({ title: s.title, body: s.body })),
-      );
+      const result = await save(base?.id ?? null, sectionsFromForm(form));
       if (result.ok) adopt(result.info);
       else setMessage(result.message);
     } finally {
@@ -178,8 +138,8 @@ export function InfoEditor() {
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-6">
       <PageHeader icon={ClipboardList} title="현재 정보">
         <p>
-          회비·쓰는 플랫폼·집행부 결정처럼 지금 기준의 동아리 정보입니다. 저장하면 잠시 뒤
-          다정 AI의 답에 반영됩니다.
+          회비·쓰는 플랫폼처럼 지금 기준의 동아리 정보입니다. 짧은 답은 한 줄로, 그 밖의
+          내용은 아래 추가 정보 칸에 적어 주세요. 저장하면 잠시 뒤 다정 AI의 답에 반영됩니다.
         </p>
         <p>연락처·계좌번호 같은 개인정보는 적지 마세요.</p>
         <p className="text-ink">
@@ -190,117 +150,93 @@ export function InfoEditor() {
         </p>
       </PageHeader>
 
-      {draft.map((s, i) => {
-        const changed = isChanged(s);
-        return (
-          <section
-            key={s.key}
-            aria-label={`섹션 ${i + 1}`}
-            className={cn(
-              "flex flex-col gap-2 rounded-lg border border-card-border bg-canvas",
-              // A collapsed row is all button, so its padding is clickable too.
-              // 접힌 행은 전체가 버튼이라 여백도 눌린다.
-              open.has(s.key) ? "p-4" : "p-0",
-            )}
-          >
-            {open.has(s.key) ? (
-              <>
-                <div className="flex items-center gap-1">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    aria-label={`섹션 ${i + 1} 접기`}
-                    aria-expanded
-                    onClick={() => toggle(s.key)}
-                  >
-                    <ChevronUp className="size-4" />
-                  </Button>
-                  <Input
-                    aria-label={`섹션 ${i + 1} 제목`}
-                    value={s.title}
-                    maxLength={40}
-                    placeholder="섹션 제목"
-                    onChange={(e) => edit(s.key, "title", e.target.value)}
-                  />
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    aria-label={`섹션 ${i + 1} 위로`}
-                    disabled={i === 0}
-                    onClick={() => move(i, -1)}
-                  >
-                    <ArrowUp className="size-4" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    aria-label={`섹션 ${i + 1} 아래로`}
-                    disabled={i === draft.length - 1}
-                    onClick={() => move(i, 1)}
-                  >
-                    <ArrowDown className="size-4" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    aria-label={`섹션 ${i + 1} 삭제`}
-                    onClick={() => setDraft((d) => d.filter((x) => x.key !== s.key))}
-                  >
-                    <Trash2 className="size-4" />
-                  </Button>
-                </div>
-                <textarea
-                  aria-label={`섹션 ${i + 1} 내용`}
-                  value={s.body}
-                  maxLength={4000}
-                  rows={5}
-                  className="w-full rounded-md border border-hairline bg-canvas px-3 py-2 text-body-sm text-ink"
-                  onChange={(e) => edit(s.key, "body", e.target.value)}
-                />
-              </>
-            ) : (
-              <button
-                type="button"
-                aria-expanded={false}
-                onClick={() => toggle(s.key)}
-                className="flex w-full min-w-0 items-center gap-3 rounded-lg px-4 py-3 text-left hover:bg-primary-soft/40"
+      <section
+        aria-label="기본 정보"
+        className="flex flex-col gap-3 rounded-lg border border-card-border bg-canvas p-4"
+      >
+        <h2 className="text-body-sm-medium text-mocha">짧게 한 줄로</h2>
+        {form.fields.map((field, i) => (
+          <div key={field.key} className="flex items-center gap-2">
+            {field.fixed ? (
+              <label
+                htmlFor={`info-field-${field.key}`}
+                className="w-32 shrink-0 text-body-sm-medium text-ink"
               >
-                <span className="w-28 shrink-0 truncate text-body-sm-medium text-ink">
-                  {s.title || "제목 없음"}
-                </span>
-                <span className="min-w-0 flex-1 truncate text-body-sm text-mocha">
-                  {summaryOf(s.body) || "내용 없음"}
-                </span>
-                {changed && (
-                  <span className="shrink-0 rounded-sm bg-primary-soft px-1.5 py-0.5 text-micro text-primary">
-                    고침
-                  </span>
-                )}
-                <ChevronDown aria-hidden className="size-4 shrink-0 text-taupe" />
-              </button>
+                {field.title}
+              </label>
+            ) : (
+              <Input
+                aria-label={`항목 ${i + 1} 이름`}
+                value={field.title}
+                maxLength={40}
+                placeholder="항목 이름"
+                className="w-32 shrink-0"
+                onChange={(e) => editField(field.key, { title: e.target.value })}
+              />
             )}
-          </section>
-        );
-      })}
+            <Input
+              id={`info-field-${field.key}`}
+              aria-label={field.fixed ? field.title : `항목 ${i + 1} 내용`}
+              value={field.value}
+              maxLength={MAX_FIELD_CHARS}
+              placeholder={FIELD_EXAMPLES[field.title] ?? "한 줄로"}
+              onChange={(e) => editField(field.key, { value: e.target.value })}
+            />
+            {field.fixed ? (
+              <span aria-hidden className="size-8 shrink-0" />
+            ) : (
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label={`항목 ${i + 1} 삭제`}
+                className="shrink-0 text-taupe hover:text-semantic-error"
+                onClick={() => removeField(field.key)}
+              >
+                <Trash2 className="size-4" />
+              </Button>
+            )}
+          </div>
+        ))}
+        <div>
+          <Button
+            variant="ghost"
+            size="sm"
+            // One section is kept for the free box.
+            // 섹션 하나는 자유 칸 몫으로 남긴다.
+            disabled={form.fields.length >= MAX_SECTIONS - 1}
+            onClick={addField}
+          >
+            <Plus className="size-4" />
+            항목 추가
+          </Button>
+        </div>
+      </section>
+
+      <section
+        aria-label="추가 정보"
+        className="flex flex-col gap-2 rounded-lg border border-card-border bg-canvas p-4"
+      >
+        <label htmlFor="info-extra" className="text-body-sm-medium text-mocha">
+          추가 정보
+        </label>
+        <p id="info-extra-hint" className="text-body-sm text-taupe">
+          {EXTRA_HINT}
+        </p>
+        <textarea
+          id="info-extra"
+          value={form.extra}
+          maxLength={MAX_EXTRA_CHARS}
+          rows={8}
+          aria-describedby="info-extra-hint"
+          className="w-full rounded-md border border-hairline bg-canvas px-3 py-2 text-body-sm text-ink"
+          onChange={(e) => setForm((f) => ({ ...f, extra: e.target.value }))}
+        />
+        <p className="self-end text-caption text-taupe">
+          {form.extra.length.toLocaleString()} / {MAX_EXTRA_CHARS.toLocaleString()}자
+        </p>
+      </section>
 
       <div className="flex items-center gap-2">
-        <Button
-          variant="outline"
-          disabled={draft.length >= MAX_SECTIONS}
-          onClick={addSection}
-        >
-          <Plus className="size-4" />
-          섹션 추가
-        </Button>
-        <Button
-          variant="ghost"
-          disabled={draft.length === 0}
-          onClick={() =>
-            setOpen(open.size === draft.length ? new Set() : new Set(draft.map((s) => s.key)))
-          }
-        >
-          {draft.length > 0 && open.size === draft.length ? "모두 접기" : "모두 펼치기"}
-        </Button>
         <Button disabled={!dirty || saving} onClick={() => void handleSave()}>
           {saving ? "저장 중…" : "저장"}
         </Button>
