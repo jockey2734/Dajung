@@ -28,7 +28,10 @@ describe("SessionSidebar collapse persistence (webapp-spec S4: localStorage `daj
       <SessionSidebar sessions={SESSIONS} activeSessionId={null} onSelect={noop} onNewChat={noop} onDelete={noop} onRename={noop} />,
     );
     await user.click(screen.getByLabelText("세션 사이드바 접기"));
-    expect(screen.queryByText("새 채팅")).not.toBeInTheDocument();
+    // The full list stays for the phone drawer but is hidden on wide screens.
+    // 전체 목록은 휴대폰 서랍용으로 남지만 넓은 화면에선 숨는다.
+    expect(screen.getByLabelText("대화 목록")).toHaveClass("sm:hidden");
+    expect(screen.getByLabelText("세션 사이드바 펼치기")).toBeInTheDocument();
     expect(window.localStorage.getItem("dajung.sidebar")).toBe("collapsed");
   });
 
@@ -37,7 +40,7 @@ describe("SessionSidebar collapse persistence (webapp-spec S4: localStorage `daj
     render(
       <SessionSidebar sessions={SESSIONS} activeSessionId={null} onSelect={noop} onNewChat={noop} onDelete={noop} onRename={noop} />,
     );
-    expect(screen.queryByText("새 채팅")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("대화 목록")).toHaveClass("sm:hidden");
     expect(screen.getByLabelText("세션 사이드바 펼치기")).toBeInTheDocument();
   });
 
@@ -240,5 +243,48 @@ describe("SessionSidebar empty", () => {
       <SessionSidebar sessions={[]} activeSessionId={null} onSelect={noop} onNewChat={noop} onDelete={noop} onRename={noop} />,
     );
     expect(screen.getByRole("status")).toHaveTextContent("아직 대화가 없습니다");
+  });
+
+  // Phones (2026-12-09 mobile layout): the list is a drawer over the chat.
+  // 휴대폰 (2026-12-09 모바일 배치): 목록은 대화 위 서랍이다.
+  it("is an off-screen drawer on phones until opened", () => {
+    const { rerender } = render(
+      <SessionSidebar sessions={SESSIONS} activeSessionId={null} onSelect={noop} onNewChat={noop} onDelete={noop} onRename={noop} />,
+    );
+    expect(screen.getByLabelText("대화 목록")).toHaveClass("-translate-x-full", "max-sm:invisible");
+    rerender(
+      <SessionSidebar
+        sessions={SESSIONS}
+        activeSessionId={null}
+        onSelect={noop}
+        onNewChat={noop}
+        onDelete={noop}
+        onRename={noop}
+        mobileOpen
+        onMobileClose={noop}
+      />,
+    );
+    expect(screen.getByLabelText("대화 목록")).toHaveClass("translate-x-0");
+    expect(screen.getByLabelText("대화 목록")).not.toHaveClass("max-sm:invisible");
+  });
+
+  it("closes the drawer from its X button and from Escape", async () => {
+    const user = userEvent.setup();
+    const close = vi.fn();
+    render(
+      <SessionSidebar
+        sessions={SESSIONS}
+        activeSessionId={null}
+        onSelect={noop}
+        onNewChat={noop}
+        onDelete={noop}
+        onRename={noop}
+        mobileOpen
+        onMobileClose={close}
+      />,
+    );
+    await user.click(screen.getByLabelText("대화 목록 닫기"));
+    await user.keyboard("{Escape}");
+    expect(close).toHaveBeenCalledTimes(2);
   });
 });

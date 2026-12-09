@@ -217,7 +217,7 @@ export function MessageList({
         if (message.role === "user") {
           return (
             <div key={message.id} className="flex flex-col items-end gap-1">
-              <div className="max-w-[75%] rounded-lg bg-primary-soft px-4 py-2.5 text-body text-ink">
+              <div className="max-w-[85%] rounded-lg bg-primary-soft sm:max-w-[75%] px-4 py-2.5 text-body text-ink">
                 {message.content}
               </div>
               <MessageTime createdAt={message.createdAt} />
@@ -228,7 +228,7 @@ export function MessageList({
         if (message.status === "error") {
           return (
             <div key={message.id} className="flex justify-start">
-              <div className="max-w-[75%]">
+              <div className="max-w-[85%] sm:max-w-[75%]">
                 <ErrorCard
                   message={message.errorMessage ?? "응답 생성 중 오류가 발생했습니다."}
                   onRetry={onRetry ? () => onRetry(message.id) : undefined}
@@ -259,7 +259,7 @@ export function MessageList({
           <div key={message.id} className="flex justify-start">
             <div
               className={cn(
-                "flex max-w-[75%] flex-col gap-2 rounded-lg border border-card-border bg-canvas p-4 text-body text-espresso",
+                "flex max-w-[92%] flex-col gap-2 rounded-lg border border-card-border bg-canvas p-3.5 sm:max-w-[75%] sm:p-4 text-body text-espresso",
               )}
             >
               {message.route && <RoutePill route={message.route} />}

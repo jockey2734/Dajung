@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { MoreHorizontal, PanelLeft, Pencil, Plus, Trash2 } from "lucide-react";
+import { MoreHorizontal, PanelLeft, Pencil, Plus, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -28,6 +28,8 @@ export function SessionSidebar({
   onNewChat,
   onDelete,
   onRename,
+  mobileOpen = false,
+  onMobileClose,
 }: {
   sessions: SessionSummary[];
   activeSessionId: string | null;
@@ -35,6 +37,12 @@ export function SessionSidebar({
   onNewChat: () => void;
   onDelete: (id: string) => void;
   onRename: (id: string, title: string) => void;
+  // Phones (below sm) show the list as a drawer over the chat, opened from the chat's
+  // ≡ button (2026-12-09 mobile layout). Wide screens ignore these.
+  // 휴대폰(sm 미만)은 목록을 대화 위 서랍으로 보여 주고, 대화의 ≡ 버튼으로 연다
+  // (2026-12-09 모바일 배치). 넓은 화면은 무시한다.
+  mobileOpen?: boolean;
+  onMobileClose?: () => void;
 }) {
   // Defaults to expanded on the server render; the effect below reconciles
   // with localStorage right after mount (avoids an SSR/client markup
@@ -73,6 +81,17 @@ export function SessionSidebar({
     setCollapsed(window.localStorage.getItem(SIDEBAR_STORAGE_KEY) === "collapsed");
   }, []);
 
+  // Escape closes the phone drawer, like any sheet.
+  // Escape로 휴대폰 서랍을 닫는다.
+  useEffect(() => {
+    if (!mobileOpen) return;
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") onMobileClose?.();
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [mobileOpen, onMobileClose]);
+
   function toggleCollapsed() {
     setCollapsed((prev) => {
       const next = !prev;
@@ -81,24 +100,57 @@ export function SessionSidebar({
     });
   }
 
-  if (collapsed) {
-    return (
-      <div className="flex w-12 flex-col items-center gap-2 border-r border-hairline bg-surface py-3">
-        <Button variant="ghost" size="icon" aria-label="세션 사이드바 펼치기" onClick={toggleCollapsed}>
-          <PanelLeft className="size-4" />
-        </Button>
-      </div>
-    );
-  }
+  // The collapsed rail is a wide-screen choice; the phone drawer always opens full.
+  // 접힌 막대는 넓은 화면 전용. 휴대폰 서랍은 늘 다 펼쳐 연다.
+  const rail = collapsed && (
+    <div className="hidden w-12 flex-col items-center gap-2 border-r border-hairline bg-surface py-3 sm:flex">
+      <Button variant="ghost" size="icon" aria-label="세션 사이드바 펼치기" onClick={toggleCollapsed}>
+        <PanelLeft className="size-4" />
+      </Button>
+    </div>
+  );
 
   return (
-    <div className="flex w-[clamp(280px,25%,400px)] flex-col border-r border-hairline bg-surface">
+    <>
+      {rail}
+      {mobileOpen && (
+        <div aria-hidden className="fixed inset-0 z-[45] bg-ink/40 sm:hidden" onClick={onMobileClose} />
+      )}
+    <div
+      aria-label="대화 목록"
+      className={cn(
+        "flex flex-col border-r border-hairline bg-surface",
+        // Phone: a drawer from the left over everything (above the bottom tab bar).
+        // 휴대폰: 왼쪽에서 나오는 서랍, 모든 것 위(아래 탭 바보다 위).
+        "fixed inset-y-0 left-0 z-50 w-[85vw] max-w-80 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] transition-transform duration-200",
+        mobileOpen ? "translate-x-0" : "-translate-x-full max-sm:invisible",
+        // Wide screens: the usual column beside the chat.
+        // 넓은 화면: 대화 옆 기존 칸.
+        "sm:static sm:z-auto sm:w-[clamp(280px,25%,400px)] sm:max-w-none sm:translate-x-0 sm:p-0 sm:transition-none",
+        collapsed && "sm:hidden",
+      )}
+    >
       <div className="flex items-center gap-2 p-3">
         <Button className="flex-1 justify-start gap-2" onClick={onNewChat}>
           <Plus className="size-4" />새 채팅
         </Button>
-        <Button variant="ghost" size="icon" aria-label="세션 사이드바 접기" onClick={toggleCollapsed}>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="세션 사이드바 접기"
+          className="hidden sm:inline-flex"
+          onClick={toggleCollapsed}
+        >
           <PanelLeft className="size-4" />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="대화 목록 닫기"
+          className="sm:hidden"
+          onClick={onMobileClose}
+        >
+          <X className="size-4" />
         </Button>
       </div>
       {/* A bookshelf: chats sit on dated shelves (session-shelves.ts). Each shelf
@@ -172,7 +224,9 @@ export function SessionSidebar({
                       variant="ghost"
                       size="icon-sm"
                       aria-label={`${session.title} 메뉴`}
-                      className="opacity-0 group-hover:opacity-100"
+                      // Touch has no hover, so phones always show the menu.
+                      // 터치에는 hover가 없어 휴대폰은 메뉴를 늘 보여 준다.
+                      className="sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
                     >
                       <MoreHorizontal className="size-4" />
                     </Button>
@@ -209,5 +263,6 @@ export function SessionSidebar({
         ))}
       </div>
     </div>
+    </>
   );
 }

@@ -67,8 +67,15 @@ export function ChatEmptyState({ member = false }: { member?: boolean }) {
           matches the page, so it needs no cut-out. */}
       {/* unoptimized — top-bar.tsx 참고: standalone 이미지에 sharp 없음. 512px 원본이라
           120px에서도 선명하고, 배경이 페이지와 같은 크림색이라 따로 오려낼 필요가 없다. */}
-      <Image src="/icons/mascot-512.png" alt="다정 마스코트" width={120} height={120} unoptimized />
-      <h1 className="text-heading-1 text-ink">오늘은 무엇이 궁금하세요?</h1>
+      <Image
+        src="/icons/mascot-512.png"
+        alt="다정 마스코트"
+        width={120}
+        height={120}
+        unoptimized
+        className="size-20 sm:size-[120px]"
+      />
+      <h1 className="text-heading-2 text-ink sm:text-heading-1">오늘은 무엇이 궁금하세요?</h1>
       <p className="text-body text-mocha">
         {member
           ? "일반 부원 계정은 동아리의 차·커피·도구 정리 자료로 답해요. 차에 관해 무엇이든 물어보세요."
