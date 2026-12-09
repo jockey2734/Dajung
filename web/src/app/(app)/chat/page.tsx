@@ -31,6 +31,7 @@ export default function ChatPage() {
     sendMessage,
     retry,
     setFeedback,
+    sendFeedbackReason,
     acceptOffer,
   } = useChatStream();
 
@@ -132,6 +133,7 @@ export default function ChatPage() {
               ragStage={ragStage}
               onRetry={retry}
               onFeedback={setFeedback}
+              onFeedbackReason={sendFeedbackReason}
               onAcceptOffer={acceptOffer}
               offerLocked={isStreaming}
             />

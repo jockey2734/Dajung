@@ -1,7 +1,9 @@
 "use client";
 
 import ReactMarkdown, { type Components } from "react-markdown";
+import { useState } from "react";
 import { Globe, ThumbsDown, ThumbsUp } from "lucide-react";
+import { FeedbackReasonBox } from "@/components/chat/feedback-reason-box";
 import { Button } from "@/components/ui/button";
 import { RagProgress } from "@/components/chat/rag-progress";
 import { RoutePill } from "@/components/chat/route-pill";
@@ -200,6 +202,7 @@ export function MessageList({
   ragStage = null,
   onRetry,
   onFeedback,
+  onFeedbackReason,
   onAcceptOffer,
   offerLocked = false,
 }: {
@@ -208,9 +211,15 @@ export function MessageList({
   ragStage?: RagStage | null;
   onRetry?: (messageId: string) => void;
   onFeedback?: (messageId: string, rating: -1 | 1) => void;
+  // Saves the optional reason after a 👎; resolves to whether it was saved.
+  // 👎 뒤 선택 이유를 저장하고, 저장됐는지 돌려준다.
+  onFeedbackReason?: (messageId: string, comment: string) => Promise<boolean>;
   onAcceptOffer?: (messageId: string, mode: FallbackMode) => void;
   offerLocked?: boolean;
 }) {
+  // The answer whose "why 👎" box is open; a new 👎 opens it, undoing 👎 closes it.
+  // "왜 👎" 상자가 열린 답. 새 👎가 열고, 👎를 취소하면 닫힌다.
+  const [reasonFor, setReasonFor] = useState<string | null>(null);
   return (
     <div className="flex flex-col gap-4">
       {messages.map((message) => {
@@ -297,10 +306,20 @@ export function MessageList({
                   {showFeedback && onFeedback && (
                     <FeedbackButtons
                       rating={message.myFeedback}
-                      onPick={(rating) => onFeedback(message.id, rating)}
+                      onPick={(rating) => {
+                        const opening = rating === -1 && message.myFeedback !== -1;
+                        if (onFeedbackReason) setReasonFor(opening ? message.id : null);
+                        onFeedback(message.id, rating);
+                      }}
                     />
                   )}
                 </div>
+              )}
+              {reasonFor === message.id && onFeedbackReason && (
+                <FeedbackReasonBox
+                  onSend={(comment) => onFeedbackReason(message.id, comment)}
+                  onClose={() => setReasonFor(null)}
+                />
               )}
             </div>
           </div>
