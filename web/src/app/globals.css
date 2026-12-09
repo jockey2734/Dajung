@@ -79,10 +79,11 @@
   --color-semantic-error: #e03131;
   --color-semantic-error-soft: #fbe4e4;
 
-  /* Fonts — Inter (next/font, layout.tsx) + Korean system fallback */
+  /* Fonts — IBM Plex Sans KR body, Gowun Batang headings (next/font, layout.tsx) */
   --font-sans: var(--font-sans), 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  --font-serif: var(--font-serif), 'Nanum Myeongjo', serif;
   --font-mono: var(--font-mono), 'JetBrains Mono', monospace;
-  --font-heading: var(--font-sans);
+  --font-heading: var(--font-serif);
 
   /* Radius — DESIGN.md `rounded` scale (rounded.full uses Tailwind's built-in) */
   --radius-xs: 4px;
@@ -178,6 +179,13 @@
   }
   html {
     @apply font-sans;
+  }
+  /* Page titles, section titles and answer headings share the heading serif (DESIGN.md). */
+  /* 페이지 제목·섹션 제목·답변 제목은 제목 명조를 쓴다 (DESIGN.md). */
+  h1,
+  h2,
+  h3 {
+    @apply font-heading;
   }
 }
 
