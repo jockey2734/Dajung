@@ -48,3 +48,13 @@ describe("withRequestOrigin", () => {
     expect(withRequestOrigin(req)).toBe(req);
   });
 });
+
+describe("isSecureRequest", () => {
+  it("is true only when Caddy says the browser used HTTPS", async () => {
+    const { isSecureRequest } = await import("./request-origin");
+    expect(isSecureRequest(new Headers({ "x-forwarded-proto": "https" }))).toBe(true);
+    expect(isSecureRequest(new Headers({ "x-forwarded-proto": "https, http" }))).toBe(true);
+    expect(isSecureRequest(new Headers({ "x-forwarded-proto": "http" }))).toBe(false);
+    expect(isSecureRequest(new Headers())).toBe(false);
+  });
+});

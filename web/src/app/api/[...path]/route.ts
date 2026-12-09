@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { getToken } from "next-auth/jwt";
+import { isSecureRequest } from "@/lib/request-origin";
 
 const API_BASE_URL = process.env.API_BASE_URL ?? "http://api:8000";
 
@@ -16,7 +17,11 @@ const REQUEST_HEADERS_TO_FORWARD = ["content-type", "accept"];
 type RouteParams = { params: Promise<{ path: string[] }> };
 
 async function proxy(request: NextRequest, params: Promise<{ path: string[] }>): Promise<Response> {
-  const token = await getToken({ req: request, secret: process.env.AUTH_SECRET });
+  const token = await getToken({
+    req: request,
+    secret: process.env.AUTH_SECRET,
+    secureCookie: isSecureRequest(request.headers),
+  });
   if (!token) {
     // Signal for the client: no Auth.js session at all — distinct from a
     // FastAPI-issued 401 (token_expired/token_invalid), which we pass through

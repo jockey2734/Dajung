@@ -109,6 +109,10 @@ def validate_services(config: dict[str, Any]) -> None:
 
     port_publishers = {name for name, service in services.items() if service.get("ports")}
     require(port_publishers == {"caddy"}, "production ports must be published only by caddy")
+    # HTTPS only (운하 2026-12-09): no plain-HTTP port.
+    # HTTPS만 (운하 2026-12-09): 평문 HTTP 포트 없음.
+    published = {str(port.get("published")) for port in config["services"]["caddy"]["ports"]}
+    require(published == {"443"}, f"production caddy must publish only 443, got {published}")
 
 
 def validate_s25(config: dict[str, Any]) -> None:
@@ -242,6 +246,28 @@ def validate_dev_ports(config: dict[str, Any]) -> None:
     require(not public_ports, f"development ports must be loopback-only: {public_ports}")
 
 
+def validate_live(config: dict[str, Any]) -> None:
+    """Validate the live overlay: only Caddy is public, web is the production build.
+
+    라이브 오버레이 검증: 공개는 Caddy뿐, web은 운영 빌드.
+    """
+    for name, service in config["services"].items():
+        for port in service.get("ports", []):
+            if name == "caddy":
+                continue
+            require(
+                port.get("host_ip") == "127.0.0.1",
+                f"live: only caddy may publish beyond loopback, {name} has {port}",
+            )
+    caddy_ports = {str(port.get("published")) for port in config["services"]["caddy"]["ports"]}
+    require(caddy_ports == {"443"}, f"live: caddy must publish only 443 (HTTPS), got {caddy_ports}")
+    web = config["services"]["web"]
+    require(web["build"].get("target") == "runner", "live: web must be the production build")
+    require(not web.get("volumes"), "live: production web must not mount host code")
+    env = web.get("environment") or {}
+    require(env.get("NODE_ENV") == "production", "live: web must run with NODE_ENV=production")
+
+
 def validate_makefile() -> None:
     """Validate that server RAG targets execute inside the API container.
 
@@ -263,6 +289,7 @@ def main() -> None:
     """
     production = compose_config("compose.yml")
     development = compose_config("compose.yml", "compose.dev.yml")
+    live = compose_config("compose.yml", "compose.live.yml")
     validate_services(production)
     validate_s25(production)
     validate_model_cache(production)
@@ -274,6 +301,9 @@ def main() -> None:
     validate_reranker(production)
     validate_reranker(development)
     validate_dev_ports(development)
+    for check in (validate_model_cache, validate_local_answer, validate_rerank, validate_reranker):
+        check(live)
+    validate_live(live)
     validate_makefile()
     print("compose assertions passed")
 
