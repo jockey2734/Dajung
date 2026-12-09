@@ -263,3 +263,25 @@ def test_frontmatter_parse_and_override() -> None:
 def test_no_frontmatter_passthrough() -> None:
     meta, body = parse_frontmatter("# 그냥 문서\n본문")
     assert meta == {} and body.startswith("# 그냥")
+
+
+def test_two_digit_year_with_nyeon_gives_the_year() -> None:
+    # 2026-12-09: these registration forms had no semester at all.
+    # 2026-12-09: 이 재등록 서류들은 학기가 아예 없었다.
+    assert infer_semester("재등록_중앙동아리_취미교양분과_다정_이상학_24년.pdf") == "2024"
+    assert infer_semester("재등록_취미교양분과_다정_고동현_21년.pdf") == "2021"
+    assert infer_semester("재등록_취미교양분과_다정_고동현_21년 2학기.pdf") == "2021"
+
+
+def test_registration_forms_are_president_only() -> None:
+    # Member names and departments: owner and president only (ADR-037).
+    # 부원 이름·학과: owner와 회장만 (ADR-037).
+    row = CsvRow(category="행정/재등록", folder="", modified="", semester="2026-1")
+    roster = build_payload(
+        Path("재등록_중앙동아리_취미교양분과_다정_2026년.pdf"), row, _chunk(), "h"
+    )
+    assert roster["restricted"] is True
+    assert roster["allowed_roles"] == ["president"]
+    speech = build_payload(Path("다정 중동 발표문 (2017).hwp.txt"), row, _chunk(), "h")
+    assert speech["restricted"] is False
+    assert speech["allowed_roles"] == []

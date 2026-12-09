@@ -13,6 +13,7 @@ from typing import Any
 
 from qdrant_client import QdrantClient
 from qdrant_client.models import (
+    Condition,
     Distance,
     FieldCondition,
     Filter,
@@ -44,6 +45,7 @@ _PAYLOAD_INDEXES: dict[str, PayloadSchemaType] = {
     "restricted": PayloadSchemaType.BOOL,
     "category": PayloadSchemaType.KEYWORD,
     "doc_id": PayloadSchemaType.KEYWORD,
+    "allowed_roles": PayloadSchemaType.KEYWORD,
 }
 
 
@@ -69,11 +71,13 @@ def build_permission_filter(user: dict[str, str]) -> Filter | None:
     - owner: no filter at all — full visibility, including restricted docs.
     - member: curated tea/coffee/equipment notes only (ADR-034 amendment, rag/member_scope).
     - everyone else: a chunk is visible iff it is not restricted OR the
-      user id is explicitly whitelisted in allowed_users.
+      user id is explicitly whitelisted in allowed_users OR the user's role is in
+      allowed_roles (rosters are president-only, ADR-037).
     규칙 (CLAUDE.md §5.2 — LLM에 닿기 전 검색 단계에서 차단):
     - owner: 필터 없음 — restricted 포함 전부 열람.
     - member: 차·커피·도구 정리 노트만 (ADR-034 개정, rag/member_scope).
-    - 그 외: restricted가 아니거나 allowed_users에 명시된 청크만 보인다.
+    - 그 외: restricted가 아니거나 allowed_users에 명시됐거나 역할이 allowed_roles에
+      있는 청크만 보인다 (재등록 명단은 회장만, ADR-037).
     """
     if user.get("role") == MEMBER:
         return member_filter()
@@ -81,12 +85,16 @@ def build_permission_filter(user: dict[str, str]) -> Filter | None:
         # Owner bypass — omitting this breaks test_owner_can_access_restricted.
         # owner 우회 — 빠뜨리면 test_owner_can_access_restricted가 깨진다.
         return None
-    return Filter(
-        should=[
-            FieldCondition(key="restricted", match=MatchValue(value=False)),
-            FieldCondition(key="allowed_users", match=MatchAny(any=[user["id"]])),
-        ]
-    )
+    should: list[Condition] = [
+        FieldCondition(key="restricted", match=MatchValue(value=False)),
+        FieldCondition(key="allowed_users", match=MatchAny(any=[user["id"]])),
+    ]
+    # A missing role adds no way in: fail closed (test_missing_role_treated_as_non_owner).
+    # 역할이 없으면 길을 더하지 않는다: 닫는 쪽으로 실패.
+    role = user.get("role")
+    if role:
+        should.append(FieldCondition(key="allowed_roles", match=MatchAny(any=[role])))
+    return Filter(should=should)
 
 
 def ensure_collection() -> None:
