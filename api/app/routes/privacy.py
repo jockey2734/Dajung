@@ -16,7 +16,7 @@ from api.app.schemas.chat import PrivacyConsentRequest, PrivacyConsentResponse
 
 router = APIRouter(tags=["privacy"])
 
-PRIVACY_POLICY_VERSION = "2026-07-08"
+PRIVACY_POLICY_VERSION = "2026-12-09"
 
 
 @router.get("/privacy-consent")

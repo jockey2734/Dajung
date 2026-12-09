@@ -5,7 +5,7 @@ const API_BASE_URL = process.env.API_BASE_URL ?? "http://api:8000";
 // webapp-spec S1.5 — a code constant on the API side too (bump on policy
 // text changes, not a config knob).
 // webapp-spec S1.5 — API 쪽도 코드 상수(문안 개정 시 상수를 바꾼다, config 아님).
-export const PRIVACY_POLICY_VERSION = "2026-07-08";
+export const PRIVACY_POLICY_VERSION = "2026-12-09";
 
 interface PrivacyConsentStatus {
   consented: boolean;
