@@ -53,9 +53,23 @@ const member: AdminUserOut = {
   must_change_password: false,
 };
 
+const president: AdminUserOut = {
+  id: "president-1",
+  name: "회장",
+  nickname: null,
+  email: "president@example.com",
+  title: "회장",
+  role: "president",
+  status: "active",
+  expires_at: null,
+  last_seen_at: null,
+  must_change_password: false,
+};
+
 function renderTab({
   viewerRole = "owner" as Role,
   viewerId = "owner-1",
+  users = [owner, staff, member],
   onResetPassword = vi.fn().mockResolvedValue({ temporary_password: "temp-secret-12" }),
   onUpdate = vi.fn().mockResolvedValue(staff),
   onChangeRole = vi.fn().mockResolvedValue(staff),
@@ -64,7 +78,7 @@ function renderTab({
     <AccountsTab
       viewerId={viewerId}
       viewerRole={viewerRole}
-      users={[owner, staff, member]}
+      users={users}
       onUpdate={onUpdate}
       onResetPassword={onResetPassword}
       onChangeRole={onChangeRole}
@@ -180,7 +194,7 @@ describe("AccountsTab roles (ADR-034)", () => {
     renderTab();
     const memberRow = row("member@example.com");
     expect(memberRow.getByText("일반 부원")).toBeInTheDocument();
-    expect(memberRow.getByRole("button", { name: "임기 연장" })).toBeDisabled();
+    expect(memberRow.queryByRole("button", { name: "임기 수정" })).toBeNull();
   });
 
   it("offers role changes only between 집행부 and 일반 부원", () => {
@@ -231,5 +245,53 @@ describe("AccountsTab roles (ADR-034)", () => {
 
     expect(await screen.findByText("임기 끝은 지금보다 뒤여야 합니다.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "지정" })).toBeInTheDocument();
+  });
+});
+
+describe("AccountsTab staff end dates (ADR-034, 2026-12-10)", () => {
+  it("shows owner and president as 무기한 with nothing to edit", () => {
+    renderTab({ users: [owner, president, staff, member] });
+    for (const email of ["owner@example.com", "president@example.com"]) {
+      expect(row(email).getByText("무기한")).toBeInTheDocument();
+      expect(row(email).queryByRole("button", { name: "임기 수정" })).toBeNull();
+    }
+  });
+
+  it("opens the dialog from the staff date and saves the end of that day in KST", async () => {
+    const user = userEvent.setup();
+    const onUpdate = vi.fn().mockResolvedValue(staff);
+    renderTab({ onUpdate });
+
+    await user.click(row("staff@example.com").getByRole("button", { name: "2027-01-01 임기 수정" }));
+    expect(screen.getByText("임기 수정 — 운영진")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: `+${ACCOUNT_TERM_MONTHS}개월` }));
+    await user.click(screen.getByRole("button", { name: "저장" }));
+
+    const expected = toDateInputValue(addMonthsClamped(new Date(), ACCOUNT_TERM_MONTHS));
+    expect(onUpdate).toHaveBeenCalledWith("staff-1", {
+      expires_at: dateInputToExpiresAt(expected),
+    });
+  });
+
+  it("refuses a date before today", async () => {
+    const user = userEvent.setup();
+    renderTab();
+
+    await user.click(row("staff@example.com").getByRole("button", { name: "임기 수정" }));
+    const input = screen.getByLabelText("만료일");
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    await user.clear(input);
+    await user.type(input, toDateInputValue(yesterday));
+
+    expect(input).toHaveAttribute("min", toDateInputValue(new Date()));
+    expect(screen.getByRole("button", { name: "저장" })).toBeDisabled();
+  });
+
+  it("marks a staff date that has already passed", () => {
+    renderTab({ users: [owner, { ...staff, expires_at: "2020-01-01T14:59:59Z" }] });
+    expect(
+      row("staff@example.com").getByRole("button", { name: "2020-01-01 임기 수정" }),
+    ).toHaveClass("text-semantic-error");
   });
 });

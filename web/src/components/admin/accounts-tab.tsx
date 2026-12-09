@@ -42,6 +42,29 @@ function RoleBadge({ role }: { role: Role }) {
   );
 }
 
+// Only staff have an end date (ADR-034, 2026-12-10). Tapping it opens the edit
+// dialog, since on a phone the action column sits far to the right. A passed date
+// stays red until the account turns into a member at its next request.
+// 만료일은 집행부만 있다 (ADR-034, 2026-12-10). 휴대폰에서는 액션 칸이 멀리 오른쪽에
+// 있어서 날짜를 눌러도 수정 창이 열린다. 지난 날짜는 다음 요청 때 일반 부원이 될
+// 때까지 빨갛게 보인다.
+function StaffTerm({ expiresAt, onEdit }: { expiresAt: string | null; onEdit: () => void }) {
+  const day = expiresAt ? expiresAt.slice(0, 10) : "없음";
+  const passed = expiresAt !== null && new Date(expiresAt).getTime() < Date.now();
+  return (
+    <button
+      type="button"
+      aria-label={`${day} 임기 수정`}
+      onClick={onEdit}
+      className={`underline decoration-dotted underline-offset-4 hover:text-ink ${
+        passed ? "text-semantic-error" : ""
+      }`}
+    >
+      {day}
+    </button>
+  );
+}
+
 export function AccountsTab({
   viewerId,
   viewerRole,
@@ -63,8 +86,8 @@ export function AccountsTab({
     expiresAt?: string,
   ) => Promise<AdminUserOut>;
 }) {
-  const [extendTarget, setExtendTarget] = useState<AdminUserOut | null>(null);
-  const [extendDate, setExtendDate] = useState("");
+  const [termTarget, setTermTarget] = useState<AdminUserOut | null>(null);
+  const [termDate, setTermDate] = useState("");
   const [suspendTarget, setSuspendTarget] = useState<AdminUserOut | null>(null);
   const [promoteTarget, setPromoteTarget] = useState<AdminUserOut | null>(null);
   const [promoteDate, setPromoteDate] = useState("");
@@ -90,13 +113,15 @@ export function AccountsTab({
     return user.role === "owner" && viewerRole !== "owner";
   }
 
-  function openExtend(user: AdminUserOut) {
+  function openTerm(user: AdminUserOut) {
     setActionError(null);
-    setExtendTarget(user);
-    setExtendDate(
-      user.expires_at ? user.expires_at.slice(0, 10) : toDateInputValue(new Date()),
-    );
+    setTermTarget(user);
+    setTermDate(user.expires_at ? user.expires_at.slice(0, 10) : toDateInputValue(new Date()));
   }
+
+  // The API refuses a date that is not ahead; the picker stops it first.
+  // API는 지나간 날짜를 거절한다. 날짜 선택기가 먼저 막는다.
+  const today = toDateInputValue(new Date());
 
   function openPromote(user: AdminUserOut) {
     setActionError(null);
@@ -177,13 +202,15 @@ export function AccountsTab({
                     )}
                   </td>
                   <td className="whitespace-nowrap px-4 py-2.5 text-taupe">
-                    {/* Members have no term at all (ADR-034); only the owner is open-ended. */}
-                    {/* 일반 부원은 임기 자체가 없다 (ADR-034). 무기한은 owner뿐. */}
-                    {user.role === "member"
-                      ? "-"
-                      : user.expires_at
-                        ? user.expires_at.slice(0, 10)
-                        : "무기한"}
+                    {/* Members have no term; owner and president never end (2026-12-10). */}
+                    {/* 일반 부원은 임기가 없고, owner·회장은 무기한이다 (2026-12-10). */}
+                    {user.role === "member" ? (
+                      "-"
+                    ) : user.role === "staff" ? (
+                      <StaffTerm expiresAt={user.expires_at} onEdit={() => openTerm(user)} />
+                    ) : (
+                      "무기한"
+                    )}
                   </td>
                   <td className="whitespace-nowrap px-4 py-2.5 text-taupe">
                     {user.last_seen_at ? formatRelativeTime(user.last_seen_at) : "-"}
@@ -198,14 +225,11 @@ export function AccountsTab({
                       >
                         정보 수정
                       </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        disabled={disabled || user.role === "owner" || user.role === "member"}
-                        onClick={() => openExtend(user)}
-                      >
-                        임기 연장
-                      </Button>
+                      {user.role === "staff" && (
+                        <Button variant="ghost" size="sm" onClick={() => openTerm(user)}>
+                          임기 수정
+                        </Button>
+                      )}
                       {user.role === "member" && (
                         <Button variant="ghost" size="sm" onClick={() => openPromote(user)}>
                           집행부로 지정
@@ -308,27 +332,31 @@ export function AccountsTab({
         </DialogContent>
       </Dialog>
 
-      <Dialog open={!!extendTarget} onOpenChange={(o) => !o && setExtendTarget(null)}>
+      <Dialog open={!!termTarget} onOpenChange={(o) => !o && setTermTarget(null)}>
         <DialogContent className="sm:max-w-[425px]">
           <DialogHeader>
-            <DialogTitle>임기 연장 — {extendTarget?.name}</DialogTitle>
-            <DialogDescription>새 임기 만료일을 지정합니다.</DialogDescription>
+            <DialogTitle>임기 수정 — {termTarget?.name}</DialogTitle>
+            <DialogDescription>
+              이 날이 지나면 일반 부원이 됩니다. 임기를 지금 끝내려면 &lsquo;일반 부원으로&rsquo;를
+              누르세요.
+            </DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-3 py-2">
             <div className="flex items-end gap-2">
               <div className="flex flex-1 flex-col gap-1.5">
-                <Label htmlFor="extend-date">만료일</Label>
+                <Label htmlFor="term-date">만료일</Label>
                 <Input
-                  id="extend-date"
+                  id="term-date"
                   type="date"
-                  value={extendDate}
-                  onChange={(e) => setExtendDate(e.target.value)}
+                  min={today}
+                  value={termDate}
+                  onChange={(e) => setTermDate(e.target.value)}
                 />
               </div>
               <Button
                 variant="outline"
                 onClick={() =>
-                  setExtendDate(toDateInputValue(addMonthsClamped(new Date(), ACCOUNT_TERM_MONTHS)))
+                  setTermDate(toDateInputValue(addMonthsClamped(new Date(), ACCOUNT_TERM_MONTHS)))
                 }
               >
                 +{ACCOUNT_TERM_MONTHS}개월
@@ -337,15 +365,15 @@ export function AccountsTab({
             {actionError && <p className="text-body-sm text-semantic-error">{actionError}</p>}
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setExtendTarget(null)}>
+            <Button variant="outline" onClick={() => setTermTarget(null)}>
               취소
             </Button>
             <Button
-              disabled={!extendDate || busy}
+              disabled={!termDate || termDate < today || busy}
               onClick={() =>
                 runAction(
-                  () => onUpdate(extendTarget!.id, { expires_at: dateInputToExpiresAt(extendDate) }),
-                  () => setExtendTarget(null),
+                  () => onUpdate(termTarget!.id, { expires_at: dateInputToExpiresAt(termDate) }),
+                  () => setTermTarget(null),
                 )
               }
             >
