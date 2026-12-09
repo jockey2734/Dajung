@@ -88,3 +88,12 @@ describe("PageSwitcher page colours", () => {
     expect(screen.getByRole("link", { name: "찻장" }).className).toContain("hover:bg-primary-soft");
   });
 });
+
+describe("TopBar on phones (2026-12-09 mobile layout)", () => {
+  it("hides the page row and the name below sm, keeping the mascot link", () => {
+    render(<TopBar userName="집행부" role="staff" />);
+    expect(screen.getByRole("link", { name: "찻장" }).parentElement).toHaveClass("hidden", "sm:flex");
+    expect(screen.getByText("다정 AI")).toHaveClass("hidden", "sm:inline");
+    expect(screen.getByRole("link", { name: /다정 마스코트/ })).toHaveAttribute("href", "/chat");
+  });
+});

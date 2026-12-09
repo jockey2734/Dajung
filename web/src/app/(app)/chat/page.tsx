@@ -68,7 +68,7 @@ export default function ChatPage() {
   }
 
   return (
-    <div className="flex h-[calc(100vh-3.5rem)]">
+    <div className="flex h-[calc(100dvh-3.5rem-var(--tabbar-h,0px))]">
       <SessionSidebar
         sessions={sessions}
         activeSessionId={activeSessionId}
