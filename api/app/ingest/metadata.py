@@ -106,6 +106,16 @@ _SEM_LABEL = re.compile(r"^20\d{2}(?:-[12])?$")
 _SEM_FULL = re.compile(r"20(\d{2})-([12])")
 _SEM_SHORT = re.compile(r"(?<!\d)(2[3-6])-([12])(?!\d)")
 _SEM_DOT = re.compile(r"(?<!\d)(2[3-6])\.(0[1-9]|1[0-2])")
+# "이상학_24년", "고동현_21년": a two-digit year with 년 gives the year only.
+# "이상학_24년", "고동현_21년": 두 자리 연도 + 년이면 연도만 안다.
+_SEM_YEAR = re.compile(r"(?<!\d)(1[7-9]|2[0-9])년")
+
+# Registration forms (재등록 서류) list every member's name and department, so
+# only the owner and the president may search them (운하 2026-12-09, ADR-037).
+# 재등록 서류에는 부원 전원의 이름·학과가 있어 owner와 회장만 검색한다
+# (운하 2026-12-09, ADR-037).
+ROSTER_MARK = "재등록"
+ROSTER_ROLES = ("president",)
 
 
 @dataclass
@@ -200,6 +210,9 @@ def infer_semester(filename: str, csv_semester: str = "") -> str | None:
     if m:
         month = int(m.group(2))
         return f"20{m.group(1)}-{1 if month <= 6 else 2}"
+    m = _SEM_YEAR.search(filename)
+    if m:
+        return f"20{m.group(1)}"
     return None
 
 
@@ -290,6 +303,7 @@ def build_payload(
         "last_modified": "",
         "restricted": restricted,
         "allowed_users": [],
+        "allowed_roles": [],
         "tags": [],
         "text": chunk.text,
         "context_header": context_header,
@@ -298,6 +312,10 @@ def build_payload(
         # 자료끼리 다르면 정리 자료가 원자료보다 앞선다 (정리 자료 우선 설계).
         "curated": is_curated(path),
     }
+
+    if ROSTER_MARK in path.name and not payload["curated"]:
+        payload["restricted"] = True
+        payload["allowed_roles"] = list(ROSTER_ROLES)
 
     # Curated markdown overrides via frontmatter (Dajung.md §8.5).
     # 큐레이션 마크다운은 frontmatter로 덮어쓴다 (Dajung.md §8.5).

@@ -26,6 +26,7 @@ from typing import Any
 
 from api.app.core.config import settings
 from api.app.core.roles import MEMBER
+from api.app.rag.access import may_see
 from api.app.rag.qdrant_store import build_permission_filter, get_client
 
 _FILE = r"(?:파일|자료|문서|양식)"
@@ -49,6 +50,7 @@ _FIELDS = [
     "semester",
     "restricted",
     "allowed_users",
+    "allowed_roles",
 ]
 
 
@@ -161,9 +163,7 @@ def _visible(doc: dict[str, Any], user: dict[str, str]) -> bool:
     # 저장소 필터 뒤에 권한 노드와 같은 규칙으로 한 번 더.
     if user.get("role") == MEMBER:
         return False
-    if user.get("role") == "owner":
-        return True
-    return not doc.get("restricted") or user.get("id") in (doc.get("allowed_users") or [])
+    return may_see(doc, user)
 
 
 def _scan_docs(user: dict[str, str]) -> list[dict[str, Any]]:

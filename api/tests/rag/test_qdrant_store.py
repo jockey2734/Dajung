@@ -11,12 +11,12 @@ from api.app.rag.qdrant_store import build_permission_filter
 
 
 def test_filter_is_single_source_of_truth() -> None:
-    # Non-owner filters always constrain by restricted/allowed_users keys.
-    # 비-owner 필터는 항상 restricted/allowed_users 키로 제한한다.
+    # Non-owner filters always constrain by restricted/allowed_users/allowed_roles keys.
+    # 비-owner 필터는 항상 restricted/allowed_users/allowed_roles 키로 제한한다.
     flt = build_permission_filter({"id": "u1", "role": "staff"})
     assert flt is not None
     keys = {c.key for c in flt.should}  # type: ignore[union-attr]
-    assert keys == {"restricted", "allowed_users"}
+    assert keys == {"restricted", "allowed_users", "allowed_roles"}
 
 
 @pytest.mark.external

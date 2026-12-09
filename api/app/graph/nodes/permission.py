@@ -14,6 +14,7 @@ from typing import Any
 
 from api.app.core.roles import MEMBER
 from api.app.graph.state import State
+from api.app.rag.access import may_see
 from api.app.rag.member_scope import member_may_see
 
 
@@ -28,11 +29,4 @@ def permission_node(state: State) -> dict[str, list[dict[str, Any]]]:
         # Normal members see curated tea/coffee/equipment notes only (ADR-034 amendment).
         # 일반 부원은 차·커피·도구 정리 노트만 본다 (ADR-034 개정).
         return {"candidates": [c for c in state["candidates"] if member_may_see(c["payload"])]}
-    if user.get("role") == "owner":
-        return {"candidates": state["candidates"]}
-    allowed = [
-        c
-        for c in state["candidates"]
-        if not c["payload"]["restricted"] or user["id"] in c["payload"]["allowed_users"]
-    ]
-    return {"candidates": allowed}
+    return {"candidates": [c for c in state["candidates"] if may_see(c["payload"], user)]}

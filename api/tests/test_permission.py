@@ -34,9 +34,9 @@ def test_staff_filter_shape(fake_user_staff: dict[str, str]) -> None:
     assert flt is not None
     assert flt.must is None and flt.must_not is None
     should = flt.should
-    assert isinstance(should, list) and len(should) == 2
+    assert isinstance(should, list) and len(should) == 3
 
-    open_cond, whitelist_cond = should
+    open_cond, whitelist_cond, role_cond = should
     assert isinstance(open_cond, FieldCondition)
     assert open_cond.key == "restricted"
     assert isinstance(open_cond.match, MatchValue) and open_cond.match.value is False
@@ -46,12 +46,22 @@ def test_staff_filter_shape(fake_user_staff: dict[str, str]) -> None:
     assert isinstance(whitelist_cond.match, MatchAny)
     assert whitelist_cond.match.any == [fake_user_staff["id"]]
 
+    # The role allow-list (ADR-037): staff only matches docs that list "staff".
+    # 역할 허용 목록 (ADR-037): staff는 "staff"를 적은 문서에만 맞는다.
+    assert isinstance(role_cond, FieldCondition)
+    assert role_cond.key == "allowed_roles"
+    assert isinstance(role_cond.match, MatchAny)
+    assert role_cond.match.any == ["staff"]
+
 
 def test_missing_role_treated_as_non_owner() -> None:
     # A malformed user dict must fail closed, never open.
     # 잘못된 user dict는 항상 닫는 쪽으로 처리되어야 한다.
     flt = build_permission_filter({"id": "user-x", "email": "x@test.local"})
     assert flt is not None
+    # No role → no role-based way in.
+    # 역할이 없으면 역할로 들어오는 길도 없다.
+    assert all(getattr(c, "key", None) != "allowed_roles" for c in flt.should or [])
 
 
 # ── layer 2: in-process node ────────────────────────────────────────────────
@@ -217,3 +227,44 @@ def test_member_file_list_shows_nothing() -> None:
     whitelisted = {"restricted": True, "allowed_users": ["member-1"]}
     assert file_list._visible(open_doc, _MEMBER) is False
     assert file_list._visible(whitelisted, _MEMBER) is False
+
+
+# ── rosters: owner and president only (ADR-037) ─────────────────────────────
+
+
+def _roster(doc_id: str) -> dict[str, Any]:
+    return {
+        "payload": {
+            "doc_id": doc_id,
+            "restricted": True,
+            "allowed_users": [],
+            "allowed_roles": ["president"],
+        }
+    }
+
+
+def test_roster_reaches_president_only() -> None:
+    # 재등록 서류 list ~130 members' names and departments (운하 2026-12-09).
+    # 재등록 서류에는 부원 약 130명의 이름·학과가 있다 (운하 2026-12-09).
+    roster = [_roster("roster")]
+    president = {"id": "user-pres", "email": "p@test.local", "role": "president"}
+    staff = {"id": "user-staff-9", "email": "s@test.local", "role": "staff"}
+    owner = {"id": "user-owner-9", "email": "o@test.local", "role": "owner"}
+    no_role = {"id": "user-x", "email": "x@test.local"}
+    assert [c["payload"]["doc_id"] for c in _run_node(president, roster)] == ["roster"]
+    assert [c["payload"]["doc_id"] for c in _run_node(owner, roster)] == ["roster"]
+    assert _run_node(staff, roster) == []
+    assert _run_node(no_role, roster) == []
+
+
+def test_roster_never_reaches_members() -> None:
+    member = {"id": "member-1", "email": "m@test.local", "role": "member"}
+    assert _run_node(member, [_roster("roster")]) == []
+
+
+def test_file_list_hides_rosters_from_staff() -> None:
+    roster = {"restricted": True, "allowed_users": [], "allowed_roles": ["president"]}
+    assert file_list._visible(roster, {"id": "s", "role": "staff"}) is False
+    assert file_list._visible(roster, {"id": "p", "role": "president"}) is True
+    assert file_list._visible(roster, {"id": "o", "role": "owner"}) is True
+
