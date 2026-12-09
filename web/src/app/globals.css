@@ -254,6 +254,29 @@
 .markdown-content ol {
   padding-left: 1.4em;
 }
+/* Headings inside an answer use the body sans, bold and one step larger
+   (2026-12-09, 운하 chose B): the serif's thin regular weight at body size
+   looked weak next to the sans text. The serif stays for the brand, page
+   titles and empty-state titles. Sizes are relative to the answer text
+   (em), so headings stay one step larger whatever that size is.
+   답변 안 제목은 본문 고딕, bold, 한 단계 크게 (2026-12-09 운하 B 선택): 본문 크기의
+   얇은 명조 400이 고딕 본문 옆에서 약해 보였다. 명조는 브랜드·페이지 제목·빈 화면
+   제목에만 남긴다. 크기는 답변 글자 기준(em)이라 글자 크기가 바뀌어도 한 단계 크다. */
+.markdown-content :is(h1, h2, h3, h4, h5, h6) {
+  font-family: var(--font-sans);
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--color-ink);
+}
+.markdown-content :is(h1, h2) {
+  font-size: 1.2em;
+}
+.markdown-content :is(h3, h4, h5, h6) {
+  font-size: 1.1em;
+}
+.markdown-content > * + :is(h1, h2, h3, h4, h5, h6) {
+  margin-top: 1.1em;
+}
 .markdown-content ul {
   list-style: disc;
 }
