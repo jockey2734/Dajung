@@ -14,6 +14,50 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 
+// The notice itself (SECURITY.md §11, 운하 2026-12-09). Changing it means bumping
+// PRIVACY_POLICY_VERSION here and in api/app/routes/privacy.py, so everyone agrees again.
+// 고지문 본문 (SECURITY.md §11, 운하 2026-12-09). 바꾸면 여기와 api/app/routes/privacy.py의
+// PRIVACY_POLICY_VERSION을 올려 모두가 다시 동의하게 한다.
+const POLICY: { title: string; body: string }[] = [
+  {
+    title: "모으는 것",
+    body: "계정 정보(이메일·이름·별명), 질문과 답변, 올린 파일, 답변 평가, 사용 기록.",
+  },
+  {
+    title: "쓰는 곳",
+    body: "질문에 답하고, 매주 개인 맞춤 메모리를 만들어 다음 답을 돕는 데만 씁니다. 외부에 팔거나 넘기지 않습니다.",
+  },
+  {
+    title: "처리하는 곳",
+    body: "답변은 동아리 서버의 로컬 AI가 만듭니다. 단 집행부 계정은 로컬 답이 연속으로 실패하면 잠시 Anthropic(미국)의 Claude가 대신 답하며, 이때 질문과 관련 자료 일부가 전송됩니다. Anthropic은 이 내용을 AI 학습에 쓰지 않습니다.",
+  },
+  {
+    title: "보는 사람",
+    body: "다른 사람의 대화는 운영자 한 명만 볼 수 있습니다 (오류 확인·개선 목적).",
+  },
+  {
+    title: "보관 기간",
+    body: "기한 없이 보관합니다. 계정이 정지·탈퇴되어도 기록은 남습니다.",
+  },
+  {
+    title: "삭제 요청",
+    body: "대화나 계정 삭제를 원하면 위쪽 책 아이콘(이용 안내)의 문의처로 알려 주세요. 운영자가 지웁니다.",
+  },
+];
+
+function PolicyText() {
+  return (
+    <dl className="flex max-h-[50vh] flex-col gap-2 overflow-y-auto text-body-sm">
+      {POLICY.map((item) => (
+        <div key={item.title} className="flex flex-col gap-0.5">
+          <dt className="font-semibold text-ink">{item.title}</dt>
+          <dd className="text-mocha">{item.body}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 export function PrivacyConsentModal({ version }: { version: string }) {
   const router = useRouter();
   const [agreed, setAgreed] = useState(false);
@@ -49,10 +93,10 @@ export function PrivacyConsentModal({ version }: { version: string }) {
         <DialogHeader>
           <DialogTitle>개인정보 처리 안내</DialogTitle>
           <DialogDescription>
-            다정 AI는 대화 내용을 저장하고, 매주 개인 맞춤 메모리를 생성하는 데 활용합니다. 서비스
-            이용을 시작하려면 아래 내용에 동의해 주세요.
+            다정 AI를 쓰기 전에 아래 내용을 읽고 동의해 주세요.
           </DialogDescription>
         </DialogHeader>
+        <PolicyText />
         <label className="flex items-start gap-2 text-body-sm text-ink">
           <Checkbox
             checked={agreed}
