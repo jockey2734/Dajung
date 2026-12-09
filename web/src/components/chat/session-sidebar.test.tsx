@@ -176,3 +176,60 @@ describe("SessionSidebar rename", () => {
     expect(screen.getByText("25-1 예산안 문의")).toBeInTheDocument();
   });
 });
+
+describe("SessionSidebar bookshelf", () => {
+  // Fake "now" so the shelves are stable.
+  // 선반이 흔들리지 않게 "지금"을 고정한다.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 11, 9, 15, 0));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const shelved = [
+    { id: "t", title: "오늘 대화", lastMessageAt: new Date(2026, 11, 9, 10).toISOString(), messageCount: 2 },
+    { id: "y", title: "어제 대화", lastMessageAt: new Date(2026, 11, 8, 10).toISOString(), messageCount: 2 },
+    { id: "o", title: "옛날 대화", lastMessageAt: new Date(2026, 9, 1, 10).toISOString(), messageCount: 2 },
+  ];
+
+  it("puts each chat on its dated shelf, under a shelf heading", () => {
+    render(
+      <SessionSidebar
+        sessions={shelved}
+        activeSessionId={null}
+        onSelect={noop}
+        onNewChat={noop}
+        onDelete={noop}
+        onRename={noop}
+      />,
+    );
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
+      "오늘",
+      "어제",
+      "이전",
+    ]);
+    expect(screen.getByRole("region", { name: "어제" })).toHaveTextContent("어제 대화");
+    expect(screen.getByRole("region", { name: "이전" })).toHaveTextContent("옛날 대화");
+  });
+
+  it("marks the open chat as current and pulls it out a shade darker", () => {
+    render(
+      <SessionSidebar
+        sessions={shelved}
+        activeSessionId="y"
+        onSelect={noop}
+        onNewChat={noop}
+        onDelete={noop}
+        onRename={noop}
+      />,
+    );
+    const open = screen.getByText("어제 대화").closest("button");
+    expect(open).toHaveAttribute("aria-current", "true");
+    expect(open?.parentElement?.className).toContain("bg-shelf-active");
+    const other = screen.getByText("오늘 대화").closest("button");
+    expect(other).not.toHaveAttribute("aria-current");
+    expect(other?.parentElement?.className).not.toContain("bg-shelf-active");
+  });
+});

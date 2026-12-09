@@ -57,6 +57,8 @@
   --color-cream: #FFF5DA;
   --color-surface: #FBF4E0;
   --color-surface-soft: #FDF9EC;
+  /* The open chat in the session bookshelf: a shade deeper than the cream rows. */
+  --color-shelf-active: #EBDCC0;
   --color-hairline: #EBDFC8;
   --color-hairline-soft: #F3EAD8;
   --color-hairline-strong: #D8C9AC;
