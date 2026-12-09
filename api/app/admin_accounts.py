@@ -8,11 +8,13 @@ from __future__ import annotations
 import secrets
 import uuid
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from api.app.core.account_term import to_utc
+from api.app.core.roles import MEMBER, OWNER, PRESIDENT
 from api.app.core.security import hash_password
 from api.app.db.models import User
 
@@ -74,6 +76,31 @@ def _ensure_target_allowed(actor: User, target: User) -> None:
         raise AdminAccountPermissionError(target.id)
 
 
+def _check_term(target: User, expires_at: datetime | None) -> None:
+    """Allow an end date on staff only, and only one still ahead.
+
+    임기 만료일은 집행부에만, 그리고 아직 오지 않은 날짜만 허용한다.
+    Owner and president never end and members have no term (ADR-034, 2026-12-10).
+    owner·회장은 끝나지 않고 일반 부원은 임기가 없다 (ADR-034, 2026-12-10).
+    """
+    if target.role in (OWNER, PRESIDENT):
+        if expires_at is not None:
+            raise AdminAccountValidationError("owner와 회장은 임기 만료일이 없습니다.")
+        return
+    if target.role == MEMBER:
+        if expires_at is not None:
+            raise AdminAccountValidationError(
+                "일반 부원은 임기가 없습니다. 먼저 집행부로 지정하세요."
+            )
+        return
+    if expires_at is None:
+        raise AdminAccountValidationError("집행부 임기는 비워둘 수 없습니다.")
+    # A past date would demote at once; "일반 부원으로" is the way to end a term now.
+    # 지난 날짜는 바로 강등시킨다. 임기를 지금 끝내려면 "일반 부원으로"를 쓴다.
+    if to_utc(expires_at) <= datetime.now(UTC):
+        raise AdminAccountValidationError("임기 만료일은 지금보다 뒤여야 합니다.")
+
+
 async def update_admin_user(
     session: AsyncSession,
     *,
@@ -89,14 +116,8 @@ async def update_admin_user(
     _ensure_target_allowed(actor, target)
     if changes.status_supplied and changes.status == "suspended" and target.id == actor.id:
         raise AdminAccountValidationError("자기 자신을 정지할 수 없습니다.")
-    if target.role == "member" and changes.expires_at_supplied and changes.expires_at is not None:
-        raise AdminAccountValidationError("일반 부원은 임기가 없습니다. 먼저 집행부로 지정하세요.")
-    if (
-        changes.expires_at_supplied
-        and changes.expires_at is None
-        and target.role not in ("owner", "member")
-    ):
-        raise AdminAccountValidationError("owner 외 계정의 임기는 비워둘 수 없습니다.")
+    if changes.expires_at_supplied:
+        _check_term(target, changes.expires_at)
 
     name = (changes.name or "").strip()
     if changes.name_supplied and not name:

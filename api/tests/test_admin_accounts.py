@@ -118,22 +118,43 @@ async def test_self_suspend_and_non_owner_null_expiry_are_rejected(
     assert null_expiry.status_code == 422
 
 
-async def test_owner_can_clear_expiry_and_staff_fields_can_be_updated(
+async def test_owner_and_president_never_get_an_end_date(api_harness: ApiHarness) -> None:
+    """Only the owner and the president are open-ended, and they never get a date (2026-12-10).
+
+    무기한은 owner와 회장뿐이고, 두 계정에는 날짜를 넣지 않는다 (2026-12-10).
+    """
+    client, factory, _ = api_harness
+    owner = await _seed_user(factory, email="owner@example.com", name="관리자", role="owner")
+    president = await _seed_user(
+        factory, email="president@example.com", name="회장", role="president"
+    )
+    future = (datetime.now(UTC) + timedelta(days=30)).isoformat()
+
+    for target in (owner, president):
+        dated = await client.patch(
+            f"/admin/users/{target.id}", headers=_headers(owner), json={"expires_at": future}
+        )
+        # The seeded president still has an old date; clearing it must work.
+        # 시드한 회장에는 예전 날짜가 있다. 비우기는 되어야 한다.
+        cleared = await client.patch(
+            f"/admin/users/{target.id}", headers=_headers(owner), json={"expires_at": None}
+        )
+        assert dated.status_code == 422
+        assert cleared.status_code == 200
+        assert cleared.json()["expires_at"] is None
+
+
+async def test_staff_term_needs_a_future_date_and_fields_can_be_updated(
     api_harness: ApiHarness,
 ) -> None:
     client, factory, _ = api_harness
     owner = await _seed_user(factory, email="owner@example.com", name="관리자", role="owner")
     staff = await _seed_user(factory, email="staff@example.com", name="운영진", role="staff")
+    past = (datetime.now(UTC) - timedelta(minutes=1)).isoformat()
     new_expiry = datetime.now(UTC) + timedelta(days=30)
 
-    owner_set = await client.patch(
-        f"/admin/users/{owner.id}",
-        headers=_headers(owner),
-        json={"expires_at": new_expiry.isoformat()},
-    )
-    assert owner_set.status_code == 200
-    owner_clear = await client.patch(
-        f"/admin/users/{owner.id}", headers=_headers(owner), json={"expires_at": None}
+    past_term = await client.patch(
+        f"/admin/users/{staff.id}", headers=_headers(owner), json={"expires_at": past}
     )
     updated = await client.patch(
         f"/admin/users/{staff.id}",
@@ -141,11 +162,11 @@ async def test_owner_can_clear_expiry_and_staff_fields_can_be_updated(
         json={"title": None, "status": "suspended", "expires_at": new_expiry.isoformat()},
     )
 
-    assert owner_clear.status_code == 200
-    assert owner_clear.json()["expires_at"] is None
+    assert past_term.status_code == 422
     assert updated.status_code == 200
     assert updated.json()["status"] == "suspended"
     assert updated.json()["title"] is None
+    assert updated.json()["expires_at"][:10] == new_expiry.date().isoformat()
 
 
 async def test_password_reset_requires_change_then_user_clears_flag(

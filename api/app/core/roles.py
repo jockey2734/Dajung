@@ -37,8 +37,8 @@ def daily_limit(role: str) -> int | None:
 
 
 def has_term(role: str) -> bool:
-    """Only staff terms end; the president's is ignored until handover.
+    """Only staff terms end; owner, president and members have none (2026-12-10).
 
-    임기가 끝나는 건 집행부뿐이다. 회장 임기는 인계 전까지 무시한다.
+    임기가 끝나는 건 집행부뿐이다. owner·회장·일반 부원은 임기가 없다 (2026-12-10).
     """
     return role == STAFF

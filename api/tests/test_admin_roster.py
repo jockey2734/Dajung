@@ -190,6 +190,37 @@ async def test_past_roster_and_owner_link_do_not_change_terms(api_harness: ApiHa
         assert stored_owner is not None and stored_owner.expires_at is None
 
 
+async def test_president_link_never_creates_a_term(api_harness: ApiHarness) -> None:
+    """The roster dates staff only; presidents stay open-ended (2026-12-10).
+
+    명단은 집행부에만 날짜를 준다. 회장은 계속 무기한이다 (2026-12-10).
+    """
+    client, factory, _ = api_harness
+    _, headers = await _seed_user(factory, email="owner@example.com", role="owner")
+    president, _ = await _seed_user(factory, email="president@example.com", role="president")
+    async with factory() as session:
+        stored = await session.get(User, president.id)
+        assert stored is not None
+        stored.expires_at = None
+        await session.commit()
+
+    response = await client.post(
+        "/admin/roster",
+        headers=headers,
+        json={
+            "semester": "2026-2",
+            "department": "집행부",
+            "member_name": "회장 회원",
+            "user_id": str(president.id),
+        },
+    )
+
+    assert response.status_code == 201
+    async with factory() as session:
+        stored = await session.get(User, president.id)
+        assert stored is not None and stored.expires_at is None
+
+
 async def test_link_added_by_patch_extends_term_and_delete_does_not_reverse_it(
     api_harness: ApiHarness,
 ) -> None:
