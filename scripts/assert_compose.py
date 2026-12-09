@@ -109,6 +109,10 @@ def validate_services(config: dict[str, Any]) -> None:
 
     port_publishers = {name for name, service in services.items() if service.get("ports")}
     require(port_publishers == {"caddy"}, "production ports must be published only by caddy")
+    # HTTPS only (운하 2026-12-09): no plain-HTTP port.
+    # HTTPS만 (운하 2026-12-09): 평문 HTTP 포트 없음.
+    published = {str(port.get("published")) for port in config["services"]["caddy"]["ports"]}
+    require(published == {"443"}, f"production caddy must publish only 443, got {published}")
 
 
 def validate_s25(config: dict[str, Any]) -> None:
@@ -256,7 +260,7 @@ def validate_live(config: dict[str, Any]) -> None:
                 f"live: only caddy may publish beyond loopback, {name} has {port}",
             )
     caddy_ports = {str(port.get("published")) for port in config["services"]["caddy"]["ports"]}
-    require("443" in caddy_ports, "live: caddy must publish 443")
+    require(caddy_ports == {"443"}, f"live: caddy must publish only 443 (HTTPS), got {caddy_ports}")
     web = config["services"]["web"]
     require(web["build"].get("target") == "runner", "live: web must be the production build")
     require(not web.get("volumes"), "live: production web must not mount host code")

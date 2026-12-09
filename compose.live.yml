@@ -1,15 +1,15 @@
 # Live host overlay (going public, 2026-12-09): run with
 #   docker compose -f compose.yml -f compose.live.yml ...
-# - caddy keeps compose.yml's public 80/443 (KT blocks inbound 80; 443 carries the site and
-#   the TLS-ALPN certificate challenge).
+# - caddy keeps compose.yml's public 443 only — HTTPS, no port 80 (443 also carries the
+#   TLS-ALPN certificate challenge).
 # - web is the production build from compose.yml (`target: runner`); rebuild it after web
 #   changes. 127.0.0.1:3000 stays for use on the server itself.
 # - api keeps running the host checkout with --reload, as under compose.dev.yml, so api
 #   deploys stay `git pull`. It is never published beyond loopback.
 # 라이브 호스트 오버레이 (외부 공개, 2026-12-09). 실행:
 #   docker compose -f compose.yml -f compose.live.yml ...
-# - caddy는 compose.yml의 공개 80/443 그대로 (KT가 80 수신을 막음 — 443이 사이트와
-#   TLS-ALPN 인증서 확인을 맡는다).
+# - caddy는 compose.yml의 공개 443만 — HTTPS 전용, 80 없음 (443이 TLS-ALPN 인증서
+#   확인도 맡는다).
 # - web은 compose.yml의 운영 빌드(`target: runner`). web을 고치면 다시 빌드한다.
 #   서버 자체에서 쓰도록 127.0.0.1:3000은 남긴다.
 # - api는 compose.dev.yml처럼 호스트 체크아웃을 --reload로 돌려 api 배포는 `git pull`

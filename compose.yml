@@ -6,8 +6,11 @@ services:
     restart: unless-stopped
     environment:
       PUBLIC_HOST: ${PUBLIC_HOST}
+    # HTTPS only (운하 2026-12-09): no port 80. KT blocks inbound 80 anyway, and Caddy gets its
+    # certificate over 443 with the TLS-ALPN challenge.
+    # HTTPS만 (운하 2026-12-09): 80 없음. KT가 어차피 80 수신을 막고, Caddy는 443의 TLS-ALPN
+    # 확인으로 인증서를 받는다.
     ports:
-      - "80:80"
       - "443:443"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
