@@ -28,13 +28,14 @@ from api.tests.conftest import ApiHarness
 async def _seed_user(
     factory: async_sessionmaker[AsyncSession],
     email: str = "staff@test.local",
+    role: str = "staff",
 ) -> tuple[User, dict[str, str]]:
     async with factory() as session:
         user = User(
             email=email,
             password_hash=hash_password("pw12345678"),
             name="스태프",
-            role="staff",
+            role=role,
             status="active",
             profile={},
         )
@@ -252,3 +253,74 @@ async def test_foreign_attachment_rejected(
 
     assert resp.status_code == 403
     assert resp.json()["error"]["code"] == "forbidden"
+
+
+_PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 16
+_JPEG = b"\xff\xd8\xff" + b"0" * 16
+
+
+async def test_members_attach_pictures_only(
+    api_harness: ApiHarness, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # ADR-034 amendment: members attach JPG/PNG pictures and nothing else.
+    # ADR-034 개정: 일반 부원은 JPG·PNG 사진만 첨부한다.
+    client, factory, _ = api_harness
+    monkeypatch.setattr(settings, "upload_dir", tmp_path)
+    _, headers = await _seed_user(factory, email="member@test.local", role="member")
+
+    picture = await client.post(
+        "/uploads",
+        files=[
+            ("files", ("bag.png", _PNG, "image/png")),
+            ("files", ("can.jpg", _JPEG, "image/jpeg")),
+        ],
+        headers=headers,
+    )
+    document = await client.post(
+        "/uploads", files=[("files", ("note.txt", b"x", "text/plain"))], headers=headers
+    )
+
+    assert picture.status_code == 200
+    assert document.status_code == 400
+    assert "사진" in document.json()["error"]["message"]
+
+
+async def test_member_picture_limits(
+    api_harness: ApiHarness, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client, factory, _ = api_harness
+    monkeypatch.setattr(settings, "upload_dir", tmp_path)
+    monkeypatch.setattr(settings, "upload_member_max_file_bytes", len(_PNG))
+    _, headers = await _seed_user(factory, email="member@test.local", role="member")
+
+    too_many = await client.post(
+        "/uploads",
+        files=[
+            ("files", (f"p{index}.png", _PNG, "image/png"))
+            for index in range(settings.upload_member_max_files + 1)
+        ],
+        headers=headers,
+    )
+    too_big = await client.post(
+        "/uploads", files=[("files", ("big.png", _PNG + b"0", "image/png"))], headers=headers
+    )
+
+    assert too_many.status_code == 400
+    assert too_big.status_code == 400
+
+
+async def test_fake_picture_is_rejected(
+    api_harness: ApiHarness, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client, factory, _ = api_harness
+    monkeypatch.setattr(settings, "upload_dir", tmp_path)
+    _, headers = await _seed_user(factory)
+
+    resp = await client.post(
+        "/uploads",
+        files=[("files", ("fake.png", b"%PDF-1.7 not a picture", "image/png"))],
+        headers=headers,
+    )
+
+    assert resp.status_code == 400
+    assert resp.json()["error"]["code"] == "validation"

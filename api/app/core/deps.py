@@ -85,6 +85,21 @@ async def require_staff(current: CurrentUser) -> User:
 StaffUser = Annotated[User, Depends(require_staff)]
 
 
+async def require_pantry_editor(current: CurrentUser) -> User:
+    """Require an account that may change the pantry.
+
+    재고를 바꿀 수 있는 계정을 요구한다.
+    Executives always may; a member only when owner or president granted it (ADR-034).
+    집행부는 항상, 일반 부원은 owner·회장이 허락한 경우에만 (ADR-034).
+    """
+    if not is_executive(current.role) and not current.can_edit_pantry:
+        raise ApiError(403, "forbidden_role", "재고 편집 권한이 없습니다.")
+    return current
+
+
+PantryEditor = Annotated[User, Depends(require_pantry_editor)]
+
+
 async def require_admin(current: CurrentUser) -> User:
     """Require owner or president authority.
 

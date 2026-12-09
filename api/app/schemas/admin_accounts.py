@@ -25,6 +25,7 @@ class AdminUserOut(BaseModel):
     expires_at: datetime | None
     last_seen_at: datetime | None
     must_change_password: bool
+    can_edit_pantry: bool = False
 
 
 class AdminUserUpdate(BaseModel):
@@ -34,6 +35,9 @@ class AdminUserUpdate(BaseModel):
     expires_at: datetime | None = None
     status: Literal["active", "suspended"] | None = None
     title: str | None = Field(default=None, max_length=50)
+    # Members only: lets one member edit the pantry (ADR-034).
+    # 일반 부원 전용: 그 부원이 재고를 편집하게 한다 (ADR-034).
+    can_edit_pantry: bool | None = None
 
 
 class RoleChangeRequest(BaseModel):

@@ -15,8 +15,9 @@ from sqlalchemy import select
 from starlette.concurrency import run_in_threadpool
 
 from api.app.core.config import settings
-from api.app.core.deps import SessionDep, StaffUser
+from api.app.core.deps import CurrentUser, SessionDep
 from api.app.core.errors import ApiError
+from api.app.core.roles import is_executive
 from api.app.db.models import Attachment
 from api.app.ingest.parsers import ParserError, parse_file
 from api.app.schemas.uploads import AttachmentUploadOut, UploadResponse
@@ -34,6 +35,25 @@ _ALLOWED_MIME = {
     "text/plain",
 }
 _IMAGE_MIME = {"image/jpeg", "image/png"}
+# File signatures — the browser's content type alone can be faked.
+# 파일 시그니처 — 브라우저가 보낸 형식만으로는 위조할 수 있다.
+_IMAGE_MAGIC = {"image/jpeg": b"\xff\xd8\xff", "image/png": b"\x89PNG\r\n\x1a\n"}
+
+
+def _limits_for(role: str) -> tuple[set[str], int, int]:
+    """Allowed types, max files and max bytes for one account role.
+
+    계정 역할별 허용 형식, 최대 파일 수, 최대 크기.
+    Members attach pictures only (ADR-034 amendment); executives keep the full set.
+    일반 부원은 사진만 첨부한다 (ADR-034 개정). 집행부는 전체 형식 그대로.
+    """
+    if is_executive(role):
+        return _ALLOWED_MIME, settings.upload_max_files, settings.upload_max_file_bytes
+    return _IMAGE_MIME, settings.upload_member_max_files, settings.upload_member_max_file_bytes
+
+
+def _mb(size_bytes: int) -> str:
+    return f"{size_bytes // (1024 * 1024)}MB"
 
 
 def _parse_upload_bytes(
@@ -76,25 +96,34 @@ async def _existing_parsed_text(
 @router.post("/uploads")
 async def upload_files(
     files: Annotated[list[UploadFile], File()],
-    current: StaffUser,
+    current: CurrentUser,
     session: SessionDep,
 ) -> UploadResponse:
-    if len(files) > settings.upload_max_files:
+    allowed_mime, max_files, max_bytes = _limits_for(current.role)
+    if len(files) > max_files:
         raise ApiError(
             400,
             "validation",
-            f"파일은 한 번에 최대 {settings.upload_max_files}개까지 첨부할 수 있습니다.",
+            f"파일은 한 번에 최대 {max_files}개까지 첨부할 수 있습니다.",
         )
 
     buffered: list[tuple[UploadFile, bytes, str, str]] = []
     for file in files:
         filename = file.filename or "upload"
         mime_type = file.content_type or ""
-        if mime_type not in _ALLOWED_MIME:
-            raise ApiError(400, "validation", "지원하지 않는 파일 형식입니다.")
-        data = await file.read()
-        if len(data) > settings.upload_max_file_bytes:
-            raise ApiError(400, "validation", "파일 크기는 20MB를 넘을 수 없습니다.")
+        if mime_type not in allowed_mime:
+            message = (
+                "지원하지 않는 파일 형식입니다."
+                if is_executive(current.role)
+                else "일반 부원은 사진(JPG·PNG)만 첨부할 수 있습니다."
+            )
+            raise ApiError(400, "validation", message)
+        data = await file.read(max_bytes + 1)
+        if len(data) > max_bytes:
+            raise ApiError(400, "validation", f"파일 크기는 {_mb(max_bytes)}를 넘을 수 없습니다.")
+        magic = _IMAGE_MAGIC.get(mime_type)
+        if magic is not None and not data.startswith(magic):
+            raise ApiError(400, "validation", "사진 파일이 올바르지 않습니다.")
         buffered.append((file, data, filename, mime_type))
 
     settings.upload_dir.mkdir(parents=True, exist_ok=True)

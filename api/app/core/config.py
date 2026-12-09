@@ -200,6 +200,10 @@ class Settings(BaseSettings):
     # 업로드는 대화 첨부이며 지식베이스 ingest가 아니다 (S2).
     upload_max_file_bytes: int = 20 * 1024 * 1024
     upload_max_files: int = 5
+    # Members attach pictures only, fewer and smaller (ADR-034 amendment).
+    # 일반 부원은 사진만, 더 적고 작게 첨부한다 (ADR-034 개정).
+    upload_member_max_files: int = 3
+    upload_member_max_file_bytes: int = 10 * 1024 * 1024
     attachment_max_chars: int = 12000
     # Same-session prompt context bounds (webapp-spec S24).
     # 같은 세션 프롬프트 맥락 상한 (webapp-spec S24).

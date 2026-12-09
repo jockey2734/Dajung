@@ -42,21 +42,24 @@ async def test_member_cannot_list_files(api_harness: ApiHarness) -> None:
     _forbidden(await client.get("/files", headers=await _headers(factory, "member")))
 
 
-async def test_member_cannot_upload(api_harness: ApiHarness) -> None:
+async def test_member_cannot_upload_documents(api_harness: ApiHarness) -> None:
+    # Members attach pictures only (ADR-034 amendment); documents stay refused.
+    # 일반 부원은 사진만 첨부한다 (ADR-034 개정). 문서는 계속 거절한다.
     client, factory, _ = api_harness
     response = await client.post(
         "/uploads",
         headers=await _headers(factory, "member"),
         files={"files": ("메모.txt", "차 메모".encode(), "text/plain")},
     )
-    _forbidden(response)
+    assert response.status_code == 400
+    assert "사진" in response.json()["error"]["message"]
 
 
 @pytest.mark.parametrize(
     ("method", "path"),
-    [("get", "/pantry"), ("delete", f"/pantry/{uuid.UUID(int=1)}")],
+    [("post", "/pantry"), ("delete", f"/pantry/{uuid.UUID(int=1)}")],
 )
-async def test_member_cannot_use_the_pantry(
+async def test_member_cannot_change_the_pantry_by_default(
     api_harness: ApiHarness, method: str, path: str
 ) -> None:
     client, factory, _ = api_harness

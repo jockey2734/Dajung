@@ -117,6 +117,9 @@ async def change_role(
     )
     target.role = role
     target.expires_at = term
+    # A role change drops the member-only pantry grant; it is re-given by hand (ADR-034).
+    # 역할이 바뀌면 일반 부원 전용 재고 권한을 지운다. 필요하면 다시 준다 (ADR-034).
+    target.can_edit_pantry = False
     await session.commit()
     log.info("role_changed", user_id=str(target.id), to_role=role, actor_id=str(actor.id))
     return target

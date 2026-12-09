@@ -378,3 +378,55 @@ async def test_quantity_out_of_range_is_rejected(api_harness: ApiHarness) -> Non
     for bad in (-1, 1000):
         response = await client.patch(f"/pantry/{item_id}", json={"quantity": bad}, headers=headers)
         assert response.status_code == 422
+
+
+async def _member_headers(
+    factory: async_sessionmaker[AsyncSession], *, can_edit_pantry: bool
+) -> dict[str, str]:
+    async with factory() as session:
+        user = User(
+            email=f"member-{can_edit_pantry}@test.local",
+            password_hash=hash_password("pw12345678"),
+            name="부원",
+            role="member",
+            status="active",
+            profile={},
+            can_edit_pantry=can_edit_pantry,
+        )
+        session.add(user)
+        await session.commit()
+        await session.refresh(user)
+    return {"Authorization": f"Bearer {create_access_token(user.id, user.email, user.role)}"}
+
+
+async def test_members_view_the_pantry_but_edit_only_when_granted(
+    api_harness: ApiHarness,
+) -> None:
+    # ADR-034 amendment: every member reads; only a granted member writes.
+    # ADR-034 개정: 모든 부원이 보고, 허락받은 부원만 쓴다.
+    client, factory, _ = api_harness
+    staff_headers, _ = await _headers_and_user(factory)
+    item_id = await _create_coffee(client, staff_headers)
+    viewer = await _member_headers(factory, can_edit_pantry=False)
+    editor = await _member_headers(factory, can_edit_pantry=True)
+
+    listed = await client.get("/pantry", headers=viewer)
+    blocked_post = await client.post(
+        "/pantry", json={"name": "차", "kind": "tea", "remaining_pct": 50}, headers=viewer
+    )
+    blocked_patch = await client.patch(
+        f"/pantry/{item_id}", json={"remaining_pct": 25}, headers=viewer
+    )
+    blocked_delete = await client.delete(f"/pantry/{item_id}", headers=viewer)
+    allowed_patch = await client.patch(
+        f"/pantry/{item_id}", json={"remaining_pct": 25}, headers=editor
+    )
+    allowed_delete = await client.delete(f"/pantry/{item_id}", headers=editor)
+
+    assert listed.status_code == 200
+    assert [item["id"] for item in listed.json()["items"]] == [item_id]
+    assert blocked_post.status_code == 403
+    assert blocked_patch.status_code == 403
+    assert blocked_delete.status_code == 403
+    assert allowed_patch.status_code == 200
+    assert allowed_delete.status_code == 204
