@@ -233,3 +233,12 @@ describe("SessionSidebar bookshelf", () => {
     expect(other?.parentElement?.className).not.toContain("bg-shelf-active");
   });
 });
+
+describe("SessionSidebar empty", () => {
+  it("shows the mascot empty state when there are no chats", () => {
+    render(
+      <SessionSidebar sessions={[]} activeSessionId={null} onSelect={noop} onNewChat={noop} onDelete={noop} onRename={noop} />,
+    );
+    expect(screen.getByRole("status")).toHaveTextContent("아직 대화가 없습니다");
+  });
+});
