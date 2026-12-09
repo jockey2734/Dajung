@@ -88,11 +88,9 @@ export function TransferTab({
           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-body text-espresso">
             <span className="font-semibold">{president.name}</span>
             <span className="text-taupe">{president.email}</span>
-            {president.expires_at && (
-              <span className="text-caption text-taupe">
-                임기 만료 {president.expires_at.slice(0, 10)}
-              </span>
-            )}
+            {/* Presidents are open-ended (2026-12-10). */}
+            {/* 회장은 무기한이다 (2026-12-10). */}
+            <span className="text-caption text-taupe">임기 무기한</span>
           </div>
         ) : (
           <p className="mt-2 text-body text-taupe">임명된 회장이 없습니다.</p>
