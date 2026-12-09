@@ -28,10 +28,10 @@ const EXAMPLES: ExampleQuestion[] = [
   { route: "unclear", text: "다정은 어떤 동아리예요?" },
 ];
 
-// Normal members get general-knowledge answers only (ADR-034): no handover or
-// club-intro cards, which would come back without the club's material.
-// 일반 부원은 일반 지식 답만 받는다 (ADR-034): 인수인계·동아리 소개 카드는 동아리
-// 자료 없이 답하게 되므로 뺀다.
+// Normal members search only the curated tea/coffee/equipment notes (ADR-034
+// amendment, 2026-12-09): no handover or club-intro cards, which they cannot reach.
+// 일반 부원은 차·커피·도구 정리 노트만 검색한다 (ADR-034 개정, 2026-12-09): 닿지 못하는
+// 인수인계·동아리 소개 카드는 뺀다.
 const MEMBER_EXAMPLES: ExampleQuestion[] = [
   { route: "knowledge_query", text: "녹차는 몇 도 물에 우려요?" },
   { route: "knowledge_query", text: "홍차와 녹차는 뭐가 달라요?" },
@@ -71,7 +71,7 @@ export function ChatEmptyState({ member = false }: { member?: boolean }) {
       <h1 className="text-heading-1 text-ink">오늘은 무엇이 궁금하세요?</h1>
       <p className="text-body text-mocha">
         {member
-          ? "일반 부원 계정은 동아리 자료 없이 일반 지식으로 답해요. 차에 관해 무엇이든 물어보세요."
+          ? "일반 부원 계정은 동아리의 차·커피·도구 정리 자료로 답해요. 차에 관해 무엇이든 물어보세요."
           : // Chat never reads the pantry (inventory search is MVP3), so the hint
             // must not promise 찻장 answers.
             // 채팅은 찻장을 읽지 않으므로(재고 검색은 MVP3) 찻장 답을 약속하지 않는다.

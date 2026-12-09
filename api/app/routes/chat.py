@@ -191,10 +191,15 @@ async def chat_stream(
     graph: GraphDep,
     factory: SessionFactoryDep,
 ) -> EventSourceResponse:
-    # Normal members only get general-knowledge answers: no router, search or web (ADR-034).
-    # 일반 부원은 일반 지식 답만 받는다: 라우터·검색·웹 없음 (ADR-034).
+    # Normal members search the curated tea/coffee/equipment notes only, skipping the router
+    # and handover search; web becomes a plain answer (ADR-034 amendment, 2026-12-09).
+    # 일반 부원은 차·커피·도구 정리 노트만 검색한다. 라우터·인수인계 검색은 건너뛰고, 웹은
+    # 일반 답이 된다 (ADR-034 개정, 2026-12-09).
     if current.role == MEMBER:
-        body = body.model_copy(update={"mode": "plain", "route": "auto"})
+        rag = body.mode == "rag"
+        body = body.model_copy(
+            update={"mode": "rag" if rag else "plain", "route": "knowledge" if rag else "auto"}
+        )
     # Daily budget first — cheap DB count (KST day, 2026-07-07: 20/day).
     # 일일 한도 먼저 — 값싼 DB 카운트 (KST 기준일, 2026-07-07 결정: 20회).
     # The limit may be the account's own number set by an admin (2026-12-08).
