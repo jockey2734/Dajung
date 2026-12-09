@@ -199,3 +199,16 @@ async def test_feedback_requires_authentication(api_harness: ApiHarness) -> None
 
     assert (await client.put(url, json={"rating": 1})).status_code == 401
     assert (await client.delete(url)).status_code == 401
+
+
+async def test_put_rejects_overlong_comment(api_harness: ApiHarness) -> None:
+    client, factory, _ = api_harness
+    seeded = await _seed_conversation(factory)
+
+    response = await client.put(
+        f"/messages/{seeded.assistant_message.id}/feedback",
+        headers=seeded.headers,
+        json={"rating": -1, "comment": "가" * 501},
+    )
+
+    assert response.status_code == 422
