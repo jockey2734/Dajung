@@ -10,6 +10,7 @@ import { QuotaTab } from "@/components/admin/quota-tab";
 import { RosterTab } from "@/components/admin/roster-tab";
 import { DocsTab } from "@/components/admin/docs-tab";
 import { SystemTab } from "@/components/admin/system-tab";
+import { FeedbackTab } from "@/components/admin/feedback-tab";
 import { useAdmin } from "@/lib/use-admin";
 import type { Role } from "@/types/admin";
 
@@ -54,6 +55,9 @@ export function AdminShell({ viewerId, viewerRole }: { viewerId: string; viewerR
           <TabsTrigger value="invitations">통과번호</TabsTrigger>
           <TabsTrigger value="roster">학기별 명단</TabsTrigger>
           <TabsTrigger value="docs">문서</TabsTrigger>
+          {/* Owner only: the privacy notice says only the operator reads others' chats.
+              owner 전용: 개인정보 안내상 다른 사람의 대화는 운영자만 본다. */}
+          {viewerRole === "owner" && <TabsTrigger value="feedback">피드백</TabsTrigger>}
           {viewerRole === "owner" && <TabsTrigger value="system">시스템</TabsTrigger>}
         </TabsList>
         <TabsContent value="transfer" className="pt-2">
@@ -87,6 +91,11 @@ export function AdminShell({ viewerId, viewerRole }: { viewerId: string; viewerR
         <TabsContent value="docs" className="pt-2">
           <DocsTab />
         </TabsContent>
+        {viewerRole === "owner" && (
+          <TabsContent value="feedback" className="pt-2">
+            <FeedbackTab />
+          </TabsContent>
+        )}
         {viewerRole === "owner" && (
           <TabsContent value="system" className="pt-2">
             <SystemTab />

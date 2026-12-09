@@ -314,3 +314,55 @@ describe("MessageList paid badge (ADR-033)", () => {
     expect(screen.queryByText(/유료 모델/)).not.toBeInTheDocument();
   });
 });
+
+// 2026-12-10: a new 👎 opens an optional "why" box; its text goes to the owner's 피드백 tab.
+// 2026-12-10: 새 👎는 선택 "왜" 상자를 연다. 그 글은 운영자 피드백 탭으로 간다.
+describe("MessageList 👎 reason box", () => {
+  it("opens on a new 👎 and sends the picks with the note", async () => {
+    const user = userEvent.setup();
+    const onFeedbackReason = vi.fn().mockResolvedValue(true);
+    render(
+      <MessageList messages={[doneAssistant()]} onFeedback={vi.fn()} onFeedbackReason={onFeedbackReason} />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "싫어요" }));
+    expect(screen.getByRole("button", { name: "보내기" })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "오래된 정보" }));
+    await user.type(screen.getByLabelText("아쉬운 점 메모"), "금요일 6시예요");
+    await user.click(screen.getByRole("button", { name: "보내기" }));
+
+    expect(onFeedbackReason).toHaveBeenCalledWith("real-id-1", "[오래된 정보] 금요일 6시예요");
+    expect(await screen.findByText("고마워요! 자료를 고칠 때 참고할게요.")).toBeInTheDocument();
+  });
+
+  it("does not open on 👍 or when 👎 was already chosen", async () => {
+    const user = userEvent.setup();
+    const props = { onFeedback: vi.fn(), onFeedbackReason: vi.fn() };
+    const { rerender } = render(<MessageList messages={[doneAssistant()]} {...props} />);
+    await user.click(screen.getByRole("button", { name: "좋아요" }));
+    expect(screen.queryByRole("group", { name: "아쉬운 점" })).not.toBeInTheDocument();
+
+    rerender(<MessageList messages={[doneAssistant({ myFeedback: -1 })]} {...props} />);
+    await user.click(screen.getByRole("button", { name: "싫어요" }));
+    expect(screen.queryByRole("group", { name: "아쉬운 점" })).not.toBeInTheDocument();
+  });
+
+  it("keeps the text and says so when sending fails; 건너뛰기 closes it", async () => {
+    const user = userEvent.setup();
+    render(
+      <MessageList
+        messages={[doneAssistant()]}
+        onFeedback={vi.fn()}
+        onFeedbackReason={vi.fn().mockResolvedValue(false)}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "싫어요" }));
+    await user.click(screen.getByRole("button", { name: "틀린 정보" }));
+    await user.click(screen.getByRole("button", { name: "보내기" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("보내지 못했어요");
+    expect(screen.getByRole("button", { name: "틀린 정보" })).toHaveAttribute("aria-pressed", "true");
+    await user.click(screen.getByRole("button", { name: "건너뛰기" }));
+    expect(screen.queryByRole("group", { name: "아쉬운 점" })).not.toBeInTheDocument();
+  });
+});

@@ -600,6 +600,24 @@ export function useChatStream() {
     [messages, patchMessageById],
   );
 
+  // The optional reason after a 👎 (2026-12-10): the same upsert with a comment.
+  // Returns whether it was saved so the box can say thanks or keep the text.
+  // 👎 뒤 선택 이유 (2026-12-10): comment를 붙인 같은 upsert. 저장 여부를 돌려줘
+  // 상자가 감사 인사를 하거나 글을 그대로 둔다.
+  const sendFeedbackReason = useCallback(async (messageId: string, comment: string) => {
+    if (!isPersistedMessageId(messageId)) return false;
+    try {
+      const res = await fetch(`/api/messages/${messageId}/feedback`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ rating: -1, comment }),
+      });
+      return res.ok;
+    } catch {
+      return false;
+    }
+  }, []);
+
   return {
     sessions,
     activeSessionId,
@@ -618,6 +636,7 @@ export function useChatStream() {
     sendMessage: sendWithAttachments,
     retry,
     setFeedback,
+    sendFeedbackReason,
     acceptOffer,
   };
 }
