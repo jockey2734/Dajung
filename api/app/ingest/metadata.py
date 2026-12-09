@@ -13,6 +13,7 @@ from typing import Any
 
 import yaml
 
+from api.app.core.config import settings
 from api.app.ingest.chunker import Chunk
 
 # CSV `대분류/소분류` leaf → (doc_type, restricted, sensitivity) — ~/Data_prep.md §F-3
@@ -229,6 +230,31 @@ def doc_id_for(source_path: str) -> str:
     return str(uuid.uuid5(uuid.NAMESPACE_DNS, source_path))
 
 
+# The 정보 page's generated file (ADR-035): the top authority among curated notes.
+# 정보 페이지가 만드는 파일 (ADR-035): 정리 자료 가운데 최우선.
+CURRENT_INFO_FILENAME = "현재_정보.md"
+
+
+def curated_dir() -> Path:
+    """Hand-curated notes live here (knowledge-curation.md); 현재_정보.md too.
+
+    손으로 정리한 노트가 있는 곳 (knowledge-curation.md). 현재_정보.md도 여기.
+    """
+    return settings.data_dir / "knowledge"
+
+
+def is_curated(path: Path) -> bool:
+    """True for a file under data/knowledge/: answers rank it above raw archive files.
+
+    data/knowledge/ 아래 파일이면 True. 답변이 원자료보다 앞세운다.
+    """
+    try:
+        path.resolve().relative_to(curated_dir().resolve())
+    except ValueError:
+        return False
+    return True
+
+
 def build_payload(
     path: Path,
     csv_row: CsvRow | None,
@@ -268,6 +294,9 @@ def build_payload(
         "text": chunk.text,
         "context_header": context_header,
         "doc_hash": doc_hash,
+        # Curated notes outrank raw files when sources disagree (curated-priority spec).
+        # 자료끼리 다르면 정리 자료가 원자료보다 앞선다 (정리 자료 우선 설계).
+        "curated": is_curated(path),
     }
 
     # Curated markdown overrides via frontmatter (Dajung.md §8.5).

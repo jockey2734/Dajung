@@ -13,6 +13,7 @@ from typing import Any
 
 from api.app.core.config import Effort, settings
 from api.app.core.logging import get_logger
+from api.app.ingest.metadata import CURRENT_INFO_FILENAME
 from api.app.llm.anthropic_client import (
     REFUSAL_ANSWER,
     ModelRefusalError,
@@ -136,15 +137,29 @@ def pick_effort(model: str) -> Effort | None:
     return settings.sonnet_effort_complex if model == settings.model_sonnet else None
 
 
+def source_kind(payload: dict[str, Any]) -> str | None:
+    """ "현재 정보" for the 정보 page's file, "정리 자료" for other curated notes, else None.
+
+    정보 페이지 파일은 "현재 정보", 다른 정리 노트는 "정리 자료", 원자료는 None.
+    ANSWER_RULES 6 ranks them in that order when sources disagree.
+    자료끼리 다르면 ANSWER_RULES 6이 이 순서로 앞세운다.
+    """
+    if not payload.get("curated"):
+        return None
+    return "현재 정보" if payload.get("source_file") == CURRENT_INFO_FILENAME else "정리 자료"
+
+
 def build_context(reranked: list[dict[str, Any]]) -> str:
     parts = []
     for index, candidate in enumerate(reranked, start=1):
         payload = candidate["payload"]
         semester = payload.get("semester") or "미상"
         last_modified = payload.get("last_modified") or "미상"
+        kind = source_kind(payload)
+        label = f"{kind}, " if kind else ""
         parts.append(
             f"[{index}] {payload['context_header']}  "
-            f"(학기: {semester}, 수정: {last_modified})\n{payload['text']}"
+            f"({label}학기: {semester}, 수정: {last_modified})\n{payload['text']}"
         )
     return "\n\n".join(parts)
 

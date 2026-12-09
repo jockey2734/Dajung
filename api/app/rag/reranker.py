@@ -216,14 +216,45 @@ def _with_newest_source(ranked: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return [*top, newest]
 
 
+def _with_curated_source(
+    ranked: list[dict[str, Any]], chosen: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """The chosen sources, plus the best confident curated note when none was chosen.
+
+    고른 자료에 정리 자료가 없으면, 확신선 이상인 가장 좋은 정리 자료 하나를 더한다.
+    Curated notes (data/knowledge/) outrank raw files when sources disagree, so one
+    should be in front of the model whenever it clearly fits; no score bonus, so a note
+    that barely fits stays out (curated-priority spec, 2026-12-09).
+    자료끼리 다르면 정리 자료가 원자료보다 앞서므로, 분명히 맞는 정리 자료는 늘 모델
+    앞에 있어야 한다. 점수 보너스는 없어 겨우 맞는 노트는 들어오지 않는다 (정리 자료
+    우선 설계, 2026-12-09).
+    """
+    if any(item["payload"].get("curated") for item in chosen):
+        return chosen
+    picked = {id(item) for item in chosen}
+    best = next(
+        (
+            item
+            for item in ranked
+            if id(item) not in picked
+            and item["payload"].get("curated")
+            and float(item["rerank_score"]) >= settings.rerank_confident
+        ),
+        None,
+    )
+    return chosen if best is None else [*chosen, best]
+
+
 def rerank(query: str, candidates: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Precision-sort candidate dicts; return the top rerank_top_k with scores.
 
     후보 dict를 정밀 정렬해 상위 rerank_top_k를 점수와 함께 반환한다.
     Candidates are `{"payload": {...}, "score": float}` dicts (graph contract). One more
-    may follow the top: the newest confident source, if the top has nothing as new.
+    may follow the top: the newest confident source, if the top has nothing as new, then
+    the best confident curated note, if none was chosen.
     후보는 `{"payload": {...}, "score": float}` dict다 (그래프 계약). 상위에 그만큼 새
-    자료가 없으면 확신선 이상인 가장 최근 자료 하나가 뒤에 붙을 수 있다.
+    자료가 없으면 확신선 이상인 가장 최근 자료 하나가, 고른 자료에 정리 자료가 없으면
+    확신선 이상인 가장 좋은 정리 자료 하나가 뒤에 붙을 수 있다.
     """
     if not candidates:
         return []
@@ -237,4 +268,4 @@ def rerank(query: str, candidates: list[dict[str, Any]]) -> list[dict[str, Any]]
         key=lambda item: float(item["rerank_score"]),
         reverse=True,
     )
-    return _with_newest_source(ranked)
+    return _with_curated_source(ranked, _with_newest_source(ranked))

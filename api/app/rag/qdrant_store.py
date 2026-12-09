@@ -122,6 +122,20 @@ def delete_doc(doc_id: str) -> None:
     )
 
 
+def mark_curated(doc_ids: list[str]) -> None:
+    """Set payload curated=true on every chunk of these documents (no re-embedding).
+
+    이 문서들의 모든 청크에 payload curated=true를 단다 (재임베딩 없음).
+    """
+    if not doc_ids:
+        return
+    get_client().set_payload(
+        collection_name=settings.collection,
+        payload={"curated": True},
+        points=Filter(must=[FieldCondition(key="doc_id", match=MatchAny(any=doc_ids))]),
+    )
+
+
 def upsert_chunks(
     payloads: list[dict[str, Any]],
     dense_vectors: list[list[float]],
