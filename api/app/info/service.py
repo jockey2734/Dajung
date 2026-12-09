@@ -29,10 +29,11 @@ from api.app.core.config import settings
 from api.app.core.logging import get_logger
 from api.app.db.models import InfoVersion, User
 from api.app.info.render import Section, render_info
+from api.app.ingest.metadata import CURRENT_INFO_FILENAME
 
 log = get_logger(__name__)
 
-INFO_FILENAME = "현재_정보.md"
+INFO_FILENAME = CURRENT_INFO_FILENAME
 MAX_SECTIONS = 20
 MAX_TITLE_CHARS = 40
 MAX_BODY_CHARS = 4000

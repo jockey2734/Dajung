@@ -362,6 +362,29 @@ def stats() -> None:
         raise typer.Exit(code=1) from exc
 
 
+@app.command("curated-mark")
+def curated_mark() -> None:
+    """Flag already-indexed notes under data/knowledge/ as curated (one-off backfill).
+
+    이미 색인된 data/knowledge/ 아래 노트에 curated 표시를 단다 (일회성 보충).
+    New ingests set the flag themselves; this covers files indexed before it existed,
+    without re-embedding. Safe to run again.
+    새 인제스트는 스스로 표시를 단다. 이 명령은 그 전에 색인된 파일을 재임베딩 없이
+    채운다. 다시 돌려도 안전하다.
+    """
+    from api.app.ingest.metadata import doc_id_for, is_curated
+    from api.app.ingest.pipeline import load_manifest
+    from api.app.rag.qdrant_store import mark_curated
+
+    doc_ids = [doc_id_for(key) for key in load_manifest() if is_curated(Path(key))]
+    try:
+        mark_curated(doc_ids)
+    except Exception as exc:
+        typer.echo(f"Qdrant 연결 실패 ({settings.qdrant_url}): {type(exc).__name__}")
+        raise typer.Exit(code=1) from exc
+    typer.echo(f"정리 자료로 표시한 문서: {len(doc_ids)}개")
+
+
 if __name__ == "__main__":
     app()
 

@@ -96,3 +96,12 @@ def test_a_short_factual_question_still_gets_the_related_details() -> None:
     tone = load_tone_prompt()
     assert "짧은 사실 질문도 핵심 답 뒤에" in tone
     assert "한두 줄뿐일 때만 짧게" in tone
+
+
+def test_the_current_value_follows_curated_notes_first() -> None:
+    # Curated-priority spec (2026-12-09): 현재 정보 > 정리 자료 > newest semester.
+    # 정리 자료 우선 설계 (2026-12-09): 현재 정보 > 정리 자료 > 최신 학기.
+    tone = load_tone_prompt()
+    assert '"현재 정보"' in tone
+    assert '"정리 자료"' in tone
+    assert "학기(없으면 자료 이름)" in tone

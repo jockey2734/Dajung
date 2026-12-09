@@ -31,10 +31,14 @@ def _isolate_paths(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(config, "settings", config.Settings(_env_file=None))  # type: ignore[call-arg]
     # Modules imported `settings` by value — patch their references too.
     # 모듈들이 settings를 값으로 임포트했으므로 참조도 함께 패치한다.
-    from api.app.ingest import chunker, pipeline
+    from api.app.ingest import chunker, lock, metadata, pipeline
 
     monkeypatch.setattr(pipeline, "settings", config.settings)
     monkeypatch.setattr(chunker, "settings", config.settings)
+    # The shared ingest lock sits beside the manifest; without this it lands in ./data.
+    # 공용 인제스트 잠금은 매니페스트 옆에 생긴다. 이게 없으면 ./data에 생긴다.
+    monkeypatch.setattr(lock, "settings", config.settings)
+    monkeypatch.setattr(metadata, "settings", config.settings)
 
 
 def test_dry_run_counts_and_no_manifest(tmp_docs: Path, tmp_path: Path) -> None:

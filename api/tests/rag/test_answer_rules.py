@@ -33,9 +33,20 @@ def test_conflicting_sources_answer_from_the_newest_and_tell_the_history() -> No
     # 2026-12-06 실측: 세미나가 7시(2020~2021 자료)에서 18시(2024~)로 바뀌었는데, 옛
     # 규칙은 "최신 우선"만 말해 답변이 여전히 7시를 얼버무려 답했다. 운하는 최신 자료로
     # 지금 값을 답하고 바뀐 이력을 함께 알려 주기를 원한다.
-    assert "학기가 가장 최근인 자료를 지금 기준으로" in ANSWER_RULES
+    assert "학기가 가장\n   최근인 자료" in ANSWER_RULES
     assert "바뀐 이력으로 함께 알려" in ANSWER_RULES
     assert "학기 미상 자료는 학기가 적힌 최신 자료보다 앞세우지 않는다" in ANSWER_RULES
+
+
+def test_curated_notes_set_the_current_value_before_raw_files() -> None:
+    # 2026-12-09 (curated-priority spec): 34 of 36 curated notes carry no semester, so the
+    # newest-semester rule let an old dated raw file beat them. The owner wants 현재 정보,
+    # then 정리 자료, then the newest raw file, with other values kept as history.
+    # 2026-12-09 (정리 자료 우선 설계): 정리 노트 36개 중 34개는 학기가 없어, 최신 학기
+    # 규칙이 학기가 적힌 옛 원자료를 앞세웠다. 운하는 현재 정보 > 정리 자료 > 최신 원자료
+    # 순서와, 다른 값은 이력으로 남기기를 원한다.
+    assert '"현재 정보" 자료 > "정리 자료" 자료 > 학기가 가장' in ANSWER_RULES
+    assert "다른 값도 버리지 않고" in ANSWER_RULES
 
 
 def test_incident_policy_present() -> None:
