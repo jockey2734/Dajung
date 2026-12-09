@@ -6,7 +6,7 @@ import { useFiles } from "@/lib/use-files";
 import { RoleProvider } from "@/lib/role-context";
 import type { FileEntry } from "@/types/files";
 
-import { FilesClient } from "./files-client";
+import { FilesClient, splitPath } from "./files-client";
 
 vi.mock("@/lib/use-files", () => ({
   useFiles: vi.fn(),
@@ -105,3 +105,16 @@ describe("FilesClient", () => {
     expect(screen.queryByRole("button", { name: "새 노트" })).toBeNull();
   });
 });
+
+// Phones list each file as a short row: name, folder (if any), then kind · semester.
+// 휴대폰은 파일마다 짧은 행: 이름, 폴더(있으면), 종류·학기.
+describe("splitPath", () => {
+  it("splits the folder from the name", () => {
+    expect(splitPath("knowledge/차_지식/보이차.md")).toEqual(["knowledge/차_지식", "보이차.md"]);
+  });
+
+  it("gives a top-level file no folder", () => {
+    expect(splitPath("소모임 공지.docx")).toEqual(["", "소모임 공지.docx"]);
+  });
+});
+
