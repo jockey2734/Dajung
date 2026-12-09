@@ -201,7 +201,7 @@
   --primary-soft: #dce8e0;
   --primary-pressed: #2f5240;
   --ring: #3f6b54;
-  --page-bg: #F3F7F4;
+  --page-bg: #E9F1EB;
 }
 [data-page="files"] {
   /* 쪽빛 indigo */
@@ -209,7 +209,7 @@
   --primary-soft: #DDE5EA;
   --primary-pressed: #2C4352;
   --ring: #3D5A6C;
-  --page-bg: #F3F6F8;
+  --page-bg: #E8EEF2;
 }
 [data-page="info"] {
   /* 홍차 red-brown */
@@ -217,7 +217,7 @@
   --primary-soft: #F2DEDB;
   --primary-pressed: #5E2C2B;
   --ring: #7D3C3A;
-  --page-bg: #FBF3F1;
+  --page-bg: #F6E9E6;
 }
 
 @layer base {

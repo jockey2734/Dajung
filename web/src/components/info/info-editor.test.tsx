@@ -44,12 +44,6 @@ function gets(url: string): number {
   ).length;
 }
 
-// Sections start collapsed as one-line rows; this opens one for editing.
-// 섹션은 한 줄 행으로 접힌 채 시작한다. 이 함수가 하나를 편집하려고 연다.
-async function openSection(user: ReturnType<typeof userEvent.setup>, title: string) {
-  await user.click(await screen.findByRole("button", { name: new RegExp(`^${title}`) }));
-}
-
 beforeEach(() => vi.stubGlobal("fetch", fetchMock));
 
 afterEach(() => {
@@ -63,7 +57,7 @@ describe("InfoEditor", () => {
   it("shows the sections and who saved last", async () => {
     serve({ "GET /api/info": () => Response.json(SAVED) });
     render(<InfoEditor />);
-    expect(await screen.findByText("학기당 30,000원")).toBeInTheDocument();
+    expect(await screen.findByDisplayValue("학기당 30,000원")).toBeInTheDocument();
     expect(screen.getByText(/마지막 저장: .* · 총무/)).toBeInTheDocument();
     expect(screen.getByText(/답변에 반영됨/)).toBeInTheDocument();
     expect(screen.getByText(/개인정보는 적지 마세요/)).toBeInTheDocument();
@@ -88,10 +82,9 @@ describe("InfoEditor", () => {
     render(<InfoEditor />);
     const save = await screen.findByRole("button", { name: "저장" });
     expect(save).toBeDisabled();
-    await openSection(user, "회비");
-    const body = screen.getByRole("textbox", { name: "섹션 1 내용" });
-    await user.clear(body);
-    await user.type(body, "학기당 35,000원");
+    const fee = screen.getByRole("textbox", { name: "회비" });
+    await user.clear(fee);
+    await user.type(fee, "학기당 35,000원");
     await user.click(save);
     expect(puts()).toEqual([
       {
@@ -106,23 +99,57 @@ describe("InfoEditor", () => {
     expect(screen.getByRole("button", { name: "저장" })).toBeDisabled();
   });
 
-  it("adds, moves and removes sections", async () => {
+  it("adds and removes one-line fields and saves the free box after them", async () => {
     const user = userEvent.setup();
     serve({
       "GET /api/info": () => Response.json(SAVED),
       "PUT /api/info": () => Response.json({ ...SAVED, version_id: "v2", seq: 2 }),
     });
     render(<InfoEditor />);
-    await screen.findByText("Teams");
-    // A new section opens ready to type.
-    // 새 섹션은 바로 쓸 수 있게 열린 채로 추가된다.
-    await user.click(screen.getByRole("button", { name: "섹션 추가" }));
-    await user.type(screen.getByRole("textbox", { name: "섹션 3 제목" }), "집행부 결정");
-    await user.click(screen.getByRole("button", { name: "섹션 3 위로" }));
-    await openSection(user, "회비");
-    await user.click(screen.getByRole("button", { name: "섹션 1 삭제" }));
+    await screen.findByDisplayValue("Teams");
+    // 회비 and 쓰는 플랫폼 are fixed: no name box and no delete.
+    // 회비·쓰는 플랫폼은 고정: 이름 칸도 삭제도 없다.
+    expect(screen.queryByRole("button", { name: /삭제/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "항목 추가" }));
+    await user.type(screen.getByRole("textbox", { name: "항목 3 이름" }), "동아리방");
+    await user.type(screen.getByRole("textbox", { name: "항목 3 내용" }), "학생회관 3층");
+    await user.click(screen.getByRole("button", { name: "항목 추가" }));
+    await user.type(screen.getByRole("textbox", { name: "항목 4 이름" }), "지울 항목");
+    await user.click(screen.getByRole("button", { name: "항목 4 삭제" }));
+    expect(
+      screen.getByText("다정 AI가 추가로 알아야 할 정보가 있으면 입력해 주세요."),
+    ).toBeInTheDocument();
+    await user.type(screen.getByRole("textbox", { name: "추가 정보" }), "신입 환영회는 3월 둘째 주.");
     await user.click(screen.getByRole("button", { name: "저장" }));
-    expect(puts()[0].sections.map((s) => s.title)).toEqual(["집행부 결정", "쓰는 플랫폼"]);
+    expect(puts()[0].sections).toEqual([
+      { title: "회비", body: "학기당 30,000원" },
+      { title: "쓰는 플랫폼", body: "Teams" },
+      { title: "동아리방", body: "학생회관 3층" },
+      { title: "추가 정보", body: "신입 환영회는 3월 둘째 주." },
+    ]);
+  });
+
+  it("moves an old long section into the free box without counting it as an edit", async () => {
+    const user = userEvent.setup();
+    serve({
+      "GET /api/info": () =>
+        Response.json({
+          ...SAVED,
+          sections: [{ title: "회비", body: "학기마다 걷는다.\n- 25-1: 3만 원", changed_on: "2026-12-09" }],
+        }),
+      "PUT /api/info": () => Response.json({ ...SAVED, version_id: "v2", seq: 2 }),
+    });
+    render(<InfoEditor />);
+    const extra = await screen.findByRole("textbox", { name: "추가 정보" });
+    expect(extra).toHaveValue("### 회비\n학기마다 걷는다.\n- 25-1: 3만 원");
+    expect(screen.getByRole("textbox", { name: "회비" })).toHaveValue("");
+    expect(screen.getByRole("button", { name: "저장" })).toBeDisabled();
+    await user.type(screen.getByRole("textbox", { name: "회비" }), "학기 3만 원");
+    await user.click(screen.getByRole("button", { name: "저장" }));
+    expect(puts()[0].sections).toEqual([
+      { title: "회비", body: "학기 3만 원" },
+      { title: "추가 정보", body: "### 회비\n학기마다 걷는다.\n- 25-1: 3만 원" },
+    ]);
   });
 
   it("explains a conflict instead of overwriting", async () => {
@@ -141,8 +168,7 @@ describe("InfoEditor", () => {
         ),
     });
     render(<InfoEditor />);
-    await openSection(user, "쓰는 플랫폼");
-    await user.type(screen.getByRole("textbox", { name: "섹션 2 내용" }), ", Notion");
+    await user.type(await screen.findByRole("textbox", { name: "쓰는 플랫폼" }), ", Notion");
     await user.click(screen.getByRole("button", { name: "저장" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("먼저 저장했습니다");
   });
@@ -198,58 +224,5 @@ describe("InfoEditor", () => {
     expect(screen.queryByRole("button", { name: /되돌리기/ })).not.toBeInTheDocument();
     await user.click(await screen.findByRole("button", { name: "판 1 보기" }));
     expect(await screen.findByText("옛 금액 20,000원")).toBeInTheDocument();
-  });
-});
-
-describe("InfoEditor section list", () => {
-  it("starts as one short row per section, with no editors open", async () => {
-    serve({ "GET /api/info": () => Response.json(SAVED) });
-    render(<InfoEditor />);
-    const row = await screen.findByRole("button", { name: /^회비/ });
-    expect(row).toHaveAttribute("aria-expanded", "false");
-    expect(row).toHaveTextContent("학기당 30,000원");
-    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
-  });
-
-  it("opens and closes a section in place", async () => {
-    const user = userEvent.setup();
-    serve({ "GET /api/info": () => Response.json(SAVED) });
-    render(<InfoEditor />);
-    await openSection(user, "회비");
-    expect(screen.getByRole("textbox", { name: "섹션 1 내용" })).toHaveValue("학기당 30,000원");
-    expect(screen.queryByRole("textbox", { name: "섹션 2 내용" })).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "섹션 1 접기" }));
-    expect(screen.queryByRole("textbox", { name: "섹션 1 내용" })).not.toBeInTheDocument();
-  });
-
-  it("marks a collapsed row that has unsaved changes as 고침", async () => {
-    const user = userEvent.setup();
-    serve({ "GET /api/info": () => Response.json(SAVED) });
-    render(<InfoEditor />);
-    await openSection(user, "회비");
-    expect(screen.queryByText("고침")).not.toBeInTheDocument();
-    await user.type(screen.getByRole("textbox", { name: "섹션 1 내용" }), " (인상)");
-    await user.click(screen.getByRole("button", { name: "섹션 1 접기" }));
-    expect(screen.getByRole("button", { name: /^회비/ })).toHaveTextContent("고침");
-    expect(screen.getByRole("button", { name: /^쓰는 플랫폼/ })).not.toHaveTextContent("고침");
-  });
-
-  it("opens and closes every section at once", async () => {
-    const user = userEvent.setup();
-    serve({ "GET /api/info": () => Response.json(SAVED) });
-    render(<InfoEditor />);
-    await user.click(await screen.findByRole("button", { name: "모두 펼치기" }));
-    expect(screen.getAllByRole("textbox", { name: /내용$/ })).toHaveLength(2);
-    await user.click(screen.getByRole("button", { name: "모두 접기" }));
-    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
-  });
-});
-
-describe("summaryOf", () => {
-  it("takes the first non-empty line without list or heading marks", async () => {
-    const { summaryOf } = await import("@/components/info/info-editor");
-    expect(summaryOf("\n\n- 학기당 30,000원\n- 신입 할인")).toBe("학기당 30,000원");
-    expect(summaryOf("## 회의\n매주 화요일")).toBe("회의");
-    expect(summaryOf("   ")).toBe("");
   });
 });
