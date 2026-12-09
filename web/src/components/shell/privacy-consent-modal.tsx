@@ -45,13 +45,20 @@ const POLICY: { title: string; body: string }[] = [
   },
 ];
 
+// One row per item: a fixed label column and dark body text with dividers, so the six
+// items scan at a glance (운하 2026-12-09: the stacked light-brown text was hard to read).
+// 항목마다 한 줄: 고정 폭 제목 칸과 진한 본문, 구분선 — 여섯 항목이 한눈에 들어오게
+// (운하 2026-12-09: 세로로 쌓인 옅은 갈색 글씨가 읽기 어려웠다).
 function PolicyText() {
   return (
-    <dl className="flex max-h-[50vh] flex-col gap-2 overflow-y-auto text-body-sm">
+    <dl className="max-h-[50vh] divide-y divide-hairline overflow-y-auto rounded-lg border border-hairline">
       {POLICY.map((item) => (
-        <div key={item.title} className="flex flex-col gap-0.5">
-          <dt className="font-semibold text-ink">{item.title}</dt>
-          <dd className="text-mocha">{item.body}</dd>
+        <div
+          key={item.title}
+          className="flex flex-col gap-1 px-4 py-3 sm:grid sm:grid-cols-[6rem_1fr] sm:gap-3"
+        >
+          <dt className="text-body-sm-medium font-semibold text-primary">{item.title}</dt>
+          <dd className="text-body-sm leading-relaxed text-ink">{item.body}</dd>
         </div>
       ))}
     </dl>
@@ -86,18 +93,23 @@ export function PrivacyConsentModal({ version }: { version: string }) {
   return (
     <Dialog open>
       <DialogContent
+        className="gap-5 p-5 sm:max-w-xl"
         showCloseButton={false}
         onInteractOutside={(event) => event.preventDefault()}
         onEscapeKeyDown={(event) => event.preventDefault()}
       >
-        <DialogHeader>
-          <DialogTitle>개인정보 처리 안내</DialogTitle>
-          <DialogDescription>
+        <DialogHeader className="rounded-lg bg-primary-soft px-4 py-4">
+          {/* `!` because cn() cannot tell text-heading-2 is a size and keeps the base text-base. */}
+          {/* cn()이 text-heading-2를 글자 크기로 알아보지 못해 기본 text-base가 남으므로 `!`. */}
+          <DialogTitle className="text-heading-2! leading-tight! font-bold text-ink">
+            개인정보 처리 안내
+          </DialogTitle>
+          <DialogDescription className="text-body-sm text-ink">
             다정 AI를 쓰기 전에 아래 내용을 읽고 동의해 주세요.
           </DialogDescription>
         </DialogHeader>
         <PolicyText />
-        <label className="flex items-start gap-2 text-body-sm text-ink">
+        <label className="flex items-center gap-2 text-body-sm-medium font-semibold text-ink">
           <Checkbox
             checked={agreed}
             onCheckedChange={(checked) => setAgreed(checked === true)}
