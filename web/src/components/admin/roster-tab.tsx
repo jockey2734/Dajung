@@ -140,7 +140,7 @@ export function RosterTab({ users }: { users: AdminUserOut[] }) {
           {semester} 명단이 비어 있습니다.
         </p>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-hairline bg-canvas">
+        <div className="overflow-x-auto rounded-lg border border-card-border bg-canvas">
           <table className="w-full border-collapse text-left text-body-sm">
             <thead>
               <tr className="border-b border-hairline bg-surface text-caption-bold text-taupe">

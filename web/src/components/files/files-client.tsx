@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { FileText, LockKeyhole, RefreshCw, Search, Trash2 } from "lucide-react";
 
+import { PageHeader } from "@/components/shell/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useFiles } from "@/lib/use-files";
@@ -48,7 +49,7 @@ function FileName({ file }: { file: FileEntry }) {
 
 function EmptyState({ hasSearch }: { hasSearch: boolean }) {
   return (
-    <div className="rounded-md border border-hairline bg-canvas p-8 text-center text-body text-taupe">
+    <div className="rounded-md border border-card-border bg-canvas p-8 text-center text-body text-taupe">
       {hasSearch ? "검색 결과가 없습니다" : "인덱싱된 자료가 없습니다"}
     </div>
   );
@@ -76,7 +77,7 @@ function FilesTable({
   onDeleteRequest?: (file: FileEntry) => void;
 }) {
   return (
-    <div className="hidden w-full overflow-x-auto rounded-md border border-hairline bg-canvas md:block">
+    <div className="hidden w-full overflow-x-auto rounded-md border border-card-border bg-canvas md:block">
       <table className="w-full border-collapse text-left">
         <thead>
           <tr className="border-b border-hairline bg-surface text-caption-bold text-taupe">
@@ -122,7 +123,7 @@ function FilesCardList({
   return (
     <div className="grid gap-3 md:hidden">
       {files.map((file) => (
-        <article key={file.doc_id} className="rounded-md border border-hairline bg-canvas p-3 shadow-sm">
+        <article key={file.doc_id} className="rounded-md border border-card-border bg-canvas p-3 shadow-sm">
           <div className="flex items-start justify-between gap-2">
             <FileName file={file} />
             {onDeleteRequest && <DeleteButton file={file} onDeleteRequest={onDeleteRequest} />}
@@ -179,6 +180,31 @@ export function FilesClient({
     return <div className="p-8 text-center text-taupe">로딩 중...</div>;
   }
 
+  const toolbar = (
+    <div className="flex items-center gap-2">
+      <div className="relative w-full sm:w-72">
+        <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-taupe" />
+        <Input
+          aria-label="파일명 검색"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder="파일명 검색"
+          className="bg-canvas pl-8"
+        />
+      </div>
+      {embedded && (
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="목록 새로고침"
+          onClick={() => setInternalReload((n) => n + 1)}
+        >
+          <RefreshCw className="size-4" />
+        </Button>
+      )}
+    </div>
+  );
+
   return (
     <div
       className={
@@ -187,38 +213,19 @@ export function FilesClient({
           : "mx-auto flex w-full max-w-5xl flex-col gap-4 p-4 pb-20 sm:p-6"
       }
     >
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          {!embedded && (
-            <h1 className="text-heading-2 font-semibold text-ink tracking-tight">자료 목록</h1>
-          )}
-          <p className={embedded ? "text-caption text-taupe" : "mt-1 text-caption text-taupe"}>
-            {files.length}개 자료
-          </p>
+      {/* The standalone page gets the themed title band with search as its action;
+          the admin tab embeds a compact row instead.
+          단독 페이지는 검색을 동작으로 둔 테마 제목 띠, 관리 탭 안에서는 간단한 줄. */}
+      {embedded ? (
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <p className="text-caption text-taupe">{files.length}개 자료</p>
+          {toolbar}
         </div>
-        <div className="flex items-center gap-2">
-          <div className="relative w-full sm:w-72">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-taupe" />
-            <Input
-              aria-label="파일명 검색"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="파일명 검색"
-              className="pl-8"
-            />
-          </div>
-          {embedded && (
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label="목록 새로고침"
-              onClick={() => setInternalReload((n) => n + 1)}
-            >
-              <RefreshCw className="size-4" />
-            </Button>
-          )}
-        </div>
-      </div>
+      ) : (
+        <PageHeader icon={FileText} title="자료 목록" action={toolbar}>
+          <p>{files.length}개 자료 · 다정 AI가 답할 때 찾아보는 동아리 자료</p>
+        </PageHeader>
+      )}
 
       {error && (
         <div

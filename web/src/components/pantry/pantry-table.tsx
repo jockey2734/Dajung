@@ -107,7 +107,7 @@ export function PantryTable({ items, sort, order, onSortChange, onUpdate, onDele
 
   return (
     <>
-      <div className="w-full overflow-x-auto rounded-md border border-hairline bg-canvas">
+      <div className="w-full overflow-x-auto rounded-md border border-card-border bg-canvas">
         <table className="w-full text-left border-collapse">
           <thead>
             <tr className="bg-surface text-caption-bold text-taupe border-b border-hairline">
@@ -223,7 +223,7 @@ export function PantryTable({ items, sort, order, onSortChange, onUpdate, onDele
         
         {!adding && (
           <div className="p-2 flex justify-center border-t border-hairline bg-canvas">
-            <Button variant="ghost" size="sm" onClick={() => setAdding(true)} className="text-taupe hover:text-espresso">
+            <Button variant="ghost" size="sm" onClick={() => setAdding(true)} className="text-primary hover:bg-primary-soft">
               + 항목 추가
             </Button>
           </div>

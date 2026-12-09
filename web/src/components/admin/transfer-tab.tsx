@@ -82,7 +82,7 @@ export function TransferTab({
 
   return (
     <div className="flex flex-col gap-6">
-      <section className="rounded-lg border border-hairline bg-canvas p-4">
+      <section className="rounded-lg border border-card-border bg-canvas p-4">
         <h2 className="text-heading-4 text-ink">현재 회장</h2>
         {president ? (
           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-body text-espresso">
@@ -107,7 +107,7 @@ export function TransferTab({
         {transfers.length === 0 ? (
           <p className="text-body-sm text-taupe">이양 기록이 없습니다.</p>
         ) : (
-          <div className="overflow-x-auto rounded-lg border border-hairline bg-canvas">
+          <div className="overflow-x-auto rounded-lg border border-card-border bg-canvas">
             <table className="w-full border-collapse text-left text-body-sm">
               <thead>
                 <tr className="border-b border-hairline bg-surface text-caption-bold text-taupe">

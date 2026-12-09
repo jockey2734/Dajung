@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
+import { PageThemeScope } from "@/components/shell/page-theme";
 import { TopBar } from "@/components/shell/top-bar";
 import { PrivacyConsentModal } from "@/components/shell/privacy-consent-modal";
 import { ToastProvider } from "@/components/shell/toast-provider";
@@ -30,18 +31,25 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   if (gate) redirect(gate);
 
   return (
-    <div className="flex min-h-screen flex-col">
+    // The page colour theme wraps the top bar too, so the selected page pill
+    // takes the page colour.
+    // 페이지 색 테마는 상단 바까지 감싸 선택된 페이지 버튼도 그 색을 따른다.
+    <PageThemeScope className="flex min-h-screen flex-col">
       {/* Live from the DB so a new nickname shows on the next refresh (plan I-2).
           DB에서 바로 읽어 바꾼 별명이 다음 새로고침에 바로 보인다 (계획 I-2). */}
       <TopBar
         userName={me ? displayName(me) : (session?.user.name ?? "")}
         role={me?.role ?? null}
       />
-      <main className="flex-1">
+      {/* A flex column, so a page can grow to fill the screen with flex-1 (h-full
+          resolved to nothing here, and the page background stopped at its content).
+          세로 flex라 페이지가 flex-1로 화면을 채운다 (h-full은 여기서 높이가 없어
+          페이지 배경이 내용 끝에서 멈췄다). */}
+      <main className="flex flex-1 flex-col">
         <RoleProvider role={me?.role ?? null}>{children}</RoleProvider>
       </main>
       {!consent.consented && <PrivacyConsentModal version={PRIVACY_POLICY_VERSION} />}
       <ToastProvider />
-    </div>
+    </PageThemeScope>
   );
 }

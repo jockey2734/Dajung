@@ -116,7 +116,7 @@ export function InvitationsTab() {
           발급된 통과번호가 없습니다.
         </p>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-hairline bg-canvas">
+        <div className="overflow-x-auto rounded-lg border border-card-border bg-canvas">
           <table className="w-full border-collapse text-left text-body-sm">
             <thead>
               <tr className="border-b border-hairline bg-surface text-caption-bold text-taupe">
@@ -182,7 +182,7 @@ export function InvitationsTab() {
           <div className="flex flex-col gap-4 py-2">
             {issuedCode ? (
               <>
-                <div className="flex items-center gap-2 rounded-lg border border-hairline bg-surface p-3">
+                <div className="flex items-center gap-2 rounded-lg border border-card-border bg-surface p-3">
                   <code className="flex-1 break-all font-mono text-body">{issuedCode}</code>
                   <Button
                     variant="ghost"

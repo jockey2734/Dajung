@@ -150,7 +150,7 @@ export function PantryCardList({ items, sort, order, onSortChange, onUpdate, onD
             {order === "asc" ? <ArrowUpIcon className="size-4" /> : <ArrowDownIcon className="size-4" />}
           </Button>
         </div>
-        <Button size="sm" onClick={openAdd} className="bg-espresso text-cream hover:bg-espresso/90">
+        <Button size="sm" onClick={openAdd}>
           + 추가
         </Button>
       </div>
@@ -160,7 +160,7 @@ export function PantryCardList({ items, sort, order, onSortChange, onUpdate, onD
           <div 
             key={item.id}
             onClick={() => openEdit(item)}
-            className="flex flex-col gap-2 p-3 rounded-lg border border-hairline bg-canvas shadow-sm cursor-pointer hover:border-input transition-colors"
+            className="flex flex-col gap-2 p-3 rounded-lg border border-card-border bg-canvas shadow-sm cursor-pointer hover:border-input transition-colors"
           >
             <div className="flex justify-between items-start">
               <div className="flex items-center gap-2">

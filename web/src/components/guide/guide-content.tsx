@@ -10,7 +10,7 @@ import type { Role } from "@/types/admin";
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="flex flex-col gap-3 rounded-lg border border-hairline bg-surface p-5">
+    <section className="flex flex-col gap-3 rounded-lg border border-card-border bg-surface p-5">
       <h2 className="text-body-md font-semibold text-ink">{title}</h2>
       {children}
     </section>

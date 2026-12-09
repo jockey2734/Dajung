@@ -259,7 +259,7 @@ export function MessageList({
           <div key={message.id} className="flex justify-start">
             <div
               className={cn(
-                "flex max-w-[75%] flex-col gap-2 rounded-lg border border-hairline bg-canvas p-4 text-body text-espresso",
+                "flex max-w-[75%] flex-col gap-2 rounded-lg border border-card-border bg-canvas p-4 text-body text-espresso",
               )}
             >
               {message.route && <RoutePill route={message.route} />}

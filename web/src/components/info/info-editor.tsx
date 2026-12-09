@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ClipboardList, Plus, Trash2 } from "lucide-react";
 import { InfoHistory } from "@/components/info/info-history";
+import { PageHeader } from "@/components/shell/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { formatSaved, useInfo } from "@/lib/use-info";
@@ -118,26 +119,25 @@ export function InfoEditor() {
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-6">
-      <header className="flex flex-col gap-1">
-        <h1 className="text-heading-2 font-semibold text-ink">현재 정보</h1>
-        <p className="text-body-sm text-taupe">
+      <PageHeader icon={ClipboardList} title="현재 정보">
+        <p>
           회비·쓰는 플랫폼·집행부 결정처럼 지금 기준의 동아리 정보입니다. 저장하면 잠시 뒤
           다정 AI의 답에 반영됩니다.
         </p>
-        <p className="text-body-sm text-taupe">연락처·계좌번호 같은 개인정보는 적지 마세요.</p>
-        <p className="text-body-sm text-ink">
+        <p>연락처·계좌번호 같은 개인정보는 적지 마세요.</p>
+        <p className="text-ink">
           {info.saved_at
             ? `마지막 저장: ${formatSaved(info.saved_at)} · ${info.saved_by_name ?? "알 수 없음"}`
             : "아직 저장된 판이 없습니다."}
           {status && ` · ${status}`}
         </p>
-      </header>
+      </PageHeader>
 
       {draft.map((s, i) => (
         <section
           key={s.key}
           aria-label={`섹션 ${i + 1}`}
-          className="flex flex-col gap-2 rounded-lg border border-hairline bg-surface p-4"
+          className="flex flex-col gap-2 rounded-lg border border-card-border bg-surface p-4"
         >
           <div className="flex items-center gap-1">
             <Input

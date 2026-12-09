@@ -96,7 +96,7 @@ function BackupCard({ status }: { status: BackupStatusOut }) {
           {failure.note ? ` — ${failure.note}` : ""}
         </div>
       )}
-      <div className="divide-y divide-hairline rounded-lg border border-hairline bg-canvas">
+      <div className="divide-y divide-hairline rounded-lg border border-card-border bg-canvas">
         <StatusRow
           label="마지막 백업"
           run={status.last_backup}
@@ -134,7 +134,7 @@ export function SystemTab() {
         {error && <p className="text-body-sm text-semantic-error">{error}</p>}
         {status && <BackupCard status={status} />}
       </section>
-      <p className="rounded-lg border border-hairline bg-canvas p-6 text-body text-taupe">
+      <p className="rounded-lg border border-card-border bg-canvas p-6 text-body text-taupe">
         페르소나·시스템 설정은 SSH로 관리합니다.
       </p>
     </div>
