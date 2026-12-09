@@ -1,9 +1,13 @@
 import Image from "next/image";
+import { KeyRound, Leaf, Users, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 // DESIGN.md `empty-state` (line 667) + `card-route-*` (line 601): chat's
 // first-entry brand surface. Route keys/tints mirror route-pill.tsx exactly
-// (api/app/graph/state.py Route enum values).
+// (api/app/graph/state.py Route enum values). The page lays it out around the
+// composer: ChatEmptyState above, ChatExampleList below (chat/page.tsx).
+// DESIGN.md `empty-state`·`card-route-*`: 채팅 첫 화면. 페이지가 입력창을 가운데에
+// 두고 위에 ChatEmptyState, 아래에 ChatExampleList를 놓는다 (chat/page.tsx).
 interface ExampleQuestion {
   route: "knowledge_query" | "handover_query" | "unclear";
   text: string;
@@ -33,60 +37,85 @@ const MEMBER_EXAMPLES: ExampleQuestion[] = [
   { route: "knowledge_query", text: "홍차와 녹차는 뭐가 달라요?" },
 ];
 
-const ROUTE_CARD_STYLES: Record<ExampleQuestion["route"], { bg: string; text: string }> = {
-  knowledge_query: { bg: "bg-route-knowledge", text: "text-route-knowledge-ink" },
-  handover_query: { bg: "bg-route-handover", text: "text-route-handover-ink" },
-  unclear: { bg: "bg-route-unclear", text: "text-route-unclear-ink" },
+// Each example row shows a topic word and a symbol in its route tint, so the
+// three read as different kinds of question at a glance.
+// 예시 줄마다 라우트 색으로 주제 말과 기호를 붙여, 세 질문의 종류가 한눈에 갈린다.
+const ROUTE_ROW_STYLES: Record<
+  ExampleQuestion["route"],
+  { bg: string; text: string; label: string; icon: LucideIcon }
+> = {
+  knowledge_query: {
+    bg: "bg-route-knowledge",
+    text: "text-route-knowledge-ink",
+    label: "차 지식",
+    icon: Leaf,
+  },
+  handover_query: {
+    bg: "bg-route-handover",
+    text: "text-route-handover-ink",
+    label: "인수인계",
+    icon: KeyRound,
+  },
+  unclear: { bg: "bg-route-unclear", text: "text-route-unclear-ink", label: "동아리", icon: Users },
 };
 
-export function ChatEmptyState({
-  show,
+export function ChatEmptyState({ member = false }: { member?: boolean }) {
+  return (
+    <div className="flex flex-col items-center gap-3 text-center">
+      {/* unoptimized — see top-bar.tsx: no sharp in the standalone image. The
+          512px source keeps the mascot sharp at 120px; its cream background
+          matches the page, so it needs no cut-out. */}
+      {/* unoptimized — top-bar.tsx 참고: standalone 이미지에 sharp 없음. 512px 원본이라
+          120px에서도 선명하고, 배경이 페이지와 같은 크림색이라 따로 오려낼 필요가 없다. */}
+      <Image src="/icons/mascot-512.png" alt="다정 마스코트" width={120} height={120} unoptimized />
+      <h1 className="text-heading-1 text-ink">오늘은 무엇이 궁금하세요?</h1>
+      <p className="text-body text-mocha">
+        {member
+          ? "일반 부원 계정은 동아리 자료 없이 일반 지식으로 답해요. 차에 관해 무엇이든 물어보세요."
+          : // Chat never reads the pantry (inventory search is MVP3), so the hint
+            // must not promise 찻장 answers.
+            // 채팅은 찻장을 읽지 않으므로(재고 검색은 MVP3) 찻장 답을 약속하지 않는다.
+            "다정 AI에게 지식·인수인계·커피·차 등에 관해 질문을 해보세요."}
+      </p>
+    </div>
+  );
+}
+
+export function ChatExampleList({
   member = false,
   onPickExample,
 }: {
-  show: boolean;
   member?: boolean;
   onPickExample: (text: string) => void;
 }) {
-  if (!show) return null;
   const examples = member ? MEMBER_EXAMPLES : EXAMPLES;
-
+  // A vertical list: a long question stays on one line instead of wrapping in a
+  // narrow column.
+  // 세로 목록: 긴 질문도 좁은 칸에서 줄바꿈되지 않고 한 줄에 들어간다.
   return (
-    <div className="flex h-full flex-col items-center justify-center gap-6 rounded-lg bg-cream px-6 py-10 text-center">
-      {/* unoptimized — see top-bar.tsx: no sharp in the standalone image, and
-          this fixed-size source needs no transform. */}
-      {/* unoptimized — top-bar.tsx 참고: standalone 이미지에 sharp 없고, 고정
-          크기 원본이라 변환이 불필요. */}
-      <Image src="/icons/mascot-192.png" alt="다정 마스코트" width={48} height={48} unoptimized />
-      <p className="text-body text-taupe">
-        {member
-          ? "일반 부원 계정은 동아리 자료 없이 일반 지식으로 답해요. 차에 관해 무엇이든 물어보세요."
-          : "다정 AI에게 지식·인수인계·찻장 관련 질문을 해보세요."}
-      </p>
-      <div
-        className={cn(
-          "grid w-full max-w-2xl gap-3",
-          examples.length === 3 ? "sm:grid-cols-3" : "sm:grid-cols-2",
-        )}
-      >
-        {examples.map((example) => {
-          const style = ROUTE_CARD_STYLES[example.route];
-          return (
-            <button
-              key={example.text}
-              type="button"
-              onClick={() => onPickExample(example.text)}
-              className={cn(
-                "rounded-lg p-4 text-left text-body-sm transition-opacity hover:opacity-90",
-                style.bg,
-                style.text,
-              )}
-            >
-              {example.text}
-            </button>
-          );
-        })}
-      </div>
+    <div className="flex w-full flex-col gap-2">
+      {examples.map((example) => {
+        const style = ROUTE_ROW_STYLES[example.route];
+        const Icon = style.icon;
+        return (
+          <button
+            key={example.text}
+            type="button"
+            onClick={() => onPickExample(example.text)}
+            className={cn(
+              "flex min-h-11 w-full items-center gap-3 rounded-lg px-4 py-3 text-left text-body-sm transition-opacity hover:opacity-90",
+              style.bg,
+              style.text,
+            )}
+          >
+            <span className="flex w-24 shrink-0 items-center gap-1.5 text-caption-bold">
+              <Icon aria-hidden className="size-4" />
+              {style.label}
+            </span>
+            <span>{example.text}</span>
+          </button>
+        );
+      })}
     </div>
   );
 }
