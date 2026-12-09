@@ -68,7 +68,7 @@ def test_build_context_uses_unknown_for_missing_freshness() -> None:
 
     ctx = build_context([item])
 
-    assert "(학기: 미상, 수정: 미상)" in ctx
+    assert "(학기: 미상, 수정: 미상, 작성 시기 미상" in ctx
 
 
 def test_citations_order_and_bounds() -> None:

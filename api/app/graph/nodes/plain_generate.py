@@ -16,8 +16,16 @@ from api.app.llm.anthropic_client import (
     fallback_system_blocks,
 )
 from api.app.llm.chat_backend import answer_model, complete
+from api.app.rag.small_talk import is_small_talk
 
 PLAIN_DISCLAIMER = "(동아리 자료·웹 근거 없음 — 일반 지식 답변)"
+# A greeting or thanks (rag/small_talk) needs no disclaimer, just a short friendly line.
+# 인사·감사(rag/small_talk)에는 고지 없이 짧은 인사만.
+SMALL_TALK_HINT = (
+    "(인사·감사 말이다. 한두 문장으로 답하고 무엇을 도와줄지 묻는다. "
+    "자료나 동아리 현황을 늘어놓지 않는다.)"
+)
+SMALL_TALK_MAX_TOKENS = 200
 
 
 def plain_generate_node(state: State) -> dict[str, Any]:
@@ -26,20 +34,26 @@ def plain_generate_node(state: State) -> dict[str, Any]:
     사용자의 명시적 선택 뒤 문서나 웹 근거 없이 답한다.
     """
     assert "query" in state
-    user_text = prepend_history(f"질문: {state['query']}", state.get("history", []))
+    small_talk = is_small_talk(state["query"])
+    question = f"질문: {state['query']}"
+    if small_talk:
+        question = f"{question}\n{SMALL_TALK_HINT}"
+    user_text = prepend_history(question, state.get("history", []))
     model = answer_model(settings.model_sonnet, state.get("answer_backend"))
     try:
         answer = complete(
             model=model,
             system_blocks=fallback_system_blocks("plain", state.get("user_memory")),
             user_text=user_text,
-            max_tokens=settings.max_tokens_generate,
+            max_tokens=SMALL_TALK_MAX_TOKENS if small_talk else settings.max_tokens_generate,
             effort=settings.sonnet_effort_other,
             backend=state.get("answer_backend"),
         )
     except ModelRefusalError:
         return {"answer": REFUSAL_ANSWER, "model_used": model, "citations": []}
     body = answer.strip()
+    if small_talk and body:
+        return {"answer": body, "model_used": model, "citations": []}
     return {
         "answer": f"{PLAIN_DISCLAIMER}\n{body}" if body else PLAIN_DISCLAIMER,
         "model_used": model,

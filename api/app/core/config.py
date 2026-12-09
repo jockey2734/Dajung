@@ -292,6 +292,11 @@ class Settings(BaseSettings):
     # 답변당 자료 수. 2026-12-06부터 8: 운하가 아주 자세한 답을 원했고, 리랭크 6위 이후에도
     # 관련 사실이 있었다.
     rerank_top_k: int = 8
+    # Raw material this many years older than now is labelled 옛 자료 for the answer model,
+    # so a 2017 speech's Tuesday seminars and booth are not told as current (2026-12-09).
+    # 지금보다 이만큼 이상 오래된 원자료는 답변 모델에 '옛 자료'로 표시한다. 2017 발표문의
+    # 화요일 세미나·부스를 지금 일처럼 말하지 않게 (2026-12-09).
+    stale_material_years: int = 2
     # Files listed in a "which files" answer (plan J); the rest are on the files page.
     # '어떤 파일' 답에 나열하는 파일 수 (계획 J). 나머지는 파일 화면에 있다.
     file_list_max_items: int = 20
