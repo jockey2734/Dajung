@@ -10,7 +10,7 @@ export function TopBar({ userName, role }: { userName: string; role: Role | null
   return (
     <header className="flex h-14 items-center justify-between border-b border-border bg-canvas px-5">
       <div className="flex items-center gap-4">
-        <Link href="/chat" className="flex items-center gap-2 font-heading text-heading-4 text-ink">
+        <Link href="/chat" className="flex items-center gap-2 font-heading text-heading-3 font-bold text-ink">
           {/* unoptimized: sharp isn't in the standalone image (S8 Dockerfile) —
               Next's optimizer needs it in prod, and this fixed-size 192px
               source needs no transform at 20px anyway (webapp-spec S17). */}

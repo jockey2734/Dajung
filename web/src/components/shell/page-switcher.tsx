@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ClipboardList, Coffee, FileText, MessageSquare } from "lucide-react";
+import { pageThemeFor } from "@/components/shell/page-theme";
 import { isExecutive } from "@/lib/roles";
 import { cn } from "@/lib/utils";
 import type { Role } from "@/types/admin";
@@ -31,6 +32,10 @@ export function PageSwitcher({ role }: { role: Role | null }) {
             key={href}
             href={href}
             aria-current={active ? "page" : undefined}
+            // Each pill carries its own page's theme, so hovering 찻장 previews
+            // green even while chat is open (globals.css [data-page]).
+            // 버튼마다 제 페이지 테마를 달아, 채팅 중에도 찻장에 올리면 초록이 미리 보인다.
+            data-page={pageThemeFor(href) ?? "chat"}
             className={cn(
               "flex items-center gap-1.5 rounded-md px-3 py-1.5 text-body-sm-medium transition-colors",
               // The selected page wears its own colour (page-theme.tsx sets the
@@ -39,7 +44,7 @@ export function PageSwitcher({ role }: { role: Role | null }) {
               // 정한다 — 채팅은 에스프레소).
               active
                 ? "bg-primary font-semibold text-primary-foreground"
-                : "text-mocha hover:bg-muted hover:text-ink",
+                : "text-mocha hover:bg-primary-soft hover:text-primary",
             )}
           >
             <Icon className="size-4" />

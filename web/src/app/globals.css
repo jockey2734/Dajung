@@ -47,6 +47,7 @@
   /* Page-themed: read through :root / [data-page] variables (page-theme.tsx). */
   --color-primary-pressed: var(--primary-pressed);
   --color-primary-soft: var(--primary-soft);
+  --color-page: var(--page-bg);
   --color-on-primary: #FFF5DA;
   --color-tea-green: #3f6b54;
   --color-tea-green-soft: #dce8e0;
@@ -151,6 +152,8 @@
   --primary-foreground: #FFF5DA;
   --primary-soft: #F4E9D4;
   --primary-pressed: #2C1D15;
+  /* Page background: surface-soft cream, tinted per page theme. */
+  --page-bg: #FDF9EC;
   --secondary: #FBF4E0;
   --secondary-foreground: #2C1D15;
   --muted: #FBF4E0;
@@ -183,12 +186,22 @@
    title band and the main buttons follow while text, borders and cards stay in
    the shared espresso ramp. All pass 4.5:1 for cream text and on their soft tint.
    page-theme.tsx sets data-page from the URL. */
+/* Chat's own values, so a page-switcher pill can show chat's colours on hover
+   while another page is open (page-switcher.tsx sets data-page per pill). */
+[data-page="chat"] {
+  --primary: #422A1E;
+  --primary-soft: #F4E9D4;
+  --primary-pressed: #2C1D15;
+  --ring: #422A1E;
+  --page-bg: #FDF9EC;
+}
 [data-page="pantry"] {
   /* 녹차 green */
   --primary: #3f6b54;
   --primary-soft: #dce8e0;
   --primary-pressed: #2f5240;
   --ring: #3f6b54;
+  --page-bg: #F3F7F4;
 }
 [data-page="files"] {
   /* 쪽빛 indigo */
@@ -196,6 +209,7 @@
   --primary-soft: #DDE5EA;
   --primary-pressed: #2C4352;
   --ring: #3D5A6C;
+  --page-bg: #F3F6F8;
 }
 [data-page="info"] {
   /* 홍차 red-brown */
@@ -203,6 +217,7 @@
   --primary-soft: #F2DEDB;
   --primary-pressed: #5E2C2B;
   --ring: #7D3C3A;
+  --page-bg: #FBF3F1;
 }
 
 @layer base {

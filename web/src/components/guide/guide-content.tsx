@@ -1,3 +1,5 @@
+import { BookOpen } from "lucide-react";
+import { PageHeader } from "@/components/shell/page-header";
 import { canAccessAdmin } from "@/lib/admin-access";
 import { isExecutive } from "@/lib/roles";
 import { type SupportContact, telHref } from "@/lib/support";
@@ -144,7 +146,9 @@ export function GuideContent({
 
   return (
     <div className="flex w-full max-w-2xl flex-col gap-6">
-      <h1 className="text-heading-2 font-semibold text-ink">이용 안내</h1>
+      <PageHeader icon={BookOpen} title="이용 안내">
+        <p>역할에 맞춰 다정 AI를 쓰는 법</p>
+      </PageHeader>
 
       <Section title="다정 AI란">
         <p className="text-body-sm text-ink">

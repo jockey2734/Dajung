@@ -197,7 +197,7 @@ export function InfoEditor() {
             key={s.key}
             aria-label={`섹션 ${i + 1}`}
             className={cn(
-              "flex flex-col gap-2 rounded-lg border border-card-border bg-surface",
+              "flex flex-col gap-2 rounded-lg border border-card-border bg-canvas",
               // A collapsed row is all button, so its padding is clickable too.
               // 접힌 행은 전체가 버튼이라 여백도 눌린다.
               open.has(s.key) ? "p-4" : "p-0",

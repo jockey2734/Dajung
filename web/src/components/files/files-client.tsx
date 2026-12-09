@@ -28,7 +28,7 @@ function RestrictedBadge() {
   return (
     <span
       aria-label="제한 자료"
-      className="inline-flex h-6 items-center gap-1 rounded-full border border-hairline-strong bg-surface px-2 text-caption-bold text-mocha"
+      className="inline-flex h-6 items-center gap-1 rounded-full border border-primary/25 bg-primary-soft px-2 text-caption-bold text-primary"
       title="제한 자료"
     >
       <LockKeyhole className="h-3 w-3" aria-hidden="true" />
@@ -80,7 +80,7 @@ function FilesTable({
     <div className="hidden w-full overflow-x-auto rounded-md border border-card-border bg-canvas md:block">
       <table className="w-full border-collapse text-left">
         <thead>
-          <tr className="border-b border-hairline bg-surface text-caption-bold text-taupe">
+          <tr className="border-b border-hairline bg-primary-soft text-caption-bold text-primary">
             <th className="px-4 py-3">파일명</th>
             <th className="px-4 py-3">종류</th>
             <th className="px-4 py-3">학기</th>
@@ -92,7 +92,7 @@ function FilesTable({
           {files.map((file) => (
             <tr
               key={file.doc_id}
-              className="border-b border-hairline transition-colors last:border-b-0 hover:bg-surface-soft/50"
+              className="border-b border-hairline transition-colors last:border-b-0 hover:bg-primary-soft/40"
             >
               <td className="max-w-[34rem] px-4 py-3">
                 <FileName file={file} />

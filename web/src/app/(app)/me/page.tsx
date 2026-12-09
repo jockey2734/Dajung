@@ -1,6 +1,8 @@
+import { UserRound } from "lucide-react";
 import { PasswordChangeForm } from "@/components/auth/password-change-form";
 import { MemorySection } from "@/components/me/memory-section";
 import { ProfileForm } from "@/components/me/profile-form";
+import { PageHeader } from "@/components/shell/page-header";
 import { getMe, getMyMemory } from "@/lib/server-me";
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
@@ -19,9 +21,11 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 export default async function MePage() {
   const [me, memory] = await Promise.all([getMe(), getMyMemory()]);
   return (
-    <main className="flex h-full flex-col items-center overflow-y-auto bg-surface-soft px-4 py-8">
+    <main className="flex flex-1 flex-col items-center overflow-y-auto bg-page px-4 py-8">
       <div className="flex w-full max-w-lg flex-col gap-6">
-        <h1 className="text-heading-2 font-semibold text-ink">내 정보</h1>
+        <PageHeader icon={UserRound} title="내 정보">
+          <p>기본 정보와 다정 AI가 기억하는 메모리</p>
+        </PageHeader>
         {me ? (
           <>
             <Section title="기본 정보">
