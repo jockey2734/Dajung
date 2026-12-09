@@ -277,10 +277,11 @@ def test_registration_forms_are_president_only() -> None:
     # Member names and departments: owner and president only (ADR-037).
     # 부원 이름·학과: owner와 회장만 (ADR-037).
     row = CsvRow(category="행정/재등록", folder="", modified="", semester="2026-1")
-    roster = build_payload(Path("재등록_중앙동아리_취미교양분과_다정_2026년.pdf"), row, _chunk(), "h")
+    roster = build_payload(
+        Path("재등록_중앙동아리_취미교양분과_다정_2026년.pdf"), row, _chunk(), "h"
+    )
     assert roster["restricted"] is True
     assert roster["allowed_roles"] == ["president"]
     speech = build_payload(Path("다정 중동 발표문 (2017).hwp.txt"), row, _chunk(), "h")
     assert speech["restricted"] is False
     assert speech["allowed_roles"] == []
-

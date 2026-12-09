@@ -267,4 +267,3 @@ def test_file_list_hides_rosters_from_staff() -> None:
     assert file_list._visible(roster, {"id": "s", "role": "staff"}) is False
     assert file_list._visible(roster, {"id": "p", "role": "president"}) is True
     assert file_list._visible(roster, {"id": "o", "role": "owner"}) is True
-
