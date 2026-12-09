@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { EmptyState } from "@/components/shell/empty-state";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -78,7 +79,10 @@ export function InfoHistory({ canRestore, listVersions, getVersion, onRestore }:
           {message}
         </p>
       )}
-      {open && (
+      {open && versions.length === 0 && !message && (
+        <EmptyState size="sm" title="아직 기록이 없습니다" hint="저장할 때마다 판이 하나씩 쌓입니다." />
+      )}
+      {open && versions.length > 0 && (
         <ul className="flex flex-col gap-1">
           {versions.map((v) => (
             <li key={v.version_id} className="flex flex-wrap items-center gap-2 text-body-sm">

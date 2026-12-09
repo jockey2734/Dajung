@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Coffee } from "lucide-react";
 import { PageHeader } from "@/components/shell/page-header";
+import { EmptyState } from "@/components/shell/empty-state";
 import { usePantry } from "@/lib/use-pantry";
 import { CoffeeAlertBanner } from "./coffee-alert-banner";
 import { PantryTable } from "./pantry-table";
@@ -57,6 +58,14 @@ export function PantryClient() {
         <div className="bg-semantic-error-soft text-semantic-error p-3 rounded-md text-sm mb-4 border border-semantic-error/20">
           오류가 발생했습니다: {error}
         </div>
+      )}
+
+      {!error && items.length === 0 && (
+        <EmptyState
+          title="찻장이 비어 있습니다"
+          hint="아래 '항목 추가'로 동아리방의 차·커피를 넣어 보세요."
+          className="rounded-lg border border-card-border bg-canvas"
+        />
       )}
 
       {isMobile ? (

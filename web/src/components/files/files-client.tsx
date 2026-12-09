@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { FileText, LockKeyhole, RefreshCw, Search, Trash2 } from "lucide-react";
 
+import { EmptyState } from "@/components/shell/empty-state";
 import { PageHeader } from "@/components/shell/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -47,10 +48,17 @@ function FileName({ file }: { file: FileEntry }) {
   );
 }
 
-function EmptyState({ hasSearch }: { hasSearch: boolean }) {
+function FilesEmpty({ hasSearch }: { hasSearch: boolean }) {
   return (
-    <div className="rounded-md border border-card-border bg-canvas p-8 text-center text-body text-taupe">
-      {hasSearch ? "검색 결과가 없습니다" : "인덱싱된 자료가 없습니다"}
+    <div className="rounded-md border border-card-border bg-canvas">
+      {hasSearch ? (
+        <EmptyState title="검색 결과가 없습니다" hint="파일명의 일부만 넣어 다시 찾아보세요." />
+      ) : (
+        <EmptyState
+          title="인덱싱된 자료가 없습니다"
+          hint="자료가 색인되면 다정 AI가 답할 때 여기 자료를 찾아봅니다."
+        />
+      )}
     </div>
   );
 }
@@ -237,7 +245,7 @@ export function FilesClient({
       )}
 
       {!error && filteredFiles.length === 0 ? (
-        <EmptyState hasSearch={query.trim().length > 0} />
+        <FilesEmpty hasSearch={query.trim().length > 0} />
       ) : (
         !error && (
           <>

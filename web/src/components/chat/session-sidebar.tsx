@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { formatRelativeTime } from "@/lib/relative-time";
+import { EmptyState } from "@/components/shell/empty-state";
 import { groupSessionsByShelf } from "@/lib/session-shelves";
 import type { SessionSummary } from "@/lib/chat-types";
 
@@ -107,6 +108,9 @@ export function SessionSidebar({
           "선반" 선 위에, 대화마다 얇은 선으로 나뉜 책 한 권, 열린 대화는 한 단계
           진하게 꺼내 둔다. */}
       <div className="flex-1 overflow-y-auto pb-3">
+        {sessions.length === 0 && (
+          <EmptyState size="sm" title="아직 대화가 없습니다" hint="첫 질문을 하면 여기 책장에 꽂힙니다." />
+        )}
         {groupSessionsByShelf(sessions).map((shelf) => (
           <section key={shelf.label} aria-label={shelf.label}>
             <h2 className="border-b border-hairline-strong px-3.5 pt-4 pb-1.5 text-caption-bold text-mocha">
