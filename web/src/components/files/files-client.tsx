@@ -1,13 +1,17 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState } from "react";
-import { FileText, LockKeyhole, RefreshCw, Search, Trash2 } from "lucide-react";
+import { FileText, LockKeyhole, NotebookPen, RefreshCw, Search, Trash2 } from "lucide-react";
+
+import { NewNoteDialog } from "@/components/notes/new-note-dialog";
 
 import { EmptyState } from "@/components/shell/empty-state";
 import { PageHeader } from "@/components/shell/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useFiles } from "@/lib/use-files";
+import { useRole } from "@/lib/role-context";
 import type { FileEntry } from "@/types/files";
 
 const DOC_TYPE_LABELS: Record<string, string> = {
@@ -38,12 +42,50 @@ function RestrictedBadge() {
   );
 }
 
-function FileName({ file }: { file: FileEntry }) {
+// The 정보 page owns this curated file (ADR-035); its edit link goes there.
+// 이 정리 파일은 정보 페이지 몫이다 (ADR-035). 편집 링크도 그리로.
+const CURRENT_INFO_FILE = "현재_정보.md";
+
+function CuratedBadge() {
   return (
-    <div className="flex min-w-0 items-center gap-2">
+    <span
+      className="inline-flex h-6 items-center rounded-full bg-primary px-2 text-caption-bold text-primary-foreground"
+      title="정리 자료 — 다정 AI가 원자료보다 먼저 봅니다"
+    >
+      정리
+    </span>
+  );
+}
+
+// Where a curated note is edited, or null when this viewer cannot edit it: restricted
+// notes are for owner and president (ADR-036). An unknown role lets the API decide.
+// 정리 노트를 고치는 곳. 이 사람이 못 고치면 null — 제한 노트는 owner·회장만 (ADR-036).
+// 역할을 모르면 API가 판단하게 둔다.
+function editHref(file: FileEntry, canEditRestricted: boolean): string | null {
+  if (!file.curated) return null;
+  if (file.source_file === CURRENT_INFO_FILE) return "/info";
+  if (file.restricted && !canEditRestricted) return null;
+  return `/files/notes/${encodeURIComponent(file.doc_id)}`;
+}
+
+function FileName({ file, canEditRestricted }: { file: FileEntry; canEditRestricted: boolean }) {
+  const href = editHref(file, canEditRestricted);
+  return (
+    <div className="flex min-w-0 flex-wrap items-center gap-2">
       <FileText className="h-4 w-4 shrink-0 text-taupe" aria-hidden="true" />
       <span className="min-w-0 break-words font-medium text-ink">{file.source_file}</span>
+      {file.curated && <CuratedBadge />}
       {file.restricted && <RestrictedBadge />}
+      {href && (
+        <Link
+          href={href}
+          aria-label={`${file.source_file} 편집`}
+          className="inline-flex h-6 items-center gap-1 rounded-full border border-primary/30 px-2 text-caption-bold text-primary hover:bg-primary-soft"
+        >
+          <NotebookPen className="h-3 w-3" aria-hidden="true" />
+          {href === "/info" ? "정보에서 편집" : "편집"}
+        </Link>
+      )}
     </div>
   );
 }
@@ -80,9 +122,11 @@ function DeleteButton({ file, onDeleteRequest }: { file: FileEntry; onDeleteRequ
 function FilesTable({
   files,
   onDeleteRequest,
+  canEditRestricted,
 }: {
   files: FileEntry[];
   onDeleteRequest?: (file: FileEntry) => void;
+  canEditRestricted: boolean;
 }) {
   return (
     <div className="hidden w-full overflow-x-auto rounded-md border border-card-border bg-canvas md:block">
@@ -103,7 +147,7 @@ function FilesTable({
               className="border-b border-hairline transition-colors last:border-b-0 hover:bg-primary-soft/40"
             >
               <td className="max-w-[34rem] px-4 py-3">
-                <FileName file={file} />
+                <FileName file={file} canEditRestricted={canEditRestricted} />
               </td>
               <td className="px-4 py-3 text-mocha">{docTypeLabel(file.doc_type)}</td>
               <td className="px-4 py-3 text-taupe">{file.semester ?? "-"}</td>
@@ -124,16 +168,18 @@ function FilesTable({
 function FilesCardList({
   files,
   onDeleteRequest,
+  canEditRestricted,
 }: {
   files: FileEntry[];
   onDeleteRequest?: (file: FileEntry) => void;
+  canEditRestricted: boolean;
 }) {
   return (
     <div className="grid gap-3 md:hidden">
       {files.map((file) => (
         <article key={file.doc_id} className="rounded-md border border-card-border bg-canvas p-3 shadow-sm">
           <div className="flex items-start justify-between gap-2">
-            <FileName file={file} />
+            <FileName file={file} canEditRestricted={canEditRestricted} />
             {onDeleteRequest && <DeleteButton file={file} onDeleteRequest={onDeleteRequest} />}
           </div>
           <dl className="mt-3 grid grid-cols-3 gap-2 text-caption">
@@ -176,6 +222,8 @@ export function FilesClient({
   const [internalReload, setInternalReload] = useState(0);
   const { files, loading, error } = useFiles(reloadKey + internalReload);
   const [query, setQuery] = useState("");
+  const role = useRole();
+  const canEditRestricted = role === null || role === "owner" || role === "president";
 
   const filteredFiles = useMemo(() => {
     const normalizedQuery = query.trim().toLocaleLowerCase();
@@ -200,6 +248,7 @@ export function FilesClient({
           className="bg-canvas pl-8"
         />
       </div>
+      {!embedded && <NewNoteDialog />}
       {embedded && (
         <Button
           variant="ghost"
@@ -249,8 +298,16 @@ export function FilesClient({
       ) : (
         !error && (
           <>
-            <FilesTable files={filteredFiles} onDeleteRequest={onDeleteRequest} />
-            <FilesCardList files={filteredFiles} onDeleteRequest={onDeleteRequest} />
+            <FilesTable
+              files={filteredFiles}
+              onDeleteRequest={onDeleteRequest}
+              canEditRestricted={canEditRestricted}
+            />
+            <FilesCardList
+              files={filteredFiles}
+              onDeleteRequest={onDeleteRequest}
+              canEditRestricted={canEditRestricted}
+            />
           </>
         )
       )}
