@@ -135,7 +135,7 @@ export function InfoEditor() {
         : STATUS_TEXT[info.index_status];
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-6">
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-4 sm:p-6">
       <PageHeader icon={ClipboardList} title="현재 정보">
         <p>
           회비·쓰는 플랫폼처럼 지금 기준의 동아리 정보입니다. 짧은 답은 한 줄로, 그 밖의
@@ -156,11 +156,13 @@ export function InfoEditor() {
       >
         <h2 className="text-body-sm-medium text-mocha">짧게 한 줄로</h2>
         {form.fields.map((field, i) => (
-          <div key={field.key} className="flex items-center gap-2">
+          // Phones put the label on its own line so the answer box gets the full width.
+          // 휴대폰은 이름을 한 줄에 따로 두어 내용 칸이 폭을 다 쓰게 한다.
+          <div key={field.key} className="flex flex-wrap items-center gap-x-2 gap-y-1 sm:flex-nowrap">
             {field.fixed ? (
               <label
                 htmlFor={`info-field-${field.key}`}
-                className="w-32 shrink-0 text-body-sm-medium text-ink"
+                className="w-full shrink-0 text-body-sm-medium text-ink sm:w-32"
               >
                 {field.title}
               </label>
@@ -170,7 +172,7 @@ export function InfoEditor() {
                 value={field.title}
                 maxLength={40}
                 placeholder="항목 이름"
-                className="w-32 shrink-0"
+                className="w-full shrink-0 sm:w-32"
                 onChange={(e) => editField(field.key, { title: e.target.value })}
               />
             )}
@@ -180,10 +182,11 @@ export function InfoEditor() {
               value={field.value}
               maxLength={MAX_FIELD_CHARS}
               placeholder={FIELD_EXAMPLES[field.title] ?? "한 줄로"}
+              className="min-w-0 flex-1 basis-0"
               onChange={(e) => editField(field.key, { value: e.target.value })}
             />
             {field.fixed ? (
-              <span aria-hidden className="size-8 shrink-0" />
+              <span aria-hidden className="hidden size-8 shrink-0 sm:block" />
             ) : (
               <Button
                 variant="ghost"

@@ -162,12 +162,14 @@ export function PantryCardList({ items, sort, order, onSortChange, onUpdate, onD
             onClick={() => openEdit(item)}
             className="flex flex-col gap-2 p-3 rounded-lg border border-card-border bg-canvas shadow-sm cursor-pointer hover:border-input transition-colors"
           >
-            <div className="flex justify-between items-start">
-              <div className="flex items-center gap-2">
-                <span className="font-semibold text-ink">{item.name}</span>
+            {/* Phones stack the name over the gauge so a long name is not squeezed.
+                휴대폰은 이름 아래에 잔량을 놓아 긴 이름이 눌리지 않게 한다. */}
+            <div className="flex flex-col gap-1.5 sm:flex-row sm:items-start sm:justify-between">
+              <div className="flex min-w-0 items-center gap-2">
+                <span className="min-w-0 font-semibold text-ink">{item.name}</span>
                 <KindBadge kind={item.kind} />
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex shrink-0 items-center gap-2">
                 <span className="text-sm text-taupe">{item.quantity}개</span>
                 <RemainingSegmentBar pct={item.remaining_pct} isCoffee={item.kind === "coffee"} />
                 <span className="text-sm font-mono text-taupe">{item.remaining_pct}%</span>
