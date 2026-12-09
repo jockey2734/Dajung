@@ -9,7 +9,7 @@ export default async function FilesPage() {
   const gate = resolveDocsGate(await getMe());
   if (gate) redirect(gate);
   return (
-    <main className="flex h-full flex-col overflow-y-auto bg-surface-soft">
+    <main className="flex flex-1 flex-col overflow-y-auto bg-surface-soft">
       <FilesClient />
     </main>
   );

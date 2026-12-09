@@ -51,7 +51,7 @@ export function WaitCards({ deck }: { deck?: WaitCard[] }) {
   const card = cards[index % cards.length];
 
   return (
-    <div className="ml-11 max-w-[75%] rounded-lg border border-hairline bg-surface px-4 py-3">
+    <div className="ml-11 max-w-[75%] rounded-lg border border-card-border bg-surface px-4 py-3">
       <p className="text-micro text-taupe">{WAIT_CARD_HEADINGS[card.kind]}</p>
       <p className="mt-1 text-body-sm text-espresso">{card.text}</p>
     </div>

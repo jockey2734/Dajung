@@ -9,7 +9,7 @@ export default async function PantryPage() {
   const gate = resolveDocsGate(await getMe());
   if (gate) redirect(gate);
   return (
-    <main className="flex flex-col h-full overflow-y-auto bg-surface-soft">
+    <main className="flex flex-1 flex-col overflow-y-auto bg-surface-soft">
       <PantryClient />
     </main>
   );

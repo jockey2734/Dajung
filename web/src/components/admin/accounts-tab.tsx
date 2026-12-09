@@ -143,7 +143,7 @@ export function AccountsTab({
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="overflow-x-auto rounded-lg border border-hairline bg-canvas">
+      <div className="overflow-x-auto rounded-lg border border-card-border bg-canvas">
         <table className="w-full border-collapse text-left text-body-sm">
           <thead>
             <tr className="border-b border-hairline bg-surface text-caption-bold text-taupe">
@@ -491,7 +491,7 @@ export function AccountsTab({
           <div className="flex flex-col gap-3 py-2">
             {tempPassword ? (
               <>
-                <div className="flex items-center gap-2 rounded-lg border border-hairline bg-surface p-3">
+                <div className="flex items-center gap-2 rounded-lg border border-card-border bg-surface p-3">
                   <code className="flex-1 break-all font-mono text-body">{tempPassword}</code>
                   <Button
                     variant="ghost"

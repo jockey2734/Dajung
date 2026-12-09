@@ -105,7 +105,7 @@ export function ChatComposer({
           ))}
         </div>
       )}
-      <div className="flex items-end gap-2 rounded-lg border border-hairline-strong bg-canvas p-3">
+      <div className="flex items-end gap-2 rounded-md border border-card-border bg-canvas p-3">
         {canAttach && (
           <>
             <input

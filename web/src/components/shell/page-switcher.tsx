@@ -23,7 +23,7 @@ export function PageSwitcher({ role }: { role: Role | null }) {
   if (role !== null && !isExecutive(role)) return null;
 
   return (
-    <div className="flex items-center gap-1 rounded-full bg-surface p-1">
+    <div className="flex items-center gap-0.5 rounded-[11px] border border-hairline-strong bg-canvas p-0.5">
       {PAGES.map(({ href, label, icon: Icon }) => {
         const active = pathname.startsWith(href);
         return (
@@ -32,8 +32,14 @@ export function PageSwitcher({ role }: { role: Role | null }) {
             href={href}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "flex items-center gap-1.5 rounded-full px-3 py-1.5 text-body-sm-medium text-taupe transition-colors",
-              active && "bg-canvas text-ink shadow-[0_1px_2px_0_rgba(15,15,15,0.06)]",
+              "flex items-center gap-1.5 rounded-md px-3 py-1.5 text-body-sm-medium transition-colors",
+              // The selected page wears its own colour (page-theme.tsx sets the
+              // primary family per page; chat stays espresso).
+              // 선택된 페이지는 제 색을 입는다 (page-theme.tsx가 페이지마다 primary를
+              // 정한다 — 채팅은 에스프레소).
+              active
+                ? "bg-primary font-semibold text-primary-foreground"
+                : "text-mocha hover:bg-muted hover:text-ink",
             )}
           >
             <Icon className="size-4" />

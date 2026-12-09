@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Coffee } from "lucide-react";
+import { PageHeader } from "@/components/shell/page-header";
 import { usePantry } from "@/lib/use-pantry";
 import { CoffeeAlertBanner } from "./coffee-alert-banner";
 import { PantryTable } from "./pantry-table";
@@ -45,9 +47,9 @@ export function PantryClient() {
 
   return (
     <div className="flex flex-col gap-4 w-full max-w-5xl mx-auto p-4 sm:p-6 pb-20">
-      <div className="flex justify-between items-end mb-2">
-        <h1 className="text-heading-2 font-semibold text-ink tracking-tight">다정 찻장</h1>
-      </div>
+      <PageHeader icon={Coffee} title="다정 찻장">
+        <p>동아리방 차·커피 재고</p>
+      </PageHeader>
 
       <CoffeeAlertBanner alert={alert} />
 

@@ -118,7 +118,7 @@ export function QuotaTab() {
 
   return (
     <div className="flex flex-col gap-3">
-      <section className="space-y-3 rounded-lg border border-hairline bg-canvas p-4">
+      <section className="space-y-3 rounded-lg border border-card-border bg-canvas p-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-0.5">
             <p className="text-body font-medium text-ink">전체 한도: {enabled ? "켜짐" : "꺼짐"}</p>
@@ -168,7 +168,7 @@ export function QuotaTab() {
         </p>
       )}
 
-      <div className="overflow-x-auto rounded-lg border border-hairline bg-canvas">
+      <div className="overflow-x-auto rounded-lg border border-card-border bg-canvas">
         <table className="w-full border-collapse text-left text-body-sm">
           <thead>
             <tr className="border-b border-hairline bg-surface text-caption-bold text-taupe">

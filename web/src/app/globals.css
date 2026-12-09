@@ -44,8 +44,9 @@
   /* DESIGN.md raw palette — direct utilities (bg-espresso, text-taupe, etc.) */
   --color-logo-cream: #FFF5DA;
   --color-logo-brown: #422A1E;
-  --color-primary-pressed: #2C1D15;
-  --color-primary-soft: #F4E9D4;
+  /* Page-themed: read through :root / [data-page] variables (page-theme.tsx). */
+  --color-primary-pressed: var(--primary-pressed);
+  --color-primary-soft: var(--primary-soft);
   --color-on-primary: #FFF5DA;
   --color-tea-green: #3f6b54;
   --color-tea-green-soft: #dce8e0;
@@ -60,6 +61,9 @@
   --color-hairline: #EBDFC8;
   --color-hairline-soft: #F3EAD8;
   --color-hairline-strong: #D8C9AC;
+  /* Card outlines: one step darker than hairline so cards read clearly on white,
+     still 1px (1.5px rounds down to 1px on most PC screens). */
+  --color-card-border: #C9B697;
   --color-ink: #2C1D15;
   --color-espresso: #422A1E;
   --color-mocha: #6B5445;
@@ -143,6 +147,8 @@
   --popover-foreground: #2C1D15;
   --primary: #422A1E;
   --primary-foreground: #FFF5DA;
+  --primary-soft: #F4E9D4;
+  --primary-pressed: #2C1D15;
   --secondary: #FBF4E0;
   --secondary-foreground: #2C1D15;
   --muted: #FBF4E0;
@@ -170,12 +176,44 @@
   --sidebar-ring: #422A1E;
 }
 
+/* Page colour themes (DESIGN.md, 2026-12-09). Chat keeps the logo espresso; the
+   other pages swap only the primary family, so the selected page pill, the
+   title band and the main buttons follow while text, borders and cards stay in
+   the shared espresso ramp. All pass 4.5:1 for cream text and on their soft tint.
+   page-theme.tsx sets data-page from the URL. */
+[data-page="pantry"] {
+  /* 녹차 green */
+  --primary: #3f6b54;
+  --primary-soft: #dce8e0;
+  --primary-pressed: #2f5240;
+  --ring: #3f6b54;
+}
+[data-page="files"] {
+  /* 쪽빛 indigo */
+  --primary: #3D5A6C;
+  --primary-soft: #DDE5EA;
+  --primary-pressed: #2C4352;
+  --ring: #3D5A6C;
+}
+[data-page="info"] {
+  /* 홍차 red-brown */
+  --primary: #7D3C3A;
+  --primary-soft: #F2DEDB;
+  --primary-pressed: #5E2C2B;
+  --ring: #7D3C3A;
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
   body {
     @apply bg-background text-foreground;
+    /* Korean wraps between words, not inside one ("다릅니 / 다."); a long URL
+       or file name still breaks rather than overflowing.
+       한글은 단어 사이에서 줄을 바꾸고(단어 중간 X), 긴 URL·파일명은 넘치지 않게 끊는다. */
+    word-break: keep-all;
+    overflow-wrap: break-word;
   }
   html {
     @apply font-sans;
