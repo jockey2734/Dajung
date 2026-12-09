@@ -24,6 +24,7 @@ from api.app.ingest.chunker import chunk_document
 from api.app.ingest.context_header import header_for_chunk, summarize_document
 from api.app.ingest.exclude import is_excluded
 from api.app.ingest.header_backend import HeaderGenerationError, check_header_backend
+from api.app.ingest.lock import ingest_lock
 from api.app.ingest.metadata import (
     CsvRow,
     build_payload,
@@ -145,6 +146,15 @@ def run_ingest_file(path: Path, dry_run: bool = False) -> IngestReport:
 
 
 def _run_ingest_paths(paths: list[Path], *, rebuild: bool, dry_run: bool) -> IngestReport:
+    # A dry run never writes the manifest, so it does not wait for the lock.
+    # 예행연습은 매니페스트를 안 쓰므로 잠금을 기다리지 않는다.
+    if dry_run:
+        return _run_ingest_paths_unlocked(paths, rebuild=rebuild, dry_run=True)
+    with ingest_lock():
+        return _run_ingest_paths_unlocked(paths, rebuild=rebuild, dry_run=False)
+
+
+def _run_ingest_paths_unlocked(paths: list[Path], *, rebuild: bool, dry_run: bool) -> IngestReport:
     report = IngestReport()
     csv_index = load_csv_index(settings.csv_path)
     if not csv_index and any(_is_under(path, settings.data_dir) for path in paths):

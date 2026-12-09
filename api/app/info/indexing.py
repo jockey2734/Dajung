@@ -14,7 +14,6 @@ after quick saves the last run indexes the newest version.
 from __future__ import annotations
 
 import asyncio
-import threading
 import uuid
 from datetime import UTC, datetime
 
@@ -28,16 +27,13 @@ from api.app.ingest.pipeline import IngestReport, run_ingest_file
 
 log = get_logger(__name__)
 
-# A thread lock, not an asyncio one: runs happen in worker threads, and the CLI
-# and the server use different event loops.
-# asyncio 잠금이 아니라 스레드 잠금: 실행은 작업 스레드에서 돌고, CLI와 서버는
-# 서로 다른 이벤트 루프를 쓴다.
-_ingest_lock = threading.Lock()
-
 
 def _ingest() -> IngestReport:
-    with _ingest_lock:
-        return run_ingest_file(info_path())
+    # run_ingest_file takes the shared ingest lock (ingest/lock.py), so this
+    # waits for uploads, deletes and `dajung ingest` as well as other saves.
+    # run_ingest_file이 공용 인제스트 잠금(ingest/lock.py)을 잡아, 다른 저장뿐 아니라
+    # 업로드·삭제·`dajung ingest`도 기다린다.
+    return run_ingest_file(info_path())
 
 
 async def reindex_info(version_id: uuid.UUID, factory: async_sessionmaker[AsyncSession]) -> str:
