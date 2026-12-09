@@ -12,22 +12,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useFiles } from "@/lib/use-files";
 import { useRole } from "@/lib/role-context";
+import { docTypeLabel } from "@/lib/doc-types";
 import type { FileEntry } from "@/types/files";
-
-const DOC_TYPE_LABELS: Record<string, string> = {
-  budget: "예산",
-  coffee_knowledge: "커피 지식",
-  equipment: "도구",
-  handover: "인수인계",
-  knowledge: "지식",
-  meeting: "회의",
-  misc: "기타",
-  tea_knowledge: "차 지식",
-};
-
-function docTypeLabel(docType: string) {
-  return DOC_TYPE_LABELS[docType] ?? docType;
-}
 
 function RestrictedBadge() {
   return (
@@ -68,12 +54,12 @@ function editHref(file: FileEntry, canEditRestricted: boolean): string | null {
   return `/files/notes/${encodeURIComponent(file.doc_id)}`;
 }
 
-function FileName({ file, canEditRestricted }: { file: FileEntry; canEditRestricted: boolean }) {
+// 정리 · 제한 badges and the edit link, shared by the table and the phone rows.
+// 정리·제한 배지와 편집 링크 — 표와 휴대폰 행이 같이 쓴다.
+function FileBadges({ file, canEditRestricted }: { file: FileEntry; canEditRestricted: boolean }) {
   const href = editHref(file, canEditRestricted);
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-2">
-      <FileText className="h-4 w-4 shrink-0 text-taupe" aria-hidden="true" />
-      <span className="min-w-0 break-words font-medium text-ink">{file.source_file}</span>
+    <>
       {file.curated && <CuratedBadge />}
       {file.restricted && <RestrictedBadge />}
       {href && (
@@ -86,8 +72,25 @@ function FileName({ file, canEditRestricted }: { file: FileEntry; canEditRestric
           {href === "/info" ? "정보에서 편집" : "편집"}
         </Link>
       )}
+    </>
+  );
+}
+
+function FileName({ file, canEditRestricted }: { file: FileEntry; canEditRestricted: boolean }) {
+  return (
+    <div className="flex min-w-0 flex-wrap items-center gap-2">
+      <FileText className="h-4 w-4 shrink-0 text-taupe" aria-hidden="true" />
+      <span className="min-w-0 break-words font-medium text-ink">{file.source_file}</span>
+      <FileBadges file={file} canEditRestricted={canEditRestricted} />
     </div>
   );
+}
+
+// "활동/소모임 공지.docx" → ["활동", "소모임 공지.docx"]; a top-level file has no folder.
+// "활동/소모임 공지.docx" → ["활동", "소모임 공지.docx"]. 최상위 파일은 폴더가 없다.
+export function splitPath(path: string): [string, string] {
+  const cut = path.lastIndexOf("/");
+  return cut < 0 ? ["", path] : [path.slice(0, cut), path.slice(cut + 1)];
 }
 
 function FilesEmpty({ hasSearch }: { hasSearch: boolean }) {
@@ -175,30 +178,34 @@ function FilesCardList({
   canEditRestricted: boolean;
 }) {
   return (
-    <div className="grid gap-3 md:hidden">
-      {files.map((file) => (
-        <article key={file.doc_id} className="rounded-md border border-card-border bg-canvas p-3 shadow-sm">
-          <div className="flex items-start justify-between gap-2">
-            <FileName file={file} canEditRestricted={canEditRestricted} />
+    // Phones: one compact row per file — name, then folder, then kind · semester and
+    // badges. The chunk count is an indexing detail and stays in the wide table.
+    // 휴대폰: 파일마다 짧은 행 하나 — 이름, 폴더, 종류·학기와 배지. 청크 수는 색인
+    // 세부라 넓은 화면 표에만 둔다.
+    <ul className="flex flex-col overflow-hidden rounded-md border border-card-border bg-canvas md:hidden">
+      {files.map((file) => {
+        const [folder, name] = splitPath(file.source_file);
+        return (
+          <li
+            key={file.doc_id}
+            className="flex items-start gap-3 border-b border-hairline px-3 py-3 last:border-b-0"
+          >
+            <FileText className="mt-0.5 size-4 shrink-0 text-taupe" aria-hidden="true" />
+            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <p className="line-clamp-2 break-all font-medium text-ink">{name}</p>
+              {folder && <p className="truncate text-caption text-taupe">{folder}</p>}
+              <div className="mt-1 flex flex-wrap items-center gap-1.5 text-caption text-mocha">
+                <span>
+                  {docTypeLabel(file.doc_type)} · {file.semester ?? "학기 미상"}
+                </span>
+                <FileBadges file={file} canEditRestricted={canEditRestricted} />
+              </div>
+            </div>
             {onDeleteRequest && <DeleteButton file={file} onDeleteRequest={onDeleteRequest} />}
-          </div>
-          <dl className="mt-3 grid grid-cols-3 gap-2 text-caption">
-            <div>
-              <dt className="text-taupe">종류</dt>
-              <dd className="mt-1 font-medium text-mocha">{docTypeLabel(file.doc_type)}</dd>
-            </div>
-            <div>
-              <dt className="text-taupe">학기</dt>
-              <dd className="mt-1 font-medium text-mocha">{file.semester ?? "-"}</dd>
-            </div>
-            <div>
-              <dt className="text-taupe">청크</dt>
-              <dd className="mt-1 font-mono font-medium text-ink">{file.chunk_count}</dd>
-            </div>
-          </dl>
-        </article>
-      ))}
-    </div>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
