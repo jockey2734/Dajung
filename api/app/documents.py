@@ -10,6 +10,7 @@ from pathlib import Path
 
 from api.app.core.config import settings
 from api.app.core.logging import get_logger
+from api.app.ingest.lock import ingest_lock
 from api.app.ingest.metadata import doc_id_for
 from api.app.ingest.pipeline import (
     flush_manifest,
@@ -151,6 +152,18 @@ def delete_document(doc_id: str) -> None:
 
     원본을 휴지통으로 옮기고 매니페스트·벡터 상태를 실패 시 복구 가능하게 제거한다.
     """
+    with ingest_lock():
+        _delete_locked(doc_id)
+    # The graph drops the deleted document; a failure only logs (ADR-031).
+    # 그래프에서 삭제된 문서를 뺀다. 실패해도 로그만 남긴다 (ADR-031).
+    refresh_after_change()
+
+
+def _delete_locked(doc_id: str) -> None:
+    # The manifest read-modify-write runs under the shared ingest lock, so an
+    # upload or re-index finishing meanwhile cannot bring the entry back.
+    # 매니페스트 읽기-고치기-쓰기를 공용 잠금 안에서 해, 그사이 끝난 업로드·재색인이
+    # 항목을 되살리지 못한다.
     manifest = load_manifest()
     key, source = _manifest_source(doc_id, manifest)
     stored_hash = manifest[key]
@@ -171,6 +184,3 @@ def delete_document(doc_id: str) -> None:
         manifest[key] = stored_hash
         flush_manifest(manifest)
         raise DocumentInfrastructureError(doc_id) from exc
-    # The graph drops the deleted document; a failure only logs (ADR-031).
-    # 그래프에서 삭제된 문서를 뺀다. 실패해도 로그만 남긴다 (ADR-031).
-    refresh_after_change()
