@@ -32,6 +32,7 @@ from api.app.jobs.memory import create_memory_scheduler
 from api.app.routes import (
     admin,
     admin_accounts,
+    admin_chats,
     admin_docs,
     admin_feedback,
     admin_invitations,
@@ -145,6 +146,7 @@ def create_app() -> FastAPI:
     app.include_router(admin_invitations.router)
     app.include_router(admin_quota.router)
     app.include_router(admin_feedback.router)
+    app.include_router(admin_chats.router)
     app.include_router(admin_roster.router)
     app.include_router(admin_system.router)
     app.include_router(chat.router)
