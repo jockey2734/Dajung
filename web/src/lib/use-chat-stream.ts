@@ -1,5 +1,6 @@
 "use client";
 
+import { flashToast } from "@/components/shell/toast-provider";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { readChatSSEStream } from "@/lib/sse-parser";
 import type { AttachmentChip, ChatMessage, Citation, FallbackMode, RagStage, SessionSummary } from "@/lib/chat-types";
@@ -370,16 +371,37 @@ export function useChatStream() {
     }
   }, []);
 
+  // Uploads in flight. Pictures are read by local qwen at upload (~10 s each), so
+  // the composer holds sending until they land (ADR-034, 2026-12-10).
+  // 진행 중인 업로드 수. 사진은 업로드 때 로컬 qwen이 읽어(장당 약 10초) 끝날 때까지
+  // 입력창이 보내기를 막는다 (ADR-034, 2026-12-10).
+  const [attachingCount, setAttachingCount] = useState(0);
+
   const uploadFiles = useCallback(async (files: FileList) => {
     const form = new FormData();
     for (const file of Array.from(files)) form.append("files", file);
-    const res = await fetch("/api/uploads", { method: "POST", body: form });
-    if (!res.ok) return;
-    const body = (await res.json()) as UploadApiResponse;
-    setAttachments((prev) => [
-      ...prev,
-      ...body.attachments.map((a) => ({ id: a.id, name: a.name, chars: a.chars, parseStatus: a.parse_status })),
-    ]);
+    setAttachingCount((n) => n + 1);
+    try {
+      const res = await fetch("/api/uploads", { method: "POST", body: form });
+      if (!res.ok) {
+        // e.g. a member attaching a PDF: say why instead of doing nothing.
+        // 예: 일반 부원이 PDF를 첨부 — 아무 일 없는 대신 이유를 알린다.
+        const err = (await res.json().catch(() => null)) as {
+          error?: { message?: string };
+        } | null;
+        flashToast(err?.error?.message ?? "첨부하지 못했습니다.");
+        return;
+      }
+      const body = (await res.json()) as UploadApiResponse;
+      setAttachments((prev) => [
+        ...prev,
+        ...body.attachments.map((a) => ({ id: a.id, name: a.name, chars: a.chars, parseStatus: a.parse_status })),
+      ]);
+    } catch {
+      flashToast("첨부하지 못했습니다.");
+    } finally {
+      setAttachingCount((n) => n - 1);
+    }
   }, []);
 
   const removeAttachment = useCallback((id: string) => {
@@ -632,6 +654,7 @@ export function useChatStream() {
     deleteSession,
     renameSession,
     uploadFiles,
+    attaching: attachingCount > 0,
     removeAttachment,
     sendMessage: sendWithAttachments,
     retry,

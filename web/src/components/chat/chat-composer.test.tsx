@@ -123,3 +123,44 @@ describe("ChatComposer for normal members (ADR-034)", () => {
     expect(screen.getByText("오늘 남은 질문 5회")).toBeInTheDocument();
   });
 });
+
+describe("ChatComposer pictures for members (ADR-034, 2026-12-10)", () => {
+  it("offers a picture-only button that accepts JPG and PNG", () => {
+    const { container } = render(
+      <ChatComposer
+        attachments={[]}
+        onAttach={noop}
+        onRemoveAttachment={noop}
+        remaining={5}
+        onSend={noop}
+        picturesOnly
+      />,
+    );
+    expect(screen.getByRole("button", { name: "사진 첨부" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "파일 첨부" })).not.toBeInTheDocument();
+    expect(container.querySelector('input[type="file"]')).toHaveAttribute(
+      "accept",
+      "image/jpeg,image/png",
+    );
+  });
+
+  it("holds sending while a picture is still being read", async () => {
+    const user = userEvent.setup();
+    const onSend = vi.fn();
+    render(
+      <ChatComposer
+        attachments={[]}
+        onAttach={noop}
+        onRemoveAttachment={noop}
+        remaining={5}
+        onSend={onSend}
+        attaching
+      />,
+    );
+    await user.type(screen.getByRole("textbox"), "이 봉지 뭐라고 써 있어?{Enter}");
+
+    expect(screen.getByRole("status")).toHaveTextContent("첨부 준비 중");
+    expect(screen.getByRole("button", { name: "전송" })).toBeDisabled();
+    expect(onSend).not.toHaveBeenCalled();
+  });
+});
