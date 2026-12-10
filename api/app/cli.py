@@ -43,6 +43,7 @@ from api.app.presidents import (
     list_president_transfers,
     transfer_president,
 )
+from api.app.suggestions.pipeline import Suggestion, build_suggestions
 
 app = typer.Typer(name="dajung", no_args_is_help=True, add_completion=False)
 invite_app = typer.Typer(no_args_is_help=True, add_completion=False)
@@ -360,6 +361,48 @@ def stats() -> None:
         # Qdrant에 못 닿으면 트레이스백 없이 명확하게 실패한다.
         typer.echo(f"Qdrant 연결 실패 ({settings.qdrant_url}): {type(exc).__name__}")
         raise typer.Exit(code=1) from exc
+
+
+async def _suggestions_dry_run(days: int) -> list[Suggestion]:
+    from datetime import UTC, datetime, timedelta
+
+    async with _session_factory()() as session:
+        return await build_suggestions(
+            session,
+            since=datetime.now(UTC) - timedelta(days=days),
+            consent_version=None,
+        )
+
+
+@app.command()
+def suggestions(
+    dry_run: Annotated[bool, typer.Option("--dry-run", help="출력만 하고 저장하지 않는다")] = False,
+    days: Annotated[int, typer.Option(help="며칠 전 대화부터 읽을지")] = 7,
+) -> None:
+    """Print note suggestions from staff chats and 👎 reasons (local qwen, design §11.3).
+
+    집행부 대화와 👎 이유에서 노트 제안을 뽑아 출력한다 (로컬 qwen, 설계 §11.3).
+    Dry-run only for now: it reads chats regardless of the new consent and stores
+    nothing, so only the owner runs it, on the server terminal.
+    지금은 dry-run만: 새 동의와 관계없이 읽고 아무것도 저장하지 않으므로, owner만
+    서버 터미널에서 돌린다.
+    """
+    if not dry_run:
+        typer.echo("저장은 다음 PR에서 — 지금은 --dry-run만 됩니다.", err=True)
+        raise typer.Exit(code=1)
+    found = asyncio.run(_suggestions_dry_run(days))
+    gaps = [s for s in found if s.kind == "gap"]
+    facts = [s for s in found if s.kind == "fact"]
+    typer.echo(f"빈칸 {len(gaps)}개 · 사실 후보 {len(facts)}개 (최근 {days}일, 저장 안 함)\n")
+    for gap in gaps:
+        typer.echo(f"[빈칸 ×{gap.count}] ({gap.source_kind}) {gap.text}")
+    if gaps:
+        typer.echo("")
+    for fact in facts:
+        target = (
+            f"→ {fact.target.title} ({fact.target.score:.2f})" if fact.target else "→ 새 노트 후보"
+        )
+        typer.echo(f"[사실] ({fact.source_kind}) {fact.text}  {target}")
 
 
 @app.command("curated-mark")
