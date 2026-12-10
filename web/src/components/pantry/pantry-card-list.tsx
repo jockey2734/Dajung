@@ -4,6 +4,7 @@ import { useState } from "react";
 import { ArrowDownIcon, ArrowUpIcon, Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import {
   Dialog,
@@ -60,9 +61,12 @@ interface PantryCardListProps {
   onUpdate: (id: string, updates: Partial<PantryItemOut>) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
   onAdd: (item: NewPantryItem) => Promise<void>;
+  // False for members without the 찻장 편집 switch: cards only, no add/edit (ADR-034).
+  // 찻장 편집 권한이 없는 일반 부원은 false: 카드만, 추가·수정 없음 (ADR-034).
+  canEdit: boolean;
 }
 
-export function PantryCardList({ items, sort, order, onSortChange, onUpdate, onDelete, onAdd }: PantryCardListProps) {
+export function PantryCardList({ items, sort, order, onSortChange, onUpdate, onDelete, onAdd, canEdit }: PantryCardListProps) {
   const [editingItem, setEditingItem] = useState<PantryItemOut | null>(null);
   const [adding, setAdding] = useState(false);
   const [deleteId, setDeleteId] = useState<string | null>(null);
@@ -150,17 +154,22 @@ export function PantryCardList({ items, sort, order, onSortChange, onUpdate, onD
             {order === "asc" ? <ArrowUpIcon className="size-4" /> : <ArrowDownIcon className="size-4" />}
           </Button>
         </div>
-        <Button size="sm" onClick={openAdd}>
-          + 추가
-        </Button>
+        {canEdit && (
+          <Button size="sm" onClick={openAdd}>
+            + 추가
+          </Button>
+        )}
       </div>
 
       <div className="grid gap-3">
         {items.map(item => (
           <div 
             key={item.id}
-            onClick={() => openEdit(item)}
-            className="flex flex-col gap-2 p-3 rounded-lg border border-card-border bg-canvas shadow-sm cursor-pointer hover:border-input transition-colors"
+            onClick={canEdit ? () => openEdit(item) : undefined}
+            className={cn(
+              "flex flex-col gap-2 p-3 rounded-lg border border-card-border bg-canvas shadow-sm",
+              canEdit && "cursor-pointer hover:border-input transition-colors",
+            )}
           >
             {/* Phones stack the name over the gauge so a long name is not squeezed.
                 휴대폰은 이름 아래에 잔량을 놓아 긴 이름이 눌리지 않게 한다. */}

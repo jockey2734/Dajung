@@ -14,6 +14,7 @@ export interface Me {
   role: Role;
   must_change_password: boolean;
   memory_enabled: boolean;
+  can_edit_pantry: boolean;
 }
 
 // Live per-request identity for server components (webapp-spec S20): the

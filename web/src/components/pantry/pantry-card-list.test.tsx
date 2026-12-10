@@ -34,6 +34,7 @@ function renderList(order: "asc" | "desc", onSortChange = vi.fn()) {
       onUpdate={vi.fn()}
       onDelete={vi.fn()}
       onAdd={vi.fn()}
+      canEdit
     />,
   );
 }
@@ -61,6 +62,7 @@ describe("PantryCardList sort toggle (webapp-spec S17)", () => {
         onUpdate={vi.fn()}
         onDelete={vi.fn()}
         onAdd={vi.fn()}
+        canEdit
       />,
     );
     expect(screen.getByRole("button", { name: /^오름차순/ })).toBeInTheDocument();
@@ -90,6 +92,7 @@ describe("PantryCardList weight for every kind", () => {
         onUpdate={vi.fn()}
         onDelete={vi.fn()}
         onAdd={vi.fn()}
+        canEdit
       />,
     );
     expect(screen.getByText("100g")).toBeInTheDocument();
@@ -130,6 +133,7 @@ describe("PantryCardList 수량", () => {
         onUpdate={vi.fn()}
         onDelete={vi.fn()}
         onAdd={vi.fn()}
+        canEdit
       />,
     );
     expect(screen.getByText("3개")).toBeInTheDocument();
@@ -149,6 +153,7 @@ describe("PantryCardList 수량", () => {
         onUpdate={onUpdate}
         onDelete={vi.fn()}
         onAdd={vi.fn()}
+        canEdit
       />,
     );
     await user.click(screen.getByText("예시원두"));
@@ -158,5 +163,26 @@ describe("PantryCardList 수량", () => {
     await user.type(quantity, "2");
     await user.click(screen.getByRole("button", { name: "저장" }));
     expect(onUpdate).toHaveBeenCalledWith("b1", expect.objectContaining({ quantity: 2 }));
+  });
+});
+
+describe("PantryCardList view-only for members (ADR-034, 2026-12-10)", () => {
+  it("hides 추가 and opens no editor when a card is tapped", async () => {
+    const user = userEvent.setup();
+    render(
+      <PantryCardList
+        items={items}
+        sort="updated_at"
+        order="desc"
+        onSortChange={vi.fn()}
+        onUpdate={vi.fn()}
+        onDelete={vi.fn()}
+        onAdd={vi.fn()}
+        canEdit={false}
+      />,
+    );
+    expect(screen.queryByRole("button", { name: /추가/ })).not.toBeInTheDocument();
+    await user.click(screen.getByText("케냐 AA"));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 });

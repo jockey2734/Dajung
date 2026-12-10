@@ -25,6 +25,7 @@ const owner: AdminUserOut = {
   expires_at: null,
   last_seen_at: null,
   must_change_password: false,
+  can_edit_pantry: false,
 };
 
 const staff: AdminUserOut = {
@@ -38,6 +39,7 @@ const staff: AdminUserOut = {
   expires_at: "2027-01-01T00:00:00Z",
   last_seen_at: null,
   must_change_password: false,
+  can_edit_pantry: false,
 };
 
 const member: AdminUserOut = {
@@ -51,6 +53,7 @@ const member: AdminUserOut = {
   expires_at: null,
   last_seen_at: null,
   must_change_password: false,
+  can_edit_pantry: false,
 };
 
 const president: AdminUserOut = {
@@ -64,6 +67,7 @@ const president: AdminUserOut = {
   expires_at: null,
   last_seen_at: null,
   must_change_password: false,
+  can_edit_pantry: false,
 };
 
 function renderTab({
@@ -293,5 +297,28 @@ describe("AccountsTab staff end dates (ADR-034, 2026-12-10)", () => {
     expect(
       row("staff@example.com").getByRole("button", { name: "2020-01-01 임기 수정" }),
     ).toHaveClass("text-semantic-error");
+  });
+});
+
+describe("AccountsTab 찻장 편집 switch (ADR-034, 2026-12-10)", () => {
+  it("is offered on member rows only and sends the flipped value", async () => {
+    const user = userEvent.setup();
+    const onUpdate = vi.fn().mockResolvedValue({ ...member, can_edit_pantry: true });
+    renderTab({ onUpdate });
+
+    const buttons = screen.getAllByRole("button", { name: "찻장 편집 허락" });
+    expect(buttons).toHaveLength(1);
+    await user.click(buttons[0]);
+
+    expect(onUpdate).toHaveBeenCalledWith(member.id, { can_edit_pantry: true });
+  });
+
+  it("shows granted members with a badge and an off button", () => {
+    renderTab({ users: [owner, { ...member, can_edit_pantry: true }] });
+    expect(screen.getByText("찻장 편집")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "찻장 편집 끄기" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
   });
 });

@@ -30,6 +30,10 @@ describe("GuideContent sections by role (ADR-034)", () => {
     expect(heading("찻장·자료·정보")).not.toBeInTheDocument();
     expect(heading("관리")).not.toBeInTheDocument();
     expect(screen.queryByText(/첨부/)).not.toBeInTheDocument();
+    // Members view the 찻장 and may be given editing (ADR-034, 2026-12-10).
+    // 일반 부원은 찻장을 보고, 편집을 허락받을 수 있다 (ADR-034, 2026-12-10).
+    expect(heading("찻장")).toBeInTheDocument();
+    expect(screen.getByText(/찻장 편집.*허락하면/)).toBeInTheDocument();
   });
 
   it("shows 집행부 the documents, pantry and term rules but not admin work", () => {

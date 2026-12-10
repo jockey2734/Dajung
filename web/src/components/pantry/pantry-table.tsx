@@ -62,9 +62,12 @@ interface PantryTableProps {
   onUpdate: (id: string, updates: Partial<PantryItemOut>) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
   onAdd: (item: NewPantryItem) => Promise<void>;
+  // False for members without the 찻장 편집 switch: plain text, no add/delete (ADR-034).
+  // 찻장 편집 권한이 없는 일반 부원은 false: 글자만, 추가·삭제 없음 (ADR-034).
+  canEdit: boolean;
 }
 
-export function PantryTable({ items, sort, order, onSortChange, onUpdate, onDelete, onAdd }: PantryTableProps) {
+export function PantryTable({ items, sort, order, onSortChange, onUpdate, onDelete, onAdd, canEdit }: PantryTableProps) {
   const [adding, setAdding] = useState(false);
   const [deleteId, setDeleteId] = useState<string | null>(null);
   
@@ -133,18 +136,22 @@ export function PantryTable({ items, sort, order, onSortChange, onUpdate, onDele
               >
                 수정 <SortIcon field="updated_at" />
               </th>
-              <th className="px-4 py-3 w-10"></th>
+              {canEdit && <th className="px-4 py-3 w-10"></th>}
             </tr>
           </thead>
           <tbody className="text-body-sm">
-            {items.map((item) => (
-              <EditableRow 
-                key={item.id} 
-                item={item} 
-                onUpdate={(updates) => onUpdate(item.id, updates)} 
-                onDeleteRequest={() => setDeleteId(item.id)} 
-              />
-            ))}
+            {items.map((item) =>
+              canEdit ? (
+                <EditableRow
+                  key={item.id}
+                  item={item}
+                  onUpdate={(updates) => onUpdate(item.id, updates)}
+                  onDeleteRequest={() => setDeleteId(item.id)}
+                />
+              ) : (
+                <ReadOnlyRow key={item.id} item={item} />
+              ),
+            )}
             
             {adding && (
               <tr className="border-b border-hairline bg-surface-soft/50">
@@ -221,7 +228,7 @@ export function PantryTable({ items, sort, order, onSortChange, onUpdate, onDele
           </tbody>
         </table>
         
-        {!adding && (
+        {canEdit && !adding && (
           <div className="p-2 flex justify-center border-t border-hairline bg-canvas">
             <Button variant="ghost" size="sm" onClick={() => setAdding(true)} className="text-primary hover:bg-primary-soft">
               + 항목 추가
@@ -245,6 +252,32 @@ export function PantryTable({ items, sort, order, onSortChange, onUpdate, onDele
         </DialogContent>
       </Dialog>
     </>
+  );
+}
+
+const KIND_LABELS: Record<PantryKind, string> = { coffee: "커피", tea: "차", other: "기타" };
+
+function ReadOnlyRow({ item }: { item: PantryItemOut }) {
+  return (
+    <tr className="border-b border-hairline">
+      <td className="px-4 py-3 font-medium text-espresso">{item.name}</td>
+      <td className="px-4 py-3">{KIND_LABELS[item.kind]}</td>
+      <td className="px-4 py-3">{item.quantity}개</td>
+      <td className="px-4 py-3">
+        <div className="flex items-center gap-2">
+          <RemainingSegmentBar pct={item.remaining_pct} isCoffee={item.kind === "coffee"} />
+          <span className="font-mono text-sm">{item.remaining_pct}%</span>
+          {item.estimated_g !== null && (
+            <span className="text-caption text-taupe ml-1">{item.estimated_g}g</span>
+          )}
+        </div>
+      </td>
+      <td className="px-4 py-3">{item.capacity_g ?? "-"}</td>
+      <td className="px-4 py-3 text-taupe">{item.note || "-"}</td>
+      <td className="px-4 py-3 text-caption text-taupe whitespace-nowrap">
+        {item.updated_by.name} · {formatRelativeTime(item.updated_at)}
+      </td>
+    </tr>
   );
 }
 

@@ -4,28 +4,28 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { PAGES } from "@/components/shell/page-switcher";
 import { pageThemeFor } from "@/components/shell/page-theme";
-import { showsPageNav } from "@/lib/roles";
+import { showsPage } from "@/lib/roles";
 import { cn } from "@/lib/utils";
 import type { Role } from "@/types/admin";
 
-// Phones only (below sm): the four page buttons sit fixed at the bottom where a thumb
+// Phones only (below sm): the page buttons sit fixed at the bottom where a thumb
 // reaches them, instead of a top row wider than the screen (운하 2026-12-09). The
 // layout reserves its height through --tabbar-h, and the home-bar inset keeps the
 // buttons above the iPhone gesture bar.
-// 휴대폰 전용(sm 미만): 페이지 버튼 넷을 엄지가 닿는 아래에 고정한다. 화면보다 넓던
+// 휴대폰 전용(sm 미만): 페이지 버튼을 엄지가 닿는 아래에 고정한다. 화면보다 넓던
 // 위쪽 줄 대신 (운하 2026-12-09). 레이아웃이 --tabbar-h로 높이를 비워 두고, 홈 바
 // 여백으로 아이폰 제스처 바 위에 놓인다.
 export function BottomTabBar({ role }: { role: Role | null }) {
   const pathname = usePathname();
-  if (!showsPageNav(role)) return null;
+  const pages = PAGES.filter(({ href }) => showsPage(role, href));
 
   return (
     <nav
       aria-label="페이지"
       className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-canvas pb-[env(safe-area-inset-bottom)] sm:hidden"
     >
-      <div className="grid h-16 grid-cols-4">
-        {PAGES.map(({ href, label, icon: Icon }) => {
+      <div className={cn("grid h-16", pages.length === 2 ? "grid-cols-2" : "grid-cols-4")}>
+        {pages.map(({ href, label, icon: Icon }) => {
           const active = pathname.startsWith(href);
           return (
             <Link

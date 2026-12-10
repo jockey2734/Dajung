@@ -15,6 +15,9 @@ export interface AdminUserOut {
   expires_at: string | null;
   last_seen_at: string | null;
   must_change_password: boolean;
+  // Members only: may edit the 찻장 (ADR-034).
+  // 일반 부원 전용: 찻장 편집 가능 (ADR-034).
+  can_edit_pantry: boolean;
 }
 
 // Fields PATCH /admin/users/{id} accepts; `name` is owner-only (API 403 otherwise).
@@ -24,6 +27,7 @@ export interface AdminUserPatch {
   status?: "active" | "suspended";
   title?: string | null;
   name?: string;
+  can_edit_pantry?: boolean;
 }
 
 export interface PresidentUserOut {

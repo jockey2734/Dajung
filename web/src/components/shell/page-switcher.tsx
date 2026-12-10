@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ClipboardList, Coffee, FileText, MessageSquare } from "lucide-react";
 import { pageThemeFor } from "@/components/shell/page-theme";
-import { showsPageNav } from "@/lib/roles";
+import { showsPage } from "@/lib/roles";
 import { cn } from "@/lib/utils";
 import type { Role } from "@/types/admin";
 
@@ -19,11 +19,11 @@ export const PAGES = [
 // 넓은 화면 전용. 휴대폰은 대신 BottomTabBar를 쓴다 (2026-12-09 모바일 배치).
 export function PageSwitcher({ role }: { role: Role | null }) {
   const pathname = usePathname();
-  if (!showsPageNav(role)) return null;
+  const pages = PAGES.filter(({ href }) => showsPage(role, href));
 
   return (
     <div className="hidden items-center gap-0.5 rounded-[11px] border border-hairline-strong bg-canvas p-0.5 sm:flex">
-      {PAGES.map(({ href, label, icon: Icon }) => {
+      {pages.map(({ href, label, icon: Icon }) => {
         const active = pathname.startsWith(href);
         return (
           <Link

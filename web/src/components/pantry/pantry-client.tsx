@@ -9,7 +9,11 @@ import { CoffeeAlertBanner } from "./coffee-alert-banner";
 import { PantryTable } from "./pantry-table";
 import { PantryCardList } from "./pantry-card-list";
 
-export function PantryClient() {
+// canEdit: executives, or a member given the 찻장 편집 switch (ADR-034). The API
+// enforces the same rule; this only hides controls that would get a 403.
+// canEdit: 집행부, 또는 찻장 편집 스위치를 받은 일반 부원 (ADR-034). API가 같은
+// 규칙을 지키고, 여기서는 403을 받을 버튼만 숨긴다.
+export function PantryClient({ canEdit }: { canEdit: boolean }) {
   const { 
     items, 
     alert, 
@@ -63,7 +67,11 @@ export function PantryClient() {
       {!error && items.length === 0 && (
         <EmptyState
           title="찻장이 비어 있습니다"
-          hint="아래 '항목 추가'로 동아리방의 차·커피를 넣어 보세요."
+          hint={
+            canEdit
+              ? "아래 '항목 추가'로 동아리방의 차·커피를 넣어 보세요."
+              : "집행부가 동아리방의 차·커피를 넣으면 여기에 보입니다."
+          }
           className="rounded-lg border border-card-border bg-canvas"
         />
       )}
@@ -77,6 +85,7 @@ export function PantryClient() {
           onUpdate={updateItem}
           onDelete={deleteItem}
           onAdd={addItem}
+          canEdit={canEdit}
         />
       ) : (
         <PantryTable 
@@ -87,6 +96,7 @@ export function PantryClient() {
           onUpdate={updateItem}
           onDelete={deleteItem}
           onAdd={addItem}
+          canEdit={canEdit}
         />
       )}
     </div>

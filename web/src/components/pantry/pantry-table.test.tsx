@@ -32,6 +32,7 @@ function renderTable(onUpdate = vi.fn().mockResolvedValue(undefined), items: Pan
       onUpdate={onUpdate}
       onDelete={vi.fn()}
       onAdd={vi.fn()}
+      canEdit
     />,
   );
   return onUpdate;
@@ -89,6 +90,7 @@ describe("PantryTable 수량", () => {
         onUpdate={vi.fn()}
         onDelete={vi.fn()}
         onAdd={onAdd}
+        canEdit
       />,
     );
     await user.click(screen.getByText("+ 항목 추가"));
@@ -99,5 +101,27 @@ describe("PantryTable 수량", () => {
     await user.type(quantity, "20");
     await user.click(screen.getByLabelText("새 항목 저장"));
     expect(onAdd).toHaveBeenCalledWith(expect.objectContaining({ name: "예시티백", quantity: 20, capacity_g: null }));
+  });
+});
+
+describe("PantryTable view-only for members (ADR-034, 2026-12-10)", () => {
+  it("shows plain values with no inputs, add or delete", () => {
+    render(
+      <PantryTable
+        items={[tea]}
+        sort="updated_at"
+        order="desc"
+        onSortChange={vi.fn()}
+        onUpdate={vi.fn()}
+        onDelete={vi.fn()}
+        onAdd={vi.fn()}
+        canEdit={false}
+      />,
+    );
+    expect(screen.getByText("예시녹차")).toBeInTheDocument();
+    expect(screen.getByText("50%")).toBeInTheDocument();
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /항목 추가/ })).not.toBeInTheDocument();
   });
 });

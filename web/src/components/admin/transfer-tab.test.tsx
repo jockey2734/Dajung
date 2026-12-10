@@ -26,6 +26,7 @@ const staffUser: AdminUserOut = {
   expires_at: "2027-01-01T00:00:00Z",
   last_seen_at: null,
   must_change_password: false,
+  can_edit_pantry: false,
 };
 
 const presidentUser: PresidentUserOut = {

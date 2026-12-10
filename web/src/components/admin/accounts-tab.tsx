@@ -104,6 +104,24 @@ export function AccountsTab({
   const [copied, setCopied] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Row-level 찻장 편집 toggle has no dialog, so its error shows under the table.
+  // 행의 찻장 편집 토글은 다이얼로그가 없어 오류를 표 아래에 보인다.
+  const [pantryError, setPantryError] = useState<string | null>(null);
+  const [pantryBusyId, setPantryBusyId] = useState<string | null>(null);
+
+  // Members only (ADR-034, 2026-12-10): lets one member edit the 찻장.
+  // 일반 부원 전용 (ADR-034, 2026-12-10): 그 부원이 찻장을 편집하게 한다.
+  async function togglePantry(user: AdminUserOut) {
+    setPantryBusyId(user.id);
+    setPantryError(null);
+    try {
+      await onUpdate(user.id, { can_edit_pantry: !user.can_edit_pantry });
+    } catch (err) {
+      setPantryError(err instanceof Error ? err.message : ACTION_ERROR_FALLBACK);
+    } finally {
+      setPantryBusyId(null);
+    }
+  }
 
   // Spec (S20): owner rows show disabled actions to a president viewer.
   // Self-suspend is 422 on the backend — disable it here too.
@@ -192,7 +210,14 @@ export function AccountsTab({
                   </td>
                   <td className="px-4 py-2.5 text-taupe">{user.title ?? "-"}</td>
                   <td className="px-4 py-2.5">
-                    <RoleBadge role={user.role} />
+                    <div className="flex flex-wrap items-center gap-1">
+                      <RoleBadge role={user.role} />
+                      {user.role === "member" && user.can_edit_pantry && (
+                        <span className="rounded-full bg-primary-soft px-2 py-0.5 text-caption text-primary">
+                          찻장 편집
+                        </span>
+                      )}
+                    </div>
                   </td>
                   <td className="px-4 py-2.5">
                     {user.status === "active" ? (
@@ -233,6 +258,17 @@ export function AccountsTab({
                       {user.role === "member" && (
                         <Button variant="ghost" size="sm" onClick={() => openPromote(user)}>
                           집행부로 지정
+                        </Button>
+                      )}
+                      {user.role === "member" && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          aria-pressed={user.can_edit_pantry}
+                          disabled={pantryBusyId === user.id}
+                          onClick={() => togglePantry(user)}
+                        >
+                          {user.can_edit_pantry ? "찻장 편집 끄기" : "찻장 편집 허락"}
                         </Button>
                       )}
                       {user.role === "staff" && (
@@ -279,6 +315,7 @@ export function AccountsTab({
           </tbody>
         </table>
       </div>
+      {pantryError && <p className="text-body-sm text-semantic-error">{pantryError}</p>}
 
       <Dialog open={!!editTarget} onOpenChange={(o) => !o && setEditTarget(null)}>
         <DialogContent className="sm:max-w-[425px]">
