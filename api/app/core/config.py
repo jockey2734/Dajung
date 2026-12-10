@@ -67,6 +67,10 @@ class Settings(BaseSettings):
     # 이보다 긴 스캔본은 GPU를 몇 시간씩 붙잡지 않도록 실패로 둔다.
     pdf_ocr_max_pages: int = 60
     pdf_ocr_timeout_s: float = 120.0
+    # Chat pictures (ADR-034 amendment): long side in px and one read's timeout.
+    # 채팅 사진 (ADR-034 개정): 긴 변 픽셀과 판독 1회 타임아웃.
+    picture_max_side_px: int = 1600
+    picture_read_timeout_s: float = 60.0
 
     # --- anthropic ---
     anthropic_api_key: str = ""

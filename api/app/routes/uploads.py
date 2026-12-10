@@ -17,12 +17,16 @@ from starlette.concurrency import run_in_threadpool
 from api.app.core.config import settings
 from api.app.core.deps import CurrentUser, SessionDep
 from api.app.core.errors import ApiError
+from api.app.core.logging import get_logger
 from api.app.core.roles import is_executive
 from api.app.db.models import Attachment
+from api.app.ingest.ocr import OcrError, read_picture
 from api.app.ingest.parsers import ParserError, parse_file
 from api.app.schemas.uploads import AttachmentUploadOut, UploadResponse
 
 router = APIRouter(tags=["uploads"])
+
+log = get_logger(__name__)
 
 _ALLOWED_MIME = {
     "application/pdf",
@@ -34,6 +38,9 @@ _ALLOWED_MIME = {
     "text/markdown",
     "text/plain",
 }
+# Stored as the attachment text when a picture cannot be read.
+# 사진을 읽지 못했을 때 첨부 본문으로 저장한다.
+PICTURE_UNREAD = "(이 사진은 읽지 못했습니다. 사진 내용 없이 답하고, 그 사실을 알려 주세요.)"
 _IMAGE_MIME = {"image/jpeg", "image/png"}
 # File signatures — the browser's content type alone can be faked.
 # 파일 시그니처 — 브라우저가 보낸 형식만으로는 위조할 수 있다.
@@ -64,7 +71,14 @@ def _parse_upload_bytes(
     기존 parser dispatch로 업로드 바이트를 파싱한다.
     """
     if mime_type in _IMAGE_MIME:
-        return "", 0, "parsed", None
+        # Read by local qwen vision; a failed read still lets the chat go on and say so.
+        # 로컬 qwen 비전이 읽는다. 실패해도 채팅은 계속되고 못 읽었다고 말한다.
+        try:
+            text = read_picture(data)
+        except OcrError as exc:
+            log.warning("picture read failed", error=str(exc))
+            return PICTURE_UNREAD, len(PICTURE_UNREAD), "parsed", str(exc)
+        return text, len(text), "parsed", None
 
     suffix = Path(filename).suffix.lower()
     parse_path = storage_path.with_name(f"{storage_path.name}{suffix}")
@@ -84,7 +98,14 @@ async def _existing_parsed_text(
 ) -> tuple[str, int, Literal["parsed"], None] | None:
     result = await session.execute(
         select(Attachment)
-        .where(Attachment.sha256 == sha256, Attachment.parse_status == "parsed")
+        .where(
+            Attachment.sha256 == sha256,
+            Attachment.parse_status == "parsed",
+            # Skip failed or empty reads, e.g. pictures stored before they were read.
+            # 실패했거나 빈 결과는 건너뛴다 (예: 판독 도입 전에 저장된 사진).
+            Attachment.parse_error.is_(None),
+            Attachment.parsed_chars > 0,
+        )
         .limit(1)
     )
     attachment = result.scalar_one_or_none()

@@ -62,6 +62,7 @@ dependencies = [
     "pyyaml>=6.0.3",
     "apscheduler>=3.10",
     "opendataloader-pdf==2.5.16",
+    "pillow>=12",
 ]
 
 [project.scripts]
