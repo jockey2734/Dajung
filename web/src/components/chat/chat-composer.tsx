@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { Paperclip, Send, X } from "lucide-react";
+import { ImagePlus, Loader2, Paperclip, Send, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { AttachmentChip } from "@/lib/chat-types";
@@ -9,6 +9,9 @@ import type { AttachmentChip } from "@/lib/chat-types";
 // webapp-plan §4.2: pdf/docx/xlsx/pptx/md/txt/image, matching
 // api/app/routes/uploads.py's _ALLOWED_MIME exactly.
 const ACCEPT = ".pdf,.docx,.pptx,.xlsx,.md,.txt,image/jpeg,image/png";
+// Members attach pictures only (ADR-034, 2026-12-10).
+// 일반 부원은 사진만 첨부한다 (ADR-034, 2026-12-10).
+const ACCEPT_PICTURES = "image/jpeg,image/png";
 
 export function ChatComposer({
   attachments,
@@ -19,6 +22,8 @@ export function ChatComposer({
   onSend,
   prefill,
   canAttach = true,
+  picturesOnly = false,
+  attaching = false,
   centered = false,
 }: {
   attachments: AttachmentChip[];
@@ -37,9 +42,13 @@ export function ChatComposer({
   // without sending. A fresh object reference per pick (even for repeated
   // text) is what re-triggers the effect below.
   prefill?: { text: string } | null;
-  // Normal members cannot upload (API 403, ADR-034), so the button goes away.
-  // 일반 부원은 업로드할 수 없어(API 403, ADR-034) 버튼을 없앤다.
   canAttach?: boolean;
+  // Members get a picture-only button; the API refuses anything else (ADR-034).
+  // 일반 부원은 사진 전용 버튼. 그 밖은 API가 거절한다 (ADR-034).
+  picturesOnly?: boolean;
+  // An upload is still being read; sending waits so the attachment is not lost.
+  // 첨부를 아직 읽는 중. 첨부가 빠지지 않게 보내기를 기다린다.
+  attaching?: boolean;
   // An empty chat shows the composer in the middle of the page, between the
   // greeting and the examples; it docks at the bottom once messages exist. The
   // page keeps this one element mounted, so a half-typed question survives.
@@ -59,7 +68,7 @@ export function ChatComposer({
 
   function handleSend() {
     const text = value.trim();
-    if (!text || busy) return;
+    if (!text || busy || attaching) return;
     onSend(text);
     setValue("");
   }
@@ -82,6 +91,12 @@ export function ChatComposer({
           : "border-t border-hairline-strong bg-canvas p-3 sm:p-4",
       )}
     >
+      {attaching && (
+        <p role="status" className="flex items-center gap-1.5 text-caption text-taupe">
+          <Loader2 className="size-3 animate-spin" aria-hidden />
+          첨부 준비 중… 사진은 글자를 읽느라 몇 초 걸립니다.
+        </p>
+      )}
       {attachments.length > 0 && (
         <div className="flex flex-wrap gap-2">
           {attachments.map((attachment) => (
@@ -112,7 +127,7 @@ export function ChatComposer({
               ref={fileInputRef}
               type="file"
               multiple
-              accept={ACCEPT}
+              accept={picturesOnly ? ACCEPT_PICTURES : ACCEPT}
               className="hidden"
               onChange={(event) => {
                 if (event.target.files && event.target.files.length > 0) {
@@ -125,10 +140,10 @@ export function ChatComposer({
               type="button"
               variant="ghost"
               size="icon"
-              aria-label="파일 첨부"
+              aria-label={picturesOnly ? "사진 첨부" : "파일 첨부"}
               onClick={() => fileInputRef.current?.click()}
             >
-              <Paperclip className="size-4" />
+              {picturesOnly ? <ImagePlus className="size-4" /> : <Paperclip className="size-4" />}
             </Button>
           </>
         )}
@@ -143,7 +158,7 @@ export function ChatComposer({
           // 휴대폰은 16px: 아이폰 Safari는 그보다 작은 입력칸을 누르면 확대하고 그대로 둔다.
           className="max-h-40 flex-1 resize-none bg-transparent text-base text-ink outline-none placeholder:text-taupe sm:text-body"
         />
-        <Button type="button" size="icon" aria-label="전송" disabled={busy || !value.trim()} onClick={handleSend}>
+        <Button type="button" size="icon" aria-label="전송" disabled={busy || attaching || !value.trim()} onClick={handleSend}>
           <Send className="size-4" />
         </Button>
       </div>

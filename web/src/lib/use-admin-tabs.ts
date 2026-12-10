@@ -4,7 +4,6 @@ import { useCallback, useEffect, useState } from "react";
 import { useAdminEscalate } from "@/lib/admin-escalate";
 import type {
   BackupStatusOut,
-  DocumentUploadOut,
   InvitationCreatedOut,
   InvitationOut,
   InvitationRole,
@@ -140,43 +139,10 @@ export function useRoster() {
   return { rows, loading, addRow, updateRow, deleteRow };
 }
 
+// Uploads moved to lib/document-upload.ts (shared with the 자료 page, 2026-12-10).
+// 업로드는 lib/document-upload.ts로 옮겼다 (자료 페이지와 공유, 2026-12-10).
 export function useAdminDocs() {
   const escalate = useAdminEscalate();
-  const [folders, setFolders] = useState<string[]>([]);
-
-  useEffect(() => {
-    let ignore = false;
-    async function load() {
-      try {
-        const res = await fetch("/api/admin/docs/folders");
-        if (!res.ok) await escalate(res);
-        const list = (await res.json()) as string[];
-        // Backend already excludes 사건사고 (ADR-013) — filter again here as
-        // the second layer, same double-guard stance as retrieval.
-        // 백엔드가 이미 사건사고를 제외(ADR-013) — 검색과 같은 이중 방어
-        // 원칙으로 여기서 한 번 더 거른다.
-        if (!ignore) setFolders(list.filter((name) => name !== "사건사고").sort());
-      } catch {
-        if (!ignore) setFolders([]);
-      }
-    }
-    void load();
-    return () => {
-      ignore = true;
-    };
-  }, [escalate]);
-
-  const upload = useCallback(
-    async (folder: string, file: File) => {
-      const form = new FormData();
-      form.append("folder", folder);
-      form.append("file", file);
-      const res = await fetch("/api/admin/docs", { method: "POST", body: form });
-      if (!res.ok) await escalate(res);
-      return (await res.json()) as DocumentUploadOut;
-    },
-    [escalate],
-  );
 
   const removeDocument = useCallback(
     async (docId: string) => {
@@ -186,7 +152,7 @@ export function useAdminDocs() {
     [escalate],
   );
 
-  return { folders, upload, removeDocument };
+  return { removeDocument };
 }
 
 // Owner-only backup status; rows come from scripts/backup.sh and

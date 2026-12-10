@@ -27,6 +27,7 @@ export default function ChatPage() {
     deleteSession,
     renameSession,
     uploadFiles,
+    attaching,
     removeAttachment,
     sendMessage,
     retry,
@@ -36,8 +37,8 @@ export default function ChatPage() {
   } = useChatStream();
 
   const role = useRole();
-  // Normal members cannot upload (ADR-034); null (me failed) keeps uploads on.
-  // 일반 부원은 업로드할 수 없다 (ADR-034). null(me 실패)은 업로드를 그대로 둔다.
+  // Normal members attach pictures only (ADR-034, 2026-12-10); null (me failed) keeps every type.
+  // 일반 부원은 사진만 첨부한다 (ADR-034, 2026-12-10). null(me 실패)은 모든 형식을 둔다.
   const member = role !== null && !isExecutive(role);
   const [isDragging, setIsDragging] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -52,7 +53,6 @@ export default function ChatPage() {
 
   function handleDragEnter(event: React.DragEvent) {
     event.preventDefault();
-    if (member) return;
     dragDepth.current += 1;
     if (event.dataTransfer.types.includes("Files")) setIsDragging(true);
   }
@@ -67,7 +67,8 @@ export default function ChatPage() {
     event.preventDefault();
     dragDepth.current = 0;
     setIsDragging(false);
-    if (member) return;
+    // Members may drop pictures too; the API refuses other types with a message.
+    // 일반 부원도 사진은 놓을 수 있다. 다른 형식은 API가 이유와 함께 거절한다.
     if (event.dataTransfer.files.length > 0) void uploadFiles(event.dataTransfer.files);
   }
 
@@ -118,7 +119,7 @@ export default function ChatPage() {
         </div>
         {isDragging && (
           <div className="absolute inset-2 z-10 flex items-center justify-center rounded-lg border-[1.5px] border-dashed border-primary bg-primary-soft/80 text-body-lg text-ink">
-            파일을 여기에 놓으세요
+            {member ? "사진을 여기에 놓으세요" : "파일을 여기에 놓으세요"}
           </div>
         )}
         {isEmpty ? (
@@ -148,7 +149,8 @@ export default function ChatPage() {
           busy={isStreaming}
           onSend={sendMessage}
           prefill={prefill}
-          canAttach={!member}
+          picturesOnly={member}
+          attaching={attaching}
           centered={isEmpty}
         />
         {isEmpty && (

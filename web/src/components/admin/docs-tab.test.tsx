@@ -54,7 +54,7 @@ describe("DocsTab folder whitelist (webapp-spec S21 / ADR-013)", () => {
     const user = userEvent.setup();
     render(<DocsTab />);
 
-    await user.click(await screen.findByRole("button", { name: "문서 업로드" }));
+    await user.click(await screen.findByRole("button", { name: "자료 올리기" }));
     const select = await screen.findByLabelText("폴더");
     const options = within(select).getAllByRole("option").map((o) => o.textContent);
 

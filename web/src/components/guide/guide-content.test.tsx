@@ -29,7 +29,10 @@ describe("GuideContent sections by role (ADR-034)", () => {
     expect(screen.getByText(/\[1\]/)).toBeInTheDocument();
     expect(heading("찻장·자료·정보")).not.toBeInTheDocument();
     expect(heading("관리")).not.toBeInTheDocument();
-    expect(screen.queryByText(/첨부/)).not.toBeInTheDocument();
+    // Members attach pictures only (ADR-034, 2026-12-10) — no document attachments.
+    // 일반 부원은 사진만 첨부한다 (ADR-034, 2026-12-10) — 문서 첨부는 없다.
+    expect(screen.getByText(/사진 버튼으로/)).toBeInTheDocument();
+    expect(screen.queryByText(/파일을 끌어다 놓거나/)).not.toBeInTheDocument();
     // Members view the 찻장 and may be given editing (ADR-034, 2026-12-10).
     // 일반 부원은 찻장을 보고, 편집을 허락받을 수 있다 (ADR-034, 2026-12-10).
     expect(heading("찻장")).toBeInTheDocument();
@@ -42,6 +45,7 @@ describe("GuideContent sections by role (ADR-034)", () => {
     expect(screen.getByText(/정보: 회비·쓰는 플랫폼·집행부 결정/)).toBeInTheDocument();
     expect(screen.getByText(/\[1\]/)).toBeInTheDocument();
     expect(screen.getByText(/임기가 끝나면 일반 부원/)).toBeInTheDocument();
+    expect(screen.getByText(/파일을 업로드하시겠습니까\?.*지울 수 없으니/)).toBeInTheDocument();
     expect(heading("관리")).not.toBeInTheDocument();
   });
 

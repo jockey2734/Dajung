@@ -8,6 +8,7 @@ import { NewNoteDialog } from "@/components/notes/new-note-dialog";
 
 import { EmptyState } from "@/components/shell/empty-state";
 import { PageHeader } from "@/components/shell/page-header";
+import { DocumentUploadDialog } from "@/components/files/document-upload-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useFiles } from "@/lib/use-files";
@@ -212,11 +213,11 @@ function FilesCardList({
 // Embedded mode (S21 admin docs tab) drops the page chrome, adds a refresh
 // button (uploads index in the background — the list lags until re-fetched)
 // and a per-row delete request hook. /files renders it with no props, so
-// the staff-facing page is byte-for-byte the S9 behavior.
+// the staff-facing page is the S9 list plus upload (2026-12-10).
 // embedded 모드(S21 관리자 문서 탭)는 페이지 크롬을 빼고 새로고침 버튼
 // (업로드는 백그라운드 인덱싱 — 재조회 전까지 목록이 뒤처짐)과 행 단위 삭제
-// 요청을 붙인다. /files는 prop 없이 렌더하므로 staff용 화면은 S9 동작
-// 그대로다.
+// 요청을 붙인다. /files는 prop 없이 렌더하므로 staff용 화면은 S9 목록에
+// 업로드만 더한 것이다 (2026-12-10).
 export function FilesClient({
   embedded = false,
   onDeleteRequest,
@@ -256,6 +257,9 @@ export function FilesClient({
         />
       </div>
       {!embedded && <NewNoteDialog />}
+      {!embedded && (
+        <DocumentUploadDialog canDelete={role === "owner" || role === "president"} />
+      )}
       {embedded && (
         <Button
           variant="ghost"
