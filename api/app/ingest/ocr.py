@@ -12,6 +12,7 @@ can misread, so callers mark the result as OCR.
 from __future__ import annotations
 
 import base64
+import io
 import re
 from pathlib import Path
 from typing import Any
@@ -29,6 +30,17 @@ OCR_PROMPT = (
     "- 이미지에 표가 있을 때만 마크다운 표로 쓰고, 일반 글은 줄글 그대로 쓰세요.\n"
     "- 보이지 않는 내용은 지어내지 말고, 설명·요약·해석을 덧붙이지 마세요.\n"
     "- 읽을 수 없는 부분은 [판독 불가]로 쓰세요. 글자가 없으면 아무것도 쓰지 마세요."
+)
+
+# Chat pictures: tea bags, cans and bottle labels, often in Chinese or Japanese.
+# 채팅 사진: 차 봉지·캔·병 라벨. 중국어·일본어가 많다.
+PICTURE_PROMPT = (
+    "이 사진은 동아리 부원이 채팅에 올린 사진입니다 (차 봉지, 커피 원두, 병 라벨 등).\n"
+    "1. 먼저 '[사진 속 글자]' 줄 아래에 사진에 보이는 글자를 모두 그대로 옮겨 적으세요.\n"
+    "- 한자·일본어·영어는 번역하지 말고 원래 글자 그대로 쓰세요. 간체·번체도 보이는 대로 쓰세요.\n"
+    "- 읽을 수 없는 부분은 [판독 불가]로 쓰고, 보이지 않는 글자는 지어내지 마세요.\n"
+    "- 글자가 없으면 '(글자 없음)'이라고 쓰세요.\n"
+    "2. 그다음 '[사진 설명]' 줄 아래에 무엇이 찍혀 있는지 한두 문장으로 쓰세요."
 )
 
 # A whole reply wrapped in a code fence (```markdown … ```).
@@ -92,3 +104,51 @@ def ocr_pdf_pages(path: Path) -> list[str]:
                 raise OcrError(f"page {number} ocr call failed: {type(exc).__name__}") from exc
             pages.append(_clean(reply))
     return pages
+
+
+def _picture_png(data: bytes) -> str:
+    """Upright, downsized base64 PNG of one uploaded picture.
+
+    업로드 사진 하나를 바로 세우고 줄인 base64 PNG.
+    Phones store rotation in EXIF; the long side is capped at picture_max_side_px.
+    휴대폰은 회전을 EXIF에 담는다. 긴 변은 picture_max_side_px로 줄인다.
+    """
+    from PIL import Image, ImageOps
+
+    with Image.open(io.BytesIO(data)) as raw:
+        image = ImageOps.exif_transpose(raw).convert("RGB")
+    side = settings.picture_max_side_px
+    image.thumbnail((side, side))
+    out = io.BytesIO()
+    image.save(out, format="PNG")
+    return base64.b64encode(out.getvalue()).decode("ascii")
+
+
+def read_picture(data: bytes) -> str:
+    """Transcribe and briefly describe one chat picture with the local vision model.
+
+    채팅 사진 하나를 로컬 비전 모델로 옮겨 적고 짧게 설명한다.
+    Nothing leaves the server. Raises OcrError carrying the error type only.
+    서버 밖으로 나가는 것은 없다. 오류 종류만 담은 OcrError를 낸다.
+    """
+    if settings.pdf_ocr_backend == "off":
+        raise OcrError("picture reading is off")
+    try:
+        png = _picture_png(data)
+    except Exception as exc:
+        raise OcrError(f"picture decode failed: {type(exc).__name__}") from exc
+    try:
+        reply = ollama_client.chat_once(
+            settings.ollama_base_url,
+            settings.pdf_ocr_model,
+            PICTURE_PROMPT,
+            max_tokens=settings.max_tokens_ocr,
+            timeout_s=settings.picture_read_timeout_s,
+            images=[png],
+        )
+    except Exception as exc:
+        raise OcrError(f"picture ocr call failed: {type(exc).__name__}") from exc
+    text = _clean(reply)
+    if not text:
+        raise OcrError("picture ocr returned nothing")
+    return text

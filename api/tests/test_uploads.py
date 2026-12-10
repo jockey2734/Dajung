@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import uuid
 from collections.abc import AsyncIterator
@@ -18,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from api.app.core.config import settings
 from api.app.core.security import create_access_token, hash_password
 from api.app.db.models import Attachment, ChatSession, User
+from api.app.ingest.ocr import OcrError
 from api.app.ingest.parsers import ParsedDoc
 from api.app.jobs import answer_turn
 from api.app.routes import chat as chat_mod
@@ -64,6 +66,20 @@ def _chat_dependencies_ok(monkeypatch: pytest.MonkeyPatch) -> None:
         return ""
 
     monkeypatch.setattr(answer_turn, "_auto_title", fake_title)
+
+
+@pytest.fixture(autouse=True)
+def _fake_picture_reader(monkeypatch: pytest.MonkeyPatch) -> list[bytes]:
+    # Never call Ollama from tests; a picture reads as fixed text.
+    # 테스트에서 Ollama를 부르지 않는다. 사진은 고정 글로 읽힌다.
+    seen: list[bytes] = []
+
+    def fake_read(data: bytes) -> str:
+        seen.append(data)
+        return "[사진 속 글자]\n正山小种"
+
+    monkeypatch.setattr(uploads_mod, "read_picture", fake_read)
+    return seen
 
 
 async def test_upload_success(
@@ -324,3 +340,84 @@ async def test_fake_picture_is_rejected(
 
     assert resp.status_code == 400
     assert resp.json()["error"]["code"] == "validation"
+
+
+async def test_picture_text_is_stored_as_the_attachment(
+    api_harness: ApiHarness, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client, factory, _ = api_harness
+    monkeypatch.setattr(settings, "upload_dir", tmp_path)
+    _, headers = await _seed_user(factory, email="member@test.local", role="member")
+
+    resp = await client.post(
+        "/uploads", files=[("files", ("bag.png", _PNG, "image/png"))], headers=headers
+    )
+
+    [item] = resp.json()["attachments"]
+    assert item["parse_status"] == "parsed"
+    async with factory() as session:
+        stored = await session.get(Attachment, uuid.UUID(item["id"]))
+    assert stored is not None
+    assert stored.parsed_text == "[사진 속 글자]\n正山小种"
+    assert stored.parse_error is None
+
+
+async def test_unread_picture_still_attaches_with_a_note(
+    api_harness: ApiHarness, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client, factory, _ = api_harness
+    monkeypatch.setattr(settings, "upload_dir", tmp_path)
+    _, headers = await _seed_user(factory)
+
+    def failing_read(data: bytes) -> str:
+        raise OcrError("picture ocr call failed: ReadTimeout")
+
+    monkeypatch.setattr(uploads_mod, "read_picture", failing_read)
+    resp = await client.post(
+        "/uploads", files=[("files", ("bag.png", _PNG, "image/png"))], headers=headers
+    )
+
+    [item] = resp.json()["attachments"]
+    assert item["parse_status"] == "parsed"
+    async with factory() as session:
+        stored = await session.get(Attachment, uuid.UUID(item["id"]))
+    assert stored is not None
+    assert stored.parsed_text == uploads_mod.PICTURE_UNREAD
+    assert stored.parse_error == "picture ocr call failed: ReadTimeout"
+
+
+async def test_old_empty_picture_rows_are_not_reused(
+    api_harness: ApiHarness,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    _fake_picture_reader: list[bytes],
+) -> None:
+    # Pictures stored before reading existed have empty text; read them again.
+    # 판독 도입 전에 저장된 사진은 본문이 비어 있다. 다시 읽는다.
+    client, factory, _ = api_harness
+    monkeypatch.setattr(settings, "upload_dir", tmp_path)
+    user, headers = await _seed_user(factory)
+    async with factory() as session:
+        session.add(
+            Attachment(
+                id=uuid.uuid4(),
+                user_id=user.id,
+                original_filename="old.png",
+                mime_type="image/png",
+                byte_size=len(_PNG),
+                sha256=hashlib.sha256(_PNG).hexdigest(),
+                storage_path=str(tmp_path / "old"),
+                parsed_text="",
+                parsed_chars=0,
+                parse_status="parsed",
+                parse_error=None,
+            )
+        )
+        await session.commit()
+
+    resp = await client.post(
+        "/uploads", files=[("files", ("bag.png", _PNG, "image/png"))], headers=headers
+    )
+
+    assert resp.json()["attachments"][0]["chars"] > 0
+    assert _fake_picture_reader == [_PNG]

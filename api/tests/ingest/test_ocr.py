@@ -14,7 +14,7 @@ import httpx
 import pytest
 
 from api.app.core.config import settings
-from api.app.ingest.ocr import OCR_PROMPT, OcrError, ocr_pdf_pages
+from api.app.ingest.ocr import OCR_PROMPT, PICTURE_PROMPT, OcrError, ocr_pdf_pages, read_picture
 from api.app.llm import ollama_client
 
 
@@ -116,4 +116,78 @@ def test_off_backend_makes_no_call(
     monkeypatch.setattr(settings, "pdf_ocr_backend", "off")
     with pytest.raises(OcrError, match="off"):
         ocr_pdf_pages(_pdf(tmp_path, pages=1))
+    assert vision.calls == []
+
+
+def _photo(width: int, height: int, *, rotate_exif: bool = False) -> bytes:
+    import io
+
+    from PIL import Image
+
+    image = Image.new("RGB", (width, height), "white")
+    out = io.BytesIO()
+    if rotate_exif:
+        # EXIF orientation 6 = the phone was turned; viewers rotate 90° clockwise.
+        # EXIF 방향 6 = 휴대폰을 돌려 찍음. 보기 프로그램은 시계 방향 90° 돌린다.
+        exif = Image.Exif()
+        exif[0x0112] = 6
+        image.save(out, format="JPEG", exif=exif)
+    else:
+        image.save(out, format="PNG")
+    return out.getvalue()
+
+
+def test_picture_is_read_once_with_the_picture_prompt(
+    vision: _FakeVision, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(settings, "picture_max_side_px", 400)
+    vision.replies = ["```\n[사진 속 글자]\n正山小种\n[사진 설명]\n홍차 봉지.\n```"]
+
+    text = read_picture(_photo(1600, 800))
+
+    assert text == "[사진 속 글자]\n正山小种\n[사진 설명]\n홍차 봉지."
+    [call] = vision.calls
+    assert call["args"][2] == PICTURE_PROMPT
+    assert call["kwargs"]["timeout_s"] == settings.picture_read_timeout_s
+    assert _png_size(call["kwargs"]["images"][0]) == (400, 200)
+
+
+def test_picture_exif_rotation_is_applied(
+    vision: _FakeVision, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(settings, "picture_max_side_px", 400)
+    vision.replies = ["글자"]
+
+    read_picture(_photo(400, 200, rotate_exif=True))
+
+    assert _png_size(vision.calls[0]["kwargs"]["images"][0]) == (200, 400)
+
+
+def test_picture_prompt_keeps_original_script() -> None:
+    assert "번역하지 말고" in PICTURE_PROMPT
+    assert "지어내지 마세요" in PICTURE_PROMPT
+
+
+def test_broken_picture_fails_before_any_call(vision: _FakeVision) -> None:
+    with pytest.raises(OcrError, match="decode"):
+        read_picture(b"\x89PNG\r\n\x1a\nnot really")
+    assert vision.calls == []
+
+
+def test_picture_call_failure_and_empty_reply_raise(vision: _FakeVision) -> None:
+    vision.error = httpx.ReadTimeout("slow")
+    with pytest.raises(OcrError, match="ReadTimeout"):
+        read_picture(_photo(10, 10))
+    vision.error = None
+    vision.replies = ["   "]
+    with pytest.raises(OcrError, match="nothing"):
+        read_picture(_photo(10, 10))
+
+
+def test_picture_reading_off_makes_no_call(
+    vision: _FakeVision, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(settings, "pdf_ocr_backend", "off")
+    with pytest.raises(OcrError):
+        read_picture(_photo(10, 10))
     assert vision.calls == []
