@@ -240,6 +240,17 @@ class Settings(BaseSettings):
     memory_input_chars: int = 30000
     memory_output_chars: int = 1000
     max_tokens_memory: int = 1000
+    # Note suggestions from chats (note-suggestions design §8). Local qwen only.
+    # 대화에서 노트 제안 (노트 제안 설계 §8). 로컬 qwen만.
+    suggestions_window_days: int = 7
+    suggestions_max_per_run: int = 30
+    suggestions_turn_chars: int = 4000
+    max_tokens_suggestions: int = 600
+    suggestions_timeout_s: float = 90.0
+    # Dense cosine: a fact joins a curated note at or above this; gaps merge above the other.
+    # dense 코사인: 사실은 이 값 이상이면 그 정리 노트에, 빈칸은 다른 값 이상이면 하나로.
+    suggestions_match_min_score: float = 0.55
+    suggestions_gap_similarity: float = 0.85
     # Owner system tab: warn when the newest backup or restore check is older than this.
     # owner 시스템 탭: 최신 백업·복구 점검이 이보다 오래되면 경고한다.
     backup_stale_hours: int = 48
