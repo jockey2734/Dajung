@@ -75,6 +75,9 @@ class User(Base):
     # Off: answers skip the memory; the weekly job still updates it (owner, 2026-12-06).
     # 끄면 답변에 메모리를 안 쓴다. 주간 잡은 계속 갱신한다 (운하, 2026-12-06).
     memory_enabled: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
+    # Members may edit the pantry only when owner or president turns this on (ADR-034).
+    # 일반 부원은 owner·회장이 켜 준 경우에만 재고를 편집한다 (ADR-034).
+    can_edit_pantry: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     role: Mapped[str] = mapped_column(String(10), default="staff")
     # Job title (회장, 총무부장, …) — rotates every semester, never checked by code.
     # 직책(회장, 총무부장 등) — 학기마다 바뀌며 코드가 검사하지 않는다.

@@ -29,6 +29,7 @@ def test_users_columns_match_webapp_plan() -> None:
         "name",
         "nickname",
         "memory_enabled",
+        "can_edit_pantry",
         "role",
         "title",
         "status",

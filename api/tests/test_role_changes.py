@@ -187,3 +187,27 @@ async def test_members_have_no_term_to_edit(api_harness: ApiHarness) -> None:
 
     assert response.status_code == 422
     assert (await _stored(factory, member)).expires_at is None
+
+
+async def test_promotion_drops_the_member_pantry_grant(api_harness: ApiHarness) -> None:
+    # A later demotion must not silently bring the grant back (ADR-034 amendment).
+    # 나중에 강등돼도 권한이 몰래 되살아나지 않아야 한다 (ADR-034 개정).
+    client, factory, _ = api_harness
+    _, headers = await _seed(factory, "owner")
+    member, _ = await _seed(factory, "member")
+    async with factory() as session:
+        stored = await session.get(User, member.id)
+        assert stored is not None
+        stored.can_edit_pantry = True
+        await session.commit()
+
+    promoted = await client.post(
+        f"/admin/users/{member.id}/role", headers=headers, json={"role": "staff"}
+    )
+    demoted = await client.post(
+        f"/admin/users/{member.id}/role", headers=headers, json={"role": "member"}
+    )
+
+    assert promoted.status_code == 200
+    assert demoted.status_code == 200
+    assert (await _stored(factory, member)).can_edit_pantry is False

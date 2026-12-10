@@ -50,6 +50,8 @@ class AccountChanges:
     status_supplied: bool = False
     title: str | None = None
     title_supplied: bool = False
+    can_edit_pantry: bool | None = None
+    can_edit_pantry_supplied: bool = False
 
 
 async def list_admin_users(session: AsyncSession) -> list[User]:
@@ -118,6 +120,10 @@ async def update_admin_user(
         raise AdminAccountValidationError("자기 자신을 정지할 수 없습니다.")
     if changes.expires_at_supplied:
         _check_term(target, changes.expires_at)
+    # Executives already edit the pantry; the switch exists only for members (ADR-034).
+    # 집행부는 이미 재고를 편집한다. 이 스위치는 일반 부원 전용 (ADR-034).
+    if changes.can_edit_pantry_supplied and target.role != "member":
+        raise AdminAccountValidationError("재고 편집 권한은 일반 부원에게만 줄 수 있습니다.")
 
     name = (changes.name or "").strip()
     if changes.name_supplied and not name:
@@ -132,6 +138,8 @@ async def update_admin_user(
         target.status = changes.status
     if changes.title_supplied:
         target.title = changes.title
+    if changes.can_edit_pantry_supplied:
+        target.can_edit_pantry = bool(changes.can_edit_pantry)
     await session.commit()
     return target
 

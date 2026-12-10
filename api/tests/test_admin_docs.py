@@ -299,24 +299,75 @@ async def test_delete_restores_file_and_manifest_when_qdrant_fails(
     assert refreshed == []
 
 
-async def test_document_routes_require_admin(
+async def _role_headers(factory: async_sessionmaker[AsyncSession], role: str) -> dict[str, str]:
+    user = User(
+        email=f"{role}@example.com",
+        password_hash=hash_password("docs-password"),  # pragma: allowlist secret
+        name="계정",
+        role=role,
+        status="active",
+        expires_at=datetime.now(UTC) + timedelta(days=30) if role == "staff" else None,
+        profile={},
+    )
+    async with factory() as session:
+        session.add(user)
+        await session.commit()
+    return {"Authorization": f"Bearer {create_access_token(user.id, user.email, user.role)}"}
+
+
+async def test_staff_uploads_library_files_but_not_curated_notes(
+    api_harness: ApiHarness,
+    document_paths: tuple[Path, Path],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client, factory, _ = api_harness
+    (document_paths[0] / "세미나").mkdir()
+    monkeypatch.setattr(
+        documents, "run_ingest_file", lambda path: IngestReport(scanned=1, upserted_chunks=1)
+    )
+    headers = await _role_headers(factory, "staff")
+
+    folders = await client.get("/admin/docs/folders", headers=headers)
+    library = await client.post(
+        "/admin/docs",
+        headers=headers,
+        data={"folder": "세미나"},
+        files={"file": ("guide.md", b"text", "text/markdown")},
+    )
+    curated = await client.post(
+        "/admin/docs",
+        headers=headers,
+        data={"folder": "knowledge"},
+        files={"file": ("guide.md", b"text", "text/markdown")},
+    )
+
+    assert folders.json() == ["세미나"]
+    assert library.status_code == 202
+    assert (document_paths[0] / "세미나" / "guide.md").exists()
+    assert curated.status_code == 403
+    assert not (document_paths[0] / "knowledge" / "guide.md").exists()
+
+
+async def test_staff_cannot_delete_documents(
     api_harness: ApiHarness,
     document_paths: tuple[Path, Path],
 ) -> None:
     client, factory, _ = api_harness
-    staff = User(
-        email="staff@example.com",
-        password_hash=hash_password("docs-password"),  # pragma: allowlist secret
-        name="운영진",
-        role="staff",
-        status="active",
-        expires_at=datetime.now(UTC) + timedelta(days=30),
-        profile={},
+    headers = await _role_headers(factory, "staff")
+
+    response = await client.delete(
+        "/admin/docs/00000000-0000-0000-0000-000000000001", headers=headers
     )
-    async with factory() as session:
-        session.add(staff)
-        await session.commit()
-    headers = {"Authorization": f"Bearer {create_access_token(staff.id, staff.email, staff.role)}"}
+
+    assert response.status_code == 403
+
+
+async def test_members_cannot_use_document_routes(
+    api_harness: ApiHarness,
+    document_paths: tuple[Path, Path],
+) -> None:
+    client, factory, _ = api_harness
+    headers = await _role_headers(factory, "member")
 
     upload_response = await client.post(
         "/admin/docs",

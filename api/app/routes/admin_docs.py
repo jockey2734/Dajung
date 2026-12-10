@@ -12,8 +12,10 @@ from fastapi import APIRouter, BackgroundTasks, File, Form, UploadFile
 from starlette.concurrency import run_in_threadpool
 
 from api.app.core.config import settings
-from api.app.core.deps import AdminUser
+from api.app.core.deps import AdminUser, StaffUser
 from api.app.core.errors import ApiError
+from api.app.core.logging import get_logger
+from api.app.db.models import User
 from api.app.documents import (
     DocumentConflictError,
     DocumentInfrastructureError,
@@ -24,7 +26,10 @@ from api.app.documents import (
     ingest_document,
     store_document,
 )
+from api.app.ingest.metadata import curated_dir
 from api.app.schemas.admin_docs import DocumentUploadOut
+
+log = get_logger(__name__)
 
 router = APIRouter(prefix="/admin/docs", tags=["admin"])
 
@@ -39,14 +44,31 @@ def _format_file_size_limit(size_bytes: int) -> str:
     return f"{size_bytes}바이트"
 
 
+def _folders_for(user: User) -> set[str]:
+    """Upload folders this account may use.
+
+    이 계정이 쓸 수 있는 업로드 폴더.
+    Staff may add library files but not curated notes — those go through the
+    notes editor with version history (ADR-034, ADR-036).
+    집행부는 자료를 올릴 수 있지만 큐레이션 노트는 안 된다 — 노트는 판 기록이
+    남는 노트 편집기로만 바꾼다 (ADR-034, ADR-036).
+    """
+    folders = available_document_folders()
+    if user.role in {"owner", "president"}:
+        return folders
+    return folders - {curated_dir().name}
+
+
 @router.post("", status_code=202)
 async def upload_document(
     background_tasks: BackgroundTasks,
     folder: Annotated[str, Form()],
     file: Annotated[UploadFile, File()],
-    current: AdminUser,
+    current: StaffUser,
 ) -> DocumentUploadOut:
     filename = file.filename or ""
+    if folder in available_document_folders() and folder not in _folders_for(current):
+        raise ApiError(403, "admin_required", "이 폴더에는 관리자만 올릴 수 있습니다.")
     data = await file.read(settings.upload_max_file_bytes + 1)
     if len(data) > settings.upload_max_file_bytes:
         limit = _format_file_size_limit(settings.upload_max_file_bytes)
@@ -57,17 +79,20 @@ async def upload_document(
         raise ApiError(400, "validation", str(exc)) from exc
     except DocumentConflictError as exc:
         raise ApiError(409, "document_conflict", "같은 이름의 문서가 이미 있습니다.") from exc
+    # Staff cannot delete, so record who added each file for the admins.
+    # 집행부는 지울 수 없으니 누가 올렸는지 관리자를 위해 남긴다.
+    log.info("document uploaded", folder=folder, file=filename, by=str(current.id))
     background_tasks.add_task(ingest_document, target)
     return DocumentUploadOut(folder=folder, filename=filename)
 
 
 @router.get("/folders")
-async def list_document_folders(current: AdminUser) -> list[str]:
-    """List safe upload destinations in stable display order.
+async def list_document_folders(current: StaffUser) -> list[str]:
+    """List the upload destinations this account may use, in stable order.
 
-    안전한 업로드 대상 폴더를 일정한 표시 순서로 반환한다.
+    이 계정이 쓸 수 있는 업로드 대상 폴더를 일정한 순서로 반환한다.
     """
-    return sorted(available_document_folders())
+    return sorted(_folders_for(current))
 
 
 @router.delete("/{doc_id}", status_code=204)

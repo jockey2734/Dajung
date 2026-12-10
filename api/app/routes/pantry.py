@@ -11,7 +11,7 @@ from typing import Any, Literal, cast
 from fastapi import APIRouter
 from sqlalchemy import select
 
-from api.app.core.deps import SessionDep, StaffUser
+from api.app.core.deps import CurrentUser, PantryEditor, SessionDep
 from api.app.core.errors import ApiError
 from api.app.db.models import PantryItem, User
 from api.app.schemas.pantry import (
@@ -72,7 +72,7 @@ def _calculate_coffee_alert(items: list[PantryItem]) -> CoffeeAlertOut:
 
 @router.get("")
 async def get_pantry_items(
-    current_user: StaffUser,
+    current_user: CurrentUser,
     session: SessionDep,
     sort: Literal["updated_at", "name", "remaining_pct"] = "updated_at",
     order: Literal["asc", "desc"] = "desc",
@@ -101,7 +101,7 @@ async def get_pantry_items(
 
 @router.post("", status_code=201)
 async def create_pantry_item(
-    req: PantryItemCreate, current_user: StaffUser, session: SessionDep
+    req: PantryItemCreate, current_user: PantryEditor, session: SessionDep
 ) -> PantryItemResponse:
     new_item = PantryItem(
         name=req.name,
@@ -131,7 +131,7 @@ async def create_pantry_item(
 async def update_pantry_item(
     item_id: uuid.UUID,
     req: PantryItemUpdate,
-    current_user: StaffUser,
+    current_user: PantryEditor,
     session: SessionDep,
 ) -> PantryItemResponse:
     stmt = select(PantryItem).where(PantryItem.id == item_id)
@@ -168,7 +168,7 @@ async def update_pantry_item(
 @router.delete("/{item_id}", status_code=204)
 async def delete_pantry_item(
     item_id: uuid.UUID,
-    current_user: StaffUser,
+    current_user: PantryEditor,
     session: SessionDep,
 ) -> None:
     stmt = select(PantryItem).where(PantryItem.id == item_id)

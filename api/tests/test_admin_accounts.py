@@ -62,6 +62,7 @@ async def test_admin_lists_account_fields(api_harness: ApiHarness) -> None:
         "expires_at",
         "last_seen_at",
         "must_change_password",
+        "can_edit_pantry",
     }
 
 
@@ -267,3 +268,27 @@ async def test_admin_list_shows_the_nickname(api_harness: ApiHarness) -> None:
     await client.patch("/me", headers=_headers(staff), json={"nickname": "차덕후"})
     users = (await client.get("/admin/users", headers=_headers(owner))).json()
     assert {u["name"]: u["nickname"] for u in users} == {"관리자": None, "운영진": "차덕후"}
+
+
+async def test_admins_grant_pantry_editing_to_members_only(api_harness: ApiHarness) -> None:
+    # ADR-034 amendment: members view the pantry; owner or president lets one edit it.
+    # ADR-034 개정: 일반 부원은 재고를 보고, owner·회장이 허락한 부원만 편집한다.
+    client, factory, _ = api_harness
+    president = await _seed_user(factory, email="pres@example.com", name="회장", role="president")
+    staff = await _seed_user(factory, email="staff@example.com", name="집행부", role="staff")
+    member = await _seed_user(factory, email="member@example.com", name="부원", role="member")
+
+    granted = await client.patch(
+        f"/admin/users/{member.id}", headers=_headers(president), json={"can_edit_pantry": True}
+    )
+    on_staff = await client.patch(
+        f"/admin/users/{staff.id}", headers=_headers(president), json={"can_edit_pantry": True}
+    )
+    by_staff = await client.patch(
+        f"/admin/users/{member.id}", headers=_headers(staff), json={"can_edit_pantry": False}
+    )
+
+    assert granted.status_code == 200
+    assert granted.json()["can_edit_pantry"] is True
+    assert on_staff.status_code == 422
+    assert by_staff.status_code == 403

@@ -69,6 +69,8 @@ async def update_user(
         status_supplied="status" in fields,
         title=body.title,
         title_supplied="title" in fields,
+        can_edit_pantry=body.can_edit_pantry,
+        can_edit_pantry_supplied="can_edit_pantry" in fields,
     )
     try:
         target = await update_admin_user(session, actor=current, user_id=user_id, changes=changes)
