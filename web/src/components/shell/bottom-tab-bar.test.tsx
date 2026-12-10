@@ -22,8 +22,9 @@ describe("BottomTabBar", () => {
     expect(screen.getByRole("link", { name: "채팅" })).not.toHaveAttribute("aria-current");
   });
 
-  it("is absent for normal members, who only have chat (ADR-034)", () => {
+  it("gives normal members only 채팅 and 찻장 (ADR-034, 2026-12-10)", () => {
     render(<BottomTabBar role="member" />);
-    expect(screen.queryByRole("navigation", { name: "페이지" })).not.toBeInTheDocument();
+    const links = screen.getAllByRole("link").map((link) => link.getAttribute("href"));
+    expect(links).toEqual(["/chat", "/pantry"]);
   });
 });

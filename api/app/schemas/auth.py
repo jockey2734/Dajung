@@ -36,6 +36,9 @@ class UserOut(BaseModel):
     role: str
     must_change_password: bool
     memory_enabled: bool = True
+    # Members only: owner or president let this member edit the pantry (ADR-034).
+    # 일반 부원 전용: owner·회장이 이 부원에게 재고 편집을 허락했다 (ADR-034).
+    can_edit_pantry: bool = False
 
 
 class SigninRequest(BaseModel):

@@ -1,16 +1,16 @@
-import { redirect } from "next/navigation";
 import { PantryClient } from "@/components/pantry/pantry-client";
-import { resolveDocsGate } from "@/lib/admin-access";
+import { canEditPantry } from "@/lib/roles";
 import { getMe } from "@/lib/server-me";
 
-// Live /auth/me role (ADR-034): normal members have no pantry — back to chat.
-// /auth/me 실값 역할 (ADR-034): 일반 부원은 찻장이 없다 — 채팅으로.
+// Every account sees the 찻장 (ADR-034, 2026-12-10). Edit controls follow the live
+// /auth/me row: executives, or a member given the 찻장 편집 switch.
+// 모든 계정이 찻장을 본다 (ADR-034, 2026-12-10). 편집 버튼은 /auth/me 실값을 따른다:
+// 집행부, 또는 찻장 편집 스위치를 받은 일반 부원.
 export default async function PantryPage() {
-  const gate = resolveDocsGate(await getMe());
-  if (gate) redirect(gate);
+  const me = await getMe();
   return (
     <main className="flex flex-1 flex-col overflow-y-auto bg-page">
-      <PantryClient />
+      <PantryClient canEdit={canEditPantry(me)} />
     </main>
   );
 }

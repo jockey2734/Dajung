@@ -49,9 +49,9 @@ describe("TopBar pages for normal members (ADR-034)", () => {
     expect(screen.getByRole("link", { name: "자료" })).toHaveAttribute("href", "/files");
   });
 
-  it("hides the page switcher from normal members — chat is their only page", () => {
+  it("gives normal members 채팅 and 찻장 only (ADR-034, 2026-12-10)", () => {
     render(<TopBar userName="부원" role="member" />);
-    expect(screen.queryByRole("link", { name: "찻장" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "찻장" })).toHaveAttribute("href", "/pantry");
     expect(screen.queryByRole("link", { name: "자료" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "관리자 페이지" })).not.toBeInTheDocument();
   });

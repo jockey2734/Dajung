@@ -38,6 +38,7 @@ async def test_a_new_account_has_no_nickname_and_memory_on(api_harness: ApiHarne
     me = (await client.get("/auth/me", headers=headers)).json()
     assert me["nickname"] is None
     assert me["memory_enabled"] is True
+    assert me["can_edit_pantry"] is False
 
 
 async def test_the_user_sets_and_clears_a_nickname(api_harness: ApiHarness) -> None:

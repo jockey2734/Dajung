@@ -16,6 +16,7 @@ const me: Me = {
   title: "총무부장",
   role: "staff",
   must_change_password: false,
+  can_edit_pantry: false,
   memory_enabled: true,
 };
 

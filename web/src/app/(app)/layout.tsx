@@ -9,7 +9,6 @@ import { resolveAppGate } from "@/lib/admin-access";
 import { displayName } from "@/lib/display-name";
 import { getPrivacyConsentStatus, PRIVACY_POLICY_VERSION } from "@/lib/privacy-consent";
 import { RoleProvider } from "@/lib/role-context";
-import { showsPageNav } from "@/lib/roles";
 import { getMe } from "@/lib/server-me";
 import { cn } from "@/lib/utils";
 
@@ -46,8 +45,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <PageThemeScope
       className={cn(
         "flex min-h-dvh flex-col",
-        showsPageNav(role) &&
-          "[--tabbar-h:calc(4rem+env(safe-area-inset-bottom))] sm:[--tabbar-h:0px]",
+        // Every role has a tab bar now — members get 채팅 and 찻장 (ADR-034).
+        // 이제 모든 역할에 탭 바가 있다 — 일반 부원은 채팅·찻장 (ADR-034).
+        "[--tabbar-h:calc(4rem+env(safe-area-inset-bottom))] sm:[--tabbar-h:0px]",
       )}
     >
       {/* Live from the DB so a new nickname shows on the next refresh (plan I-2).

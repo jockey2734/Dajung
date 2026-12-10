@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ROLE_LABELS, isExecutive } from "./roles";
+import { ROLE_LABELS, canEditPantry, isExecutive, showsPage } from "./roles";
 
 describe("roles (ADR-034)", () => {
   it("names every role the way the club says it", () => {
@@ -16,5 +16,23 @@ describe("roles (ADR-034)", () => {
     expect(isExecutive("president")).toBe(true);
     expect(isExecutive("staff")).toBe(true);
     expect(isExecutive("member")).toBe(false);
+  });
+
+  it("shows members chat and 찻장 only; everyone else every page", () => {
+    expect(["/chat", "/pantry", "/files", "/info"].map((h) => showsPage("member", h))).toEqual([
+      true,
+      true,
+      false,
+      false,
+    ]);
+    expect(showsPage("staff", "/files")).toBe(true);
+    expect(showsPage(null, "/info")).toBe(true);
+  });
+
+  it("lets executives and granted members edit the 찻장", () => {
+    expect(canEditPantry({ role: "staff", can_edit_pantry: false })).toBe(true);
+    expect(canEditPantry({ role: "member", can_edit_pantry: false })).toBe(false);
+    expect(canEditPantry({ role: "member", can_edit_pantry: true })).toBe(true);
+    expect(canEditPantry(null)).toBe(true);
   });
 });
