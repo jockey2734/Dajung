@@ -7,18 +7,10 @@ import { Button } from "@/components/ui/button";
 import { parseReason } from "@/lib/feedback-reason";
 import { formatRelativeTime } from "@/lib/relative-time";
 import { ROLE_LABELS } from "@/lib/roles";
+import { ROUTE_LABELS } from "@/lib/route-labels";
 import { cn } from "@/lib/utils";
 import { useAdminFeedback } from "@/lib/use-admin-feedback";
 import type { FeedbackFilter, FeedbackItemOut } from "@/types/admin-feedback";
-
-const ROUTE_LABELS: Record<string, string> = {
-  knowledge_query: "지식",
-  handover_query: "인수인계",
-  unclear: "불분명",
-  plain: "일반 답",
-  web: "웹 검색",
-  auto: "자동",
-};
 
 // Owner-only list of rated answers (2026-12-10): what testers liked or not, with the
 // question, their reason and the sources, so the data behind a bad answer can be fixed.

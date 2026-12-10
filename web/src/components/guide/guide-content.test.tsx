@@ -55,11 +55,13 @@ describe("GuideContent sections by role (ADR-034)", () => {
     expect(screen.getByText(/통과번호/)).toBeInTheDocument();
     expect(screen.getByText(/질문 한도:/)).toBeInTheDocument();
     expect(screen.queryByText(/시스템:/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/대화: 모든 사람의 대화/)).not.toBeInTheDocument();
     expect(screen.queryByText(/임기가 끝나면 일반 부원/)).not.toBeInTheDocument();
     cleanup();
 
     render(<GuideContent role="owner" contact={contact} />);
     expect(screen.getByText(/시스템:/)).toBeInTheDocument();
+    expect(screen.getByText(/대화: 모든 사람의 대화/)).toBeInTheDocument();
   });
 });
 
