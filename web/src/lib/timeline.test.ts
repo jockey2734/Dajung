@@ -8,6 +8,8 @@ import {
   percentAt,
   semesterEnd,
   semesterStart,
+  servesIn,
+  spreadTimes,
   termSpan,
   yearCardFor,
 } from "@/lib/timeline";
@@ -61,6 +63,21 @@ describe("timeline helpers (연혁, 2026-12-12)", () => {
     expect(groups[1].events.map((e) => e.title)).toEqual(["승격", "개강"]);
     expect(groups[0].presidents.map((p) => p.name)).toEqual(["회장 A"]);
     expect(groups[1].presidents.map((p) => p.name)).toEqual(["회장 B"]);
+  });
+
+  it("does not count a fall term's January–February as the next year", () => {
+    const fall = { name: "회장 C", start: "2019-2", end: "2019-2" };
+    const groups = groupByYear(
+      { ...timeline, presidents: [fall], events: timeline.events },
+      2026.9,
+    );
+    expect(groups.find((g) => g.year === 2020)?.presidents).toEqual([]);
+    expect(servesIn(semesterStart("2019-2"), semesterEnd("2019-2"), 2019)).toBe(true);
+    expect(servesIn(semesterStart("2019-2"), semesterEnd("2019-2"), 2020)).toBe(false);
+  });
+
+  it("moves repeated same-date dots apart", () => {
+    expect(spreadTimes([2024.5, 2020, 2024.5, 2024.5])).toEqual([2024.5, 2020, 2024.65, 2024.8]);
   });
 
   it("maps a time to the year card at or before it", () => {

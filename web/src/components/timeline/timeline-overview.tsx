@@ -6,6 +6,8 @@ import {
   formatDate,
   formatTerm,
   percentAt,
+  servesIn,
+  spreadTimes,
   termSpan,
   type Axis,
 } from "@/lib/timeline";
@@ -43,7 +45,8 @@ export function TimelineOverview({
   const show = (left: number, text: string) => () => setTip({ left, text });
   const hide = () => setTip(null);
   const lit = (start: number, end: number) =>
-    activeYear !== null && start < activeYear + 1 && end > activeYear;
+    activeYear !== null && servesIn(start, end, activeYear);
+  const dotTimes = spreadTimes(milestones.map((event) => eventTime(event.date)));
 
   return (
     <div className={cn("w-full", !compact && "py-10")}>
@@ -108,9 +111,9 @@ export function TimelineOverview({
           </div>
           <div className="relative mt-3 h-6">
             <div aria-hidden className="absolute inset-x-0 top-1/2 h-px bg-hairline-strong" />
-            {milestones.map((event) => {
+            {milestones.map((event, index) => {
               const time = eventTime(event.date);
-              const left = percentAt(time, axis);
+              const left = percentAt(dotTimes[index], axis);
               const text = `${formatDate(event.date)} · ${event.title}`;
               const on = activeYear === event.year;
               return (
