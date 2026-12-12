@@ -16,6 +16,7 @@ from fastapi import APIRouter
 
 from api.app.core.deps import AdminUser, SessionDep
 from api.app.core.errors import ApiError
+from api.app.core.roles import ROLES, daily_limit
 from api.app.quota_admin import (
     QuotaTargetError,
     QuotaTargetNotFoundError,
@@ -56,6 +57,7 @@ async def _overview(session: SessionDep) -> QuotaOverviewOut:
             )
             for row in overview.rows
         ],
+        role_limits={role: daily_limit(role) for role in ROLES},
     )
 
 

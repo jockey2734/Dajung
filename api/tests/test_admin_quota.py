@@ -119,6 +119,24 @@ async def test_president_sees_each_account_with_its_use_and_limit(
     assert (rows[str(owner.id)]["limit"], rows[str(owner.id)]["source"]) == (None, "unlimited")
 
 
+async def test_overview_carries_the_role_defaults_from_config(api_harness: ApiHarness) -> None:
+    """The tab shows each role's default read-only, straight from settings (2026-12-13).
+
+    탭은 역할별 기본 한도를 설정값 그대로 읽기 전용으로 보인다 (2026-12-13).
+    """
+    client, factory, _ = api_harness
+    owner = await _seed(factory, "owner")
+
+    body = (await client.get("/admin/quota", headers=_headers(owner))).json()
+
+    assert body["role_limits"] == {
+        "owner": None,
+        "president": None,
+        "staff": settings.daily_chat_limit,
+        "member": settings.member_daily_chat_limit,
+    }
+
+
 async def test_turning_limits_off_and_on(api_harness: ApiHarness) -> None:
     client, factory, _ = api_harness
     owner = await _seed(factory, "owner")
