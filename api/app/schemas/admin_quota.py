@@ -33,6 +33,11 @@ class QuotaOverviewOut(BaseModel):
     limits_enabled: bool
     reset_all_at: datetime | None
     users: list[QuotaUserOut]
+    # Each role's default daily questions from server config; None = no cap.
+    # Shown read-only in the admin tab (운하 2026-12-13), so it always matches live.
+    # 서버 설정에서 온 역할별 기본 하루 질문 수. None이면 한도 없음.
+    # 관리 탭에 읽기 전용으로 보여 (운하 2026-12-13) 늘 실제 값과 같다.
+    role_limits: dict[str, int | None]
 
 
 class QuotaSettingsUpdate(BaseModel):
