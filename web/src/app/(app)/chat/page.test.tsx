@@ -29,7 +29,7 @@ vi.mock("@/lib/use-chat-stream", () => ({
     acceptOffer: vi.fn(),
   }),
 }));
-vi.mock("@/lib/role-context", () => ({ useRole: () => "owner" }));
+vi.mock("@/lib/role-context", () => ({ useRole: () => "owner", useMemoryEnabled: () => true }));
 vi.mock("@/components/chat/message-list", () => ({
   MessageList: () => <div data-testid="message-list" />,
 }));

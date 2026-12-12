@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import Link from "next/link";
 import { ImagePlus, Loader2, Paperclip, Send, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useMemoryEnabled } from "@/lib/role-context";
 import { cn } from "@/lib/utils";
 import type { AttachmentChip } from "@/lib/chat-types";
 
@@ -31,7 +33,9 @@ export function ChatComposer({
   onRemoveAttachment: (id: string) => void;
   // null = no daily cap (owner account).
   // null = 일일 한도 없음 (owner 계정).
-  remaining: number | null;
+  // undefined = not known yet (shows nothing); null = no daily cap.
+  // undefined = 아직 모름 (표시 안 함), null = 하루 제한 없음.
+  remaining: number | null | undefined;
   // This chat's answer is still being written: typing stays open, sending waits
   // (one answer at a time per chat; other chats and a new chat are free).
   // 이 대화의 답을 아직 쓰는 중: 입력은 열어 두고 보내기만 기다린다 (대화마다 답은
@@ -91,6 +95,9 @@ export function ChatComposer({
           : "border-t border-hairline-strong bg-canvas p-3 sm:p-4",
       )}
     >
+      {/* Same centred ~768px column as the messages (운하 2026-12-13).
+          메시지와 같은 가운데 약 768px 기둥 (운하 2026-12-13). */}
+      <div className="mx-auto flex w-full max-w-3xl flex-col gap-2">
       {attaching && (
         <p role="status" className="flex items-center gap-1.5 text-caption text-taupe">
           <Loader2 className="size-3 animate-spin" aria-hidden />
@@ -162,10 +169,47 @@ export function ChatComposer({
           <Send className="size-4" />
         </Button>
       </div>
-      <p className="text-micro text-taupe">
-        {remaining === null ? "질문 제한 없음" : `오늘 남은 질문 ${remaining}회`}
-        {busy && " · 앞 질문에 답하는 중이에요. 새 채팅이나 다른 대화는 바로 쓸 수 있어요."}
-      </p>
+      <ComposerFooter remaining={remaining} />
+      {busy && (
+        <p className="text-micro text-taupe">
+          앞 질문에 답하는 중이에요. 새 채팅이나 다른 대화는 바로 쓸 수 있어요.
+        </p>
+      )}
+      </div>
+    </div>
+  );
+}
+
+// A quiet line under the input: personal memory on the left (opens 내 정보),
+// today's questions on the right (운하 2026-12-13: count only, no limit number).
+// 입력창 아래 조용한 한 줄: 왼쪽 개인 메모리(내 정보로), 오른쪽 오늘 질문 수
+// (운하 2026-12-13: 남은 수만, 한도 숫자 없음).
+function ComposerFooter({ remaining }: { remaining: number | null | undefined }) {
+  const memory = useMemoryEnabled();
+  return (
+    <div className="flex min-h-4 items-center justify-between gap-3 text-micro text-taupe">
+      {memory === null ? (
+        <span />
+      ) : (
+        <Link
+          href="/me"
+          className="inline-flex items-center gap-1.5 rounded-sm hover:text-ink focus-visible:outline-2 focus-visible:outline-ring"
+        >
+          <span
+            aria-hidden
+            className={cn("size-1.5 rounded-full", memory ? "bg-semantic-success" : "bg-hairline-strong")}
+          />
+          {memory ? "개인 메모리 켜짐" : "개인 메모리 꺼짐"}
+        </Link>
+      )}
+      {remaining === undefined ? null : remaining === null ? (
+        <span>질문 제한 없음</span>
+      ) : (
+        <span>
+          <span>오늘 남은 질문 {remaining}회</span>
+          <span className="max-sm:hidden"> · 자정에 다시 채워짐</span>
+        </span>
+      )}
     </div>
   );
 }

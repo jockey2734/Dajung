@@ -128,6 +128,11 @@ export default function ChatPage() {
           </div>
         ) : (
           <div className="flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-6">
+            {/* The scroll area spans the screen (scrollbar at the edge); the reading
+                column is centred, ~768px (운하 2026-12-13).
+                스크롤 영역은 화면 끝까지(스크롤바는 가장자리), 읽는 기둥은 가운데
+                약 768px (운하 2026-12-13). */}
+            <div className="mx-auto w-full max-w-3xl">
             <MessageList
               messages={messages}
               ragLabel={ragLabel}
@@ -139,6 +144,7 @@ export default function ChatPage() {
               offerLocked={isStreaming}
             />
             <div ref={scrollAnchorRef} />
+            </div>
           </div>
         )}
         <ChatComposer

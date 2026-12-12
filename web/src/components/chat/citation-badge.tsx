@@ -22,7 +22,12 @@ export function CitationBadge({ citation }: { citation: DocCitation }) {
           onPointerDown={(event) => {
             if (event.pointerType !== "mouse") setOpen(true);
           }}
-          className="mx-0.5 inline-flex items-center rounded-xs border border-hairline bg-surface px-1.5 py-px align-super text-micro text-mocha"
+          data-cite=""
+          // A small superscript pill (2026-12-13); a badge right after another sits
+          // close, so [1][2][3] read as one group.
+          // 작은 위첨자 알약 (2026-12-13). 바로 뒤에 붙은 배지는 촘촘히 붙어
+          // [1][2][3]이 한 묶음으로 읽힌다.
+          className="ml-0.5 inline-flex h-4 items-center rounded-full bg-primary-soft px-1.5 align-super text-[11px] leading-none font-medium text-mocha transition-colors hover:bg-primary hover:text-primary-foreground focus-visible:outline-2 focus-visible:outline-ring data-[state=open]:bg-primary data-[state=open]:text-primary-foreground [[data-cite]+&]:ml-px"
         >
           [{citation.marker}]
         </button>

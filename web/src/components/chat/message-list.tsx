@@ -35,7 +35,9 @@ import {
 // 처리되게 하고, 아래 `components`에서 `a`를 CitationBadge로 치환한다 — 인용 마커
 // 하나 때문에 별도 마크다운 파서를 만들 필요가 없다.
 function withCitationLinks(content: string): string {
-  return content.replace(/\[(\d+)\]/g, "[$1](#cite-$1)");
+  // "[1] [2]" → "[1][2]" first, so neighbouring badges form one tight group.
+  // 먼저 "[1] [2]"를 "[1][2]"로 — 이웃한 배지가 한 묶음으로 붙는다.
+  return content.replace(/(\[\d+\])[ \t]+(?=\[\d+\])/g, "$1").replace(/\[(\d+)\]/g, "[$1](#cite-$1)");
 }
 
 function docCitationFor(citations: Citation[], marker: number): DocCitation | undefined {

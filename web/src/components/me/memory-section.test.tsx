@@ -1,8 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemorySection } from "@/components/me/memory-section";
 import type { MyMemory } from "@/lib/server-me";
+
+const refresh = vi.fn();
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh, push: vi.fn() }) }));
+
+const { MemorySection } = await import("@/components/me/memory-section");
 
 const memory: MyMemory = {
   content: "- 인수인계 문서를 자주 확인함",
@@ -40,6 +44,9 @@ describe("MemorySection (plan I-3)", () => {
     );
     expect(await screen.findByText("답변에 메모리를 쓰지 않습니다.")).toBeInTheDocument();
     expect(screen.getByRole("checkbox", { name: "답변에 메모리 사용" })).not.toBeChecked();
+    // The layout re-reads /auth/me so the chat footer follows.
+    // 레이아웃이 /auth/me를 다시 읽어 채팅 아래 표시가 따라온다.
+    expect(refresh).toHaveBeenCalled();
   });
 
   it("puts the switch back when saving it fails", async () => {
