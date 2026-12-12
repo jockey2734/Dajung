@@ -335,3 +335,66 @@
   padding-left: 0.75em;
   color: var(--color-mocha);
 }
+
+/* 명예의 전당 special cards (운하 2026-12-13): the creator's badge text shimmers
+   gold-emerald, and the creator's card shows a holographic border, faint at rest,
+   moving on hover. Reduced motion keeps the colours and drops the movement.
+   명예의 전당 특별 카드 (운하 2026-12-13): 제작자 배지 글자는 금빛·에메랄드로 일렁이고,
+   제작자 카드는 홀로그램 테두리 — 평소엔 희미하게, 올리면 흐른다. 움직임 줄이기는 색은
+   두고 움직임만 뺀다. */
+@keyframes hall-flow {
+  to {
+    background-position: 300% 0;
+  }
+}
+@keyframes hall-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(111, 201, 164, 0);
+  }
+  50% {
+    box-shadow: 0 0 14px 1px rgba(111, 201, 164, 0.35);
+  }
+}
+.hall-shimmer-text {
+  background: linear-gradient(100deg, #f1cd86 0%, #fff1c9 16%, #7fd1ae 33%, #f1cd86 50%, #fff1c9 66%, #7fd1ae 83%, #f1cd86 100%);
+  background-size: 300% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: hall-flow 6s linear infinite;
+}
+.hall-creator-badge {
+  animation: hall-glow 3.2s ease-in-out infinite;
+}
+.hall-holo-border::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.5px;
+  background: linear-gradient(115deg, #e0b25b, #fff1c9, #6fc9a4, #b9a6e8, #f4b8c8, #e0b25b, #fff1c9, #6fc9a4);
+  background-size: 300% 100%;
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0.35;
+  pointer-events: none;
+  transition: opacity 0.4s;
+  animation: hall-flow 5s linear infinite;
+  animation-play-state: paused;
+}
+.hall-holo-border:hover::before,
+.hall-holo-border:focus-visible::before {
+  opacity: 1;
+  animation-play-state: running;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hall-shimmer-text,
+  .hall-creator-badge,
+  .hall-holo-border::before {
+    animation: none;
+  }
+}

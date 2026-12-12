@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { ExternalLink, Quote } from "lucide-react";
+import { ChevronLeft, ChevronRight, ExternalLink, Quote } from "lucide-react";
 import { Monogram } from "@/components/hall/inductee-card";
+import { SpecialBadge } from "@/components/hall/special-badge";
 import {
   Dialog,
   DialogContent,
@@ -16,17 +17,32 @@ import type { Inductee } from "@/types/hall-of-fame";
 // button or a click outside, and keeps keyboard focus inside while open.
 // 한 사람의 이야기 (2026-12-12). 공용 Dialog가 ESC·닫기 버튼·바깥 클릭으로 닫고,
 // 열려 있는 동안 키보드 초점을 안에 둔다.
+// 2026-12-13 (운하): ‹ › and ←/→ walk through everyone without closing.
+// 2026-12-13 (운하): ‹ ›와 ←/→로 닫지 않고 모두를 둘러본다.
 export function InducteeDialog({
   inductee,
+  position,
+  onMove,
   onClose,
 }: {
   inductee: Inductee | null;
+  position: { index: number; total: number } | null;
+  onMove: (step: -1 | 1) => void;
   onClose: () => void;
 }) {
+  const many = (position?.total ?? 0) > 1;
   return (
     <Dialog open={inductee !== null} onOpenChange={(open) => !open && onClose()}>
       {inductee && (
-        <DialogContent className="max-h-[85dvh] overflow-y-auto border border-[#E0B25B]/35 bg-[#241710] p-6 text-[#FFF5DA] ring-0 sm:max-w-lg [&_[data-slot=dialog-close]]:text-[#CDBBA0]">
+        <DialogContent
+          onKeyDown={(event) => {
+            if (!many || event.altKey || event.ctrlKey || event.metaKey) return;
+            if (event.key === "ArrowLeft") onMove(-1);
+            else if (event.key === "ArrowRight") onMove(1);
+            else return;
+            event.preventDefault();
+          }}
+          className="max-h-[85dvh] overflow-y-auto border border-[#E0B25B]/35 bg-[#241710] p-6 text-[#FFF5DA] ring-0 sm:max-w-lg [&_[data-slot=dialog-close]]:text-[#CDBBA0]">
           <div className="flex items-center gap-4">
             <Monogram letter={inductee.monogram} className="size-20 shrink-0 text-4xl" />
             <div className="flex min-w-0 flex-col gap-1">
@@ -34,15 +50,18 @@ export function InducteeDialog({
                 {inductee.name}
               </DialogTitle>
               <DialogDescription className="text-[#F1CD86]">{inductee.title}</DialogDescription>
-              <p className="text-caption text-[#CDBBA0]">
-                {cohortLabel(inductee.cohort)} · {CATEGORY_LABELS[inductee.category]}
+              <p className="flex flex-wrap items-center gap-2 text-caption text-[#CDBBA0]">
+                {inductee.badge ? (
+                  <>
+                    {cohortLabel(inductee.cohort)}
+                    <SpecialBadge badge={inductee.badge} />
+                  </>
+                ) : (
+                  `${cohortLabel(inductee.cohort)} · ${CATEGORY_LABELS[inductee.category]}`
+                )}
               </p>
             </div>
           </div>
-
-          {inductee.story && (
-            <p className="text-body whitespace-pre-line text-[#EADBC2]">{inductee.story}</p>
-          )}
 
           {inductee.achievements.length > 0 && (
             <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -59,6 +78,17 @@ export function InducteeDialog({
               ))}
             </ul>
           )}
+
+          {/* The story, or the card's line when no story is written yet (운하 2026-12-13).
+              이야기, 아직 없으면 카드의 한 줄 소개 (운하 2026-12-13). */}
+          <section
+            aria-label="이야기"
+            className="rounded-xl border border-[#E0B25B]/15 bg-[linear-gradient(160deg,rgba(224,178,91,0.1),rgba(255,245,218,0.03))] px-4 py-3"
+          >
+            <p className="text-body-sm leading-relaxed whitespace-pre-line text-[#EADBC2]">
+              {inductee.story || inductee.summary}
+            </p>
+          </section>
 
           {inductee.tributes.length > 0 && (
             <section aria-label="동료 한마디" className="flex flex-col gap-2">
@@ -82,8 +112,8 @@ export function InducteeDialog({
             </section>
           )}
 
-          {inductee.links.length > 0 && (
-            <div className="flex flex-wrap gap-2">
+          {(inductee.links.length > 0 || many) && (
+          <div className="flex flex-wrap items-center gap-2 border-t border-[#E0B25B]/15 pt-4">
               {inductee.links.map((link) =>
                 isExternal(link.href) ? (
                   <a
@@ -106,7 +136,30 @@ export function InducteeDialog({
                   </Link>
                 ),
               )}
-            </div>
+            {many && position && (
+              <div className="ml-auto flex items-center gap-1">
+                <button
+                  type="button"
+                  aria-label="이전 사람"
+                  onClick={() => onMove(-1)}
+                  className="grid size-8 place-items-center rounded-full border border-[#E0B25B]/30 text-[#F1CD86] hover:bg-[#E0B25B]/15"
+                >
+                  <ChevronLeft aria-hidden className="size-4" />
+                </button>
+                <span className="min-w-10 text-center text-caption text-[#CDBBA0] tabular-nums">
+                  {position.index + 1} / {position.total}
+                </span>
+                <button
+                  type="button"
+                  aria-label="다음 사람"
+                  onClick={() => onMove(1)}
+                  className="grid size-8 place-items-center rounded-full border border-[#E0B25B]/30 text-[#F1CD86] hover:bg-[#E0B25B]/15"
+                >
+                  <ChevronRight aria-hidden className="size-4" />
+                </button>
+              </div>
+            )}
+          </div>
           )}
         </DialogContent>
       )}

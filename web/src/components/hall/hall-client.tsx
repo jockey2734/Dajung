@@ -12,7 +12,6 @@ import { EASE } from "@/components/timeline/timeline-hero";
 import { filterInductees, filtersFor, type HallFilter } from "@/lib/hall-of-fame";
 import { useHallOfFame } from "@/lib/use-hall-of-fame";
 import { useMediaQuery } from "@/lib/use-media-query";
-import type { Inductee } from "@/types/hall-of-fame";
 
 // The 명예의 전당 page (2026-12-12): people the operator asked and who agreed, read
 // from a server file. A dark espresso room with a gold spotlight; cards filter by
@@ -23,9 +22,12 @@ export function HallClient() {
   const { hall, error, loading } = useHallOfFame();
   const still = useMediaQuery("(prefers-reduced-motion: reduce)");
   const [filter, setFilter] = useState<HallFilter>("all");
-  const [open, setOpen] = useState<Inductee | null>(null);
+  // Index into the cards on screen, so ‹ › in the popup walk the same order.
+  // 화면에 보이는 카드의 순번 — 팝업의 ‹ ›가 같은 순서로 걷는다.
+  const [open, setOpen] = useState<number | null>(null);
   const inductees = useMemo(() => hall?.inductees ?? [], [hall]);
   const shown = filterInductees(inductees, filter);
+  const filters = filtersFor(inductees);
 
   return (
     <div className="relative isolate flex-1 overflow-hidden bg-[radial-gradient(ellipse_at_top,#3A2619_0%,#2C1D15_45%,#1E140E_100%)] pb-20 text-[#FFF5DA]">
@@ -54,9 +56,15 @@ export function HallClient() {
 
         {inductees.length > 0 && (
           <>
-            <div className="flex justify-center pb-8">
-              <CategoryPills filters={filtersFor(inductees)} value={filter} onChange={setFilter} />
-            </div>
+            {/* Pills only once there are two categories to choose between (운하 2026-12-13).
+                분류가 둘 이상일 때만 알약을 보인다 (운하 2026-12-13). */}
+            {filters.length > 2 ? (
+              <div className="flex justify-center pb-8">
+                <CategoryPills filters={filters} value={filter} onChange={setFilter} />
+              </div>
+            ) : (
+              <div className="pb-4" />
+            )}
             {/* Wrapping flex instead of a grid, so a short last row sits in the middle. */}
             {/* 그리드 대신 줄바꿈 flex — 덜 찬 마지막 줄이 가운데에 온다. */}
             <motion.ul layout={!still} className="flex flex-wrap justify-center gap-6">
@@ -78,7 +86,7 @@ export function HallClient() {
                         className="pointer-events-none absolute -inset-6 -z-10 rounded-full bg-[radial-gradient(circle,rgba(224,178,91,0.3),transparent_65%)] blur-2xl"
                       />
                     )}
-                    <InducteeCard inductee={inductee} still={still} onOpen={() => setOpen(inductee)} />
+                    <InducteeCard inductee={inductee} still={still} onOpen={() => setOpen(index)} />
                   </motion.li>
                 ))}
               </AnimatePresence>
@@ -86,7 +94,12 @@ export function HallClient() {
           </>
         )}
       </div>
-      <InducteeDialog inductee={open} onClose={() => setOpen(null)} />
+      <InducteeDialog
+        inductee={open === null ? null : (shown[open] ?? null)}
+        position={open === null ? null : { index: open, total: shown.length }}
+        onMove={(step) => setOpen((at) => (at === null ? at : (at + step + shown.length) % shown.length))}
+        onClose={() => setOpen(null)}
+      />
     </div>
   );
 }
