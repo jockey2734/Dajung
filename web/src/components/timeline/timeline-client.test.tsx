@@ -74,6 +74,10 @@ describe("TimelineClient (연혁, 2026-12-12)", () => {
     expect(await screen.findByText("2015 — PRESENT")).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledWith("/api/timeline");
     expect(screen.getByRole("heading", { name: "한눈에 보기" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "명예의 전당" })).toHaveAttribute(
+      "href",
+      "/history/hall-of-fame",
+    );
     expect(card(2015)).not.toBeNull();
     expect(card(2020)).not.toBeNull();
     const year2020 = within(card(2020) as HTMLElement);
