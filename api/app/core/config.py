@@ -39,6 +39,9 @@ class Settings(BaseSettings):
     manifest_path: Path = Path("data/.ingest_manifest.json")
     prompts_dir: Path = Path("prompts")
     upload_dir: Path = Path("data/uploads")
+    # Club history timeline under data_dir; server-only, never committed (2026-12-12).
+    # data_dir 아래 동아리 연혁 타임라인. 서버에만 있고 커밋하지 않는다 (2026-12-12).
+    timeline_file: str = "timeline.yaml"
     # PDF text backend (ADR-030): opendataloader-pdf local mode keeps tables and
     # headings; "pymupdf" is the plain-text fallback and a no-code rollback switch.
     # PDF 텍스트 백엔드 (ADR-030): opendataloader-pdf 로컬 모드는 표·제목을 살린다.
