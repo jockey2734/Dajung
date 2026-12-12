@@ -57,7 +57,9 @@ export function HallClient() {
             <div className="flex justify-center pb-8">
               <CategoryPills filters={filtersFor(inductees)} value={filter} onChange={setFilter} />
             </div>
-            <motion.ul layout={!still} className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {/* Wrapping flex instead of a grid, so a short last row sits in the middle. */}
+            {/* 그리드 대신 줄바꿈 flex — 덜 찬 마지막 줄이 가운데에 온다. */}
+            <motion.ul layout={!still} className="flex flex-wrap justify-center gap-6">
               <AnimatePresence mode="popLayout" initial={false}>
                 {shown.map((inductee, index) => (
                   <motion.li
@@ -68,7 +70,7 @@ export function HallClient() {
                     exit={still ? undefined : { opacity: 0, scale: 0.96 }}
                     viewport={{ once: true, amount: 0.2 }}
                     transition={{ duration: 0.6, delay: still ? 0 : (index % 3) * 0.08, ease: EASE }}
-                    className="relative"
+                    className="relative w-full sm:w-[calc((100%-1.5rem)/2)] lg:w-[calc((100%-3rem)/3)]"
                   >
                     {inductee.featured && (
                       <span
