@@ -1,0 +1,25 @@
+# Format of data/hall_of_fame.yaml (copy it there and fill in real entries).
+# data/hall_of_fame.yaml의 형식 (거기로 복사해 실제 내용을 채운다).
+# Only people who agreed. Placeholder names here; the real file stays on the server.
+# 동의한 사람만. 여기는 자리표시 이름 — 실제 파일은 서버에만 둔다.
+inductees:                 # shown in this order
+  - name: 부원 A
+    monogram: 차           # optional; first character of the name when left out
+    joined: 2024-1         # semester joined, "YYYY-1" / "YYYY-2"
+    category: operations   # operations 운영 | events 행사 | tea 차·커피 | culture 분위기
+    title: 새벽 동방 지킴이   # badge, up to 30 characters
+    summary: 동방 열쇠와 청소 당번표를 3학기 동안 혼자 챙겼다.   # card line, up to 80
+    story: |               # popup story, up to 1200
+      아무도 시키지 않았는데 매주 동방을 정리했다.
+    featured: true         # gold spotlight behind the card
+    achievements:          # up to 6
+      - {label: 동방 대청소, value: 12회}
+    tributes:              # up to 3; "by" is optional
+      - {quote: 이 사람 없었으면 동방도 없었다, by: 24-2 집행부}
+    links:                 # up to 3; "/..." or "https://..." only
+      - {label: 2024년 연혁 보기, href: /history}
+  - name: 부원 B
+    joined: 2025-2
+    category: tea
+    title: 걸어 다니는 찻잎 사전
+    summary: 신입 시음회에서 차 이야기를 맡았다.
