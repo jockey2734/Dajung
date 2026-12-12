@@ -277,3 +277,119 @@ def test_file_list_hides_rosters_from_staff() -> None:
     assert file_list._visible(roster, {"id": "s", "role": "staff"}) is False
     assert file_list._visible(roster, {"id": "p", "role": "president"}) is True
     assert file_list._visible(roster, {"id": "o", "role": "owner"}) is True
+
+
+# --- 자료 preview panel: same filter as search, re-checked per chunk (2026-12-13) ---
+# --- 자료 미리 보기: 검색과 같은 필터, 청크마다 재확인 (2026-12-13) ---
+
+
+class _PreviewClient:
+    """Fake store: returns the given chunks for content reads, metadata for the head read.
+
+    가짜 저장소: 본문 읽기엔 주어진 청크, 머리 읽기엔 메타데이터를 돌려준다.
+    """
+
+    def __init__(self, chunks: list[dict[str, Any]], exists: bool = True) -> None:
+        self.chunks = chunks
+        self.exists = exists
+        self.filters: list[Any] = []
+        self.fields: list[Any] = []
+
+    def collection_exists(self, name: str) -> bool:
+        return True
+
+    def scroll(self, **kwargs: Any) -> tuple[list[Any], None]:
+        self.filters.append(kwargs.get("scroll_filter"))
+        self.fields.append(kwargs.get("with_payload"))
+        if kwargs.get("limit") == 1:
+            head = {"source_file": "명부.xlsx", "doc_type": "admin_doc", "restricted": True}
+            return ([type("P", (), {"payload": head})()] if self.exists else []), None
+        return [type("P", (), {"payload": c})() for c in self.chunks], None
+
+
+def _preview_chunk(**extra: Any) -> dict[str, Any]:
+    base: dict[str, Any] = {
+        "doc_id": "doc-1",
+        "source_file": "명부.xlsx",
+        "doc_type": "admin_doc",
+        "restricted": False,
+        "allowed_users": [],
+        "chunk_index": 0,
+        "text": "가상 본문",
+        "context_header": "가상 설명",
+    }
+    return {**base, **extra}
+
+
+def test_preview_reads_with_the_search_permission_filter(
+    monkeypatch: pytest.MonkeyPatch, fake_user_staff: dict[str, str]
+) -> None:
+    from api.app.rag import file_preview
+
+    fake = _PreviewClient([_preview_chunk()])
+    monkeypatch.setattr(file_preview, "get_client", lambda: fake)
+    preview = file_preview.load_preview("doc-1", fake_user_staff)
+    assert preview is not None and preview["chunks"][0]["text"] == "가상 본문"
+    content_filter = fake.filters[0]
+    assert build_permission_filter(fake_user_staff) in content_filter.must
+
+
+def test_preview_drops_restricted_text_even_if_the_store_leaks_it(
+    monkeypatch: pytest.MonkeyPatch, fake_user_staff: dict[str, str]
+) -> None:
+    from api.app.rag import file_preview
+
+    leaked = _preview_chunk(restricted=True, allowed_users=["someone-else"])
+    fake = _PreviewClient([leaked])
+    monkeypatch.setattr(file_preview, "get_client", lambda: fake)
+    preview = file_preview.load_preview("doc-1", fake_user_staff)
+    assert preview is not None
+    assert preview["locked"] is True
+    assert preview["chunks"] == [] and preview["description"] is None
+    # The locked lookup reads metadata only, never text or the description.
+    # 잠김 확인은 메타데이터만 읽고 본문·설명은 읽지 않는다.
+    assert "text" not in fake.fields[-1] and "context_header" not in fake.fields[-1]
+
+
+def test_preview_owner_reads_restricted(
+    monkeypatch: pytest.MonkeyPatch, fake_user_owner: dict[str, str]
+) -> None:
+    from api.app.rag import file_preview
+
+    fake = _PreviewClient([_preview_chunk(restricted=True)])
+    monkeypatch.setattr(file_preview, "get_client", lambda: fake)
+    preview = file_preview.load_preview("doc-1", fake_user_owner)
+    assert preview is not None and preview["locked"] is False
+    assert preview["description"] == "가상 설명"
+
+
+def test_preview_never_serves_members(monkeypatch: pytest.MonkeyPatch) -> None:
+    from api.app.rag import file_preview
+
+    fake = _PreviewClient([_preview_chunk(curated=True, doc_type="tea_knowledge")])
+    monkeypatch.setattr(file_preview, "get_client", lambda: fake)
+    preview = file_preview.load_preview("doc-1", {"id": "m", "role": "member"})
+    assert preview is not None and preview["locked"] is True and preview["chunks"] == []
+
+
+def test_preview_roster_stays_locked_for_staff(
+    monkeypatch: pytest.MonkeyPatch, fake_user_staff: dict[str, str]
+) -> None:
+    from api.app.rag import file_preview
+
+    roster = _preview_chunk(restricted=True, allowed_roles=["president"])
+    fake = _PreviewClient([roster])
+    monkeypatch.setattr(file_preview, "get_client", lambda: fake)
+    assert file_preview.load_preview("doc-1", fake_user_staff)["locked"] is True  # type: ignore[index]
+    president = {"id": "p", "role": "president"}
+    assert file_preview.load_preview("doc-1", president)["locked"] is False  # type: ignore[index]
+
+
+def test_preview_unknown_doc_is_none(
+    monkeypatch: pytest.MonkeyPatch, fake_user_staff: dict[str, str]
+) -> None:
+    from api.app.rag import file_preview
+
+    fake = _PreviewClient([], exists=False)
+    monkeypatch.setattr(file_preview, "get_client", lambda: fake)
+    assert file_preview.load_preview("doc-1", fake_user_staff) is None

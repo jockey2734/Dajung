@@ -7,15 +7,16 @@ No separate file registry — the vector store is the source of truth.
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Annotated, Any
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Path
 from starlette.concurrency import run_in_threadpool
 
 from api.app.core.config import settings
 from api.app.core.deps import StaffUser
 from api.app.core.errors import ApiError
-from api.app.schemas.chat import FileEntry, FileListResponse
+from api.app.rag.file_preview import load_preview
+from api.app.schemas.chat import FileEntry, FileListResponse, FilePreviewResponse
 
 router = APIRouter(tags=["files"])
 
@@ -77,3 +78,21 @@ async def list_files(current: StaffUser) -> FileListResponse:
     except Exception as exc:
         raise ApiError(503, "qdrant_down", "검색 시스템에 연결할 수 없습니다.") from exc
     return FileListResponse(files=[FileEntry(**e) for e in entries])
+
+
+@router.get("/files/{doc_id}")
+async def preview_file(
+    doc_id: Annotated[str, Path(min_length=1, max_length=128)], current: StaffUser
+) -> FilePreviewResponse:
+    """One file's ingest description and indexed text, behind the chat permission rule.
+
+    파일 하나의 ingest 설명과 색인된 글. 채팅과 같은 권한 규칙을 거친다.
+    """
+    user = {"id": str(current.id), "email": current.email, "role": current.role}
+    try:
+        preview = await run_in_threadpool(load_preview, doc_id, user)
+    except Exception as exc:
+        raise ApiError(503, "qdrant_down", "검색 시스템에 연결할 수 없습니다.") from exc
+    if preview is None:
+        raise ApiError(404, "file_not_found", "자료를 찾을 수 없습니다.")
+    return FilePreviewResponse(**preview)
