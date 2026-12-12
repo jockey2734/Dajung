@@ -1,0 +1,69 @@
+"use client";
+
+import type { ReactNode } from "react";
+import { ThumbsDown } from "lucide-react";
+import { activeAccounts, downParts } from "@/lib/admin-pulse";
+import { useAdminPulse } from "@/lib/use-admin-pulse";
+import { cn } from "@/lib/utils";
+import type { AdminUserOut } from "@/types/admin";
+
+// A one-row pulse under the header (운하 2026-12-13): active members, today's
+// questions, AI health, and for the operator the last 7 days of 👎.
+// 머리말 아래 한 줄 상태 (운하 2026-12-13): 활성 부원, 오늘 질문, AI 상태, 운영자에게는
+// 최근 7일 👎.
+export function AdminPulse({ users, owner }: { users: AdminUserOut[]; owner: boolean }) {
+  const { questions, health, down } = useAdminPulse(owner);
+  const broken = health ? downParts(health) : [];
+  const ok = health?.status === "ok";
+  return (
+    <section
+      aria-label="운영 현황"
+      className={cn(
+        "grid grid-cols-2 overflow-hidden rounded-xl border border-card-border bg-canvas",
+        owner ? "sm:grid-cols-4" : "sm:grid-cols-3",
+      )}
+    >
+      <Tile label="활성 부원" value={`${activeAccounts(users)}명`} />
+      <Tile label="오늘 질문" value={questions === null ? "—" : `${questions}회`} />
+      <Tile
+        label="AI 상태"
+        title={broken.length > 0 ? `멈춤: ${broken.join(", ")}` : undefined}
+        value={
+          <span className="inline-flex items-center gap-1.5">
+            <span
+              aria-hidden
+              className={cn(
+                "size-2 rounded-full",
+                health === null ? "bg-hairline-strong" : ok ? "bg-tea-green" : "bg-semantic-warning",
+              )}
+            />
+            {health === null ? "—" : ok ? "정상" : "점검 필요"}
+          </span>
+        }
+      />
+      {owner && (
+        <Tile
+          label={
+            <span className="inline-flex items-center gap-1">
+              최근 7일
+              <ThumbsDown aria-label="싫어요" className="size-3" />
+            </span>
+          }
+          value={down === null ? "—" : `${down.count}${down.capped ? "+" : ""}건`}
+        />
+      )}
+    </section>
+  );
+}
+
+function Tile({ label, value, title }: { label: ReactNode; value: ReactNode; title?: string }) {
+  return (
+    <div
+      title={title}
+      className="flex flex-col gap-0.5 border-hairline px-4 py-3 not-last:border-r max-sm:nth-[2n]:border-r-0 max-sm:nth-[-n+2]:border-b"
+    >
+      <span className="text-caption text-taupe">{label}</span>
+      <span className="text-body font-semibold text-ink">{value}</span>
+    </div>
+  );
+}

@@ -12,6 +12,7 @@ import { DocsTab } from "@/components/admin/docs-tab";
 import { SystemTab } from "@/components/admin/system-tab";
 import { ChatsTab } from "@/components/admin/chats-tab";
 import { FeedbackTab } from "@/components/admin/feedback-tab";
+import { AdminPulse } from "@/components/admin/admin-pulse";
 import { useAdmin } from "@/lib/use-admin";
 import type { Role } from "@/types/admin";
 
@@ -39,8 +40,9 @@ export function AdminShell({ viewerId, viewerRole }: { viewerId: string; viewerR
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 p-4 sm:p-6">
       <PageHeader icon={Shield} title="관리자">
-        <p>권한 이양·계정·질문 한도·통과번호·학기별 명단·문서</p>
+        <p>부원과 접근, 자료와 시스템을 한곳에서 관리합니다.</p>
       </PageHeader>
+      <AdminPulse users={users} owner={viewerRole === "owner"} />
       {error && (
         <div className="rounded-md border border-semantic-error/20 bg-semantic-error-soft p-3 text-sm text-semantic-error">
           {error}
@@ -55,6 +57,9 @@ export function AdminShell({ viewerId, viewerRole }: { viewerId: string; viewerR
           <TabsTrigger value="quota">질문 한도</TabsTrigger>
           <TabsTrigger value="invitations">통과번호</TabsTrigger>
           <TabsTrigger value="roster">학기별 명단</TabsTrigger>
+          {/* People and access on the left, content and system on the right (2026-12-13).
+              왼쪽은 사람·접근, 오른쪽은 자료·시스템 (2026-12-13). */}
+          <span aria-hidden data-tab-divider className="mx-1 h-4 w-px shrink-0 self-center bg-hairline-strong" />
           <TabsTrigger value="docs">문서</TabsTrigger>
           {/* Owner only: the privacy notice says only the operator reads others' chats.
               owner 전용: 개인정보 안내상 다른 사람의 대화는 운영자만 본다. */}
