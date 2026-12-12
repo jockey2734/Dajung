@@ -95,9 +95,9 @@ export function ChatComposer({
           : "border-t border-hairline-strong bg-canvas p-3 sm:p-4",
       )}
     >
-      {/* Same centred ~768px column as the messages (운하 2026-12-13).
-          메시지와 같은 가운데 약 768px 기둥 (운하 2026-12-13). */}
-      <div className="mx-auto flex w-full max-w-3xl flex-col gap-2">
+      {/* Same centred 1024px column as the messages (운하 2026-12-13).
+          메시지와 같은 가운데 1024px 기둥 (운하 2026-12-13). */}
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-2">
       {attaching && (
         <p role="status" className="flex items-center gap-1.5 text-caption text-taupe">
           <Loader2 className="size-3 animate-spin" aria-hidden />
