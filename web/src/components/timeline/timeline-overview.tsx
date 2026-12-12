@@ -12,6 +12,7 @@ import {
   termSpan,
   type Axis,
 } from "@/lib/timeline";
+import { eventKey } from "@/components/timeline/timeline-view";
 import { cn } from "@/lib/utils";
 import type { Timeline } from "@/types/timeline";
 
@@ -33,13 +34,19 @@ export function TimelineOverview({
   activeYear,
   onJump,
   compact = false,
+  majorOnly,
+  onMajorOnly,
 }: {
   timeline: Timeline;
   axis: Axis;
   now: number;
   activeYear: number | null;
-  onJump: (time: number) => void;
+  // A dot also passes its event, so the card can scroll to it and flash it.
+  // 점은 사건도 넘겨, 카드가 그 사건으로 스크롤하고 반짝이게 한다.
+  onJump: (time: number, event?: string) => void;
   compact?: boolean;
+  majorOnly?: boolean;
+  onMajorOnly?: (on: boolean) => void;
 }) {
   const [tip, setTip] = useState<Tip | null>(null);
   const milestones = timeline.events.filter((event) => event.kind === "milestone");
@@ -75,11 +82,11 @@ export function TimelineOverview({
   }, [activeYear, axis]);
 
   return (
-    <div className={cn("w-full", !compact && "py-10")}>
+    <div className={cn("w-full", !compact && "py-10 [@media(max-height:820px)]:py-4")}>
       {!compact && (
         <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="text-heading-3 font-bold text-ink">한눈에 보기</h2>
-          <p className="flex items-center gap-3 text-caption text-taupe">
+          <div className="flex flex-wrap items-center gap-3 text-caption text-taupe">
             <span className="flex items-center gap-1">
               <span aria-hidden className="inline-block h-2 w-5 rounded-full bg-primary/30" />
               회장 임기
@@ -88,7 +95,34 @@ export function TimelineOverview({
               <span aria-hidden className="inline-block size-2.5 rounded-full bg-primary" />
               주요 사건
             </span>
-          </p>
+            {onMajorOnly && (
+              // 주요 사건만 보기 (운하 2026-12-13): cards keep only milestones.
+              // 주요 사건만 보기 (운하 2026-12-13): 카드에 큰 사건만 남긴다.
+              <button
+                type="button"
+                role="switch"
+                aria-checked={majorOnly ?? false}
+                onClick={() => onMajorOnly(!majorOnly)}
+                className="inline-flex items-center gap-1.5 rounded-full border border-hairline bg-canvas px-2.5 py-1 text-caption text-mocha transition-colors hover:text-ink"
+              >
+                <span
+                  aria-hidden
+                  className={cn(
+                    "relative h-3.5 w-6 rounded-full transition-colors",
+                    majorOnly ? "bg-primary" : "bg-hairline-strong",
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "absolute top-0.5 size-2.5 rounded-full bg-canvas transition-all",
+                      majorOnly ? "left-3" : "left-0.5",
+                    )}
+                  />
+                </span>
+                주요 사건만 보기
+              </button>
+            )}
+          </div>
         </div>
       )}
       <div ref={scrollerRef} className="overflow-x-auto pt-10 pb-2">
@@ -180,7 +214,7 @@ export function TimelineOverview({
                   key={`${event.date}-${event.title}`}
                   type="button"
                   aria-label={text}
-                  onClick={() => onJump(time)}
+                  onClick={() => onJump(time, eventKey(event))}
                   onMouseEnter={show(left, text)}
                   onFocus={show(left, text)}
                   onBlur={hide}

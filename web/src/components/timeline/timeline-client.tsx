@@ -7,6 +7,7 @@ import { TimelineHero } from "@/components/timeline/timeline-hero";
 import { TimelineOverview } from "@/components/timeline/timeline-overview";
 import { TimelineStack } from "@/components/timeline/timeline-stack";
 import { TimelineTrack } from "@/components/timeline/timeline-track";
+import { TimelineViewContext } from "@/components/timeline/timeline-view";
 import { axisFor, groupByYear, yearCardFor, yearFraction } from "@/lib/timeline";
 import { useMediaQuery } from "@/lib/use-media-query";
 import { useTimeline } from "@/lib/use-timeline";
@@ -25,6 +26,10 @@ export function TimelineClient() {
   const still = useMediaQuery("(prefers-reduced-motion: reduce)");
   const [now] = useState(() => yearFraction(new Date()));
   const [activeYear, setActiveYear] = useState<number | null>(null);
+  // 주요 사건만 보기, and the event just picked on the graph (운하 2026-12-13).
+  // 주요 사건만 보기와 그래프에서 방금 고른 사건 (운하 2026-12-13).
+  const [majorOnly, setMajorOnly] = useState(false);
+  const [highlight, setHighlight] = useState<string | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const sectionRef = useRef<HTMLElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
@@ -66,11 +71,18 @@ export function TimelineClient() {
   }, [sideways, groups]);
 
   const jump = useCallback(
-    (time: number) => {
+    (time: number, event?: string) => {
       const year = yearCardFor(groups, time);
       const card = rootRef.current?.querySelector<HTMLElement>(`[data-year-card="${year}"]`);
       if (!card) return;
       const behavior = still ? "auto" : "smooth";
+      const item = event
+        ? card.querySelector<HTMLElement>(`[data-event-key="${CSS.escape(event)}"]`)
+        : null;
+      if (event) {
+        setHighlight(event);
+        window.setTimeout(() => setHighlight((current) => (current === event ? null : current)), 1800);
+      }
       const section = sectionRef.current;
       const track = trackRef.current;
       if (sideways && section && track) {
@@ -81,12 +93,37 @@ export function TimelineClient() {
         const wanted = panel.offsetLeft + panel.offsetWidth / 2 - window.innerWidth / 2;
         const top = section.getBoundingClientRect().top + window.scrollY;
         window.scrollTo({ top: top + Math.min(shift, Math.max(0, wanted)), behavior });
+        // Inside a boxed card, scroll only its list (not the window) to the event.
+        // 상자 카드 안에서는 창이 아니라 목록만 그 사건으로 스크롤한다.
+        const list = item?.closest<HTMLElement>("[data-event-list]");
+        if (item && list) list.scrollTo({ top: Math.max(0, item.offsetTop - 8), behavior });
       } else {
-        card.scrollIntoView({ behavior, block: "center" });
+        (item ?? card).scrollIntoView({ behavior, block: "center" });
       }
     },
     [groups, sideways, still],
   );
+
+  const goYear = useCallback((year: number) => jump(year + 0.01), [jump]);
+
+  // ← / → step between years on the pinned track; typing and form fields keep their keys.
+  // 고정 트랙에서 ←/→로 해를 넘긴다. 글 입력·폼 칸은 키를 그대로 쓴다.
+  useEffect(() => {
+    if (!sideways) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      const target = event.target as HTMLElement | null;
+      if (target?.closest("input, textarea, select, [contenteditable='true'], [role='dialog']")) return;
+      const index = groups.findIndex((group) => group.year === activeYear);
+      const next = groups[index + (event.key === "ArrowRight" ? 1 : -1)];
+      if (index < 0 || !next) return;
+      event.preventDefault();
+      goYear(next.year);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [sideways, groups, activeYear, goYear]);
 
   if (loading) {
     return <p className="p-8 text-center text-taupe">불러오는 중…</p>;
@@ -116,11 +153,14 @@ export function TimelineClient() {
       now={now}
       activeYear={activeYear}
       onJump={jump}
+      majorOnly={majorOnly}
+      onMajorOnly={setMajorOnly}
     />
   );
 
   return (
     <MotionConfig reducedMotion="user">
+    <TimelineViewContext.Provider value={{ majorOnly, highlight }}>
     <div ref={rootRef} className="relative">
       <TimelineHero founded={timeline.founded} still={still} />
       {sideways ? (
@@ -129,6 +169,8 @@ export function TimelineClient() {
           header={overview}
           sectionRef={sectionRef}
           trackRef={trackRef}
+          activeYear={activeYear}
+          onYear={goYear}
         />
       ) : (
         <>
@@ -137,6 +179,7 @@ export function TimelineClient() {
         </>
       )}
     </div>
+    </TimelineViewContext.Provider>
     </MotionConfig>
   );
 }
