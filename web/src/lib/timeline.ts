@@ -89,10 +89,26 @@ export function groupByYear(timeline: Timeline, now: number): YearGroup[] {
     }));
 }
 
+// A term belongs to a year when it overlaps March–December of it: a fall term runs
+// into the next February, which must not make it count for the next year too.
+// 임기가 그해 3–12월과 겹치면 그해 회장이다. 2학기는 다음 해 2월까지 이어지지만
+// 그 때문에 다음 해 회장으로 세면 안 된다.
+export function servesIn(start: number, end: number, year: number): boolean {
+  return start < year + 1 && end > year + SPRING;
+}
+
 export function presidentsIn(presidents: PresidentTerm[], year: number, now: number) {
-  return presidents.filter((term) => {
-    const [start, end] = termSpan(term, now);
-    return start < year + 1 && end > year;
+  return presidents.filter((term) => servesIn(...termSpan(term, now), year));
+}
+
+// Same-date dots would sit on top of each other: each repeat moves a little right.
+// 같은 날짜의 점은 겹친다 — 반복될 때마다 오른쪽으로 조금씩 민다.
+export function spreadTimes(times: number[], step = 0.15): number[] {
+  const seen = new Map<number, number>();
+  return times.map((time) => {
+    const repeats = seen.get(time) ?? 0;
+    seen.set(time, repeats + 1);
+    return time + repeats * step;
   });
 }
 
