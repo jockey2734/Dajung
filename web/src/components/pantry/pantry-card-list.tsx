@@ -162,7 +162,6 @@ export function PantryCardList({ items, sort, order, onSortChange, onUpdate, onD
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <RemainingGauge
                   pct={item.remaining_pct}
-                  low={low}
                   name={item.name}
                   onChange={canEdit ? (pct) => void onUpdate(item.id, { remaining_pct: pct }) : undefined}
                 />
