@@ -61,6 +61,16 @@ async def _find_feedback(
     ).scalar_one_or_none()
 
 
+def _update(existing: Feedback, body: FeedbackRequest) -> None:
+    # Changed feedback goes back to 미처리 so the operator looks again (2026-12-13).
+    # 바뀐 피드백은 미처리로 돌아가 운영자가 다시 본다 (2026-12-13).
+    if (existing.rating, existing.comment) != (body.rating, body.comment):
+        existing.resolved_at = None
+        existing.resolved_by = None
+    existing.rating = body.rating
+    existing.comment = body.comment
+
+
 async def _save_feedback(
     message_id: uuid.UUID,
     body: FeedbackRequest,
@@ -69,8 +79,7 @@ async def _save_feedback(
 ) -> None:
     existing = await _find_feedback(message_id, current, session)
     if existing is not None:
-        existing.rating = body.rating
-        existing.comment = body.comment
+        _update(existing, body)
         await session.commit()
         return
 
@@ -91,8 +100,7 @@ async def _save_feedback(
         existing = await _find_feedback(message_id, current, session)
         if existing is None:
             raise
-        existing.rating = body.rating
-        existing.comment = body.comment
+        _update(existing, body)
         await session.commit()
 
 

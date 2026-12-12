@@ -8,6 +8,7 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from api.app.core.security import create_access_token, hash_password
@@ -174,3 +175,99 @@ async def test_unknown_rating_filter_is_rejected(api_harness: ApiHarness) -> Non
     response = await client.get(URL, params={"rating": "-1"}, headers=_headers(owner))
 
     assert response.status_code == 422
+
+
+async def test_citations_keep_their_markers(api_harness: ApiHarness) -> None:
+    """[n] in the answer can be matched to its file; old rows without kind are documents.
+
+    답의 [n]을 파일과 짝지을 수 있다. kind가 없는 옛 행은 문서 인용이다.
+    """
+    client, factory, _ = api_harness
+    owner = await _user(factory, "owner", "owner@test.local")
+    staff = await _user(factory, "staff", "staff@test.local")
+    meta = {
+        "citations": [
+            {"marker": 1, "source_file": "회비.md", "locator": "2절", "category": "규칙"},
+            {"kind": "web", "title": "웹 문서", "url": "https://example.org"},
+            "malformed",
+        ]
+    }
+    await _rated_chat(factory, staff, [("user", "q", {}), ("assistant", "답 [1]", meta)], -1)
+
+    item = (await client.get(URL, headers=_headers(owner))).json()["items"][0]
+
+    assert [(c["kind"], c["marker"], c["source_file"], c["title"]) for c in item["citations"]] == [
+        ("doc", 1, "회비.md", None),
+        ("web", None, None, "웹 문서"),
+    ]
+    assert item["citations"][0]["locator"] == "2절"
+
+
+async def test_owner_marks_a_down_as_resolved_and_back(api_harness: ApiHarness) -> None:
+    client, factory, _ = api_harness
+    owner = await _user(factory, "owner", "owner@test.local")
+    staff = await _user(factory, "staff", "staff@test.local")
+    await _rated_chat(factory, staff, [("user", "q1", {}), ("assistant", "좋은 답", {})], 1)
+    await _rated_chat(factory, staff, [("user", "q2", {}), ("assistant", "나쁜 답 1", {})], -1)
+    await _rated_chat(factory, staff, [("user", "q3", {}), ("assistant", "나쁜 답 2", {})], -1)
+    headers = _headers(owner)
+
+    body = (await client.get(URL, headers=headers)).json()
+    assert body["unresolved_down"] == 2
+    target = next(i for i in body["items"] if i["answer"] == "나쁜 답 1")
+    assert target["resolved_at"] is None
+
+    done = await client.put(
+        f"{URL}/{target['id']}/resolved", json={"resolved": True}, headers=headers
+    )
+    assert done.status_code == 200
+    assert done.json()["resolved_at"] is not None
+
+    open_only = (await client.get(URL, params={"unresolved": "true"}, headers=headers)).json()
+    assert [i["answer"] for i in open_only["items"]] == ["나쁜 답 2"]
+    assert (open_only["total"], open_only["unresolved_down"]) == (1, 1)
+    assert (open_only["thumbs_up"], open_only["thumbs_down"]) == (1, 2)
+
+    undone = await client.put(
+        f"{URL}/{target['id']}/resolved", json={"resolved": False}, headers=headers
+    )
+    assert undone.json()["resolved_at"] is None
+    assert (await client.get(URL, headers=headers)).json()["unresolved_down"] == 2
+
+
+async def test_only_a_down_can_be_resolved(api_harness: ApiHarness) -> None:
+    client, factory, _ = api_harness
+    owner = await _user(factory, "owner", "owner@test.local")
+    staff = await _user(factory, "staff", "staff@test.local")
+    await _rated_chat(factory, staff, [("user", "q", {}), ("assistant", "좋은 답", {})], 1)
+    headers = _headers(owner)
+    item = (await client.get(URL, headers=headers)).json()["items"][0]
+
+    response = await client.put(
+        f"{URL}/{item['id']}/resolved", json={"resolved": True}, headers=headers
+    )
+    missing = await client.put(
+        f"{URL}/00000000-0000-0000-0000-000000000000/resolved",
+        json={"resolved": True},
+        headers=headers,
+    )
+
+    assert response.status_code == 422
+    assert missing.status_code == 404
+
+
+@pytest.mark.parametrize("role", ["president", "staff", "member"])
+async def test_only_the_owner_may_resolve(api_harness: ApiHarness, role: str) -> None:
+    client, factory, _ = api_harness
+    user = await _user(factory, role, f"{role}@test.local")
+    rated = await _rated_chat(factory, user, [("user", "q", {}), ("assistant", "a", {})], -1)
+    async with factory() as session:
+        feedback_id = (
+            await session.execute(select(Feedback.id).where(Feedback.message_id == rated.id))
+        ).scalar_one()
+
+    response = await client.put(
+        f"{URL}/{feedback_id}/resolved", json={"resolved": True}, headers=_headers(user)
+    )
+
+    assert response.status_code == 403

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass
+from datetime import UTC, datetime
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -212,3 +213,32 @@ async def test_put_rejects_overlong_comment(api_harness: ApiHarness) -> None:
     )
 
     assert response.status_code == 422
+
+
+async def test_changed_feedback_goes_back_to_unresolved(api_harness: ApiHarness) -> None:
+    """A new reason reopens a 👎 the operator had marked; the same one keeps it closed.
+
+    이유가 바뀌면 운영자가 처리한 👎가 다시 열리고, 같으면 그대로 닫혀 있다.
+    """
+    client, factory, _ = api_harness
+    seeded = await _seed_conversation(factory)
+    url = f"/messages/{seeded.assistant_message.id}/feedback"
+    await client.put(url, headers=seeded.headers, json={"rating": -1, "comment": "틀림"})
+
+    async def mark() -> None:
+        async with factory() as session:
+            row = (await session.execute(select(Feedback))).scalar_one()
+            row.resolved_at = datetime.now(UTC)
+            row.resolved_by = seeded.user.id
+            await session.commit()
+
+    async def resolved() -> bool:
+        async with factory() as session:
+            row = (await session.execute(select(Feedback))).scalar_one()
+            return row.resolved_at is not None
+
+    await mark()
+    await client.put(url, headers=seeded.headers, json={"rating": -1, "comment": "틀림"})
+    assert await resolved()
+    await client.put(url, headers=seeded.headers, json={"rating": -1, "comment": "아직 틀림"})
+    assert not await resolved()
