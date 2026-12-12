@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Copy } from "lucide-react";
+import { Copy, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -21,49 +21,19 @@ import {
 } from "@/lib/account-term";
 import { displayName } from "@/lib/display-name";
 import { formatRelativeTime } from "@/lib/relative-time";
-import { ROLE_LABELS } from "@/lib/roles";
+import {
+  AccountMenu,
+  PantryBadge,
+  RoleBadge,
+  StaffTerm,
+  StatusDot,
+  type AccountMenuActions,
+} from "@/components/admin/account-bits";
+import { accountCounts, filterAccounts, type AccountFilter } from "@/lib/accounts-view";
+import { cn } from "@/lib/utils";
 import type { AdminUserOut, AdminUserPatch, Role } from "@/types/admin";
 
 const ACTION_ERROR_FALLBACK = "요청을 처리하지 못했습니다.";
-
-function RoleBadge({ role }: { role: Role }) {
-  const style =
-    role === "owner"
-      ? "bg-espresso text-cream"
-      : role === "president"
-        ? "bg-primary text-on-primary"
-        : role === "staff"
-          ? "bg-surface text-taupe border border-hairline"
-          : "bg-canvas text-taupe border border-dashed border-hairline";
-  return (
-    <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-caption-bold ${style}`}>
-      {ROLE_LABELS[role]}
-    </span>
-  );
-}
-
-// Only staff have an end date (ADR-034, 2026-12-10). Tapping it opens the edit
-// dialog, since on a phone the action column sits far to the right. A passed date
-// stays red until the account turns into a member at its next request.
-// 만료일은 집행부만 있다 (ADR-034, 2026-12-10). 휴대폰에서는 액션 칸이 멀리 오른쪽에
-// 있어서 날짜를 눌러도 수정 창이 열린다. 지난 날짜는 다음 요청 때 일반 부원이 될
-// 때까지 빨갛게 보인다.
-function StaffTerm({ expiresAt, onEdit }: { expiresAt: string | null; onEdit: () => void }) {
-  const day = expiresAt ? expiresAt.slice(0, 10) : "없음";
-  const passed = expiresAt !== null && new Date(expiresAt).getTime() < Date.now();
-  return (
-    <button
-      type="button"
-      aria-label={`${day} 임기 수정`}
-      onClick={onEdit}
-      className={`underline decoration-dotted underline-offset-4 hover:text-ink ${
-        passed ? "text-semantic-error" : ""
-      }`}
-    >
-      {day}
-    </button>
-  );
-}
 
 export function AccountsTab({
   viewerId,
@@ -108,6 +78,10 @@ export function AccountsTab({
   // 행의 찻장 편집 토글은 다이얼로그가 없어 오류를 표 아래에 보인다.
   const [pantryError, setPantryError] = useState<string | null>(null);
   const [pantryBusyId, setPantryBusyId] = useState<string | null>(null);
+  // Search and group pills above the table (운하 2026-12-13).
+  // 표 위 검색과 묶음 알약 (운하 2026-12-13).
+  const [filter, setFilter] = useState<AccountFilter>("all");
+  const [query, setQuery] = useState("");
 
   // Members only (ADR-034, 2026-12-10): lets one member edit the 찻장.
   // 일반 부원 전용 (ADR-034, 2026-12-10): 그 부원이 찻장을 편집하게 한다.
@@ -184,137 +158,191 @@ export function AccountsTab({
     setCopied(true);
   }
 
+  function actionsFor(user: AdminUserOut, withEdit: boolean): AccountMenuActions {
+    return {
+      edit: withEdit ? () => openEdit(user) : undefined,
+      term: user.role === "staff" ? () => openTerm(user) : undefined,
+      promote: user.role === "member" ? () => openPromote(user) : undefined,
+      pantry:
+        user.role === "member"
+          ? { on: user.can_edit_pantry, busy: pantryBusyId === user.id, toggle: () => void togglePantry(user) }
+          : undefined,
+      demote:
+        user.role === "staff"
+          ? () => {
+              setActionError(null);
+              setDemoteTarget(user);
+            }
+          : undefined,
+      reset: () => {
+        setActionError(null);
+        setCopied(false);
+        setTempPassword(null);
+        setResetTarget(user);
+      },
+      suspend: () => {
+        setActionError(null);
+        setSuspendTarget(user);
+      },
+      locked: rowActionsDisabled(user),
+      self: user.id === viewerId,
+      active: user.status === "active",
+    };
+  }
+
+  // Members have no term; owner and president never end (2026-12-10).
+  // 일반 부원은 임기가 없고, owner·회장은 무기한이다 (2026-12-10).
+  function term(user: AdminUserOut) {
+    if (user.role === "member") return "-";
+    if (user.role === "staff") return <StaffTerm expiresAt={user.expires_at} onEdit={() => openTerm(user)} />;
+    return "무기한";
+  }
+
+  const counts = accountCounts(users);
+  // The 중지 pill comes and goes; if it goes while chosen, fall back to 전체.
+  // 중지 알약은 생겼다 사라진다. 고른 채로 사라지면 전체로 돌아간다.
+  const shownFilter = filter === "suspended" && counts.suspended === 0 ? "all" : filter;
+  const shown = filterAccounts(users, shownFilter, query);
+  const pills: { key: AccountFilter; label: string }[] = [
+    { key: "all", label: "전체" },
+    { key: "executive", label: "집행부" },
+    { key: "member", label: "일반 부원" },
+    ...(counts.suspended > 0 ? [{ key: "suspended" as const, label: "중지" }] : []),
+  ];
+
   return (
     <div className="flex flex-col gap-3">
-      <div className="overflow-x-auto rounded-lg border border-card-border bg-canvas">
-        <table className="w-full border-collapse text-left text-body-sm">
-          <thead>
-            <tr className="border-b border-hairline bg-surface text-caption-bold text-taupe">
-              <th className="px-4 py-2.5">이름</th>
-              <th className="px-4 py-2.5">직책</th>
-              <th className="px-4 py-2.5">역할</th>
-              <th className="px-4 py-2.5">상태</th>
-              <th className="px-4 py-2.5">임기 만료</th>
-              <th className="px-4 py-2.5">최근 접속</th>
-              <th className="px-4 py-2.5">액션</th>
-            </tr>
-          </thead>
-          <tbody>
-            {users.map((user) => {
-              const disabled = rowActionsDisabled(user);
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <label className="relative block sm:w-72">
+          <span className="sr-only">계정 검색</span>
+          <Search aria-hidden className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-taupe" />
+          <input
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="이름 또는 이메일 검색..."
+            className="h-9 w-full rounded-lg border border-hairline bg-canvas pr-3 pl-8 text-body-sm text-ink placeholder:text-taupe focus-visible:border-primary focus-visible:outline-none"
+          />
+        </label>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <div role="group" aria-label="역할" className="flex flex-wrap gap-1.5">
+            {pills.map((pill) => {
+              const on = pill.key === shownFilter;
               return (
-                <tr key={user.id} className="border-b border-hairline last:border-b-0">
-                  <td className="px-4 py-2.5">
-                    <div className="font-medium text-ink">{displayName(user, "admin")}</div>
-                    <div className="text-caption text-taupe">{user.email}</div>
-                  </td>
-                  <td className="px-4 py-2.5 text-taupe">{user.title ?? "-"}</td>
-                  <td className="px-4 py-2.5">
-                    <div className="flex flex-wrap items-center gap-1">
-                      <RoleBadge role={user.role} />
-                      {user.role === "member" && user.can_edit_pantry && (
-                        <span className="rounded-full bg-primary-soft px-2 py-0.5 text-caption text-primary">
-                          찻장 편집
-                        </span>
-                      )}
-                    </div>
-                  </td>
-                  <td className="px-4 py-2.5">
-                    {user.status === "active" ? (
-                      <span className="text-semantic-success">활성</span>
-                    ) : (
-                      <span className="text-semantic-error">중지</span>
-                    )}
-                  </td>
-                  <td className="whitespace-nowrap px-4 py-2.5 text-taupe">
-                    {/* Members have no term; owner and president never end (2026-12-10). */}
-                    {/* 일반 부원은 임기가 없고, owner·회장은 무기한이다 (2026-12-10). */}
-                    {user.role === "member" ? (
-                      "-"
-                    ) : user.role === "staff" ? (
-                      <StaffTerm expiresAt={user.expires_at} onEdit={() => openTerm(user)} />
-                    ) : (
-                      "무기한"
-                    )}
-                  </td>
-                  <td className="whitespace-nowrap px-4 py-2.5 text-taupe">
-                    {user.last_seen_at ? formatRelativeTime(user.last_seen_at) : "-"}
-                  </td>
-                  <td className="whitespace-nowrap px-4 py-2.5">
-                    <div className="flex gap-1">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        disabled={disabled}
-                        onClick={() => openEdit(user)}
-                      >
-                        정보 수정
-                      </Button>
-                      {user.role === "staff" && (
-                        <Button variant="ghost" size="sm" onClick={() => openTerm(user)}>
-                          임기 수정
-                        </Button>
-                      )}
-                      {user.role === "member" && (
-                        <Button variant="ghost" size="sm" onClick={() => openPromote(user)}>
-                          집행부로 지정
-                        </Button>
-                      )}
-                      {user.role === "member" && (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          aria-pressed={user.can_edit_pantry}
-                          disabled={pantryBusyId === user.id}
-                          onClick={() => togglePantry(user)}
-                        >
-                          {user.can_edit_pantry ? "찻장 편집 끄기" : "찻장 편집 허락"}
-                        </Button>
-                      )}
-                      {user.role === "staff" && (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => {
-                            setActionError(null);
-                            setDemoteTarget(user);
-                          }}
-                        >
-                          일반 부원으로
-                        </Button>
-                      )}
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        disabled={disabled || user.id === viewerId}
-                        onClick={() => {
-                          setActionError(null);
-                          setSuspendTarget(user);
-                        }}
-                      >
-                        {user.status === "active" ? "중지" : "재개"}
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        disabled={disabled}
-                        onClick={() => {
-                          setActionError(null);
-                          setCopied(false);
-                          setTempPassword(null);
-                          setResetTarget(user);
-                        }}
-                      >
-                        비번 재설정
-                      </Button>
-                    </div>
-                  </td>
-                </tr>
+                <button
+                  key={pill.key}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => setFilter(pill.key)}
+                  className={cn(
+                    "inline-flex h-7 items-center gap-1 rounded-full border px-3 text-caption transition-colors",
+                    on
+                      ? "border-primary bg-primary text-on-primary"
+                      : pill.key === "suspended"
+                        ? "border-semantic-error/30 bg-canvas text-semantic-error hover:border-semantic-error/60"
+                        : "border-hairline bg-canvas text-mocha hover:border-hairline-strong hover:text-ink",
+                  )}
+                >
+                  {pill.label}{" "}
+                  <span className="tabular-nums opacity-70">{counts[pill.key]}</span>
+                </button>
               );
             })}
-          </tbody>
-        </table>
+          </div>
+          <span className="ml-1 text-caption text-taupe">총 {users.length}명</span>
+        </div>
       </div>
+
+      {shown.length === 0 ? (
+        <p className="rounded-xl border border-card-border bg-canvas p-6 text-center text-body-sm text-taupe">
+          맞는 계정이 없습니다.
+        </p>
+      ) : (
+        <>
+          {/* Phones: one card per account, 정보 수정 inside the menu (운하 2026-12-13).
+              휴대폰: 계정마다 카드 하나, 정보 수정은 메뉴 안 (운하 2026-12-13). */}
+          <ul data-account-cards className="flex flex-col overflow-hidden rounded-xl border border-card-border bg-canvas md:hidden">
+            {shown.map((user) => (
+              <li key={user.id} className="flex items-start gap-3 border-b border-hairline-soft px-4 py-3 last:border-b-0">
+                <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                  <div className="min-w-0">
+                    <div className="font-medium break-words text-ink">{displayName(user, "admin")}</div>
+                    <div className="truncate text-caption text-taupe">{user.email}</div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-taupe">
+                    <span className="flex flex-wrap items-center gap-1">
+                      <RoleBadge role={user.role} />
+                      {user.role === "member" && user.can_edit_pantry && <PantryBadge />}
+                    </span>
+                    <StatusDot status={user.status} />
+                    {user.title && <span>{user.title}</span>}
+                    {user.role !== "member" && <span className="inline-flex items-center gap-1">임기 {term(user)}</span>}
+                  </div>
+                </div>
+                <AccountMenu name={displayName(user, "admin")} actions={actionsFor(user, true)} />
+              </li>
+            ))}
+          </ul>
+
+          <div className="hidden overflow-x-auto rounded-xl border border-card-border bg-canvas md:block">
+            <table className="w-full border-collapse text-left text-body-sm">
+              <thead>
+                <tr className="border-b border-hairline bg-surface text-caption-bold whitespace-nowrap text-taupe">
+                  <th className="px-4 py-2.5">이름</th>
+                  <th className="px-4 py-2.5">직책</th>
+                  <th className="px-4 py-2.5">역할</th>
+                  <th className="px-4 py-2.5">상태</th>
+                  <th className="px-4 py-2.5">임기 만료</th>
+                  {/* Tablet width: 최근 접속 steps aside so names and emails stay on one line.
+                      태블릿 폭: 이름·이메일이 한 줄에 남도록 최근 접속을 숨긴다. */}
+                  <th className="hidden px-4 py-2.5 lg:table-cell">최근 접속</th>
+                  <th className="px-4 py-2.5">
+                    <span className="sr-only">액션</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map((user) => (
+                  <tr key={user.id} className="border-b border-hairline-soft transition-colors last:border-b-0 hover:bg-surface/60">
+                    <td className="px-4 py-2.5">
+                      <div className="font-medium text-ink">{displayName(user, "admin")}</div>
+                      <div className="text-caption text-taupe">{user.email}</div>
+                    </td>
+                    <td className="px-4 py-2.5 text-taupe">{user.title ?? "-"}</td>
+                    <td className="px-4 py-2.5">
+                      <div className="flex flex-wrap items-center gap-1">
+                        <RoleBadge role={user.role} />
+                        {user.role === "member" && user.can_edit_pantry && <PantryBadge />}
+                      </div>
+                    </td>
+                    <td className="px-4 py-2.5">
+                      <StatusDot status={user.status} />
+                    </td>
+                    <td className="px-4 py-2.5 whitespace-nowrap text-taupe tabular-nums">{term(user)}</td>
+                    <td className="hidden px-4 py-2.5 whitespace-nowrap text-taupe lg:table-cell">
+                      {user.last_seen_at ? formatRelativeTime(user.last_seen_at) : "-"}
+                    </td>
+                    <td className="py-2 pr-3 pl-2 whitespace-nowrap">
+                      <div className="flex items-center justify-end gap-1">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={rowActionsDisabled(user)}
+                          onClick={() => openEdit(user)}
+                          className="h-7 px-2.5 text-caption"
+                        >
+                          정보 수정
+                        </Button>
+                        <AccountMenu name={displayName(user, "admin")} actions={actionsFor(user, false)} />
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
       {pantryError && <p className="text-body-sm text-semantic-error">{pantryError}</p>}
 
       <Dialog open={!!editTarget} onOpenChange={(o) => !o && setEditTarget(null)}>
