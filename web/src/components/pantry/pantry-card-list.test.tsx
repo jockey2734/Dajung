@@ -186,3 +186,43 @@ describe("PantryCardList view-only for members (ADR-034, 2026-12-10)", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 });
+
+describe("PantryCardList gauge (2026-12-13)", () => {
+  it("changes what is left from the card without opening the form", async () => {
+    const user = userEvent.setup();
+    const onUpdate = vi.fn().mockResolvedValue(undefined);
+    render(
+      <PantryCardList
+        items={items}
+        sort="updated_at"
+        order="desc"
+        onSortChange={vi.fn()}
+        onUpdate={onUpdate}
+        onDelete={vi.fn()}
+        onAdd={vi.fn()}
+        canEdit
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "케냐 AA 남은 양 100%로" }));
+    expect(onUpdate).toHaveBeenCalledWith("1", { remaining_pct: 100 });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("shows the gauge as a picture only for view-only members", () => {
+    render(
+      <PantryCardList
+        items={items}
+        sort="updated_at"
+        order="desc"
+        onSortChange={vi.fn()}
+        onUpdate={vi.fn()}
+        onDelete={vi.fn()}
+        onAdd={vi.fn()}
+        canEdit={false}
+      />,
+    );
+    expect(screen.getByRole("img", { name: "남은 양 75%" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /남은 양/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /메뉴/ })).not.toBeInTheDocument();
+  });
+});

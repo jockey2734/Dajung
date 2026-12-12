@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Coffee } from "lucide-react";
 import { PageHeader } from "@/components/shell/page-header";
 import { EmptyState } from "@/components/shell/empty-state";
@@ -8,6 +8,8 @@ import { usePantry } from "@/lib/use-pantry";
 import { CoffeeAlertBanner } from "./coffee-alert-banner";
 import { PantryTable } from "./pantry-table";
 import { PantryCardList } from "./pantry-card-list";
+import { PantryToolbar } from "./pantry-toolbar";
+import { filterPantry, pantryCounts, type KindFilter } from "@/lib/pantry-view";
 
 // canEdit: executives, or a member given the 찻장 편집 switch (ADR-034). The API
 // enforces the same rule; this only hides controls that would get a 403.
@@ -28,14 +30,11 @@ export function PantryClient({ canEdit }: { canEdit: boolean }) {
     deleteItem 
   } = usePantry();
 
-  const [isMobile, setIsMobile] = useState(false);
-
-  useEffect(() => {
-    const checkMobile = () => setIsMobile(window.innerWidth < 768);
-    checkMobile();
-    window.addEventListener("resize", checkMobile);
-    return () => window.removeEventListener("resize", checkMobile);
-  }, []);
+  // Kind pills and name search filter on the client (2026-12-13).
+  // 종류 알약과 이름 검색은 브라우저에서 바로 거른다 (2026-12-13).
+  const [kind, setKind] = useState<KindFilter>("all");
+  const [query, setQuery] = useState("");
+  const shown = filterPantry(items, kind, query);
 
   const handleSortChange = (field: "updated_at" | "name" | "remaining_pct") => {
     if (sort === field) {
@@ -76,9 +75,29 @@ export function PantryClient({ canEdit }: { canEdit: boolean }) {
         />
       )}
 
-      {isMobile ? (
+      {items.length > 0 && (
+        <PantryToolbar
+          counts={pantryCounts(items)}
+          kind={kind}
+          onKind={setKind}
+          query={query}
+          onQuery={setQuery}
+        />
+      )}
+
+      {items.length > 0 && shown.length === 0 && (
+        <p className="rounded-xl border border-dashed border-hairline-strong px-5 py-8 text-center text-body-sm text-taupe">
+          맞는 항목이 없습니다.
+        </p>
+      )}
+
+      {/* Phone cards below md, the table from md up — chosen by CSS, so the first
+          paint is already right (the old JS width check flashed the table).
+          md 미만은 카드, md 이상은 표. CSS로 고르므로 첫 화면부터 맞다 (예전 JS
+          너비 확인은 잠깐 표가 보였다). */}
+      <div className="md:hidden">
         <PantryCardList
-          items={items}
+          items={shown}
           sort={sort}
           order={order}
           onSortChange={handleSortChange}
@@ -87,18 +106,19 @@ export function PantryClient({ canEdit }: { canEdit: boolean }) {
           onAdd={addItem}
           canEdit={canEdit}
         />
-      ) : (
-        <PantryTable 
-          items={items} 
-          sort={sort} 
-          order={order} 
+      </div>
+      <div className="hidden md:block">
+        <PantryTable
+          items={shown}
+          sort={sort}
+          order={order}
           onSortChange={handleSortChange}
           onUpdate={updateItem}
           onDelete={deleteItem}
           onAdd={addItem}
           canEdit={canEdit}
         />
-      )}
+      </div>
     </div>
   );
 }
