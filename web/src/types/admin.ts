@@ -139,6 +139,11 @@ export interface QuotaOverviewOut {
   limits_enabled: boolean;
   reset_all_at: string | null;
   users: QuotaUserOut[];
+  // Role defaults from server config, read-only (2026-12-13); null = no cap.
+  // Optional until the API with it is live.
+  // 서버 설정의 역할별 기본값, 읽기 전용 (2026-12-13). null이면 한도 없음.
+  // 이 필드가 있는 API가 배포되기 전까지는 없을 수 있다.
+  role_limits?: Partial<Record<Role, number | null>>;
 }
 
 // daily_limit null = back to the role default.
