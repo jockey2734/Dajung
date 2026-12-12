@@ -6,9 +6,9 @@ export type HallCategory = "operations" | "events" | "tea" | "culture";
 export interface Inductee {
   name: string;
   monogram: string;
-  // Semester joined, "YYYY-1" / "YYYY-2".
-  // 입부 학기 "YYYY-1"/"YYYY-2".
-  joined: string;
+  // 기수, counted by the year joined (2015 = 1기).
+  // 기수 — 들어온 해로 센다 (2015 = 1기).
+  cohort: number;
   category: HallCategory;
   title: string;
   summary: string;

@@ -26,7 +26,7 @@ EXAMPLE = Path(load.__file__).with_name("example.yaml")
 MINIMAL = (
     "inductees:\n"
     "  - name: 부원 A\n"
-    "    joined: 2024-1\n"
+    "    cohort: 10\n"
     "    category: tea\n"
     "    title: 찻잎 사전\n"
     "    summary: 한 줄\n"
@@ -117,9 +117,11 @@ def test_bad_entries_raise(data_dir: Path, extra: str) -> None:
 @pytest.mark.parametrize(
     "text",
     [
-        "inductees:\n  - {name: A, joined: 2024-3, category: tea, title: t, summary: s}\n",
-        "inductees:\n  - {name: A, joined: 2024-1, category: tech, title: t, summary: s}\n",
-        "inductees:\n  - {name: A, joined: 2024-1, category: tea, title: t, summary: '"
+        "inductees:\n  - {name: A, cohort: 0, category: tea, title: t, summary: s}\n",
+        "inductees:\n  - {name: A, cohort: 6기, category: tea, title: t, summary: s}\n",
+        "inductees:\n  - {name: A, joined: 2024-1, category: tea, title: t, summary: s}\n",
+        "inductees:\n  - {name: A, cohort: 6, category: tech, title: t, summary: s}\n",
+        "inductees:\n  - {name: A, cohort: 6, category: tea, title: t, summary: '"
         + "가" * 81
         + "'}\n",
         "inductees: [\n",

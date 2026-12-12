@@ -25,10 +25,10 @@ export function filterInductees(inductees: Inductee[], filter: HallFilter): Indu
   return filter === "all" ? inductees : inductees.filter((i) => i.category === filter);
 }
 
-// "2024-1" → "24-1 입부", the club's usual way of writing a semester.
-// "2024-1" → "24-1 입부" — 동아리에서 학기를 쓰는 평소 방식.
-export function joinedLabel(joined: string): string {
-  return `${joined.slice(2)} 입부`;
+// 6 → "6기", the way the club counts its members.
+// 6 → "6기" — 동아리가 부원을 세는 방식.
+export function cohortLabel(cohort: number): string {
+  return `${cohort}기`;
 }
 
 // Our own pages open in place; outside https links open in a new tab.

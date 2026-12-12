@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { filterInductees, filtersFor, isExternal, joinedLabel } from "@/lib/hall-of-fame";
+import { filterInductees, filtersFor, isExternal, cohortLabel } from "@/lib/hall-of-fame";
 import type { Inductee } from "@/types/hall-of-fame";
 
 const person = (name: string, category: Inductee["category"]): Inductee => ({
   name,
   monogram: name[0],
-  joined: "2024-1",
+  cohort: 10,
   category,
   title: "t",
   summary: "s",
@@ -29,9 +29,9 @@ describe("hall of fame helpers (2026-12-12)", () => {
     expect(filterInductees(people, "all")).toHaveLength(3);
   });
 
-  it("writes the joined semester the club's way", () => {
-    expect(joinedLabel("2024-1")).toBe("24-1 입부");
-    expect(joinedLabel("2019-2")).toBe("19-2 입부");
+  it("writes the 기수 the club's way", () => {
+    expect(cohortLabel(6)).toBe("6기");
+    expect(cohortLabel(1)).toBe("1기");
   });
 
   it("opens only https links in a new tab", () => {
