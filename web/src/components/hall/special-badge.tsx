@@ -1,0 +1,40 @@
+import { Sparkle, Zap } from "lucide-react";
+import { cn } from "@/lib/utils";
+import type { HallBadge } from "@/types/hall-of-fame";
+
+// Icons, not ⚡/✦ characters: a PC without an emoji font draws them as empty boxes.
+// ⚡/✦ 글자 대신 아이콘: 이모지 글꼴이 없는 PC는 빈 네모로 그린다.
+export const BADGE_LABELS: Record<HallBadge, string> = { creator: "다정 AI 제작자", founder: "창립" };
+
+// The mark that replaces the category on a card and sits in the popup header
+// (운하 2026-12-13): the creator's shimmers gold-emerald, the founder's is plain gold.
+// 카드의 분류 자리와 팝업 머리에 붙는 표시 (운하 2026-12-13): 제작자는 금빛·에메랄드로
+// 일렁이고, 창립은 차분한 금빛.
+export function SpecialBadge({ badge, className }: { badge: HallBadge; className?: string }) {
+  if (badge === "creator") {
+    return (
+      <span
+        data-badge="creator"
+        className={cn(
+          "hall-creator-badge inline-flex items-center gap-1 rounded-full border border-[#E0B25B]/55 bg-[#1E140E]/70 px-2 py-0.5 text-caption-bold whitespace-nowrap",
+          className,
+        )}
+      >
+        <Zap aria-hidden className="size-3 fill-[#F1CD86] text-[#F1CD86]" />
+        <span className="hall-shimmer-text">{BADGE_LABELS.creator}</span>
+      </span>
+    );
+  }
+  return (
+    <span
+      data-badge="founder"
+      className={cn(
+        "inline-flex items-center gap-1 rounded-full border border-[#E0B25B]/65 bg-[#E0B25B]/15 px-2 py-0.5 text-caption-bold whitespace-nowrap text-[#F1CD86]",
+        className,
+      )}
+    >
+      <Sparkle aria-hidden className="size-3 fill-current" />
+      {BADGE_LABELS.founder}
+    </span>
+  );
+}

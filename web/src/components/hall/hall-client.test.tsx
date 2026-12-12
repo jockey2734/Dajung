@@ -125,3 +125,53 @@ describe("HallClient (명예의 전당, 2026-12-12)", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("명예의 전당을 불러오지 못했습니다.");
   });
 });
+
+describe("HallClient special cards (운하 2026-12-13)", () => {
+  const special: HallOfFame = {
+    inductees: [
+      { ...base, name: "부원 C", monogram: "부", category: "operations", title: "첫 기수", cohort: 1, badge: "founder" },
+      { ...base, name: "부원 D", monogram: "부", category: "operations", title: "만든 사람", cohort: 6, badge: "creator", summary: "직접 만들었다." },
+      { ...base, name: "부원 E", monogram: "부", category: "operations", title: "회장", story: "한 해를 이끌었다." },
+    ],
+  };
+
+  it("puts the badge where the category was, and hides pills for a single category", async () => {
+    fetchMock.mockResolvedValue(Response.json(special));
+    render(<HallClient />);
+    await screen.findByRole("heading", { name: "명예의 전당" });
+
+    expect(within(card(/^부원 C/)).getByText("창립")).toBeInTheDocument();
+    expect(within(card(/^부원 C/)).queryByText("운영")).toBeNull();
+    expect(within(card(/^부원 D/)).getByText("다정 AI 제작자")).toBeInTheDocument();
+    expect(within(card(/^부원 E/)).getByText("운영")).toBeInTheDocument();
+    expect(within(card(/^부원 E/)).getByText("자세히 보기 →")).toBeInTheDocument();
+    expect(card(/^부원 D/)).toHaveClass("hall-holo-border");
+    expect(screen.queryByRole("group", { name: "분류" })).toBeNull();
+  });
+
+  it("shows the badge and the story box, and walks everyone with ‹ › and arrow keys", async () => {
+    fetchMock.mockResolvedValue(Response.json(special));
+    const user = userEvent.setup();
+    render(<HallClient />);
+    await screen.findByRole("heading", { name: "명예의 전당" });
+
+    await user.click(card(/^부원 D/));
+    let dialog = within(await screen.findByRole("dialog"));
+    expect(dialog.getByRole("heading", { name: "부원 D" })).toBeInTheDocument();
+    expect(dialog.getByText("다정 AI 제작자")).toBeInTheDocument();
+    expect(within(dialog.getByRole("region", { name: "이야기" })).getByText("직접 만들었다.")).toBeInTheDocument();
+    expect(dialog.getByText("2 / 3")).toBeInTheDocument();
+
+    await user.click(dialog.getByRole("button", { name: "다음 사람" }));
+    dialog = within(screen.getByRole("dialog"));
+    expect(dialog.getByRole("heading", { name: "부원 E" })).toBeInTheDocument();
+    expect(within(dialog.getByRole("region", { name: "이야기" })).getByText("한 해를 이끌었다.")).toBeInTheDocument();
+
+    await user.keyboard("{ArrowRight}");
+    expect(within(screen.getByRole("dialog")).getByRole("heading", { name: "부원 C" })).toBeInTheDocument();
+    expect(within(screen.getByRole("dialog")).getByText("창립")).toBeInTheDocument();
+    await user.keyboard("{ArrowLeft}");
+    expect(within(screen.getByRole("dialog")).getByRole("heading", { name: "부원 E" })).toBeInTheDocument();
+  });
+});
+

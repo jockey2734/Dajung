@@ -69,6 +69,7 @@ def test_example_file_fits_the_format(data_dir: Path) -> None:
     assert (first.monogram, first.featured, first.achievements[0].value) == ("차", True, "12회")
     assert first.tributes[0].by == "24-2 집행부"
     assert (second.monogram, second.story, second.links) == (None, "", [])
+    assert (first.badge, second.badge) == ("founder", None)
 
 
 def test_numbers_in_achievements_read_as_written(data_dir: Path) -> None:
@@ -106,6 +107,7 @@ def test_missing_file_means_nobody_yet() -> None:
         "    tributes: [{quote: a}, {quote: b}, {quote: c}, {quote: d}]\n",
         "    featured: maybe\n",
         "    photo: me.jpg\n",
+        "    badge: president\n",
     ],
 )
 def test_bad_entries_raise(data_dir: Path, extra: str) -> None:

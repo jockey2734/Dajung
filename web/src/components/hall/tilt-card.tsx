@@ -3,6 +3,7 @@
 import { useState, type PointerEvent, type ReactNode } from "react";
 import { motion, useMotionTemplate, useMotionValue, useSpring, useTransform } from "motion/react";
 import { cn } from "@/lib/utils";
+import type { HallBadge } from "@/types/hall-of-fame";
 
 const SPRING = { stiffness: 220, damping: 22, mass: 0.6 };
 
@@ -19,12 +20,16 @@ export function TiltCard({
   onOpen,
   still,
   featured,
+  badge = null,
 }: {
   children: ReactNode;
   label: string;
   onOpen: () => void;
   still: boolean;
   featured: boolean;
+  // creator: holographic border; founder: the warm-gold edge (운하 2026-12-13).
+  // creator: 홀로그램 테두리, founder: 따뜻한 금빛 테두리 (운하 2026-12-13).
+  badge?: HallBadge | null;
 }) {
   const [hover, setHover] = useState(false);
   // Cursor position over the card, 0–1 on each axis; 0.5 is the centre.
@@ -71,7 +76,8 @@ export function TiltCard({
           "group relative flex h-full w-full flex-col overflow-hidden rounded-2xl border p-5 text-left",
           "bg-[linear-gradient(160deg,rgba(255,245,218,0.09),rgba(255,245,218,0.03))] backdrop-blur-md",
           "transition-[border-color,box-shadow] duration-500 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#E0B25B]",
-          featured
+          badge === "creator" && "hall-holo-border",
+          featured || badge === "founder"
             ? "border-[#E0B25B]/55 shadow-[0_0_40px_-8px_rgba(224,178,91,0.55)]"
             : "border-[#E0B25B]/20 shadow-[0_18px_40px_-20px_rgba(0,0,0,0.7)]",
           "hover:border-[#E0B25B]/70 hover:shadow-[0_0_48px_-6px_rgba(224,178,91,0.6)]",

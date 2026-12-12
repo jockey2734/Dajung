@@ -17,6 +17,11 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 Category = Literal["operations", "events", "tea", "culture"]
+# A special mark in place of the category: who built 다정 AI, and who founded the club
+# (운하 2026-12-13). Set per person in the server file, so no name sits in code.
+# 분류 자리에 붙는 특별 표시: 다정 AI를 만든 사람, 동아리를 세운 사람 (운하 2026-12-13).
+# 서버 파일에서 사람마다 정하므로 코드에는 이름이 없다.
+Badge = Literal["creator", "founder"]
 
 
 class _Strict(BaseModel):
@@ -64,6 +69,7 @@ class Inductee(_Strict):
     summary: str = Field(min_length=1, max_length=80)
     story: str = Field(default="", max_length=1200)
     featured: bool = False
+    badge: Badge | None = None
     achievements: list[Achievement] = Field(default_factory=list, max_length=6)
     tributes: list[Tribute] = Field(default_factory=list, max_length=3)
     links: list[Link] = Field(default_factory=list, max_length=3)

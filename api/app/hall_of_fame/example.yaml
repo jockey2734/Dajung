@@ -12,6 +12,7 @@ inductees:                 # shown in this order
     story: |               # popup story, up to 1200
       아무도 시키지 않았는데 매주 동방을 정리했다.
     featured: true         # gold spotlight behind the card
+    badge: founder         # optional: founder ✦ 창립 | creator ⚡ 다정 AI 제작자 (replaces the category)
     achievements:          # up to 6
       - {label: 동방 대청소, value: 12회}
     tributes:              # up to 3; "by" is optional
