@@ -82,28 +82,32 @@ export function PantryTable({ items, sort, order, onSortChange, onUpdate, onDele
           <thead>
             <tr className="bg-primary-soft text-caption-bold text-primary border-b border-hairline">
               <th 
-                className="px-4 py-3 cursor-pointer hover:bg-primary-soft/60"
+                className="px-3 py-3 cursor-pointer hover:bg-primary-soft/60"
                 onClick={() => onSortChange("name")}
               >
                 이름 <SortIcon field="name" />
               </th>
-              <th className="px-4 py-3">종류</th>
-              <th className="px-4 py-3" title="봉지·통 수. 남은 양(%)은 연 한 개 기준">수량</th>
+              <th className="px-3 py-3">종류</th>
+              <th className="px-3 py-3" title="봉지·통 수. 남은 양(%)은 연 한 개 기준">수량</th>
               <th 
-                className="px-4 py-3 cursor-pointer hover:bg-primary-soft/60"
+                className="px-3 py-3 cursor-pointer hover:bg-primary-soft/60"
                 onClick={() => onSortChange("remaining_pct")}
               >
                 남은 양 <SortIcon field="remaining_pct" />
               </th>
-              <th className="px-4 py-3" title="한 봉지·통의 무게">총 용량</th>
-              <th className="px-4 py-3">메모</th>
+              <th className="px-3 py-3" title="한 봉지·통의 무게">총 용량</th>
+              {/* 메모 needs room: hidden on narrow tablets so the row fits and ⋯ stays inside
+                (2026-12-13); still editable from lg up.
+                메모는 자리를 많이 쓴다. 좁은 태블릿에선 숨겨 줄이 들어맞고 ⋯가 안에
+                남는다 (2026-12-13). lg 이상에선 그대로 편집. */}
+              <th className="hidden px-3 py-3 lg:table-cell">메모</th>
               <th 
-                className="px-4 py-3 cursor-pointer hover:bg-primary-soft/60"
+                className="px-3 py-3 cursor-pointer hover:bg-primary-soft/60"
                 onClick={() => onSortChange("updated_at")}
               >
                 최근 수정 <SortIcon field="updated_at" />
               </th>
-              {canEdit && <th className="px-4 py-3 w-10"></th>}
+              {canEdit && <th className="w-12 py-3 pr-4 pl-1" />}
             </tr>
           </thead>
           <tbody className="text-body-sm">
@@ -123,7 +127,7 @@ export function PantryTable({ items, sort, order, onSortChange, onUpdate, onDele
             
             {adding && (
               <tr className="border-b border-hairline bg-surface-soft/50">
-                <td className="px-4 py-2">
+                <td className="px-3 py-2">
                   <Input 
                     value={newName} 
                     onChange={e => setNewName(e.target.value)} 
@@ -132,7 +136,7 @@ export function PantryTable({ items, sort, order, onSortChange, onUpdate, onDele
                     autoFocus
                   />
                 </td>
-                <td className="px-4 py-2">
+                <td className="px-3 py-2">
                   <select 
                     value={newKind} 
                     onChange={e => setNewKind(e.target.value as PantryKind)}
@@ -143,7 +147,7 @@ export function PantryTable({ items, sort, order, onSortChange, onUpdate, onDele
                     <option value="other">기타</option>
                   </select>
                 </td>
-                <td className="px-4 py-2">
+                <td className="px-3 py-2">
                   <Input
                     value={newQuantity}
                     onChange={e => setNewQuantity(e.target.value)}
@@ -154,7 +158,7 @@ export function PantryTable({ items, sort, order, onSortChange, onUpdate, onDele
                     className="h-8 w-16"
                   />
                 </td>
-                <td className="px-4 py-2">
+                <td className="px-3 py-2">
                   <select 
                     value={newPct} 
                     onChange={e => setNewPct(parseInt(e.target.value) as PantryRemainingPct)}
@@ -167,7 +171,7 @@ export function PantryTable({ items, sort, order, onSortChange, onUpdate, onDele
                     <option value={0}>0%</option>
                   </select>
                 </td>
-                <td className="px-4 py-2">
+                <td className="px-3 py-2">
                   <Input 
                     value={newCapacity} 
                     onChange={e => setNewCapacity(e.target.value)} 
@@ -176,7 +180,7 @@ export function PantryTable({ items, sort, order, onSortChange, onUpdate, onDele
                     className="h-8 w-20"
                   />
                 </td>
-                <td className="px-4 py-2">
+                <td className="hidden px-3 py-2 lg:table-cell">
                   <Input 
                     value={newNote} 
                     onChange={e => setNewNote(e.target.value)} 
@@ -184,8 +188,8 @@ export function PantryTable({ items, sort, order, onSortChange, onUpdate, onDele
                     className="h-8"
                   />
                 </td>
-                <td className="px-4 py-2 text-taupe text-caption">저장 대기</td>
-                <td className="px-4 py-2">
+                <td className="px-3 py-2 text-taupe text-caption">저장 대기</td>
+                <td className="px-3 py-2">
                   <div className="flex gap-1">
                     <Button variant="ghost" size="icon" aria-label="새 항목 저장" className="h-6 w-6 text-semantic-success" onClick={handleAddSubmit}><Check className="w-4 h-4"/></Button>
                     <Button variant="ghost" size="icon" aria-label="새 항목 취소" className="h-6 w-6 text-taupe" onClick={() => setAdding(false)}><X className="w-4 h-4"/></Button>
@@ -227,27 +231,30 @@ function ReadOnlyRow({ item }: { item: PantryItemOut }) {
   const low = isLow(item);
   return (
     <tr className="border-b border-hairline-soft">
-      <td className="px-4 py-3">
+      <td className="px-3 py-3">
         <span className="flex items-center gap-1.5 font-medium text-ink">
           {item.name}
           {low && <LowTag />}
         </span>
       </td>
-      <td className="px-4 py-3">
+      <td className="px-3 py-3">
         <KindPill kind={item.kind} />
       </td>
-      <td className="px-4 py-3">{item.quantity}개</td>
-      <td className="px-4 py-3">
+      <td className="px-3 py-3">{item.quantity}개</td>
+      <td className="px-3 py-3">
         <div className="flex items-center gap-2">
-          <RemainingGauge pct={item.remaining_pct} low={low} name={item.name} />
+          <RemainingGauge pct={item.remaining_pct} name={item.name} />
           <span className="font-mono text-sm">{item.remaining_pct}%</span>
           {item.estimated_g !== null && <span className="text-caption text-taupe">{item.estimated_g}g</span>}
         </div>
       </td>
-      <td className="px-4 py-3">{item.capacity_g === null ? "-" : `${item.capacity_g}g`}</td>
-      <td className="px-4 py-3 text-taupe">{item.note || "-"}</td>
-      <td className="px-4 py-3 text-caption whitespace-nowrap text-taupe">
-        {item.updated_by.name} · {formatRelativeTime(item.updated_at)}
+      <td className="px-3 py-3">{item.capacity_g === null ? "-" : `${item.capacity_g}g`}</td>
+      <td className="hidden px-3 py-3 text-taupe lg:table-cell">{item.note || "-"}</td>
+      <td className="px-3 py-3 text-caption whitespace-nowrap text-taupe">
+        {/* Narrow tablets show only the time.
+            좁은 태블릿은 시간만. */}
+        <span className="hidden lg:inline">{item.updated_by.name} · </span>
+        {formatRelativeTime(item.updated_at)}
       </td>
     </tr>
   );
@@ -303,19 +310,19 @@ function EditableRow({
 
   return (
     <tr className="group border-b border-hairline-soft transition-colors hover:bg-primary-soft/30">
-      <td className="px-4 py-2">
+      <td className="px-3 py-2">
         <div className="flex items-center gap-1">
           <Input 
             value={name}
             onChange={e => setName(e.target.value)}
             onBlur={() => handleBlur("name", name)}
             aria-label="항목 이름"
-            className="h-8 border-transparent bg-transparent hover:border-input focus:bg-canvas"
+            className="h-8 min-w-20 border-transparent bg-transparent hover:border-input focus:bg-canvas"
           />
           {low && <LowTag />}
         </div>
       </td>
-      <td className="px-4 py-2">
+      <td className="px-3 py-2">
         <select 
           value={item.kind}
           onChange={e => onUpdate({ kind: e.target.value as PantryKind })}
@@ -323,7 +330,11 @@ function EditableRow({
           // A tinted pill so 차/커피/기타 read at a glance (2026-12-13).
           // 차·커피·기타가 한눈에 보이도록 색 알약 (2026-12-13).
           className={cn(
-            "h-7 cursor-pointer appearance-none rounded-full px-2.5 text-caption-bold outline-none focus-visible:ring-1 focus-visible:ring-ring",
+            // Same look as the read-only pill; the focus cue is a soft ring, not a dark
+            // border (a click left 차 with a heavy green edge, 2026-12-13).
+            // 읽기 전용 알약과 같은 모양. 초점 표시는 옅은 고리 (클릭하면 차에 진한
+            // 초록 테두리가 남았다, 2026-12-13).
+            "h-6 cursor-pointer appearance-none rounded-full border-0 px-2 py-0.5 text-caption-bold outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/25",
             kindTint(item.kind),
           )}
         >
@@ -332,7 +343,7 @@ function EditableRow({
           <option value="other">기타</option>
         </select>
       </td>
-      <td className="px-4 py-2">
+      <td className="px-3 py-2">
         <div className="flex items-center gap-1">
           <Input
             value={quantity}
@@ -347,11 +358,10 @@ function EditableRow({
           <span className="text-caption text-taupe">개</span>
         </div>
       </td>
-      <td className="px-4 py-2">
+      <td className="px-3 py-2">
         <div className="flex items-center gap-2">
           <RemainingGauge
             pct={item.remaining_pct}
-            low={low}
             name={item.name}
             onChange={(pct) => onUpdate({ remaining_pct: pct })}
           />
@@ -372,7 +382,7 @@ function EditableRow({
           )}
         </div>
       </td>
-      <td className="px-4 py-2">
+      <td className="px-3 py-2">
         <div className="flex items-center gap-1">
           <Input 
             value={capacity}
@@ -385,7 +395,7 @@ function EditableRow({
           <span className="text-caption text-taupe">g</span>
         </div>
       </td>
-      <td className="px-4 py-2">
+      <td className="hidden px-3 py-2 lg:table-cell">
         <Input 
           value={note}
           onChange={e => setNote(e.target.value)}
@@ -394,12 +404,15 @@ function EditableRow({
           placeholder="-"
         />
       </td>
-      <td className="px-4 py-2 text-caption text-taupe whitespace-nowrap">
-        {item.updated_by.name} · {timeStr}
+      <td className="px-3 py-2 text-caption whitespace-nowrap text-taupe">
+        {/* Narrow tablets show only the time.
+            좁은 태블릿은 시간만. */}
+        <span className="hidden lg:inline">{item.updated_by.name} · </span>
+        {timeStr}
       </td>
       {/* Shown on hover, and on keyboard focus anywhere in the row.
           마우스를 올리거나 줄 안에 키보드 초점이 있을 때 보인다. */}
-      <td className="px-2 py-2 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
+      <td className="w-12 py-2 pr-4 pl-1 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
         <ItemMenu name={item.name} onFinish={onFinish} onDelete={onDeleteRequest} />
       </td>
     </tr>

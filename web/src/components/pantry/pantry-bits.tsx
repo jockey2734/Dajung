@@ -20,6 +20,11 @@ import type { PantryKind, PantryRemainingPct } from "@/types/pantry";
 
 const SEGMENTS = [1, 2, 3, 4] as const;
 
+// The open pack in 4 steps of 25% (0% = all empty). Amber at 25% or below so a
+// pack running out shows at a glance; the 부족 tag stays for the last pack only
+// (운하 2026-12-13).
+// 연 봉지가 25% 이하면 주황 — 곧 떨어질 봉지가 한눈에 보인다. 부족 글자는 마지막
+// 봉지에만 (운하 2026-12-13).
 // The open pack in 4 steps of 25% (0% = all empty). With onChange each step is a
 // button: hover previews, a click sets it, and clicking the top filled step again
 // drops one step, so 25% → 0% is one click (운하 2026-12-13).
@@ -28,24 +33,22 @@ const SEGMENTS = [1, 2, 3, 4] as const;
 // 한 번에 (운하 2026-12-13).
 export function RemainingGauge({
   pct,
-  low,
   name,
   onChange,
 }: {
   pct: PantryRemainingPct;
-  low: boolean;
   name: string;
   onChange?: (pct: PantryRemainingPct) => void;
 }) {
   const [preview, setPreview] = useState<number | null>(null);
   const shown = preview ?? pct;
-  const fill = preview !== null ? "bg-primary/55" : low ? "bg-semantic-warning" : "bg-primary";
+  const fill = preview !== null ? "bg-primary/55" : pct <= 25 ? "bg-[#D97706]" : "bg-primary";
 
   if (!onChange) {
     return (
       <span role="img" aria-label={`남은 양 ${pct}%`} className="flex gap-0.5">
         {SEGMENTS.map((i) => (
-          <span key={i} className={cn("h-2 w-4 rounded-sm", i * 25 <= pct ? fill : "bg-muted-token/60")} />
+          <span key={i} className={cn("h-2.5 w-5 rounded-sm", i * 25 <= pct ? fill : "bg-muted-token/60")} />
         ))}
       </span>
     );
@@ -74,7 +77,7 @@ export function RemainingGauge({
           >
             <span
               className={cn(
-                "h-2 w-4 rounded-sm transition-colors",
+                "h-2.5 w-5 rounded-sm transition-colors",
                 value <= shown ? fill : "bg-muted-token/60",
               )}
             />
