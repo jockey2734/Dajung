@@ -91,13 +91,33 @@ function renderTab({
   return onResetPassword;
 }
 
+// Cards and table both render (CSS picks one), so rows are read from the table.
+// 카드와 표가 둘 다 그려진다 (CSS가 하나를 고른다). 행은 표에서 읽는다.
+function table() {
+  return within(screen.getByRole("table"));
+}
+
+function row(email: string) {
+  const cell = table().getByText(email).closest("tr");
+  expect(cell).not.toBeNull();
+  return within(cell as HTMLElement);
+}
+
+// Opens the row's ⋯ menu (운하 2026-12-13) and returns the named item.
+// 그 행의 ⋯ 메뉴를 열고 (운하 2026-12-13) 이름이 맞는 항목을 돌려준다.
+async function menuItem(user: ReturnType<typeof userEvent.setup>, email: string, name: string) {
+  await user.click(row(email).getByRole("button", { name: / 메뉴$/ }));
+  return screen.findByRole("menuitem", { name });
+}
+
+const isDisabled = (item: HTMLElement) => item.getAttribute("aria-disabled") === "true";
+
 describe("AccountsTab temporary password (webapp-spec S20)", () => {
   it("shows the plaintext exactly once — reopening the dialog shows nothing", async () => {
     const user = userEvent.setup();
     const onResetPassword = renderTab();
 
-    const resetButtons = screen.getAllByRole("button", { name: "비번 재설정" });
-    await user.click(resetButtons[1]);
+    await user.click(await menuItem(user, "staff@example.com", "비밀번호 재설정"));
     await user.click(screen.getByRole("button", { name: "임시 비밀번호 발급" }));
 
     expect(await screen.findByText("temp-secret-12")).toBeInTheDocument();
@@ -105,7 +125,7 @@ describe("AccountsTab temporary password (webapp-spec S20)", () => {
     expect(onResetPassword).toHaveBeenCalledTimes(1);
 
     await user.click(screen.getByRole("button", { name: "닫기" }));
-    await user.click(screen.getAllByRole("button", { name: "비번 재설정" })[1]);
+    await user.click(await menuItem(user, "staff@example.com", "비밀번호 재설정"));
 
     // The plaintext is gone for good — no auto re-issue on reopen.
     // 평문은 영구히 사라졌다 — 다시 열어도 자동 재발급되지 않는다.
@@ -115,30 +135,30 @@ describe("AccountsTab temporary password (webapp-spec S20)", () => {
 });
 
 describe("AccountsTab owner-row protection (webapp-spec S20)", () => {
-  it("disables owner-row actions for a president viewer", () => {
+  it("disables owner-row actions for a president viewer", async () => {
+    const user = userEvent.setup();
     renderTab({ viewerRole: "president", viewerId: "president-1" });
 
-    // Row order matches the users prop: index 0 = owner row.
-    // 행 순서는 users prop 순서 — index 0 = owner 행.
-    const suspendButtons = screen.getAllByRole("button", { name: "중지" });
-    const resetButtons = screen.getAllByRole("button", { name: "비번 재설정" });
-    expect(suspendButtons[0]).toBeDisabled();
-    expect(resetButtons[0]).toBeDisabled();
-    expect(suspendButtons[1]).toBeEnabled();
-    expect(resetButtons[1]).toBeEnabled();
+    expect(row("owner@example.com").getByRole("button", { name: "정보 수정" })).toBeDisabled();
+    expect(isDisabled(await menuItem(user, "owner@example.com", "계정 중지"))).toBe(true);
+    expect(isDisabled(screen.getByRole("menuitem", { name: "비밀번호 재설정" }))).toBe(true);
+    await user.keyboard("{Escape}");
+    expect(isDisabled(await menuItem(user, "staff@example.com", "계정 중지"))).toBe(false);
+    expect(isDisabled(screen.getByRole("menuitem", { name: "비밀번호 재설정" }))).toBe(false);
   });
 
-  it("disables self-suspend even for the owner viewer", () => {
+  it("disables self-suspend even for the owner viewer", async () => {
+    const user = userEvent.setup();
     renderTab();
-    expect(screen.getAllByRole("button", { name: "중지" })[0]).toBeDisabled();
+    expect(isDisabled(await menuItem(user, "owner@example.com", "계정 중지"))).toBe(true);
   });
 });
 
 describe("AccountsTab names (plan I-2)", () => {
   it("keeps the real name and adds the nickname", () => {
     renderTab();
-    expect(screen.getByText("운영진 (차덕후)")).toBeInTheDocument();
-    expect(screen.getByText("임운하")).toBeInTheDocument();
+    expect(table().getByText("운영진 (차덕후)")).toBeInTheDocument();
+    expect(table().getByText("임운하")).toBeInTheDocument();
   });
 });
 
@@ -187,11 +207,6 @@ describe("AccountsTab edit dialog (직책·실명)", () => {
   });
 });
 
-function row(email: string) {
-  const cell = screen.getByText(email).closest("tr");
-  expect(cell).not.toBeNull();
-  return within(cell as HTMLElement);
-}
 
 describe("AccountsTab roles (ADR-034)", () => {
   it("labels members and gives them no term to extend", () => {
@@ -201,13 +216,17 @@ describe("AccountsTab roles (ADR-034)", () => {
     expect(memberRow.queryByRole("button", { name: "임기 수정" })).toBeNull();
   });
 
-  it("offers role changes only between 집행부 and 일반 부원", () => {
+  it("offers role changes only between 집행부 and 일반 부원", async () => {
+    const user = userEvent.setup();
     renderTab();
-    expect(row("staff@example.com").getByRole("button", { name: "일반 부원으로" })).toBeEnabled();
-    expect(row("member@example.com").getByRole("button", { name: "집행부로 지정" })).toBeEnabled();
-    const ownerRow = row("owner@example.com");
-    expect(ownerRow.queryByRole("button", { name: "일반 부원으로" })).not.toBeInTheDocument();
-    expect(ownerRow.queryByRole("button", { name: "집행부로 지정" })).not.toBeInTheDocument();
+    expect(isDisabled(await menuItem(user, "staff@example.com", "일반 부원으로"))).toBe(false);
+    await user.keyboard("{Escape}");
+    expect(isDisabled(await menuItem(user, "member@example.com", "집행부로 지정"))).toBe(false);
+    await user.keyboard("{Escape}");
+    await user.click(row("owner@example.com").getByRole("button", { name: / 메뉴$/ }));
+    await screen.findByRole("menuitem", { name: "비밀번호 재설정" });
+    expect(screen.queryByRole("menuitem", { name: "일반 부원으로" })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: "집행부로 지정" })).toBeNull();
   });
 
   it("demotes staff after a warning about locked documents", async () => {
@@ -215,7 +234,7 @@ describe("AccountsTab roles (ADR-034)", () => {
     const onChangeRole = vi.fn().mockResolvedValue({ ...staff, role: "member", expires_at: null });
     renderTab({ onChangeRole });
 
-    await user.click(row("staff@example.com").getByRole("button", { name: "일반 부원으로" }));
+    await user.click(await menuItem(user, "staff@example.com", "일반 부원으로"));
     expect(screen.getByText(/자료·파일 목록이 바로 잠기고/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "변경" }));
 
@@ -227,7 +246,7 @@ describe("AccountsTab roles (ADR-034)", () => {
     const onChangeRole = vi.fn().mockResolvedValue({ ...member, role: "staff" });
     renderTab({ onChangeRole });
 
-    await user.click(row("member@example.com").getByRole("button", { name: "집행부로 지정" }));
+    await user.click(await menuItem(user, "member@example.com", "집행부로 지정"));
     const expected = toDateInputValue(addMonthsClamped(new Date(), ACCOUNT_TERM_MONTHS));
     expect(screen.getByLabelText("임기 만료일")).toHaveValue(expected);
     await user.click(screen.getByRole("button", { name: "지정" }));
@@ -244,7 +263,7 @@ describe("AccountsTab roles (ADR-034)", () => {
     const onChangeRole = vi.fn().mockRejectedValue(new Error("임기 끝은 지금보다 뒤여야 합니다."));
     renderTab({ onChangeRole });
 
-    await user.click(row("member@example.com").getByRole("button", { name: "집행부로 지정" }));
+    await user.click(await menuItem(user, "member@example.com", "집행부로 지정"));
     await user.click(screen.getByRole("button", { name: "지정" }));
 
     expect(await screen.findByText("임기 끝은 지금보다 뒤여야 합니다.")).toBeInTheDocument();
@@ -281,7 +300,7 @@ describe("AccountsTab staff end dates (ADR-034, 2026-12-10)", () => {
     const user = userEvent.setup();
     renderTab();
 
-    await user.click(row("staff@example.com").getByRole("button", { name: "임기 수정" }));
+    await user.click(await menuItem(user, "staff@example.com", "임기 수정"));
     const input = screen.getByLabelText("만료일");
     const yesterday = new Date();
     yesterday.setDate(yesterday.getDate() - 1);
@@ -306,19 +325,61 @@ describe("AccountsTab 찻장 편집 switch (ADR-034, 2026-12-10)", () => {
     const onUpdate = vi.fn().mockResolvedValue({ ...member, can_edit_pantry: true });
     renderTab({ onUpdate });
 
-    const buttons = screen.getAllByRole("button", { name: "찻장 편집 허락" });
-    expect(buttons).toHaveLength(1);
-    await user.click(buttons[0]);
+    await user.click(row("staff@example.com").getByRole("button", { name: / 메뉴$/ }));
+    await screen.findByRole("menuitem", { name: "비밀번호 재설정" });
+    expect(screen.queryByRole("menuitem", { name: "찻장 편집 허락" })).toBeNull();
+    await user.keyboard("{Escape}");
+    await user.click(await menuItem(user, "member@example.com", "찻장 편집 허락"));
 
     expect(onUpdate).toHaveBeenCalledWith(member.id, { can_edit_pantry: true });
   });
 
-  it("shows granted members with a badge and an off button", () => {
+  it("shows granted members with a badge and an off item", async () => {
+    const user = userEvent.setup();
     renderTab({ users: [owner, { ...member, can_edit_pantry: true }] });
-    expect(screen.getByText("찻장 편집")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "찻장 편집 끄기" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
+    expect(row("member@example.com").getByText("찻장 편집")).toBeInTheDocument();
+    expect(await menuItem(user, "member@example.com", "찻장 편집 끄기")).toBeInTheDocument();
+  });
+});
+
+describe("AccountsTab toolbar and cards (운하 2026-12-13)", () => {
+  const suspended = { ...member, id: "member-2", name: "쉬는 부원", email: "rest@example.com", status: "suspended" as const };
+
+  it("filters by group and search, and shows 중지 only when someone is suspended", async () => {
+    const user = userEvent.setup();
+    renderTab({ users: [owner, staff, member] });
+    expect(screen.queryByRole("button", { name: /^중지/ })).toBeNull();
+    expect(screen.getByText("총 3명")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /^집행부/ }));
+    expect(table().queryByText("member@example.com")).toBeNull();
+    expect(table().getByText("staff@example.com")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /^전체/ }));
+    await user.type(screen.getByPlaceholderText("이름 또는 이메일 검색..."), "덕후");
+    expect(table().getByText("staff@example.com")).toBeInTheDocument();
+    expect(table().queryByText("owner@example.com")).toBeNull();
+    await user.type(screen.getByPlaceholderText("이름 또는 이메일 검색..."), "없는");
+    expect(screen.getByText("맞는 계정이 없습니다.")).toBeInTheDocument();
+  });
+
+  it("offers a 중지 pill with suspended accounts, and 계정 재개 in their menu", async () => {
+    const user = userEvent.setup();
+    renderTab({ users: [owner, member, suspended] });
+    await user.click(screen.getByRole("button", { name: /^중지 1/ }));
+    expect(table().getByText("rest@example.com")).toBeInTheDocument();
+    expect(table().queryByText("member@example.com")).toBeNull();
+    expect(await menuItem(user, "rest@example.com", "계정 재개")).toBeInTheDocument();
+  });
+
+  it("puts 정보 수정 inside the card menu on phones", async () => {
+    const user = userEvent.setup();
+    renderTab();
+    const cards = within(document.querySelector("[data-account-cards]") as HTMLElement);
+    expect(cards.queryByRole("button", { name: "정보 수정" })).toBeNull();
+    const card = cards.getByText("staff@example.com").closest("li") as HTMLElement;
+    await user.click(within(card).getByRole("button", { name: / 메뉴$/ }));
+    await user.click(await screen.findByRole("menuitem", { name: "정보 수정" }));
+    expect(screen.getByLabelText("직책")).toHaveValue("총무부장");
   });
 });
