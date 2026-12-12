@@ -129,3 +129,17 @@ export function formatTerm(term: PresidentTerm): string {
   const label = (semester: string) => semester.replace("-", "년 ") + "학기";
   return `${label(term.start)} – ${term.end ? label(term.end) : "지금"}`;
 }
+
+// Horizontal scroll that centres a point of a sideways-scrolling graph, clamped to
+// the scrollable range. offset is where the graph starts inside the scroller.
+// 옆으로 스크롤하는 그래프에서 한 지점을 가운데에 두는 가로 스크롤 값, 스크롤 범위로
+// 자른다. offset은 스크롤 영역 안에서 그래프가 시작하는 위치.
+export function centreScroll(
+  percent: number,
+  graph: { offset: number; width: number },
+  scroller: { clientWidth: number; scrollWidth: number },
+): number {
+  const max = Math.max(0, scroller.scrollWidth - scroller.clientWidth);
+  const point = graph.offset + (percent / 100) * graph.width;
+  return Math.min(max, Math.max(0, point - scroller.clientWidth / 2));
+}

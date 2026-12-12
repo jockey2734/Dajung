@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   axisFor,
+  centreScroll,
   eventTime,
   formatDate,
   formatTerm,
@@ -86,6 +87,14 @@ describe("timeline helpers (연혁, 2026-12-12)", () => {
     expect(yearCardFor(groups, 2024)).toBe(2020);
     expect(yearCardFor(groups, 2010)).toBe(2015);
     expect(yearCardFor([], 2020)).toBeNull();
+  });
+
+  it("centres a graph point in a sideways scroller, within its range", () => {
+    const scroller = { clientWidth: 300, scrollWidth: 800 };
+    const graph = { offset: 32, width: 736 };
+    expect(centreScroll(50, graph, scroller)).toBe(32 + 368 - 150);
+    expect(centreScroll(0, graph, scroller)).toBe(0);
+    expect(centreScroll(100, graph, scroller)).toBe(500);
   });
 
   it("formats dates and terms in Korean", () => {
