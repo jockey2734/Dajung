@@ -97,7 +97,12 @@ describe("TimelineClient (연혁, 2026-12-12)", () => {
 
     await user.click(dot);
     expect(scrollIntoView).toHaveBeenCalledTimes(1);
-    expect(scrollIntoView.mock.contexts[0]).toBe(card(2020));
+    // A dot goes to its event inside the 2020 card and flashes it (2026-12-13).
+    // 점은 2020 카드 안의 그 사건으로 가서 반짝인다 (2026-12-13).
+    const item = scrollIntoView.mock.contexts[0] as HTMLElement;
+    expect(card(2020)?.contains(item)).toBe(true);
+    expect(item).toHaveAttribute("data-event-key", "2020-10-28-중앙동아리 승격");
+    expect(item.className).toContain("bg-[#F6E7C1]");
 
     // A term starting in a year without a card jumps to the card before it.
     // 카드 없는 해에 시작한 임기는 그 앞 카드로 이동한다.
@@ -155,5 +160,43 @@ describe("TimelineClient (연혁, 2026-12-12)", () => {
     fetchMock.mockResolvedValue(Response.json({ founded: null, presidents: [], events: [] }));
     render(<TimelineClient />);
     expect(await screen.findByText("아직 연혁이 없습니다")).toBeInTheDocument();
+  });
+
+  it("shows only milestones with 주요 사건만 보기", async () => {
+    const user = userEvent.setup();
+    render(<TimelineClient />);
+    const toggle = await screen.findByRole("switch", { name: "주요 사건만 보기" });
+    const before = within(card(2020) as HTMLElement).getAllByRole("listitem").length;
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute("aria-checked", "true");
+    const after = within(card(2020) as HTMLElement).queryAllByRole("listitem");
+    expect(after.length).toBeLessThanOrEqual(before);
+    expect(after.every((li) => within(li).queryByText("주요") !== null)).toBe(true);
+  });
+
+  it("steps years with the edge buttons and the arrow keys on wide screens", async () => {
+    media(["(min-width: 768px)"]);
+    const user = userEvent.setup();
+    render(<TimelineClient />);
+    // jsdom puts every card at 0, so the first year is the one being read.
+    // jsdom에선 모든 카드가 0에 있어 첫 해를 읽는 중으로 본다.
+    const nextButton = await screen.findByRole("button", { name: "다음 해 2020" });
+    expect(screen.queryByRole("button", { name: /^이전 해/ })).toBeNull();
+    await user.click(nextButton);
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+    await user.keyboard("{ArrowRight}");
+    expect(scrollTo).toHaveBeenCalledTimes(2);
+    // Arrow keys at the first year going back do nothing.
+    // 첫 해에서 ←는 아무 일도 하지 않는다.
+    await user.keyboard("{ArrowLeft}");
+    expect(scrollTo).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps busy cards inside the screen on wide screens", async () => {
+    media(["(min-width: 768px)"]);
+    render(<TimelineClient />);
+    await screen.findByRole("button", { name: "다음 해 2020" });
+    const list = card(2020)?.querySelector("[data-event-list]");
+    expect(list?.className).toContain("overflow-y-auto");
   });
 });
