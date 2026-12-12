@@ -69,6 +69,11 @@ export interface InvitationOut {
   // Accounts that signed up with this code — codes are reusable until they expire.
   // 이 코드로 가입한 계정 수 — 코드는 만료 전까지 재사용된다.
   signups: number;
+  // Who signed up, oldest first, deleted accounts left out (2026-12-13). Optional
+  // until the API with it is live.
+  // 가입한 계정, 먼저 가입한 순, 삭제 계정 제외 (2026-12-13). 이 필드가 있는 API가
+  // 배포되기 전까지는 없을 수 있다.
+  signup_names?: { name: string; nickname: string | null }[];
 }
 
 export interface InvitationCreatedOut {

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 // Stable router identity, like the real hook — a fresh object per render
@@ -144,8 +144,83 @@ describe("InvitationsTab roles (ADR-034)", () => {
     ];
     render(<InvitationsTab />);
 
-    expect(await screen.findByText("신입 부원")).toBeInTheDocument();
-    expect(screen.getByText("일반 부원")).toBeInTheDocument();
-    expect(screen.getByText("2명")).toBeInTheDocument();
+    const table = within(await screen.findByRole("table"));
+    expect(table.getByText("신입 부원")).toBeInTheDocument();
+    expect(table.getByText("일반 부원")).toBeInTheDocument();
+    expect(table.getByText("2명 가입")).toBeInTheDocument();
+  });
+});
+
+describe("InvitationsTab list (운하 2026-12-13)", () => {
+  const active = {
+    id: "inv-a",
+    role: "member",
+    note: "신입 부원",
+    expires_at: "2027-01-01T00:00:00Z",
+    status: "활성",
+    used_at: null,
+    signups: 3,
+    signup_names: [
+      { name: "가나다", nickname: null },
+      { name: "라마바", nickname: "차덕후" },
+    ],
+  };
+  const expired = { ...active, id: "inv-b", note: "지난 학기", status: "만료", signups: 0, signup_names: [] };
+  const oldSingle = {
+    ...active,
+    id: "inv-c",
+    role: "staff",
+    note: "옛 집행부",
+    status: "사용됨",
+    used_at: "2026-12-05T03:00:00Z",
+    signups: 0,
+    signup_names: [{ name: "사아자", nickname: null }],
+  };
+
+  it("hides used and expired codes until asked, and fades them", async () => {
+    listRows = [active, expired, oldSingle];
+    const user = userEvent.setup();
+    render(<InvitationsTab />);
+    const table = () => within(screen.getByRole("table"));
+    await screen.findByRole("table");
+    expect(table().queryByText("지난 학기")).toBeNull();
+    expect(screen.getByText("지난 통과번호 2개 숨김")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("checkbox", { name: /사용됨·만료 숨기기/ }));
+    const expiredRow = table().getByText("지난 학기").closest("tr") as HTMLElement;
+    expect(expiredRow).toHaveClass("opacity-65");
+    expect(within(expiredRow).queryByRole("button", { name: "폐기" })).toBeNull();
+    expect(table().getByText(/^1명 · 12월 [56]일$/)).toBeInTheDocument();
+  });
+
+  it("lists who signed up on click, and counts deleted accounts", async () => {
+    listRows = [active];
+    const user = userEvent.setup();
+    render(<InvitationsTab />);
+    const table = within(await screen.findByRole("table"));
+    await user.click(table.getByRole("button", { name: "3명 가입, 가입한 계정 보기" }));
+    const list = await screen.findByRole("list", { name: "가입한 계정" });
+    expect(within(list).getByText("가나다")).toBeInTheDocument();
+    expect(within(list).getByText("라마바 (차덕후)")).toBeInTheDocument();
+    expect(screen.getByText("삭제된 계정 1명")).toBeInTheDocument();
+  });
+
+  it("shows a plain count when the API sends no names", async () => {
+    const { signup_names: _unused, ...bare } = active;
+    void _unused;
+    listRows = [bare];
+    render(<InvitationsTab />);
+    const table = within(await screen.findByRole("table"));
+    expect(table.getByText("3명 가입")).toBeInTheDocument();
+    expect(table.queryByRole("button", { name: /가입한 계정 보기/ })).toBeNull();
+  });
+
+  it("says codes show once, and asks before revoking", async () => {
+    listRows = [active];
+    const user = userEvent.setup();
+    render(<InvitationsTab />);
+    expect(await screen.findByText(/한 번만 보입니다. 잃어버리면 폐기하고 새로 발급하세요/)).toBeInTheDocument();
+    await user.click(within(screen.getByRole("table")).getByRole("button", { name: "폐기" }));
+    expect(await screen.findByRole("dialog")).toHaveTextContent("기록은 삭제되지 않습니다");
   });
 });
