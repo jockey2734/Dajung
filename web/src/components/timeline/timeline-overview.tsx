@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
+  centreScroll,
   eventTime,
   formatDate,
   formatTerm,
@@ -47,6 +48,31 @@ export function TimelineOverview({
   const lit = (start: number, end: number) =>
     activeYear !== null && servesIn(start, end, activeYear);
   const dotTimes = spreadTimes(milestones.map((event) => eventTime(event.date)));
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const graphRef = useRef<HTMLDivElement>(null);
+
+  // Phones: the graph is wider than the screen. Open it at the latest years, where
+  // the names are; once the visitor scrolls the page, keep the year being read in
+  // the middle. Wide screens fit the whole graph, so nothing moves.
+  // 휴대폰: 그래프가 화면보다 넓다. 이름이 있는 최근 쪽에서 열고, 방문자가 페이지를
+  // 스크롤하면 지금 읽는 해를 가운데에 둔다. 넓은 화면은 그래프가 다 들어가 움직이지 않는다.
+  useEffect(() => {
+    const scroller = scrollerRef.current;
+    if (scroller) scroller.scrollLeft = scroller.scrollWidth;
+  }, []);
+
+  useEffect(() => {
+    const scroller = scrollerRef.current;
+    const graph = graphRef.current;
+    if (!scroller || !graph || activeYear === null || window.scrollY === 0) return;
+    if (scroller.scrollWidth <= scroller.clientWidth) return;
+    const left = centreScroll(
+      percentAt(activeYear + 0.5, axis),
+      { offset: graph.offsetLeft, width: graph.offsetWidth },
+      scroller,
+    );
+    scroller.scrollTo?.({ left, behavior: "smooth" });
+  }, [activeYear, axis]);
 
   return (
     <div className={cn("w-full", !compact && "py-10")}>
@@ -65,11 +91,12 @@ export function TimelineOverview({
           </p>
         </div>
       )}
-      <div className="overflow-x-auto pt-10 pb-2">
+      <div ref={scrollerRef} className="overflow-x-auto pt-10 pb-2">
         {/* Side margin so the first and last year labels, and a name above a bar at
             either end, are not cut in half.
             첫·마지막 연도 글자와 양 끝 막대 위 이름이 반으로 잘리지 않게 양옆 여백. */}
         <div
+          ref={graphRef}
           className="relative mx-8"
           style={{ minWidth: `${axis.years.length * (compact ? 40 : 56)}px` }}
           onMouseLeave={hide}
