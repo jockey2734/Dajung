@@ -405,6 +405,14 @@ class Feedback(Base):
     rating: Mapped[int] = mapped_column(SmallInteger())
     comment: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # When the operator marked this 👎 as dealt with, and who (2026-12-13, migration 0015).
+    # A new rating or comment clears both, so changed feedback is looked at again.
+    # 운영자가 이 👎를 처리했다고 표시한 때와 사람 (2026-12-13, 마이그레이션 0015).
+    # 평가나 이유가 바뀌면 둘 다 비워 다시 보게 한다.
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    resolved_by: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", name="fk_feedbacks_resolved_by")
+    )
 
 
 class PrivacyConsent(Base):

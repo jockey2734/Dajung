@@ -19,6 +19,23 @@ class FeedbackRaterOut(BaseModel):
     role: str
 
 
+class FeedbackCitationOut(BaseModel):
+    """One citation as the chat stored it, so the viewer can match [n] to a file.
+
+    채팅이 저장한 인용 하나. 보기 화면이 [n]을 파일과 짝지을 수 있다.
+    """
+
+    kind: Literal["doc", "web"]
+    marker: int | None = None
+    source_file: str | None = None
+    locator: str | None = None
+    category: str | None = None
+    semester: str | None = None
+    snippet: str | None = None
+    title: str | None = None
+    url: str | None = None
+
+
 class FeedbackItemOut(BaseModel):
     id: uuid.UUID
     rating: Literal[-1, 1]
@@ -41,6 +58,12 @@ class FeedbackItemOut(BaseModel):
     # Cited source files in marker order, without repeats.
     # 인용된 자료 파일, 마커 순서, 중복 없이.
     sources: list[str]
+    # Every citation with its marker, for the [n] badges and the 근거 box (2026-12-13).
+    # 마커가 붙은 모든 인용. [n] 배지와 근거 상자에 쓴다 (2026-12-13).
+    citations: list[FeedbackCitationOut] = []
+    # 👎 marked as dealt with; None = 미처리 (or a 👍, which never needs it).
+    # 처리 표시된 👎. None이면 미처리 (👍는 처리가 필요 없다).
+    resolved_at: datetime | None = None
 
 
 class FeedbackListOut(BaseModel):
@@ -48,3 +71,15 @@ class FeedbackListOut(BaseModel):
     total: int
     thumbs_up: int
     thumbs_down: int
+    # 👎 not yet marked as dealt with — the 피드백 tab badge (2026-12-13).
+    # 아직 처리 표시가 없는 👎 — 피드백 탭 배지 (2026-12-13).
+    unresolved_down: int = 0
+
+
+class FeedbackResolveRequest(BaseModel):
+    resolved: bool
+
+
+class FeedbackResolveOut(BaseModel):
+    id: uuid.UUID
+    resolved_at: datetime | None

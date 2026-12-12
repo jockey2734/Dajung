@@ -11,14 +11,24 @@ the operator can read other people's chats (privacy-consent-modal.tsx).
 
 from __future__ import annotations
 
+import uuid
+from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Query
 from sqlalchemy import func, select
 
 from api.app.core.deps import OwnerUser, SessionDep
+from api.app.core.errors import ApiError
 from api.app.db.models import ChatSession, Feedback, Message, User
-from api.app.schemas.admin_feedback import FeedbackItemOut, FeedbackListOut, FeedbackRaterOut
+from api.app.schemas.admin_feedback import (
+    FeedbackCitationOut,
+    FeedbackItemOut,
+    FeedbackListOut,
+    FeedbackRaterOut,
+    FeedbackResolveOut,
+    FeedbackResolveRequest,
+)
 
 router = APIRouter(prefix="/admin/feedback", tags=["admin"])
 
@@ -32,6 +42,41 @@ def _sources(meta: dict[str, Any]) -> list[str]:
         if isinstance(name, str) and name and name not in seen:
             seen.append(name)
     return seen
+
+
+def _citations(meta: dict[str, Any]) -> list[FeedbackCitationOut]:
+    """Citations as stored, kept in order; anything malformed is skipped.
+
+    저장된 그대로의 인용, 순서 유지. 모양이 틀린 것은 건너뛴다.
+    """
+    out: list[FeedbackCitationOut] = []
+    for citation in meta.get("citations") or []:
+        if not isinstance(citation, dict):
+            continue
+        # Rows from before the kind field are document citations.
+        # kind 필드 이전 행은 문서 인용이다.
+        kind: Literal["doc", "web"] = "web" if citation.get("kind") == "web" else "doc"
+        marker = citation.get("marker")
+        out.append(
+            FeedbackCitationOut(
+                kind=kind,
+                marker=marker if isinstance(marker, int) else None,
+                **{
+                    key: value
+                    for key in (
+                        "source_file",
+                        "locator",
+                        "category",
+                        "semester",
+                        "snippet",
+                        "title",
+                        "url",
+                    )
+                    if isinstance(value := citation.get(key), str)
+                },
+            )
+        )
+    return out
 
 
 def _text(meta: dict[str, Any], key: str) -> str | None:
@@ -62,6 +107,9 @@ async def list_feedback(
     current: OwnerUser,
     session: SessionDep,
     rating: Annotated[Literal["up", "down"] | None, Query()] = None,
+    # 미처리만 보기 (2026-12-13): 👎 not yet marked as dealt with.
+    # 미처리만 보기 (2026-12-13): 아직 처리 표시가 없는 👎.
+    unresolved: Annotated[bool, Query()] = False,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> FeedbackListOut:
@@ -89,8 +137,24 @@ async def list_feedback(
         .tuples()
         .all()
     )
+    unresolved_down = (
+        await session.execute(
+            select(func.count())
+            .select_from(Feedback)
+            .join(Message, Feedback.message_id == Message.id)
+            .join(ChatSession, Message.session_id == ChatSession.id)
+            .where(
+                Message.deleted_at.is_(None),
+                ChatSession.status != "deleted",
+                Feedback.rating == -1,
+                Feedback.resolved_at.is_(None),
+            )
+        )
+    ).scalar_one()
     wanted = {None: None, "up": 1, "down": -1}[rating]
     query = visible if wanted is None else visible.where(Feedback.rating == wanted)
+    if unresolved:
+        query = query.where(Feedback.rating == -1, Feedback.resolved_at.is_(None))
     rows = (
         await session.execute(
             query.order_by(Feedback.created_at.desc(), Feedback.id).limit(limit).offset(offset)
@@ -119,12 +183,42 @@ async def list_feedback(
                 backend=_text(meta, "backend"),
                 model=_text(meta, "model_used"),
                 sources=_sources(meta),
+                citations=_citations(meta),
+                resolved_at=feedback.resolved_at,
             )
         )
     up, down = counts.get(1, 0), counts.get(-1, 0)
+    total = {None: up + down, "up": up, "down": down}[rating]
+    if unresolved:
+        # Only 👎 can be unresolved, whatever the rating filter says.
+        # 미처리는 👎뿐이다. 평가 필터와 상관없다.
+        total = 0 if rating == "up" else unresolved_down
     return FeedbackListOut(
         items=items,
-        total={None: up + down, "up": up, "down": down}[rating],
+        total=total,
         thumbs_up=up,
         thumbs_down=down,
+        unresolved_down=unresolved_down,
     )
+
+
+@router.put("/{feedback_id}/resolved")
+async def set_resolved(
+    feedback_id: uuid.UUID,
+    body: FeedbackResolveRequest,
+    current: OwnerUser,
+    session: SessionDep,
+) -> FeedbackResolveOut:
+    """Mark a 👎 as dealt with, or back to 미처리 (2026-12-13).
+
+    👎를 처리 완료로, 또는 다시 미처리로 표시한다 (2026-12-13).
+    """
+    feedback = await session.get(Feedback, feedback_id)
+    if feedback is None:
+        raise ApiError(404, "feedback_not_found", "피드백을 찾을 수 없습니다.")
+    if feedback.rating != -1:
+        raise ApiError(422, "feedback_not_down", "👎 피드백만 처리 표시를 할 수 있습니다.")
+    feedback.resolved_at = datetime.now(UTC) if body.resolved else None
+    feedback.resolved_by = current.id if body.resolved else None
+    await session.commit()
+    return FeedbackResolveOut(id=feedback.id, resolved_at=feedback.resolved_at)
