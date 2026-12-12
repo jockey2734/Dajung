@@ -91,6 +91,29 @@ class FileListResponse(BaseModel):
     files: list[FileEntry]
 
 
+class FilePreviewChunk(BaseModel):
+    index: int
+    locator: str | None
+    text: str
+
+
+class FilePreviewResponse(BaseModel):
+    """One file for the 자료 preview panel; locked = name and kind only.
+
+    자료 미리 보기 창의 파일 하나. locked면 이름·종류만.
+    """
+
+    doc_id: str
+    source_file: str
+    doc_type: str
+    semester: str | None
+    restricted: bool
+    curated: bool
+    locked: bool
+    description: str | None
+    chunks: list[FilePreviewChunk]
+
+
 class PrivacyConsentRequest(BaseModel):
     version: str = Field(min_length=1, max_length=50)
 
