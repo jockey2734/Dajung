@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/dialog";
 import { flashToast } from "@/components/shell/toast-provider";
 import { formatRelativeTime } from "@/lib/relative-time";
+import { cn } from "@/lib/utils";
 import type { AdminUserOut, PresidentTransferOut, PresidentUserOut, Role } from "@/types/admin";
 
 const TRANSFER_ERROR_FALLBACK = "권한 이양에 실패했습니다.";
@@ -45,6 +46,14 @@ export function TransferTab({
   const [formError, setFormError] = useState<string | null>(null);
 
   const candidates = users.filter((u) => u.role === "staff" && u.status === "active");
+  // What the transfer does, shown from the start in amber, red once armed (2026-12-13).
+  // 이양이 하는 일. 처음부터 주황으로 보이고, 무장하면 빨강 (2026-12-13).
+  const consequence =
+    viewerRole === "president"
+      ? "이양 즉시 본인의 관리자 권한이 사라집니다."
+      : president === null
+        ? "임명 즉시 해당 운영진이 관리자(회장) 권한을 갖습니다."
+        : "이양 즉시 기존 회장의 관리자 권한이 사라집니다."
 
   function resetDialog(nextOpen: boolean) {
     setOpen(nextOpen);
@@ -82,22 +91,38 @@ export function TransferTab({
 
   return (
     <div className="flex flex-col gap-6">
-      <section className="rounded-lg border border-card-border bg-canvas p-4">
-        <h2 className="text-heading-4 text-ink">현재 회장</h2>
+      <section className="flex flex-wrap items-center gap-4 rounded-xl border border-card-border bg-canvas p-4 sm:p-5">
         {president ? (
-          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-body text-espresso">
-            <span className="font-semibold">{president.name}</span>
-            <span className="text-taupe">{president.email}</span>
-            {/* Presidents are open-ended (2026-12-10). */}
-            {/* 회장은 무기한이다 (2026-12-10). */}
-            <span className="text-caption text-taupe">임기 무기한</span>
-          </div>
+          <>
+            {/* Espresso monogram, the hall of fame's family on a light page (운하 2026-12-13).
+                명예의 전당과 같은 계열의 에스프레소 모노그램, 밝은 화면용 (운하 2026-12-13). */}
+            <span
+              aria-hidden
+              data-monogram
+              className="grid size-12 shrink-0 place-items-center rounded-full border border-[#E0B25B]/60 bg-espresso font-heading text-heading-4 font-bold text-[#F1CD86] shadow-[inset_0_0_14px_rgba(224,178,91,0.25)]"
+            >
+              {Array.from(president.name)[0]}
+            </span>
+            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <h2 className="text-caption-bold text-taupe">현재 회장</h2>
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span className="text-heading-4 font-bold text-ink">{president.name}</span>
+                {/* Presidents are open-ended (2026-12-10). */}
+                {/* 회장은 무기한이다 (2026-12-10). */}
+                <span className="rounded-full bg-primary-soft px-2 py-0.5 text-caption-bold text-primary">
+                  현직 회장 · 임기 무기한
+                </span>
+              </div>
+              <span className="truncate text-body-sm text-taupe">{president.email}</span>
+            </div>
+          </>
         ) : (
-          <p className="mt-2 text-body text-taupe">임명된 회장이 없습니다.</p>
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <h2 className="text-caption-bold text-taupe">현재 회장</h2>
+            <p className="text-body text-taupe">임명된 회장이 없습니다.</p>
+          </div>
         )}
-        <Button className="mt-4" onClick={() => resetDialog(true)}>
-          권한 이양
-        </Button>
+        <Button onClick={() => resetDialog(true)}>권한 이양</Button>
       </section>
 
       <section className="flex flex-col gap-2">
@@ -105,10 +130,10 @@ export function TransferTab({
         {transfers.length === 0 ? (
           <p className="text-body-sm text-taupe">이양 기록이 없습니다.</p>
         ) : (
-          <div className="overflow-x-auto rounded-lg border border-card-border bg-canvas">
+          <div className="overflow-x-auto rounded-xl border border-card-border bg-canvas">
             <table className="w-full border-collapse text-left text-body-sm">
               <thead>
-                <tr className="border-b border-hairline bg-surface text-caption-bold text-taupe">
+                <tr className="border-b border-hairline bg-surface text-caption-bold whitespace-nowrap text-taupe">
                   <th className="px-4 py-2.5">일시</th>
                   <th className="px-4 py-2.5">이전 회장</th>
                   <th className="px-4 py-2.5">새 회장</th>
@@ -118,12 +143,26 @@ export function TransferTab({
               </thead>
               <tbody>
                 {transfers.map((row) => (
-                  <tr key={row.id} className="border-b border-hairline last:border-b-0">
-                    <td className="whitespace-nowrap px-4 py-2.5 text-taupe">
-                      {formatRelativeTime(row.created_at)}
+                  <tr
+                    key={row.id}
+                    className="border-b border-hairline-soft transition-colors last:border-b-0 hover:bg-surface"
+                  >
+                    {/* Exact time in the cell, "N일 전" on hover (2026-12-13).
+                        칸에는 정확한 시각, 마우스를 올리면 "N일 전" (2026-12-13). */}
+                    <td
+                      className="whitespace-nowrap px-4 py-2.5 text-mocha tabular-nums"
+                      title={formatRelativeTime(row.created_at)}
+                    >
+                      {formatStamp(row.created_at)}
                     </td>
-                    <td className="px-4 py-2.5">{row.from_user?.name ?? "(최초 임명)"}</td>
-                    <td className="px-4 py-2.5 font-medium">{row.to_user.name}</td>
+                    <td className="px-4 py-2.5">
+                      {row.from_user?.name ?? (
+                        <span className="rounded-full bg-primary-soft px-2 py-0.5 text-caption-bold whitespace-nowrap text-primary">
+                          최초 임명
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-4 py-2.5 font-semibold text-ink">{row.to_user.name}</td>
                     <td className="px-4 py-2.5">{row.actor.name}</td>
                     <td className="px-4 py-2.5 text-taupe">{row.note ?? "-"}</td>
                   </tr>
@@ -169,17 +208,21 @@ export function TransferTab({
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
                 maxLength={1000}
+                placeholder="예: 2027학년도 회장"
               />
             </div>
-            {armed && (
-              <div className="rounded-lg border border-semantic-error bg-semantic-error-soft p-3 text-body-sm text-semantic-error">
-                {viewerRole === "president"
-                  ? "이양 즉시 본인의 관리자 권한이 사라집니다. 계속하려면 아래 확인 버튼을 다시 눌러 주세요."
-                  : president === null
-                    ? "임명 즉시 해당 운영진이 관리자(회장) 권한을 갖습니다. 계속하려면 아래 확인 버튼을 다시 눌러 주세요."
-                  : "이양 즉시 기존 회장의 관리자 권한이 사라집니다. 계속하려면 아래 확인 버튼을 다시 눌러 주세요."}
-              </div>
-            )}
+            <div
+              role={armed ? "alert" : undefined}
+              data-armed={armed}
+              className={cn(
+                "rounded-lg border p-3 text-body-sm transition-colors",
+                armed
+                  ? "border-semantic-error bg-semantic-error-soft text-semantic-error"
+                  : "border-[#E8C48A] bg-[#FBF1DF] text-[#9A5B13]",
+              )}
+            >
+              {armed ? `${consequence} 계속하려면 아래 확인 버튼을 다시 눌러 주세요.` : consequence}
+            </div>
             {formError && <p className="text-body-sm text-semantic-error">{formError}</p>}
           </div>
           <DialogFooter>
@@ -200,4 +243,12 @@ export function TransferTab({
       </Dialog>
     </div>
   );
+}
+
+// "2026.12.08 14:30" in the viewer's time zone.
+// 보는 사람 시간대로 "2026.12.08 14:30".
+function formatStamp(iso: string): string {
+  const d = new Date(iso);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}.${pad(d.getMonth() + 1)}.${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }

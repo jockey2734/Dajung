@@ -100,4 +100,43 @@ describe("TransferTab double confirm (webapp-spec S20)", () => {
       ),
     ).toBeInTheDocument();
   });
+
+  it("shows what the transfer does before arming, and alerts once armed (2026-12-13)", async () => {
+    const user = userEvent.setup();
+    renderTab();
+    await user.click(screen.getByRole("button", { name: "권한 이양" }));
+    const notice = screen.getByText("이양 즉시 기존 회장의 관리자 권한이 사라집니다.");
+    expect(notice).toHaveAttribute("data-armed", "false");
+    expect(screen.queryByRole("alert")).toBeNull();
+    await user.selectOptions(screen.getByLabelText("차기 회장"), "staff-1");
+    await user.click(screen.getByRole("button", { name: "권한 이양" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("계속하려면 아래 확인 버튼을 다시 눌러 주세요.");
+  });
+});
+
+describe("TransferTab look (2026-12-13)", () => {
+  it("shows a monogram, the open-ended pill, and a first-appointment pill with exact times", () => {
+    render(
+      <TransferTab
+        viewerRole="owner"
+        president={presidentUser}
+        users={[staffUser]}
+        transfers={[
+          {
+            id: "t-1",
+            from_user: null,
+            to_user: { id: "president-1", name: "현재 회장" },
+            actor: { id: "owner-1", name: "운영자" },
+            note: null,
+            created_at: "2026-12-08T05:30:00Z",
+          } as never,
+        ]}
+        onTransfer={vi.fn()}
+      />,
+    );
+    expect(document.querySelector("[data-monogram]")).toHaveTextContent("현");
+    expect(screen.getByText("현직 회장 · 임기 무기한")).toBeInTheDocument();
+    expect(screen.getByText("최초 임명")).toBeInTheDocument();
+    expect(screen.getByText(/^2026\.12\.0[78] \d\d:30$/)).toBeInTheDocument();
+  });
 });
