@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { GuideContent } from "./guide-content";
 import type { SupportContact } from "@/lib/support";
 
@@ -16,52 +17,74 @@ const contact: SupportContact = {
   issuesUrl: "https://example.com/issues",
 };
 
-function heading(name: string) {
-  return screen.queryByRole("heading", { name });
-}
+const heading = (name: string) => screen.queryByRole("heading", { name });
+const topics = () =>
+  within(screen.getByRole("group", { name: "주제" }))
+    .getAllByRole("button")
+    .map((b) => b.textContent);
 
-describe("GuideContent sections by role (ADR-034)", () => {
-  it("tells normal members they get curated tea/coffee/equipment answers, not the docs pages", () => {
+describe("GuideContent (2026-12-13)", () => {
+  it("shows the member's role badge, marks their column and hides admin", () => {
     render(<GuideContent role="member" contact={contact} />);
-    expect(screen.getAllByText(/차·커피·도구/).length).toBeGreaterThan(0);
-    // Members now get cited answers (ADR-034 amendment), so the [1] hint applies to them too.
-    // 일반 부원도 이제 인용 있는 답을 받는다 (ADR-034 개정) — [1] 안내도 해당된다.
-    expect(screen.getByText(/\[1\]/)).toBeInTheDocument();
-    expect(heading("찻장·자료·정보")).not.toBeInTheDocument();
+    expect(screen.getByText("내 역할 · 일반 부원")).toBeInTheDocument();
+    const mine = document.querySelector("[data-mine]");
+    expect(mine).toHaveTextContent(/^일반 부원나/);
+    // Everyone sees all three columns.
+    // 모두 세 칸을 다 본다.
+    expect(screen.getByText("회장·운영자")).toBeInTheDocument();
+    expect(topics()).toEqual(["전체 보기", "질문하기", "찻장·자료·정보", "연혁·명예의 전당", "내 정보"]);
     expect(heading("관리")).not.toBeInTheDocument();
-    // Members attach pictures only (ADR-034, 2026-12-10) — no document attachments.
-    // 일반 부원은 사진만 첨부한다 (ADR-034, 2026-12-10) — 문서 첨부는 없다.
-    expect(screen.getByText(/사진 버튼으로/)).toBeInTheDocument();
-    expect(screen.queryByText(/파일을 끌어다 놓거나/)).not.toBeInTheDocument();
-    // Members view the 찻장 and may be given editing (ADR-034, 2026-12-10).
-    // 일반 부원은 찻장을 보고, 편집을 허락받을 수 있다 (ADR-034, 2026-12-10).
-    expect(heading("찻장")).toBeInTheDocument();
-    expect(screen.getByText(/찻장 편집.*허락하면/)).toBeInTheDocument();
+    expect(heading("자료")).not.toBeInTheDocument();
   });
 
-  it("shows 집행부 the documents, pantry and term rules but not admin work", () => {
+  it("shows a live [1] example and the quota callout", () => {
     render(<GuideContent role="staff" contact={contact} />);
-    expect(heading("찻장·자료·정보")).toBeInTheDocument();
-    expect(screen.getByText(/정보: 회비·쓰는 플랫폼·집행부 결정/)).toBeInTheDocument();
-    expect(screen.getByText(/\[1\]/)).toBeInTheDocument();
-    expect(screen.getByText(/임기가 끝나면 일반 부원/)).toBeInTheDocument();
-    expect(screen.getByText(/파일을 업로드하시겠습니까\?.*지울 수 없으니/)).toBeInTheDocument();
-    expect(heading("관리")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "[1]" })).toBeInTheDocument();
+    expect(screen.getByText(/자정에 다시 채워지고/).closest("[data-tone]")).toHaveAttribute(
+      "data-tone",
+      "info",
+    );
+    expect(screen.getByText(/올린 자료를 지울 수 없습니다/).closest("[data-tone]")).toHaveAttribute(
+      "data-tone",
+      "caution",
+    );
   });
 
-  it("adds admin work for the president, and the system tab for the owner only", () => {
+  it("filters cards by topic tab", async () => {
+    const user = userEvent.setup();
     render(<GuideContent role="president" contact={contact} />);
+    await user.click(screen.getByRole("button", { name: "관리" }));
     expect(heading("관리")).toBeInTheDocument();
-    expect(screen.getByText(/통과번호/)).toBeInTheDocument();
-    expect(screen.getByText(/질문 한도:/)).toBeInTheDocument();
+    expect(heading("질문하기")).not.toBeInTheDocument();
+    expect(screen.getByText(/통과번호:/)).toBeInTheDocument();
     expect(screen.queryByText(/시스템:/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/대화: 모든 사람의 대화/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/임기가 끝나면 일반 부원/)).not.toBeInTheDocument();
-    cleanup();
+  });
 
+  it("searches across every topic, keeps matching lines, and clears", async () => {
+    const user = userEvent.setup();
     render(<GuideContent role="owner" contact={contact} />);
-    expect(screen.getByText(/시스템:/)).toBeInTheDocument();
-    expect(screen.getByText(/대화: 모든 사람의 대화/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "관리" }));
+    await user.type(screen.getByRole("searchbox", { name: "안내 검색" }), "메모리");
+    expect(screen.queryByRole("group", { name: "주제" })).not.toBeInTheDocument();
+    expect(heading("내 정보")).toBeInTheDocument();
+    expect(screen.queryByText(/별명과 비밀번호/)).not.toBeInTheDocument();
+    expect(heading("관리")).not.toBeInTheDocument();
+
+    await user.clear(screen.getByRole("searchbox"));
+    await user.type(screen.getByRole("searchbox"), "없는기능");
+    expect(screen.getByText(/‘없는기능’에 맞는 안내가 없습니다/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "검색어 지우기" }));
+    expect(screen.getByRole("searchbox")).toHaveValue("");
+    expect(heading("질문하기")).toBeInTheDocument();
+  });
+
+  it("shows no role badge when the role is unknown", () => {
+    render(<GuideContent role={null} contact={contact} />);
+    expect(screen.queryByText(/내 역할/)).not.toBeInTheDocument();
+    expect(document.querySelector("[data-mine]")).toBeNull();
+    expect(heading("자료")).toBeInTheDocument();
+    expect(heading("관리")).not.toBeInTheDocument();
   });
 });
 
