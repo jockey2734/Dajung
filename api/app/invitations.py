@@ -158,6 +158,49 @@ async def create_invitation(
     )
 
 
+@dataclass(frozen=True)
+class SignupName:
+    """An account that signed up with a code, as the admin console names it.
+
+    통과번호로 가입한 계정, 관리 화면이 부르는 이름으로.
+    """
+
+    name: str
+    nickname: str | None
+
+
+async def signup_names(session: AsyncSession) -> dict[uuid.UUID, list[SignupName]]:
+    """Who signed up with each code, oldest first; deleted accounts are left out.
+
+    Reusable codes link accounts through users.invitation_id (ADR-034); the
+    single-use codes from before it point at their one account through used_by.
+    Owner and president already see every account, so this shows them nothing new.
+
+    통과번호마다 가입한 계정, 먼저 가입한 순. 삭제된 계정은 뺀다. 재사용 코드는
+    users.invitation_id로 이어지고 (ADR-034), 그 이전 일회용 코드는 used_by로 한
+    계정을 가리킨다. 운영자·회장은 이미 모든 계정을 보므로 새로 드러나는 것은 없다.
+    """
+    names: dict[uuid.UUID, list[SignupName]] = {}
+    linked = await session.execute(
+        select(User.invitation_id, User.name, User.nickname)
+        .where(User.invitation_id.is_not(None), User.status != "deleted")
+        .order_by(User.created_at, User.id)
+    )
+    for invitation_id, name, nickname in linked.all():
+        names.setdefault(invitation_id, []).append(SignupName(name, nickname))
+    single = await session.execute(
+        select(InvitationCode.id, User.name, User.nickname, User.invitation_id)
+        .join(User, User.id == InvitationCode.used_by)
+        .where(User.status != "deleted")
+    )
+    for code_id, name, nickname, invitation_id in single.all():
+        # Already listed when the account also carries this code's id.
+        # 그 계정이 이 코드 id도 가지고 있으면 이미 들어 있다.
+        if invitation_id != code_id:
+            names.setdefault(code_id, []).append(SignupName(name, nickname))
+    return names
+
+
 async def list_invitations(session: AsyncSession) -> list[InvitationSummary]:
     """Return newest-first invitation metadata with derived status.
 

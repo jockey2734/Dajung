@@ -187,3 +187,46 @@ async def test_member_code_lists_its_role_and_signups(api_harness: ApiHarness) -
 
     listed = (await client.get("/admin/invitations", headers=headers)).json()
     assert (listed[0]["role"], listed[0]["signups"], listed[0]["status"]) == ("member", 2, "활성")
+    assert listed[0]["signup_names"] == [
+        {"name": "일반 부원", "nickname": None},
+        {"name": "일반 부원", "nickname": None},
+    ]
+
+
+async def test_signup_names_cover_old_single_use_codes_and_skip_deleted(
+    api_harness: ApiHarness,
+) -> None:
+    """Names come from invitation_id or, for old codes, used_by; deleted accounts drop out.
+
+    이름은 invitation_id에서, 옛 코드는 used_by에서 온다. 삭제된 계정은 빠진다.
+    """
+    client, factory, _ = api_harness
+    _, headers = await _seed_user(factory, email="owner@example.com", role="owner")
+    old_user, _ = await _seed_user(factory, email="old@example.com", role="staff")
+    gone_user, _ = await _seed_user(factory, email="gone@example.com", role="member")
+    async with factory() as session:
+        old = InvitationCode(
+            code_hash="a" * 64,
+            role="staff",
+            expires_at=datetime.now(UTC) + timedelta(days=1),
+            used_at=datetime.now(UTC),
+            used_by=old_user.id,
+        )
+        reusable = InvitationCode(
+            code_hash="b" * 64, role="member", expires_at=datetime.now(UTC) + timedelta(days=1)
+        )
+        session.add_all([old, reusable])
+        await session.flush()
+        gone = await session.get(User, gone_user.id)
+        assert gone is not None
+        gone.invitation_id = reusable.id
+        gone.status = "deleted"
+        await session.commit()
+        old_id, reusable_id = str(old.id), str(reusable.id)
+
+    listed = {
+        row["id"]: row for row in (await client.get("/admin/invitations", headers=headers)).json()
+    }
+
+    assert listed[old_id]["signup_names"] == [{"name": "합성 관리자", "nickname": None}]
+    assert (listed[reusable_id]["signups"], listed[reusable_id]["signup_names"]) == (1, [])
