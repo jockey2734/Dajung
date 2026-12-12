@@ -96,39 +96,18 @@ export function GuideContent({
 
       <RoleComparison role={role} />
 
-      <div className="flex flex-col gap-3">
-        <label className="relative block">
-          <span className="sr-only">안내 검색</span>
-          <Search
-            aria-hidden
-            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-taupe"
-          />
-          <input
-            type="search"
-            value={query}
-            onChange={(event) => {
-              // A search covers every topic, so the tabs go back to 전체 보기.
-              // 검색은 모든 주제를 보므로 탭은 전체 보기로 돌아간다.
-              setQuery(event.target.value);
-              setTopic("all");
-            }}
-            placeholder="궁금한 기능을 검색해 보세요 (예: 메모리, 자정, 찻장)"
-            className="h-11 w-full rounded-xl border border-hairline bg-canvas pr-10 pl-9 text-body-sm text-ink placeholder:text-taupe focus-visible:border-primary focus-visible:outline-none [&::-webkit-search-cancel-button]:hidden"
-          />
-          {searching && (
-            <button
-              type="button"
-              aria-label="검색어 지우기"
-              onClick={() => setQuery("")}
-              className="absolute top-1/2 right-2 flex size-7 -translate-y-1/2 items-center justify-center rounded-full text-taupe hover:bg-surface hover:text-ink"
-            >
-              <X className="size-4" />
-            </button>
-          )}
-        </label>
-
-        {!searching && (
-          <div role="group" aria-label="주제" className="flex gap-1.5 overflow-x-auto pb-1">
+      {/* Folder tabs on the left, a slim search on the right; the active tab merges
+          into one white sheet below (editorial layout, 운하 2026-12-13). Phones put
+          the search above the tabs.
+          왼쪽 폴더 탭, 오른쪽 작은 검색창. 선택한 탭은 아래 흰 종이 한 장과 이어진다
+          (편집형 배치, 운하 2026-12-13). 휴대폰은 검색창이 탭 위로 간다. */}
+      <div className="flex flex-col">
+        <div className="flex flex-col-reverse gap-3 md:flex-row md:items-end md:justify-between md:gap-4">
+          <div
+            role="group"
+            aria-label="주제"
+            className="relative z-10 -mb-px flex overflow-x-auto [scrollbar-width:none]"
+          >
             {topicsFor(cards).map((value) => {
               const on = value === topic;
               return (
@@ -138,10 +117,10 @@ export function GuideContent({
                   aria-pressed={on}
                   onClick={() => setTopic(value)}
                   className={cn(
-                    "shrink-0 rounded-full border px-3.5 py-1.5 text-body-sm transition-colors",
+                    "shrink-0 rounded-t-xl border px-4 py-2.5 text-body-sm transition-colors",
                     on
-                      ? "border-primary bg-primary text-primary-foreground"
-                      : "border-hairline bg-canvas text-mocha hover:border-hairline-strong hover:text-ink",
+                      ? "border-hairline border-b-canvas bg-canvas font-semibold text-ink"
+                      : "border-transparent text-mocha hover:text-ink",
                   )}
                 >
                   {value === "all" ? "전체 보기" : TOPIC_LABELS[value]}
@@ -149,24 +128,57 @@ export function GuideContent({
               );
             })}
           </div>
-        )}
-      </div>
-
-      {shown.length > 0 ? (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          {shown.map((card) => (
-            <GuideCardView key={card.id} card={card} />
-          ))}
+          <label className="relative block md:mb-2 md:w-60 md:shrink-0">
+            <span className="sr-only">안내 검색</span>
+            <Search
+              aria-hidden
+              className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-taupe"
+            />
+            <input
+              type="search"
+              value={query}
+              onChange={(event) => {
+                // A search covers every topic, so the tabs go back to 전체 보기.
+                // 검색은 모든 주제를 보므로 탭은 전체 보기로 돌아간다.
+                setQuery(event.target.value);
+                setTopic("all");
+              }}
+              placeholder="기능 검색 (예: 메모리, 자정)"
+              className="h-9 w-full rounded-lg border border-hairline bg-canvas pr-9 pl-8 text-base text-ink placeholder:text-taupe focus-visible:border-primary focus-visible:outline-none sm:text-body-sm [&::-webkit-search-cancel-button]:hidden"
+            />
+            {searching && (
+              <button
+                type="button"
+                aria-label="검색어 지우기"
+                onClick={() => setQuery("")}
+                className="absolute top-1/2 right-1.5 flex size-6 -translate-y-1/2 items-center justify-center rounded-full text-taupe hover:bg-surface hover:text-ink"
+              >
+                <X className="size-3.5" />
+              </button>
+            )}
+          </label>
         </div>
-      ) : (
-        <p className="rounded-xl border border-dashed border-hairline-strong px-5 py-8 text-center text-body-sm text-taupe">
-          &lsquo;{query.trim()}&rsquo;에 맞는 안내가 없습니다. 아래 문의처로 물어봐 주세요.
-        </p>
-      )}
+
+        <div className="overflow-hidden rounded-2xl rounded-tl-none border border-hairline bg-canvas">
+          {shown.length > 0 ? (
+            // -mb-px tucks the last row's divider under the sheet's own edge.
+            // -mb-px로 마지막 줄 구분선을 종이 가장자리 밑으로 숨긴다.
+            <div className="-mb-px grid grid-cols-1 md:grid-cols-2">
+              {withColumns(shown).map(({ card, left }) => (
+                <GuideSection key={card.id} card={card} left={left} />
+              ))}
+            </div>
+          ) : (
+            <p className="px-6 py-12 text-center text-body-sm text-taupe">
+              &lsquo;{query.trim()}&rsquo;에 맞는 안내가 없습니다. 아래 문의처로 물어봐 주세요.
+            </p>
+          )}
+        </div>
+      </div>
 
       <section
         aria-labelledby="guide-support"
-        className="flex flex-col gap-3 rounded-2xl border border-card-border bg-canvas p-5"
+        className="flex flex-col gap-3 rounded-2xl border border-hairline-soft bg-canvas/70 p-6"
       >
         <h2 id="guide-support" className="flex items-center gap-2 text-body-md font-semibold text-ink">
           <LifeBuoy aria-hidden className="size-4 text-primary" />
@@ -192,8 +204,8 @@ function RoleComparison({ role }: { role: Role | null }) {
               key={column.label}
               data-mine={mine || undefined}
               className={cn(
-                "flex flex-col gap-2 rounded-2xl border p-4",
-                mine ? "border-primary/40 bg-primary-soft" : "border-card-border bg-canvas",
+                "flex flex-col gap-2 rounded-xl border p-4",
+                mine ? "border-transparent bg-primary-soft" : "border-hairline-soft bg-canvas/70",
               )}
             >
               <p className="flex items-center gap-2 text-body-sm font-semibold text-ink">
@@ -222,55 +234,68 @@ function RoleComparison({ role }: { role: Role | null }) {
   );
 }
 
-function GuideCardView({ card }: { card: GuideCard }) {
+// Which half-width sections sit in the left column (they get the middle divider).
+// 반폭 구역 중 왼쪽 칸에 놓이는 것 (가운데 구분선을 갖는다).
+function withColumns(cards: GuideCard[]): { card: GuideCard; left: boolean }[] {
+  let column = 0;
+  return cards.map((card) => {
+    if (card.wide) {
+      column = 0;
+      return { card, left: false };
+    }
+    const left = column % 2 === 0;
+    column += 1;
+    return { card, left };
+  });
+}
+
+// One topic inside the sheet: no box of its own, only hairline dividers.
+// 종이 안의 주제 하나: 자기 상자 없이 얇은 구분선만.
+function GuideSection({ card, left }: { card: GuideCard; left: boolean }) {
   const Icon = CARD_ICONS[card.id] ?? TOPIC_ICONS[card.topic];
   const side = card.demo !== undefined || (card.wide === true && card.callouts.length > 0);
   return (
     <section
       aria-labelledby={`guide-${card.id}`}
       className={cn(
-        "flex flex-col gap-3 rounded-2xl border border-card-border bg-canvas p-5 text-pretty",
+        "flex flex-col gap-3 border-b border-hairline-soft p-6 text-pretty sm:p-7",
         card.wide && "md:col-span-2",
+        left && "md:border-r",
       )}
     >
       <h2 id={`guide-${card.id}`} className="flex items-center gap-2 text-body-md font-semibold text-ink">
-        <span
-          aria-hidden
-          className="flex size-7 items-center justify-center rounded-lg bg-primary-soft text-primary"
-        >
-          <Icon className="size-4" />
-        </span>
+        <Icon aria-hidden className="size-4 text-primary" />
         {card.title}
       </h2>
       {card.lead && <p className="text-body-sm text-taupe">{card.lead}</p>}
-      <div className={cn("flex flex-col gap-3", side && "md:grid md:grid-cols-2 md:items-start md:gap-5")}>
-      {card.points.length > 0 && (
-        <ul
-          className={cn(
-            "flex list-disc flex-col gap-1.5 pl-5 text-body-sm text-ink marker:text-hairline-strong",
-            card.wide && !side && "md:block md:columns-2 md:[&>li]:mb-1.5 md:[&>li]:break-inside-avoid",
-          )}
-        >
-          {card.points.map((point) => (
-            <li key={point}>{point}</li>
-          ))}
-        </ul>
-      )}
-      {(card.demo || card.callouts.length > 0) && (
-        <div className="flex flex-col gap-3">
-          {card.demo === "citation" && <CitationDemo />}
-          {card.callouts.map((callout) => (
-            <Callout key={callout.text} callout={callout} />
-          ))}
-        </div>
-      )}
+      <div className={cn("flex flex-col gap-3", side && "md:grid md:grid-cols-2 md:items-start md:gap-7")}>
+        {card.points.length > 0 && (
+          <ul
+            className={cn(
+              "flex list-disc flex-col gap-1.5 pl-5 text-body-sm text-ink marker:text-hairline-strong",
+              card.wide && !side && "md:block md:columns-2 md:gap-7 md:[&>li]:mb-1.5 md:[&>li]:break-inside-avoid",
+            )}
+          >
+            {card.points.map((point) => (
+              <li key={point}>{point}</li>
+            ))}
+          </ul>
+        )}
+        {(card.demo || card.callouts.length > 0) && (
+          <div className="flex flex-col gap-2.5">
+            {card.demo === "citation" && <CitationDemo />}
+            {card.callouts.map((callout) => (
+              <Callout key={callout.text} callout={callout} />
+            ))}
+          </div>
+        )}
       </div>
     </section>
   );
 }
 
-// A soft tinted box for rules worth noticing, Notion-style.
-// 눈여겨볼 규칙을 담는 옅은 색 상자 (노션 스타일).
+// A borderless tinted strip with a left accent for rules worth noticing.
+// 눈여겨볼 규칙을 담는 테두리 없는 옅은 띠, 왼쪽에 강조 선.
 function Callout({ callout }: { callout: GuideCallout }) {
   const caution = callout.tone === "caution";
   const Icon = caution ? CircleAlert : Info;
@@ -278,10 +303,10 @@ function Callout({ callout }: { callout: GuideCallout }) {
     <p
       data-tone={callout.tone}
       className={cn(
-        "flex rounded-xl border",
+        "flex gap-2 rounded-lg border-l-2 px-3.5 py-2.5",
         caution
-          ? "gap-2 border-[#EBCB9A] bg-[#FBF1DF] px-3.5 py-2.5 text-body-sm text-[#6B4513]"
-          : "gap-1.5 border-hairline-soft bg-surface-soft/70 px-2.5 py-1.5 text-caption text-mocha",
+          ? "border-[#C98A2E]/70 bg-[#FBF1DF] text-body-sm text-[#6B4513]"
+          : "border-primary/40 bg-surface/70 text-caption text-mocha",
       )}
     >
       <Icon
