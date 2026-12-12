@@ -20,6 +20,11 @@ class InvitationCreateRequest(BaseModel):
     days: int = 7
 
 
+class InvitationSignupOut(BaseModel):
+    name: str
+    nickname: str | None
+
+
 class InvitationOut(BaseModel):
     id: uuid.UUID
     role: str
@@ -30,6 +35,9 @@ class InvitationOut(BaseModel):
     # Accounts that signed up with this code (reusable codes, ADR-034).
     # 이 코드로 가입한 계정 수 (재사용 코드, ADR-034).
     signups: int
+    # Who signed up, oldest first, deleted accounts left out (운하 2026-12-13).
+    # 가입한 계정, 먼저 가입한 순, 삭제된 계정 제외 (운하 2026-12-13).
+    signup_names: list[InvitationSignupOut] = []
 
 
 class InvitationCreatedOut(BaseModel):

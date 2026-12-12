@@ -15,20 +15,23 @@ from api.app.invitations import (
     InvitationDaysError,
     InvitationPrefixNotFoundError,
     InvitationSummary,
+    SignupName,
     create_invitation,
     list_invitations,
     revoke_invitation,
+    signup_names,
 )
 from api.app.schemas.admin_invitations import (
     InvitationCreatedOut,
     InvitationCreateRequest,
     InvitationOut,
+    InvitationSignupOut,
 )
 
 router = APIRouter(prefix="/admin/invitations", tags=["admin"])
 
 
-def _invitation_out(row: InvitationSummary) -> InvitationOut:
+def _invitation_out(row: InvitationSummary, names: list[SignupName]) -> InvitationOut:
     return InvitationOut(
         id=row.id,
         role=row.role,
@@ -37,12 +40,15 @@ def _invitation_out(row: InvitationSummary) -> InvitationOut:
         status=row.status,
         used_at=row.used_at,
         signups=row.signups,
+        signup_names=[InvitationSignupOut(name=n.name, nickname=n.nickname) for n in names],
     )
 
 
 @router.get("")
 async def get_invitations(current: AdminUser, session: SessionDep) -> list[InvitationOut]:
-    return [_invitation_out(row) for row in await list_invitations(session)]
+    rows = await list_invitations(session)
+    names = await signup_names(session)
+    return [_invitation_out(row, names.get(row.id, [])) for row in rows]
 
 
 @router.post("", status_code=201)
@@ -74,4 +80,5 @@ async def revoke_invitation_code(
         revoked = await revoke_invitation(session, str(invitation_id))
     except InvitationPrefixNotFoundError as exc:
         raise ApiError(404, "invitation_not_found", "통과번호를 찾을 수 없습니다.") from exc
-    return _invitation_out(revoked)
+    names = await signup_names(session)
+    return _invitation_out(revoked, names.get(revoked.id, []))
