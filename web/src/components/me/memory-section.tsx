@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -25,6 +26,7 @@ const MEMORY_MAX = 1000;
 // 개인 페이지의 메모리 (계획 I-3, 운하 결정 2026-12-06): 보기·수정·비우기, 그리고
 // 답변에서만 빼는 스위치 — 주간 갱신은 계속된다.
 export function MemorySection({ initial }: { initial: MyMemory }) {
+  const router = useRouter();
   const [enabled, setEnabled] = useState(initial.enabled);
   const [content, setContent] = useState(initial.content);
   const [saved, setSaved] = useState(initial.content);
@@ -54,6 +56,9 @@ export function MemorySection({ initial }: { initial: MyMemory }) {
         return;
       }
       report(null, next ? "답변에 메모리를 씁니다." : "답변에 메모리를 쓰지 않습니다.");
+      // Re-read the layout's /auth/me so the chat footer shows the new state.
+      // 레이아웃의 /auth/me를 다시 읽어 채팅 아래 표시가 바로 바뀐다.
+      router.refresh();
     });
   }
 

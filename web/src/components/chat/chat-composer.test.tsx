@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { RoleProvider } from "@/lib/role-context";
 import { ChatComposer } from "./chat-composer";
 
 afterEach(() => {
@@ -15,6 +16,30 @@ describe("ChatComposer", () => {
       <ChatComposer attachments={[]} onAttach={noop} onRemoveAttachment={noop} remaining={7} onSend={noop} />,
     );
     expect(screen.getByText("오늘 남은 질문 7회")).toBeInTheDocument();
+  });
+
+  it("shows no count until the server has said one (no made-up 20)", () => {
+    render(
+      <ChatComposer attachments={[]} onAttach={noop} onRemoveAttachment={noop} remaining={undefined} onSend={noop} />,
+    );
+    expect(screen.queryByText(/오늘 남은 질문|질문 제한 없음/)).not.toBeInTheDocument();
+  });
+
+  it("shows the memory state as a link to 내 정보, and says when the count refills", () => {
+    render(
+      <RoleProvider role="member" memoryEnabled={false}>
+        <ChatComposer attachments={[]} onAttach={noop} onRemoveAttachment={noop} remaining={3} onSend={noop} />
+      </RoleProvider>,
+    );
+    expect(screen.getByRole("link", { name: "개인 메모리 꺼짐" })).toHaveAttribute("href", "/me");
+    expect(screen.getByText("· 자정에 다시 채워짐", { exact: false })).toBeInTheDocument();
+  });
+
+  it("hides the memory state when it is unknown", () => {
+    render(
+      <ChatComposer attachments={[]} onAttach={noop} onRemoveAttachment={noop} remaining={3} onSend={noop} />,
+    );
+    expect(screen.queryByRole("link", { name: /개인 메모리/ })).not.toBeInTheDocument();
   });
 
   it("says there is no limit when remaining is null (owner account)", () => {

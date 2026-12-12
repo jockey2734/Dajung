@@ -17,10 +17,6 @@ const MODE_LABELS: Record<FallbackMode, string> = {
   plain: "답변을 생성하고 있어요",
 };
 
-// Initial display before the first server `done.remaining` arrives.
-// 첫 서버 `done.remaining` 값이 오기 전 초기 표시값.
-const DAILY_CHAT_LIMIT = 20;
-
 // A restored answer still being written is checked this often until it is saved.
 // 작성 중인 답을 복원하면 저장될 때까지 이 간격으로 확인한다.
 const POLL_MS = 3000;
@@ -151,7 +147,11 @@ export function useChatStream() {
   const [ragLabel, setRagLabel] = useState<string | null>(null);
   const [ragStage, setRagStage] = useState<RagStage | null>(null);
   const [attachments, setAttachments] = useState<AttachmentChip[]>([]);
-  const [remaining, setRemaining] = useState<number | null>(DAILY_CHAT_LIMIT);
+  // undefined until the server says (session list or done event): a fixed guess
+  // showed members the wrong count (2026-12-13). null = no daily cap.
+  // 서버가 알려 주기 전(세션 목록·done)까지 undefined. 고정값 추측은 일반 부원에게
+  // 틀린 수를 보였다 (2026-12-13). null = 하루 제한 없음.
+  const [remaining, setRemaining] = useState<number | null | undefined>(undefined);
   // The chat on screen whose saved answer is still being written (checked every POLL_MS).
   // 화면의 대화 중 저장된 답을 아직 쓰는 대화 (POLL_MS마다 확인).
   const [pollingId, setPollingId] = useState<string | null>(null);

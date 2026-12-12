@@ -53,7 +53,9 @@ describe("useChatStream", () => {
     const { result } = renderHook(() => useChatStream());
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/sessions"));
-    expect(result.current.remaining).toBe(20);
+    // Unknown until the server says; no fixed guess (2026-12-13).
+    // 서버가 알려 주기 전엔 모름 — 고정 추측값 없음 (2026-12-13).
+    expect(result.current.remaining).toBeUndefined();
 
     await act(async () => {
       result.current.sendMessage("질문");

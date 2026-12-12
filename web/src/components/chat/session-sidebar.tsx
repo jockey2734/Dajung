@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { MoreHorizontal, PanelLeft, Pencil, Plus, Trash2, X } from "lucide-react";
+import { MoreHorizontal, PanelLeft, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -52,6 +52,10 @@ export function SessionSidebar({
   const [collapsed, setCollapsed] = useState(false);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
+  // Title filter (운하 2026-12-13: titles only, instant on the client).
+  // 제목 거르기 (운하 2026-12-13: 제목만, 클라이언트에서 바로).
+  const [query, setQuery] = useState("");
+  const shown = filterSessionsByTitle(sessions, query);
   // Enter or Escape closes the field, and its blur must not act a second time.
   // Enter나 Escape로 칸을 닫은 뒤 blur가 한 번 더 처리하지 않게 한다.
   const renameDoneRef = useRef(false);
@@ -160,6 +164,32 @@ export function SessionSidebar({
           <X className="size-4" />
         </Button>
       </div>
+      <div className="px-3 pb-2">
+        <label className="relative block">
+          <span className="sr-only">대화 검색</span>
+          <Search
+            aria-hidden
+            className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-taupe"
+          />
+          <input
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="대화 검색..."
+            className="h-8 w-full rounded-md border border-hairline bg-canvas pr-8 pl-8 text-base text-ink placeholder:text-taupe focus-visible:border-primary focus-visible:outline-none sm:text-body-sm [&::-webkit-search-cancel-button]:hidden"
+          />
+          {query && (
+            <button
+              type="button"
+              aria-label="대화 검색 지우기"
+              onClick={() => setQuery("")}
+              className="absolute top-1/2 right-1.5 flex size-6 -translate-y-1/2 items-center justify-center rounded-full text-taupe hover:bg-hairline-soft hover:text-ink"
+            >
+              <X className="size-3.5" />
+            </button>
+          )}
+        </label>
+      </div>
       {/* A bookshelf: chats sit on dated shelves (session-shelves.ts). Each shelf
           name rests on a stronger "plank" line and each chat is a book
           separated by a hairline; the open chat is pulled out a shade darker.
@@ -170,7 +200,10 @@ export function SessionSidebar({
         {sessions.length === 0 && (
           <EmptyState size="sm" title="아직 대화가 없습니다" hint="첫 질문을 하면 여기 책장에 꽂힙니다." />
         )}
-        {groupSessionsByShelf(sessions).map((shelf) => (
+        {sessions.length > 0 && shown.length === 0 && (
+          <p className="px-4 pt-6 text-center text-body-sm text-taupe">맞는 대화가 없습니다.</p>
+        )}
+        {groupSessionsByShelf(shown).map((shelf) => (
           <section key={shelf.label} aria-label={shelf.label}>
             {/* Phones drop the shelf and book lines: in a narrow drawer they read as a
                 spreadsheet. Wide screens keep the bookshelf.
@@ -280,4 +313,13 @@ export function SessionSidebar({
     </div>
     </>
   );
+}
+
+// Chats whose title contains the query; spaces and case do not matter.
+// 제목에 검색어가 든 대화. 띄어쓰기·대소문자는 상관없다.
+export function filterSessionsByTitle(sessions: SessionSummary[], query: string): SessionSummary[] {
+  const squash = (text: string) => text.toLowerCase().replace(/\s+/g, "");
+  const q = squash(query);
+  if (!q) return sessions;
+  return sessions.filter((session) => squash(session.title).includes(q));
 }
