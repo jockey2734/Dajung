@@ -43,6 +43,7 @@ from api.app.routes import (
     chat,
     feedback,
     files,
+    hall_of_fame,
     info,
     me,
     notes,
@@ -160,6 +161,7 @@ def create_app() -> FastAPI:
     app.include_router(privacy.router)
     app.include_router(pantry.router)
     app.include_router(timeline.router)
+    app.include_router(hall_of_fame.router)
     app.include_router(uploads.router)
 
     @app.get("/healthz")

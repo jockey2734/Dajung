@@ -25,7 +25,7 @@ EXAMPLE = Path(load.__file__).with_name("example.yaml")
 @pytest.fixture(autouse=True)
 def data_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setattr(config.settings, "data_dir", tmp_path)
-    monkeypatch.setattr(load, "_cache", {})
+    monkeypatch.setattr(load._file, "_cache", {})
     return tmp_path
 
 
