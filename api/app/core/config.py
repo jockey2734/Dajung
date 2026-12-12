@@ -309,6 +309,19 @@ class Settings(BaseSettings):
     # 서버 경로도 똑같이 자른다: 안 자르면 긴 청크가 최대 0.36 달랐고, 같게 자르면 1위
     # 점수 차가 0.007 이내였다 (2026-12-06).
     rerank_max_tokens: int = 512
+    # A chunk longer than one pair is scored in overlapping windows, each led by its context
+    # header, and keeps its best window's score. Without this the reranker never read the end
+    # of 40% of chunks (live 2026-12-13: 350 of 875, median 37% unread; a fridge rule at the
+    # end of a 595-token chunk scored 0.003 and the answer said "no material").
+    # 한 쌍보다 긴 청크는 맥락 머리말을 앞에 둔 겹치는 창으로 나눠 매기고 가장 좋은 창의
+    # 점수를 쓴다. 이전에는 청크 40%의 뒷부분을 리랭커가 읽지 못했다 (2026-12-13 실측: 875개
+    # 중 350개, 안 읽힌 비율 중앙값 37%. 595토큰 청크 끝의 냉장고 규칙이 0.003점이라
+    # "자료 없음"으로 답했다).
+    rerank_max_windows: int = 4
+    rerank_window_overlap_tokens: int = 64
+    # Below this many tokens of room per window, a chunk is cut once as before.
+    # 창 하나에 남는 자리가 이보다 적으면 예전처럼 한 번만 잘라 매긴다.
+    rerank_window_min_tokens: int = 128
 
     # --- retrieval tuning ---
     retrieve_limit: int = 20

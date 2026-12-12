@@ -23,6 +23,9 @@ Handler = Callable[[httpx.Request], httpx.Response]
 # The autouse fixture swaps _fit_pairs out; the cut test needs the real one.
 # autouse 픽스처가 _fit_pairs를 바꿔 두므로 자르기 테스트는 원래 함수를 쓴다.
 _REAL_FIT_PAIRS = reranker._fit_pairs
+# The autouse fixture also reads each chunk whole; the window tests need the real split.
+# autouse 픽스처는 청크도 통째로 읽게 해 두므로 창 테스트는 원래 함수를 쓴다.
+_REAL_WINDOWS = reranker._windows
 
 
 def _candidate(name: str) -> dict[str, Any]:
@@ -50,6 +53,7 @@ def _server_backend(monkeypatch: pytest.MonkeyPatch) -> None:
     # The real cut needs the HF tokenizer; these tests send text as it is.
     # 실제 자르기는 HF 토크나이저가 필요하다. 이 테스트들은 문장을 그대로 보낸다.
     monkeypatch.setattr(reranker, "_fit_pairs", lambda query, documents: (query, documents))
+    monkeypatch.setattr(reranker, "_windows", lambda query, header, text: [f"{header}\n{text}"])
 
     def no_cpu(query: str, documents: list[str]) -> list[float]:
         raise AssertionError("the CPU reranker must not run")
@@ -289,3 +293,78 @@ def test_the_newest_relevant_source_joins_the_top_k(
     texts = [item["payload"]["text"] for item in out]
     assert texts[:2] == ["a 본문", "b 본문"]
     assert texts[2:] == ([f"{added} 본문"] if added else [])
+
+
+def _words(prefix: str, count: int) -> str:
+    return " ".join(f"{prefix}{n}" for n in range(1, count + 1))
+
+
+@pytest.fixture
+def _word_windows(monkeypatch: pytest.MonkeyPatch) -> None:
+    # 20 tokens a pair: question 2 + specials 4 + header "h1 h2" 2 = room for 12 text tokens.
+    # 쌍당 20토큰: 질문 2 + 특수 4 + 머리말 "h1 h2" 2 = 본문 12토큰 자리.
+    monkeypatch.setattr(reranker, "_get_tokenizer", lambda: _WordTokenizer())
+    monkeypatch.setattr(settings, "rerank_max_tokens", 20)
+    monkeypatch.setattr(settings, "rerank_window_overlap_tokens", 4)
+    monkeypatch.setattr(settings, "rerank_window_min_tokens", 6)
+    monkeypatch.setattr(settings, "rerank_max_windows", 4)
+
+
+@pytest.mark.usefixtures("_word_windows")
+def test_a_chunk_that_fits_is_read_whole() -> None:
+    text = _words("t", 12)
+    assert _REAL_WINDOWS("q1 q2", "h1 h2", text) == [f"h1 h2\n{text}"]
+
+
+@pytest.mark.usefixtures("_word_windows")
+def test_a_long_chunk_is_read_in_overlapping_header_led_windows() -> None:
+    # 28 tokens, room 12, overlap 4 -> stride 8: t1-t12, t9-t20, t17-t28.
+    # 28토큰, 자리 12, 겹침 4 -> 보폭 8: t1-t12, t9-t20, t17-t28.
+    windows = _REAL_WINDOWS("q1 q2", "h1 h2", _words("t", 28))
+
+    assert windows == [
+        "h1 h2\n" + " ".join(f"t{n}" for n in range(1, 13)),
+        "h1 h2\n" + " ".join(f"t{n}" for n in range(9, 21)),
+        "h1 h2\n" + " ".join(f"t{n}" for n in range(17, 29)),
+    ]
+
+
+@pytest.mark.usefixtures("_word_windows")
+def test_windows_stop_at_the_configured_count(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(settings, "rerank_max_windows", 2)
+
+    windows = _REAL_WINDOWS("q1 q2", "h1 h2", _words("t", 100))
+
+    assert len(windows) == 2
+    assert windows[1].endswith("t20")
+
+
+@pytest.mark.usefixtures("_word_windows")
+def test_no_room_beside_a_long_header_falls_back_to_one_cut(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Room 20 - 2 - 4 - 10 = 4 tokens, under the minimum of 6: one piece, cut later as before.
+    # 자리 20 - 2 - 4 - 10 = 4토큰, 최소 6 미만: 한 조각으로 두고 예전처럼 나중에 자른다.
+    header = _words("h", 10)
+    text = _words("t", 30)
+
+    assert _REAL_WINDOWS("q1 q2", header, text) == [f"{header}\n{text}"]
+
+
+def test_a_chunk_keeps_its_best_windows_score(monkeypatch: pytest.MonkeyPatch) -> None:
+    # The fridge rule sat at the end of a long chunk: only its second window matches.
+    # 냉장고 규칙은 긴 청크 끝에 있었다: 두 번째 창만 맞는다.
+    monkeypatch.setattr(
+        reranker,
+        "_windows",
+        lambda query, header, text: (
+            [f"{text} 앞"] if text == "b 본문" else [f"{text} 앞", f"{text} 끝"]
+        ),
+    )
+    seen = _install(monkeypatch, lambda request: httpx.Response(200, json=_results(0.1, 0.9, 0.3)))
+
+    ranked = reranker.rerank("냉장고", [_candidate("a"), _candidate("b")])
+
+    assert json.loads(seen[0].content)["documents"] == ["a 본문 앞", "a 본문 끝", "b 본문 앞"]
+    assert [item["payload"]["text"] for item in ranked] == ["a 본문", "b 본문"]
+    assert [round(item["rerank_score"], 6) for item in ranked] == [0.9, 0.3]
