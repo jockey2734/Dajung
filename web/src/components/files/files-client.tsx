@@ -335,6 +335,7 @@ export function FilesClient({
   actions: extraActions,
   notice,
   reloadKey = 0,
+  initialQuery = "",
 }: {
   embedded?: boolean;
   onDeleteRequest?: (file: FileEntry) => void;
@@ -348,10 +349,13 @@ export function FilesClient({
   // 관리 탭: 도구 줄 아래에 보인다 (색인 중 칩).
   notice?: ReactNode;
   reloadKey?: number;
+  // /files?q=… from the 피드백 tab's "자료에서 보기" link (2026-12-13).
+  // 피드백 탭의 "자료에서 보기" 링크가 여는 /files?q=… (2026-12-13).
+  initialQuery?: string;
 } = {}) {
   const [internalReload, setInternalReload] = useState(0);
   const { files, loading, error } = useFiles(reloadKey + internalReload);
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialQuery);
   // Type pills, year and sort (운하 2026-12-13); all on the client.
   // 종류 알약·연도·정렬 (운하 2026-12-13). 모두 브라우저에서.
   const [type, setType] = useState("all");

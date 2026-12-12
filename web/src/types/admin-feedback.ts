@@ -20,6 +20,24 @@ export interface FeedbackItemOut {
   backend: string | null;
   model: string | null;
   sources: string[];
+  // Optional until the API from 2026-12-13 is live.
+  // 2026-12-13 API가 배포되기 전까지는 없을 수 있다.
+  citations?: FeedbackCitationOut[];
+  resolved_at?: string | null;
+}
+
+// A citation as the chat stored it; web ones have no marker.
+// 채팅이 저장한 그대로의 인용. 웹 인용은 marker가 없다.
+export interface FeedbackCitationOut {
+  kind: "doc" | "web";
+  marker: number | null;
+  source_file: string | null;
+  locator: string | null;
+  category: string | null;
+  semester: string | null;
+  snippet: string | null;
+  title: string | null;
+  url: string | null;
 }
 
 export interface FeedbackListOut {
@@ -27,4 +45,7 @@ export interface FeedbackListOut {
   total: number;
   thumbs_up: number;
   thumbs_down: number;
+  // 👎 not yet marked as dealt with (2026-12-13).
+  // 아직 처리 표시가 없는 👎 (2026-12-13).
+  unresolved_down?: number;
 }

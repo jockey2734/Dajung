@@ -11,7 +11,7 @@ function answer(health: Record<string, string>) {
   fetchMock.mockImplementation(async (url: string) => {
     if (url === "/api/admin/quota") return Response.json({ users: [{ used_today: 5 }, { used_today: 2 }] });
     if (url === "/api/healthz") return Response.json(health);
-    return Response.json({ items: [{ rated_at: recent }], thumbs_down: 1 });
+    return Response.json({ items: [{ rated_at: recent }], thumbs_down: 1, unresolved_down: 4 });
   });
 }
 
@@ -30,6 +30,14 @@ describe("AdminPulse (운하 2026-12-13)", () => {
     expect(await screen.findByText("7회")).toBeInTheDocument();
     expect(screen.getByText("정상")).toBeInTheDocument();
     expect(screen.getByText("1건")).toBeInTheDocument();
+  });
+
+  it("hands the 미처리 👎 count up for the 피드백 tab badge", async () => {
+    answer({ status: "ok", db: "ok", qdrant: "ok", ollama: "ok" });
+    const seen: number[] = [];
+    render(<AdminPulse users={users} owner onUnresolved={(n) => seen.push(n)} />);
+    await screen.findByText("1건");
+    expect(seen).toEqual([4]);
   });
 
   it("gives the president three tiles and never asks for feedback", async () => {
