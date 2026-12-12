@@ -101,6 +101,25 @@ describe("TimelineClient (연혁, 2026-12-12)", () => {
     expect(scrollIntoView.mock.contexts[1]).toBe(card(2015));
   });
 
+  it("labels each term bar with the full name on alternating leader lines", async () => {
+    const user = userEvent.setup();
+    render(<TimelineClient />);
+
+    const first = await screen.findByRole("button", { name: /^회장 회장 A/ });
+    const second = screen.getByRole("button", { name: /^회장 회장 B/ });
+    // The name sits above the bar in full, not clipped inside it.
+    // 이름은 막대 안에서 잘리지 않고 막대 위에 온전히 있다.
+    expect(first).toHaveTextContent("회장 A");
+    expect(second).toHaveTextContent("회장 B");
+    expect([first.dataset.level, second.dataset.level]).toEqual(["0", "1"]);
+
+    // The name is always visible, so the preview shows only the term.
+    // 이름이 늘 보이므로 미리보기는 임기만 보인다.
+    await user.hover(first);
+    expect(screen.getByRole("tooltip")).toHaveTextContent("2015년 1학기 – 2016년 2학기");
+    expect(screen.getByRole("tooltip")).not.toHaveTextContent("회장 A");
+  });
+
   it("pins a sideways track on wide screens and scrolls the window to jump", async () => {
     media(["(min-width: 768px)"]);
     const user = userEvent.setup();

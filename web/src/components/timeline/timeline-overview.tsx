@@ -55,7 +55,7 @@ export function TimelineOverview({
           <h2 className="text-heading-3 font-bold text-ink">한눈에 보기</h2>
           <p className="flex items-center gap-3 text-caption text-taupe">
             <span className="flex items-center gap-1">
-              <span aria-hidden className="inline-block h-2 w-5 rounded-full bg-primary/40" />
+              <span aria-hidden className="inline-block h-2 w-5 rounded-full bg-primary/30" />
               회장 임기
             </span>
             <span className="flex items-center gap-1">
@@ -66,10 +66,11 @@ export function TimelineOverview({
         </div>
       )}
       <div className="overflow-x-auto pt-10 pb-2">
-        {/* Side margin so the first and last year labels are not cut in half.
-            첫·마지막 연도 글자가 반으로 잘리지 않게 양옆 여백. */}
+        {/* Side margin so the first and last year labels, and a name above a bar at
+            either end, are not cut in half.
+            첫·마지막 연도 글자와 양 끝 막대 위 이름이 반으로 잘리지 않게 양옆 여백. */}
         <div
-          className="relative mx-5"
+          className="relative mx-8"
           style={{ minWidth: `${axis.years.length * (compact ? 40 : 56)}px` }}
           onMouseLeave={hide}
         >
@@ -82,29 +83,60 @@ export function TimelineOverview({
               {tip.text}
             </div>
           )}
-          <div className="relative h-7">
-            {timeline.presidents.map((term) => {
+          {/* Thin term bars with each name on a leader line above it (2026-12-12): a
+              one-semester bar is narrower than a name, so names no longer sit inside.
+              Line heights alternate so neighbouring names never collide.
+              얇은 임기 막대 위에 이끔선으로 이름을 단다 (2026-12-12): 한 학기 막대는
+              이름보다 좁아 이름을 막대 안에 두지 않는다. 이웃 이름이 겹치지 않게 선
+              높이를 번갈아 바꾼다. */}
+          <div className="relative h-16">
+            {timeline.presidents.map((term, index) => {
               const [start, end] = termSpan(term, now);
               const left = percentAt(start, axis);
-              const text = `${term.name} · ${formatTerm(term)}`;
+              const width = percentAt(end, axis) - left;
+              const on = lit(start, end);
+              const lineHeight = index % 2 === 0 ? 16 : 36;
               return (
                 <button
                   key={`${term.name}-${term.start}`}
                   type="button"
-                  aria-label={`회장 ${text}`}
+                  data-level={index % 2}
+                  aria-label={`회장 ${term.name} · ${formatTerm(term)}`}
+                  aria-current={on ? "true" : undefined}
                   onClick={() => onJump(start)}
-                  onMouseEnter={show(left, text)}
-                  onFocus={show(left, text)}
+                  onMouseEnter={show(left + width / 2, formatTerm(term))}
+                  onFocus={show(left + width / 2, formatTerm(term))}
                   onBlur={hide}
-                  className={cn(
-                    "absolute top-0 h-6 overflow-hidden rounded-full border px-2 text-left text-caption whitespace-nowrap transition-colors duration-300",
-                    lit(start, end)
-                      ? "border-primary bg-primary text-primary-foreground shadow-[0_0_12px_var(--primary)]"
-                      : "border-primary/30 bg-primary/15 text-mocha hover:bg-primary/25",
-                  )}
-                  style={{ left: `${left}%`, width: `${percentAt(end, axis) - left}%` }}
+                  className="group absolute top-0 h-full focus-visible:outline-none"
+                  style={{ left: `${left}%`, width: `${width}%` }}
                 >
-                  {term.name}
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "absolute inset-x-px bottom-0 h-2 rounded-full transition-colors duration-300",
+                      on ? "bg-ink" : "bg-primary/30 group-hover:bg-ink group-focus-visible:bg-ink",
+                    )}
+                  />
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "absolute bottom-2 left-1/2 w-px transition-colors duration-300",
+                      on ? "bg-ink" : "bg-hairline-strong group-hover:bg-ink group-focus-visible:bg-ink",
+                    )}
+                    style={{ height: `${lineHeight}px` }}
+                  />
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "absolute left-1/2 -translate-x-1/2 text-caption leading-4 whitespace-nowrap transition-colors duration-300",
+                      on
+                        ? "font-bold text-ink"
+                        : "text-taupe group-hover:text-ink group-focus-visible:text-ink",
+                    )}
+                    style={{ bottom: `${8 + lineHeight}px` }}
+                  >
+                    {term.name}
+                  </span>
                 </button>
               );
             })}
