@@ -124,6 +124,56 @@ def _fit_pairs(query: str, documents: list[str]) -> tuple[str, list[str]]:
     return query, fitted
 
 
+# XLM-R pair specials: <s> question </s></s> chunk </s>.
+# XLM-R 쌍의 특수 토큰: <s> 질문 </s></s> 청크 </s>.
+_PAIR_SPECIALS = 4
+
+
+def _encode(text: str, max_length: int) -> Any:
+    """The text's tokens (no specials), at most max_length, with character offsets.
+
+    문장의 토큰(특수 토큰 없음), 최대 max_length개, 글자 위치 포함.
+    """
+    return _get_tokenizer()(
+        text,
+        add_special_tokens=False,
+        truncation=True,
+        max_length=max_length,
+        return_offsets_mapping=True,
+    )
+
+
+def _windows(query: str, header: str, text: str) -> list[str]:
+    """The chunk as the reranker should read it: whole if it fits, else header-led windows.
+
+    리랭커가 읽을 청크: 들어가면 통째로, 아니면 머리말을 앞에 둔 창들로.
+    Each window holds the context header and as much text as fits beside the question;
+    windows overlap by rerank_window_overlap_tokens and stop at rerank_max_windows.
+    창마다 맥락 머리말과, 질문 옆에 들어가는 만큼의 본문을 담는다. 창은
+    rerank_window_overlap_tokens만큼 겹치고 rerank_max_windows개에서 멈춘다.
+    """
+    limit = settings.rerank_max_tokens
+    head = f"{header}\n"
+    whole = head + text
+    question = len(_encode(query, limit * 3 // 4)["input_ids"])
+    room = limit - question - _PAIR_SPECIALS - len(_encode(head, limit)["input_ids"])
+    if room < settings.rerank_window_min_tokens:
+        return [whole]
+    stride = max(1, room - settings.rerank_window_overlap_tokens)
+    needed = room + stride * (settings.rerank_max_windows - 1)
+    encoded = _encode(text, needed + 1)
+    offsets = encoded["offset_mapping"]
+    if len(offsets) <= room:
+        return [whole]
+    windows: list[str] = []
+    for start in range(0, len(offsets), stride):
+        end = min(start + room, len(offsets))
+        windows.append(head + text[offsets[start][0] : offsets[end - 1][1]])
+        if end == len(offsets) or len(windows) == settings.rerank_max_windows:
+            break
+    return windows
+
+
 def _server_scores(query: str, documents: list[str]) -> list[float]:
     """0-1 scores from the reranker service, in document order.
 
@@ -258,12 +308,21 @@ def rerank(query: str, candidates: list[dict[str, Any]]) -> list[dict[str, Any]]
     """
     if not candidates:
         return []
-    documents = [f"{c['payload']['context_header']}\n{c['payload']['text']}" for c in candidates]
-    scores = _scores(query, documents)
+    # One call scores every window; each candidate keeps its best window.
+    # 한 번의 호출로 모든 창을 매기고, 후보마다 가장 좋은 창의 점수를 쓴다.
+    documents: list[str] = []
+    owners: list[int] = []
+    for index, c in enumerate(candidates):
+        for window in _windows(query, c["payload"]["context_header"], c["payload"]["text"]):
+            documents.append(window)
+            owners.append(index)
+    best = [0.0] * len(candidates)
+    for owner, score in zip(owners, _scores(query, documents), strict=True):
+        best[owner] = max(best[owner], float(score))
     ranked = sorted(
         (
             {"payload": c["payload"], "rerank_score": score}
-            for c, score in zip(candidates, scores, strict=True)
+            for c, score in zip(candidates, best, strict=True)
         ),
         key=lambda item: float(item["rerank_score"]),
         reverse=True,
