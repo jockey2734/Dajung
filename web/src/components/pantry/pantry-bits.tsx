@@ -100,7 +100,14 @@ export function kindTint(kind: PantryKind): string {
 
 export function KindPill({ kind }: { kind: PantryKind }) {
   return (
-    <span className={cn("inline-flex shrink-0 rounded-full px-2 py-0.5 text-caption-bold", KIND_TINTS[kind])}>
+    // Same 3rem width as the table's select pill, label centred (운하 2026-12-13).
+    // 표의 선택 알약과 같은 3rem 너비, 글자는 가운데 (운하 2026-12-13).
+    <span
+      className={cn(
+        "inline-flex w-12 shrink-0 justify-center rounded-full py-0.5 text-caption-bold",
+        KIND_TINTS[kind],
+      )}
+    >
       {KIND_LABELS[kind]}
     </span>
   );

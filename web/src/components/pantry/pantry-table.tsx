@@ -87,7 +87,7 @@ export function PantryTable({ items, sort, order, onSortChange, onUpdate, onDele
               >
                 이름 <SortIcon field="name" />
               </th>
-              <th className="px-3 py-3">종류</th>
+              <th className="px-3 py-3 text-center">종류</th>
               <th className="px-3 py-3" title="봉지·통 수. 남은 양(%)은 연 한 개 기준">수량</th>
               <th 
                 className="px-3 py-3 cursor-pointer hover:bg-primary-soft/60"
@@ -237,7 +237,7 @@ function ReadOnlyRow({ item }: { item: PantryItemOut }) {
           {low && <LowTag />}
         </span>
       </td>
-      <td className="px-3 py-3">
+      <td className="px-3 py-3 text-center">
         <KindPill kind={item.kind} />
       </td>
       <td className="px-3 py-3">{item.quantity}개</td>
@@ -322,7 +322,7 @@ function EditableRow({
           {low && <LowTag />}
         </div>
       </td>
-      <td className="px-3 py-2">
+      <td className="px-3 py-2 text-center">
         <select 
           value={item.kind}
           onChange={e => onUpdate({ kind: e.target.value as PantryKind })}
@@ -334,7 +334,11 @@ function EditableRow({
             // border (a click left 차 with a heavy green edge, 2026-12-13).
             // 읽기 전용 알약과 같은 모양. 초점 표시는 옅은 고리 (클릭하면 차에 진한
             // 초록 테두리가 남았다, 2026-12-13).
-            "h-6 cursor-pointer appearance-none rounded-full border-0 px-2 py-0.5 text-caption-bold outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/25",
+            // Fixed width with the label centred, so 차 sits in the middle like 커피
+            // (운하 2026-12-13); text-align-last centres a select's shown value.
+            // 너비를 고정하고 글자를 가운데로 — 차도 커피처럼 가운데 (운하 2026-12-13).
+            // text-align-last가 select에 보이는 값을 가운데로 둔다.
+            "h-6 w-12 cursor-pointer appearance-none rounded-full border-0 py-0.5 text-center text-caption-bold outline-none [text-align-last:center] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/25",
             kindTint(item.kind),
           )}
         >
