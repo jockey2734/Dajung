@@ -86,6 +86,9 @@ class IngestReport:
     # 텍스트 층이 없어 로컬 비전 모델이 판독한 PDF 수 (ADR-030 개정).
     ocr_files: int = 0
     errors: list[tuple[str, str]] = field(default_factory=list)
+    # Files indexed earlier whose chunks were removed because they are now excluded.
+    # 예전에 색인됐지만 지금은 제외 대상이라 청크를 지운 파일.
+    pruned: list[str] = field(default_factory=list)
     # Why the run stopped early; "" when it ran to the end.
     # 실행이 일찍 멈춘 이유. 끝까지 돌았으면 "".
     aborted: str = ""
@@ -104,6 +107,9 @@ class IngestReport:
             f"errors: {len(self.errors)}",
         ]
         lines.extend(f"  {name}: {err}" for name, err in self.errors)
+        if self.pruned:
+            lines.append(f"pruned (now excluded): {len(self.pruned)}")
+            lines.extend(f"  {name}" for name in self.pruned)
         if self.graph:
             lines.append(f"graph: {self.graph}")
         if self.aborted:
@@ -123,6 +129,24 @@ def flush_manifest(manifest: dict[str, str]) -> None:
     path = settings.manifest_path
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(manifest, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+def _prune(path: Path, manifest: dict[str, str], report: IngestReport) -> None:
+    """Remove an excluded file's chunks if an earlier run indexed it.
+
+    예전 실행이 색인한 파일이 지금 제외 대상이면 그 청크를 지운다.
+    Tagging a file in the inventory (e.g. PII) used to stop only its re-indexing; its old
+    chunks stayed searchable (2026-12-13: another club's sample form with phone numbers).
+    목록에서 파일에 표시(예: PII)를 해도 예전에는 다시 색인만 막고 옛 청크는 검색에
+    남았다 (2026-12-13: 전화번호가 든 다른 동아리 견본 서류).
+    """
+    from api.app.rag.qdrant_store import delete_doc
+
+    delete_doc(doc_id_for(str(path)))
+    del manifest[str(path)]
+    flush_manifest(manifest)
+    report.pruned.append(path.name)
+    log.info("pruned excluded file", file=path.name)
 
 
 def run_ingest(target_dir: Path, rebuild: bool = False, dry_run: bool = False) -> IngestReport:
@@ -199,6 +223,8 @@ def _run_ingest_paths_unlocked(paths: list[Path], *, rebuild: bool, dry_run: boo
         )
         if excluded:
             report.excluded[reason] += 1
+            if not dry_run and str(path) in manifest:
+                _prune(path, manifest, report)
             continue
         report.scanned += 1
 
