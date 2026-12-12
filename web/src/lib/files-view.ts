@@ -32,13 +32,20 @@ export interface FileFilters {
   type: string; // "all" or a doc_type
   year: string; // "all", a year, or UNKNOWN_YEAR
   query: string;
+  // 🔒 제한 pill (운하 2026-12-13): only files with restricted parts.
+  // 🔒 제한 알약 (운하 2026-12-13): 제한된 부분이 있는 파일만.
+  restrictedOnly?: boolean;
 }
 
-export function filterFiles(files: FileEntry[], { type, year, query }: FileFilters): FileEntry[] {
+export function filterFiles(
+  files: FileEntry[],
+  { type, year, query, restrictedOnly = false }: FileFilters,
+): FileEntry[] {
   const squash = (text: string) => text.toLowerCase().replace(/\s+/g, "");
   const q = squash(query);
   return files.filter((file) => {
     if (type !== "all" && file.doc_type !== type) return false;
+    if (restrictedOnly && !file.restricted) return false;
     const fileYear = yearOf(file.semester);
     if (year === UNKNOWN_YEAR ? fileYear !== null : year !== "all" && fileYear !== year) return false;
     return squash(file.source_file).includes(q);
