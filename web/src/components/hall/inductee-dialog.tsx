@@ -9,7 +9,7 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { CATEGORY_LABELS, isExternal, joinedLabel } from "@/lib/hall-of-fame";
+import { CATEGORY_LABELS, isExternal, cohortLabel } from "@/lib/hall-of-fame";
 import type { Inductee } from "@/types/hall-of-fame";
 
 // One person's story (2026-12-12). The shared Dialog closes on ESC, the close
@@ -35,7 +35,7 @@ export function InducteeDialog({
               </DialogTitle>
               <DialogDescription className="text-[#F1CD86]">{inductee.title}</DialogDescription>
               <p className="text-caption text-[#CDBBA0]">
-                {joinedLabel(inductee.joined)} · {CATEGORY_LABELS[inductee.category]}
+                {cohortLabel(inductee.cohort)} · {CATEGORY_LABELS[inductee.category]}
               </p>
             </div>
           </div>

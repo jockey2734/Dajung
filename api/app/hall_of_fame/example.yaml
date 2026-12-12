@@ -5,7 +5,7 @@
 inductees:                 # shown in this order
   - name: 부원 A
     monogram: 차           # optional; first character of the name when left out
-    joined: 2024-1         # semester joined, "YYYY-1" / "YYYY-2"
+    cohort: 10             # 기수, shown as "10기" (2015 = 1기)
     category: operations   # operations 운영 | events 행사 | tea 차·커피 | culture 분위기
     title: 새벽 동방 지킴이   # badge, up to 30 characters
     summary: 동방 열쇠와 청소 당번표를 3학기 동안 혼자 챙겼다.   # card line, up to 80
@@ -19,7 +19,7 @@ inductees:                 # shown in this order
     links:                 # up to 3; "/..." or "https://..." only
       - {label: 2024년 연혁 보기, href: /history}
   - name: 부원 B
-    joined: 2025-2
+    cohort: 11
     category: tea
     title: 걸어 다니는 찻잎 사전
     summary: 신입 시음회에서 차 이야기를 맡았다.
