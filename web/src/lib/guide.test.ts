@@ -32,7 +32,7 @@ describe("guide cards by role (ADR-034, 2026-12-13)", () => {
   it("gives 집행부 files, uploads, info, the paid fallback and term rules, no admin", () => {
     const all = text("staff");
     expect(all).toMatch(/파일을 끌어다 놓거나/);
-    expect(all).toMatch(/파일을 업로드하시겠습니까\?/);
+    expect(all).toMatch(/파일을\s업로드하시겠습니까\?/);
     expect(all).toMatch(/올린 자료를 지울 수 없습니다/);
     expect(all).toMatch(/유료 모델\(Claude\)/);
     expect(all).toMatch(/임기가 끝나면 일반 부원/);
@@ -47,6 +47,16 @@ describe("guide cards by role (ADR-034, 2026-12-13)", () => {
     expect(text("owner")).toMatch(/시스템:/);
     expect(text("owner")).toMatch(/대화: 모든 사람의 대화/);
     expect(topicsFor(guideCards(null))).not.toContain("admin");
+  });
+
+  it("leaves no empty slot: every role has an even number of half-width cards", () => {
+    for (const role of ["member", "staff", "president", "owner", null] as const) {
+      expect(guideCards(role).filter((card) => !card.wide).length % 2).toBe(0);
+    }
+  });
+
+  it("keeps the quoted upload prompt in one piece", () => {
+    expect(text("staff")).toContain("'파일을\u00a0업로드하시겠습니까?'");
   });
 
   it("puts every role in exactly one comparison column", () => {

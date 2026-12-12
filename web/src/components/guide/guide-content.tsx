@@ -10,7 +10,6 @@ import {
   LifeBuoy,
   MessageSquare,
   NotebookPen,
-  Paperclip,
   Search,
   ShieldCheck,
   Trophy,
@@ -54,7 +53,6 @@ const TOPIC_ICONS: Record<GuideTopic, LucideIcon> = {
 // Cards that share a topic still get their own icon.
 // 같은 주제의 카드도 저마다 아이콘을 갖는다.
 const CARD_ICONS: Record<string, LucideIcon> = {
-  attach: Paperclip,
   files: FolderOpen,
   info: NotebookPen,
   hall: Trophy,
@@ -155,7 +153,7 @@ export function GuideContent({
       </div>
 
       {shown.length > 0 ? (
-        <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {shown.map((card) => (
             <GuideCardView key={card.id} card={card} />
           ))}
@@ -231,7 +229,7 @@ function GuideCardView({ card }: { card: GuideCard }) {
     <section
       aria-labelledby={`guide-${card.id}`}
       className={cn(
-        "flex flex-col gap-3 rounded-2xl border border-card-border bg-canvas p-5",
+        "flex flex-col gap-3 rounded-2xl border border-card-border bg-canvas p-5 text-pretty",
         card.wide && "md:col-span-2",
       )}
     >
@@ -280,13 +278,16 @@ function Callout({ callout }: { callout: GuideCallout }) {
     <p
       data-tone={callout.tone}
       className={cn(
-        "flex gap-2 rounded-xl border px-3.5 py-2.5 text-body-sm",
+        "flex rounded-xl border",
         caution
-          ? "border-[#EBCB9A] bg-[#FBF1DF] text-[#6B4513]"
-          : "border-hairline bg-surface-soft text-mocha",
+          ? "gap-2 border-[#EBCB9A] bg-[#FBF1DF] px-3.5 py-2.5 text-body-sm text-[#6B4513]"
+          : "gap-1.5 border-hairline-soft bg-surface-soft/70 px-2.5 py-1.5 text-caption text-mocha",
       )}
     >
-      <Icon aria-hidden className={cn("mt-0.5 size-4 shrink-0", caution ? "text-[#B7701B]" : "text-taupe")} />
+      <Icon
+        aria-hidden
+        className={cn("shrink-0", caution ? "mt-0.5 size-4 text-[#B7701B]" : "mt-px size-3.5 text-taupe")}
+      />
       <span>{callout.text}</span>
     </p>
   );
