@@ -115,6 +115,10 @@ export function guideCards(role: Role | null): GuideCard[] {
       // Live backend is local: no web-search offer; it says nothing was found.
       // 라이브는 로컬 백엔드라 웹 검색 제안이 없고, 못 찾았다고 답한다.
       "자료에서 답을 찾지 못하면 그렇다고 알려 줍니다. 질문을 바꿔 다시 물어봐 주세요.",
+      member
+        ? "사진 버튼으로 차 봉지·병 라벨 같은 사진(JPG·PNG, 한 번에 3장)을 올리면, 사진 속 글자(한자 포함)를 읽어 함께 답합니다. 사진을 읽는 데 몇 초 걸립니다."
+        : "파일을 끌어다 놓거나 클립 버튼으로 첨부하면, 그 대화의 질문에 함께 참고합니다.",
+      "왼쪽 목록(휴대폰은 ≡ 버튼)에서 지난 대화를 다시 열거나, 이름을 바꾸거나, 지울 수 있습니다.",
     ],
     callouts: member
       ? [
@@ -134,18 +138,6 @@ export function guideCards(role: Role | null): GuideCard[] {
     demo: "citation",
     wide: true,
   });
-  cards.push({
-    id: "attach",
-    topic: "ask",
-    title: "첨부와 지난 대화",
-    points: [
-      member
-        ? "사진 버튼으로 차 봉지·병 라벨 같은 사진(JPG·PNG, 한 번에 3장)을 올리면, 사진 속 글자(한자 포함)를 읽어 함께 답합니다. 사진을 읽는 데 몇 초 걸립니다."
-        : "파일을 끌어다 놓거나 클립 버튼으로 첨부하면, 그 대화의 질문에 함께 참고합니다.",
-      "왼쪽 목록(휴대폰은 ≡ 버튼)에서 지난 대화를 다시 열거나, 이름을 바꾸거나, 지울 수 있습니다.",
-    ],
-    callouts: [],
-  });
 
   if (executive) {
     cards.push(
@@ -157,21 +149,6 @@ export function guideCards(role: Role | null): GuideCard[] {
         callouts: [],
       },
       {
-        id: "files",
-        topic: "pantry",
-        title: "자료",
-        points: [
-          "다정 AI가 근거로 쓰는 동아리 자료 목록입니다. 볼 수 있는 자료만 답의 근거가 됩니다.",
-          "자료 올리기: 폴더와 파일을 고르고 '파일을 업로드하시겠습니까?'에서 수락하면 올라갑니다.",
-        ],
-        callouts: [
-          {
-            tone: "caution",
-            text: "집행부는 올린 자료를 지울 수 없습니다. 지워야 하면 운영자나 회장에게 말해 주세요.",
-          },
-        ],
-      },
-      {
         id: "info",
         topic: "pantry",
         title: "정보",
@@ -179,6 +156,21 @@ export function guideCards(role: Role | null): GuideCard[] {
           "회비·쓰는 플랫폼·집행부 결정 같은 지금 기준의 동아리 정보를 고칩니다. 저장하면 잠시 뒤 답에 반영되고, 고친 기록이 남습니다.",
         ],
         callouts: [],
+      },
+      {
+        id: "files",
+        topic: "pantry",
+        title: "자료",
+        points: [
+          "다정 AI가 근거로 쓰는 동아리 자료 목록입니다. 볼 수 있는 자료만 답의 근거가 됩니다.",
+          "자료 올리기: 폴더와 파일을 고른 뒤 '파일을\u00a0업로드하시겠습니까?' 창에서 수락하면 올라갑니다.",
+        ],
+        callouts: [
+          {
+            tone: "caution",
+            text: "집행부는 올린 자료를 지울 수 없습니다. 지워야 하면 운영자나 회장에게 말해 주세요.",
+          },
+        ],
       },
     );
   } else {
