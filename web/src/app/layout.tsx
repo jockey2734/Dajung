@@ -1,5 +1,13 @@
 import type { Metadata, Viewport } from "next";
-import { Gowun_Batang, IBM_Plex_Sans_KR, JetBrains_Mono } from "next/font/google";
+import {
+  Gowun_Batang,
+  IBM_Plex_Sans_KR,
+  JetBrains_Mono,
+  Noto_Sans_KR,
+  Noto_Sans_SC,
+  Noto_Serif_KR,
+  Noto_Serif_SC,
+} from "next/font/google";
 import { ServiceWorkerRegister } from "@/components/pwa/service-worker-register";
 import "./globals.css";
 
@@ -14,6 +22,12 @@ const plexSansKr = IBM_Plex_Sans_KR({
   variable: "--font-sans",
   weight: ["400", "500", "600", "700"],
   subsets: ["latin"],
+  // No preload: next/font marked every Korean slice for preload, so each first visit
+  // fetched all of them (3.9 MB with both faces, live 2026-12-12). Without it the
+  // browser fetches only the slices for characters on the page.
+  // 미리 받기 끔: next/font가 한글 조각 전부를 미리 받기로 표시해 첫 방문마다 다 받았다
+  // (두 글꼴 합쳐 3.9 MB, 2026-12-12 실측). 끄면 페이지에 있는 글자의 조각만 받는다.
+  preload: false,
 });
 
 // Headings (h1–h3, globals.css): a pen-inspired serif for the tea club's warmth.
@@ -22,6 +36,42 @@ const gowunBatang = Gowun_Batang({
   variable: "--font-serif",
   weight: ["400", "700"],
   subsets: ["latin"],
+  // No preload: next/font marked every Korean slice for preload, so each first visit
+  // fetched all of them (3.9 MB with both faces, live 2026-12-12). Without it the
+  // browser fetches only the slices for characters on the page.
+  // 미리 받기 끔: next/font가 한글 조각 전부를 미리 받기로 표시해 첫 방문마다 다 받았다
+  // (두 글꼴 합쳐 3.9 MB, 2026-12-12 실측). 끄면 페이지에 있는 글자의 조각만 받는다.
+  preload: false,
+});
+
+// Hanja fallbacks (2026-12-12): neither face above has any hanja, so 茶正多情 and tea
+// names came from each device's own font, or empty boxes. The browser walks the stack
+// per character: Korean-style hanja from Noto KR first, then simplified or rarer ones
+// (红, 洱) from Noto SC. No preload, and the files are unicode-range slices, so a page
+// without hanja downloads nothing extra; next/font serves them from our own server.
+// 한자 대체 글꼴 (2026-12-12): 위 글꼴에는 한자가 하나도 없어 茶正多情과 차 이름이
+// 기기 글꼴로 나오거나 빈 네모가 됐다. 브라우저가 글자마다 차례로 찾는다: 한국식 한자는
+// Noto KR 먼저, 간체·드문 글자(红, 洱)는 Noto SC. 미리 받지 않고 unicode-range 조각이라
+// 한자 없는 페이지는 더 받지 않는다. next/font가 우리 서버에서 내려준다.
+const hanjaSansKr = Noto_Sans_KR({
+  variable: "--font-hanja-sans-kr",
+  weight: ["400", "700"],
+  preload: false,
+});
+const hanjaSansSc = Noto_Sans_SC({
+  variable: "--font-hanja-sans-sc",
+  weight: ["400", "700"],
+  preload: false,
+});
+const hanjaSerifKr = Noto_Serif_KR({
+  variable: "--font-hanja-serif-kr",
+  weight: ["400", "700"],
+  preload: false,
+});
+const hanjaSerifSc = Noto_Serif_SC({
+  variable: "--font-hanja-serif-sc",
+  weight: ["400", "700"],
+  preload: false,
 });
 
 const jetbrainsMono = JetBrains_Mono({
@@ -62,7 +112,17 @@ export default function RootLayout({
     // 무효가 되고 글자가 브라우저 기본 글꼴로 나왔다.
     <html
       lang="ko"
-      className={`${plexSansKr.variable} ${gowunBatang.variable} ${jetbrainsMono.variable}`}
+      className={[
+        plexSansKr,
+        gowunBatang,
+        jetbrainsMono,
+        hanjaSansKr,
+        hanjaSansSc,
+        hanjaSerifKr,
+        hanjaSerifSc,
+      ]
+        .map((font) => font.variable)
+        .join(" ")}
     >
       <body className="antialiased">
         <ServiceWorkerRegister />
