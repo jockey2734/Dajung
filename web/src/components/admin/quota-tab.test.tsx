@@ -102,13 +102,14 @@ describe("QuotaTab", () => {
     render(<QuotaTab />);
     const member = await screen.findByRole("row", { name: /부원/ });
     expect(within(member).getByText("2 / 5")).toBeInTheDocument();
-    expect(within(member).getByText("역할 기본")).toBeInTheDocument();
-    expect(within(rowOf("집행")).getByText("개인 설정")).toBeInTheDocument();
+    expect(within(member).getByText("역할 기본 (5회)")).toBeInTheDocument();
+    expect(within(rowOf("집행")).getByText("개별 설정 (7회)")).toBeInTheDocument();
     expect(within(rowOf("집행")).getByText("한도 도달")).toBeInTheDocument();
     const owner = rowOf("관리자");
     expect(within(owner).getByText("무제한")).toBeInTheDocument();
     expect(within(owner).queryByRole("button")).not.toBeInTheDocument();
-    expect(screen.getByText(/켜짐/)).toBeInTheDocument();
+    expect(screen.getByText("한도 적용 중")).toBeInTheDocument();
+    expect(screen.getByRole("switch", { name: "전체 한도" })).toHaveAttribute("aria-checked", "true");
   });
 
   it("turns limits off for everyone", async () => {
@@ -120,13 +121,14 @@ describe("QuotaTab", () => {
     serve(off);
     const user = userEvent.setup();
     render(<QuotaTab />);
-    await user.click(await screen.findByRole("button", { name: "전체 한도 끄기" }));
+    await user.click(await screen.findByRole("switch", { name: "전체 한도" }));
     expect(calls().at(-1)).toEqual({
       url: "/api/admin/quota/settings",
       method: "PATCH",
       body: { limits_enabled: false },
     });
-    expect(await screen.findByRole("button", { name: "전체 한도 켜기" })).toBeInTheDocument();
+    expect(await screen.findByText("한도 꺼짐")).toBeInTheDocument();
+    expect(screen.getByRole("switch", { name: "전체 한도" })).toHaveAttribute("aria-checked", "false");
     expect(within(rowOf("부원")).getByText("전체 해제")).toBeInTheDocument();
   });
 
@@ -208,5 +210,38 @@ describe("QuotaTab", () => {
     );
     render(<QuotaTab />);
     expect(await screen.findByText("질문 한도를 불러오지 못했습니다.")).toBeInTheDocument();
+  });
+
+  it("shows role defaults read-only and colours the use bar (2026-12-13)", async () => {
+    const near = row({ user_id: "u-near", name: "거의", used_today: 4 });
+    serve({
+      ...ON,
+      users: [OWNER, STAFF, MEMBER, near],
+      role_limits: { owner: null, president: null, staff: 20, member: 5 },
+    });
+    fetchMock.mockImplementationOnce(async () =>
+      Response.json({
+        ...ON,
+        users: [OWNER, STAFF, MEMBER, near],
+        role_limits: { owner: null, president: null, staff: 20, member: 5 },
+      }),
+    );
+    render(<QuotaTab />);
+    expect(await screen.findByText("역할별 기본 한도")).toBeInTheDocument();
+    expect(screen.getByText("회장·운영자").parentElement).toHaveTextContent("회장·운영자무제한");
+    expect(screen.getByText("· 서버 설정에서 바꿉니다")).toBeInTheDocument();
+    const level = (name: string) => within(rowOf(name)).getByRole("meter").getAttribute("data-level");
+    expect(level("^부원")).toBe("ok");
+    expect(level("거의")).toBe("warn");
+    expect(level("집행")).toBe("full");
+    expect(within(rowOf("관리자")).queryByRole("meter")).toBeNull();
+    expect(within(rowOf("^부원")).getByRole("button", { name: "초기화" })).toBeEnabled();
+  });
+
+  it("hides the defaults strip until the API sends them", async () => {
+    serve();
+    render(<QuotaTab />);
+    await screen.findByText("한도 적용 중");
+    expect(screen.queryByText("역할별 기본 한도")).toBeNull();
   });
 });

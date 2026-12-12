@@ -16,18 +16,13 @@ import {
 import { AdminApiError } from "@/lib/admin-escalate";
 import { displayName } from "@/lib/display-name";
 import { formatRelativeTime } from "@/lib/relative-time";
-import { ROLE_LABELS } from "@/lib/roles";
+import { RoleBadge } from "@/components/admin/account-bits";
+import { limitLabel, roleDefaults, usageLevel, usageText } from "@/lib/quota-view";
+import { cn } from "@/lib/utils";
 import { useQuota } from "@/lib/use-admin-tabs";
-import type { QuotaSource, QuotaUserOut, QuotaUserPatch } from "@/types/admin";
+import type { QuotaUserOut, QuotaUserPatch } from "@/types/admin";
 
 const FALLBACK = "요청을 처리하지 못했습니다.";
-
-const SOURCE_LABELS: Record<QuotaSource, string> = {
-  role: "역할 기본",
-  custom: "개인 설정",
-  unlimited: "무제한",
-  global_off: "전체 해제",
-};
 
 type Choice = "role" | "unlimited" | "custom";
 
@@ -50,9 +45,6 @@ function parseLimit(text: string): number | null {
   return value >= 1 ? value : null;
 }
 
-function usage(user: QuotaUserOut): string {
-  return user.limit === null ? String(user.used_today) : `${user.used_today} / ${user.limit}`;
-}
 
 // Question limits (owner decision 2026-12-08): see today's count per account,
 // reset one or everyone, give an account no limit or its own number, and turn
@@ -106,6 +98,32 @@ export function QuotaTab() {
   }
 
   const enabled = overview.limits_enabled;
+  const defaults = roleDefaults(overview);
+
+  // 초기화 only when there is something to give back (운하 2026-12-13).
+  // 되돌려 줄 것이 있을 때만 초기화 (운하 2026-12-13).
+  const rowActions = (user: QuotaUserOut) => (
+    <div className="flex gap-1.5">
+      <Button
+        variant="ghost"
+        size="sm"
+        disabled={busy || user.used_today === 0}
+        onClick={() => void run(() => resetUser(user.user_id))}
+        className="h-7 px-2.5 text-caption"
+      >
+        초기화
+      </Button>
+      <Button
+        variant="outline"
+        size="sm"
+        disabled={busy}
+        onClick={() => openLimit(user)}
+        className="h-7 px-2.5 text-caption"
+      >
+        한도 설정
+      </Button>
+    </div>
+  );
   const customLimit = parseLimit(customText);
   const patch: QuotaUserPatch | null =
     choice === "unlimited"
@@ -118,25 +136,43 @@ export function QuotaTab() {
 
   return (
     <div className="flex flex-col gap-3">
-      <section className="space-y-3 rounded-lg border border-card-border bg-canvas p-4">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="space-y-0.5">
-            <p className="text-body font-medium text-ink">전체 한도: {enabled ? "켜짐" : "꺼짐"}</p>
-            <p className="text-body-sm text-taupe">
-              {enabled
-                ? "계정마다 하루 질문 한도가 적용됩니다."
-                : "지금은 아무도 하루 한도가 없습니다."}
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              variant="outline"
-              size="sm"
+      <section className="flex flex-col gap-3 rounded-xl border border-card-border bg-canvas p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          {/* One switch for the whole club, with a status pill (운하 2026-12-13).
+              동아리 전체 스위치 하나와 상태 알약 (운하 2026-12-13). */}
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              role="switch"
+              aria-checked={enabled}
+              aria-label="전체 한도"
               disabled={busy}
               onClick={() => void run(() => setLimitsEnabled(!enabled))}
+              className={cn(
+                "relative h-6 w-11 shrink-0 rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60",
+                enabled ? "bg-tea-green" : "bg-hairline-strong",
+              )}
             >
-              {enabled ? "전체 한도 끄기" : "전체 한도 켜기"}
-            </Button>
+              <span
+                aria-hidden
+                className={cn(
+                  "absolute top-0.5 size-5 rounded-full bg-canvas shadow-sm transition-all",
+                  enabled ? "left-[1.375rem]" : "left-0.5",
+                )}
+              />
+            </button>
+            <span className="text-body font-semibold text-ink">전체 한도</span>
+            <span
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-caption-bold",
+                enabled ? "bg-tea-green-soft text-tea-green" : "bg-surface text-taupe",
+              )}
+            >
+              <span aria-hidden className={cn("size-1.5 rounded-full", enabled ? "bg-tea-green" : "bg-hairline-strong")} />
+              {enabled ? "한도 적용 중" : "한도 꺼짐"}
+            </span>
+          </div>
+          <div className="flex flex-wrap gap-2">
             <Button
               variant="outline"
               size="sm"
@@ -155,10 +191,28 @@ export function QuotaTab() {
           </div>
         </div>
         <p className="text-body-sm text-taupe">
+          {enabled ? "계정마다 하루 질문 한도가 적용됩니다." : "지금은 아무도 하루 한도가 없습니다."}{" "}
           하루 질문 수는 매일 자정(한국 시간)에 다시 채워지고, 실패한 답은 세지 않습니다.
           {overview.reset_all_at &&
             ` 마지막 전체 초기화: ${formatRelativeTime(overview.reset_all_at)}.`}
         </p>
+        {defaults.length > 0 && (
+          // Role defaults, read-only from server config (운하 2026-12-13).
+          // 역할별 기본 한도, 서버 설정에서 읽기 전용으로 (운하 2026-12-13).
+          <div className="flex flex-wrap items-center gap-2 border-t border-hairline-soft pt-3">
+            <span className="text-caption-bold text-mocha">역할별 기본 한도</span>
+            {defaults.map((item) => (
+              <span
+                key={item.label}
+                className="inline-flex h-6 items-center gap-1 rounded-full border border-hairline bg-surface px-2.5 text-caption text-mocha"
+              >
+                {item.label}
+                <span className="font-semibold text-ink tabular-nums">{item.value}</span>
+              </span>
+            ))}
+            <span className="text-caption text-taupe">· 서버 설정에서 바꿉니다</span>
+          </div>
+        )}
       </section>
 
       {error && <p className="text-body-sm text-semantic-error">{error}</p>}
@@ -168,62 +222,61 @@ export function QuotaTab() {
         </p>
       )}
 
-      <div className="overflow-x-auto rounded-lg border border-card-border bg-canvas">
+      {/* Phones: a card per account (2026-12-13).
+          휴대폰: 계정마다 카드 (2026-12-13). */}
+      <ul data-quota-cards className="flex flex-col overflow-hidden rounded-xl border border-card-border bg-canvas md:hidden">
+        {overview.users.map((user) => (
+          <li key={user.user_id} className="flex flex-col gap-2 border-b border-hairline-soft px-4 py-3 last:border-b-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-medium text-ink">{displayName(user, "admin")}</span>
+              <RoleBadge role={user.role} />
+              {user.status !== "active" && <span className="text-caption text-semantic-error">중지</span>}
+            </div>
+            <Usage user={user} />
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <LimitTag user={user} />
+              {user.role !== "owner" && rowActions(user)}
+            </div>
+          </li>
+        ))}
+      </ul>
+
+      <div className="hidden overflow-x-auto rounded-xl border border-card-border bg-canvas md:block">
         <table className="w-full border-collapse text-left text-body-sm">
           <thead>
-            <tr className="border-b border-hairline bg-surface text-caption-bold text-taupe">
+            <tr className="border-b border-hairline bg-surface text-caption-bold whitespace-nowrap text-taupe">
               <th className="px-4 py-2.5">이름</th>
               <th className="px-4 py-2.5">역할</th>
               <th className="px-4 py-2.5">오늘 사용</th>
               <th className="px-4 py-2.5">한도</th>
-              <th className="px-4 py-2.5">액션</th>
+              <th className="px-4 py-2.5">
+                <span className="sr-only">액션</span>
+              </th>
             </tr>
           </thead>
           <tbody>
             {overview.users.map((user) => (
-              <tr key={user.user_id} className="border-b border-hairline last:border-b-0">
+              <tr key={user.user_id} className="border-b border-hairline-soft transition-colors last:border-b-0 hover:bg-surface/60">
                 <td className="px-4 py-2.5 font-medium text-ink">
                   {displayName(user, "admin")}
                   {user.status !== "active" && (
                     <span className="ml-1 text-caption text-semantic-error">중지</span>
                   )}
                 </td>
-                <td className="whitespace-nowrap px-4 py-2.5 text-taupe">
-                  {ROLE_LABELS[user.role]}
+                <td className="px-4 py-2.5">
+                  <RoleBadge role={user.role} />
                 </td>
-                <td className="whitespace-nowrap px-4 py-2.5 text-ink">
-                  <span>{usage(user)}</span>
-                  {user.remaining === 0 && (
-                    <span className="ml-2 rounded-full bg-semantic-error-soft px-2 py-0.5 text-caption-bold text-semantic-error">
-                      한도 도달
-                    </span>
-                  )}
+                <td className="px-4 py-2.5">
+                  <Usage user={user} />
                 </td>
-                <td className="whitespace-nowrap px-4 py-2.5 text-taupe">
-                  {SOURCE_LABELS[user.source]}
+                <td className="px-4 py-2.5 whitespace-nowrap">
+                  <LimitTag user={user} />
                 </td>
-                <td className="whitespace-nowrap px-4 py-2.5">
+                <td className="py-2 pr-3 pl-2 whitespace-nowrap">
                   {user.role === "owner" ? (
-                    <span className="text-taupe">-</span>
+                    <span className="sr-only">없음</span>
                   ) : (
-                    <div className="flex gap-1">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        disabled={busy || user.used_today === 0}
-                        onClick={() => void run(() => resetUser(user.user_id))}
-                      >
-                        초기화
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        disabled={busy}
-                        onClick={() => openLimit(user)}
-                      >
-                        한도 설정
-                      </Button>
-                    </div>
+                    <div className="flex justify-end">{rowActions(user)}</div>
                   )}
                 </td>
               </tr>
@@ -315,4 +368,54 @@ export function QuotaTab() {
       </Dialog>
     </div>
   );
+}
+
+// "3 / 5" with a slim bar when capped: amber from 80%, red when used up.
+// 한도가 있으면 "3 / 5"와 얇은 막대: 80%부터 주황, 다 쓰면 빨강.
+function Usage({ user }: { user: QuotaUserOut }) {
+  const level = usageLevel(user.used_today, user.limit);
+  const share = user.limit ? Math.min(100, (user.used_today / user.limit) * 100) : 0;
+  return (
+    <div className="flex min-w-32 flex-col gap-1">
+      <span className="flex items-center gap-2 whitespace-nowrap text-ink tabular-nums">
+        {usageText(user)}
+        {user.remaining === 0 && (
+          <span className="rounded-full bg-semantic-error-soft px-2 py-0.5 text-caption-bold text-semantic-error">
+            한도 도달
+          </span>
+        )}
+      </span>
+      {level !== "none" && (
+        <span
+          role="meter"
+          aria-label="오늘 사용"
+          aria-valuemin={0}
+          aria-valuemax={user.limit ?? 0}
+          aria-valuenow={user.used_today}
+          data-level={level}
+          className="block h-1.5 w-28 overflow-hidden rounded-full bg-hairline-soft"
+        >
+          <span
+            className={cn(
+              "block h-full rounded-full transition-all",
+              level === "full" ? "bg-semantic-error" : level === "warn" ? "bg-[#D97706]" : "bg-primary/70",
+            )}
+            style={{ width: `${share}%` }}
+          />
+        </span>
+      )}
+    </div>
+  );
+}
+
+function LimitTag({ user }: { user: QuotaUserOut }) {
+  const label = limitLabel(user);
+  if (user.source === "custom") {
+    return (
+      <span className="inline-flex h-6 items-center rounded-full border border-[#E8C48A] bg-[#FBF1DF] px-2.5 text-caption-bold text-[#9A5B13]">
+        {label}
+      </span>
+    );
+  }
+  return <span className="text-taupe">{label}</span>;
 }
