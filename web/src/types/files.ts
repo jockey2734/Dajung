@@ -13,3 +13,23 @@ export interface FileEntry {
 export interface FileListResponse {
   files: FileEntry[];
 }
+
+// GET /files/{doc_id}: one file for the preview panel; locked = name and kind only.
+// GET /files/{doc_id}: 미리 보기 창용 파일 하나. locked면 이름·종류만.
+export interface FilePreviewChunk {
+  index: number;
+  locator: string | null;
+  text: string;
+}
+
+export interface FilePreview {
+  doc_id: string;
+  source_file: string;
+  doc_type: string;
+  semester: string | null;
+  restricted: boolean;
+  curated: boolean;
+  locked: boolean;
+  description: string | null;
+  chunks: FilePreviewChunk[];
+}

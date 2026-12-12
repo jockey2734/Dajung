@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { FileText, LockKeyhole, NotebookPen, RefreshCw, Search, Trash2 } from "lucide-react";
+import { CircleHelp, FileText, NotebookPen, RefreshCw, Search, Trash2 } from "lucide-react";
 
 import { NewNoteDialog } from "@/components/notes/new-note-dialog";
 
@@ -14,20 +14,18 @@ import { Input } from "@/components/ui/input";
 import { useFiles } from "@/lib/use-files";
 import { useRole } from "@/lib/role-context";
 import { docTypeLabel } from "@/lib/doc-types";
+import {
+  UNKNOWN_YEAR,
+  filterFiles,
+  sortFiles,
+  typeCounts,
+  yearOptions,
+  type FileSort,
+} from "@/lib/files-view";
+import { cn } from "@/lib/utils";
+import { FormatIcon, RestrictedBadge, TypePill } from "./file-bits";
+import { FilePreviewPanel } from "./file-preview";
 import type { FileEntry } from "@/types/files";
-
-function RestrictedBadge() {
-  return (
-    <span
-      aria-label="제한 자료"
-      className="inline-flex h-6 items-center gap-1 rounded-full border border-primary/25 bg-primary-soft px-2 text-caption-bold text-primary"
-      title="제한 자료"
-    >
-      <LockKeyhole className="h-3 w-3" aria-hidden="true" />
-      제한
-    </span>
-  );
-}
 
 // The 정보 page owns this curated file (ADR-035); its edit link goes there.
 // 이 정리 파일은 정보 페이지 몫이다 (ADR-035). 편집 링크도 그리로.
@@ -66,6 +64,7 @@ function FileBadges({ file, canEditRestricted }: { file: FileEntry; canEditRestr
       {href && (
         <Link
           href={href}
+          onClick={(event) => event.stopPropagation()}
           aria-label={`${file.source_file} 편집`}
           className="inline-flex h-6 items-center gap-1 rounded-full border border-primary/30 px-2 text-caption-bold text-primary hover:bg-primary-soft"
         >
@@ -77,12 +76,31 @@ function FileBadges({ file, canEditRestricted }: { file: FileEntry; canEditRestr
   );
 }
 
-function FileName({ file, canEditRestricted }: { file: FileEntry; canEditRestricted: boolean }) {
+function FileName({
+  file,
+  canEditRestricted,
+  onOpen,
+}: {
+  file: FileEntry;
+  canEditRestricted: boolean;
+  onOpen: (file: FileEntry) => void;
+}) {
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-2">
-      <FileText className="h-4 w-4 shrink-0 text-taupe" aria-hidden="true" />
-      <span className="min-w-0 break-words font-medium text-ink">{file.source_file}</span>
-      <FileBadges file={file} canEditRestricted={canEditRestricted} />
+    <div className="flex min-w-0 items-center gap-2.5">
+      <FormatIcon name={file.source_file} />
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={(event) => {
+            event.stopPropagation();
+            onOpen(file);
+          }}
+          className="min-w-0 text-left font-medium break-words text-ink hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+        >
+          {file.source_file}
+        </button>
+        <FileBadges file={file} canEditRestricted={canEditRestricted} />
+      </div>
     </div>
   );
 }
@@ -96,9 +114,9 @@ export function splitPath(path: string): [string, string] {
 
 function FilesEmpty({ hasSearch }: { hasSearch: boolean }) {
   return (
-    <div className="rounded-md border border-card-border bg-canvas">
+    <div className="rounded-xl border border-hairline bg-canvas">
       {hasSearch ? (
-        <EmptyState title="검색 결과가 없습니다" hint="파일명의 일부만 넣어 다시 찾아보세요." />
+        <EmptyState title="맞는 자료가 없습니다" hint="종류·연도를 전체로 바꾸거나 파일명의 일부만 넣어 보세요." />
       ) : (
         <EmptyState
           title="인덱싱된 자료가 없습니다"
@@ -116,48 +134,66 @@ function DeleteButton({ file, onDeleteRequest }: { file: FileEntry; onDeleteRequ
       size="icon-sm"
       aria-label={`${file.source_file} 삭제`}
       className="text-taupe hover:text-semantic-error"
-      onClick={() => onDeleteRequest(file)}
+      onClick={(event) => {
+        event.stopPropagation();
+        onDeleteRequest(file);
+      }}
     >
       <Trash2 className="size-4" />
     </Button>
   );
 }
 
+const PIECES_HELP = "다정 AI가 답의 근거를 찾으려고 문서를 나눈 문단 조각 수입니다";
+
 function FilesTable({
   files,
   onDeleteRequest,
   canEditRestricted,
+  onOpen,
 }: {
   files: FileEntry[];
   onDeleteRequest?: (file: FileEntry) => void;
   canEditRestricted: boolean;
+  onOpen: (file: FileEntry) => void;
 }) {
   return (
-    <div className="hidden w-full overflow-x-auto rounded-md border border-card-border bg-canvas md:block">
+    <div className="hidden w-full overflow-x-auto rounded-xl border border-hairline bg-canvas md:block">
       <table className="w-full border-collapse text-left">
         <thead>
           <tr className="border-b border-hairline bg-primary-soft text-caption-bold text-primary">
             <th className="px-4 py-3">파일명</th>
             <th className="px-4 py-3">종류</th>
             <th className="px-4 py-3">학기</th>
-            <th className="px-4 py-3 text-right">청크 수</th>
-            {onDeleteRequest && <th className="px-4 py-3 w-12" />}
+            <th className="px-4 py-3 text-right whitespace-nowrap">
+              <span className="inline-flex items-center gap-1" title={PIECES_HELP}>
+                AI 조각
+                <CircleHelp aria-hidden className="size-3.5 opacity-70" />
+                <span className="sr-only">: {PIECES_HELP}</span>
+              </span>
+            </th>
+            {onDeleteRequest && <th className="w-12 px-4 py-3" />}
           </tr>
         </thead>
         <tbody className="text-body-sm">
           {files.map((file) => (
+            // The whole row opens the preview; the name is the keyboard way in.
+            // 줄 전체를 누르면 미리 보기. 키보드는 파일명 버튼으로.
             <tr
               key={file.doc_id}
-              className="border-b border-hairline transition-colors last:border-b-0 hover:bg-primary-soft/40"
+              onClick={() => onOpen(file)}
+              className="cursor-pointer border-b border-hairline-soft transition-colors last:border-b-0 hover:bg-primary-soft/30"
             >
-              <td className="max-w-[34rem] px-4 py-3">
-                <FileName file={file} canEditRestricted={canEditRestricted} />
+              <td className="max-w-[34rem] px-4 py-2.5">
+                <FileName file={file} canEditRestricted={canEditRestricted} onOpen={onOpen} />
               </td>
-              <td className="px-4 py-3 text-mocha">{docTypeLabel(file.doc_type)}</td>
-              <td className="px-4 py-3 text-taupe">{file.semester ?? "-"}</td>
-              <td className="px-4 py-3 text-right font-mono text-ink">{file.chunk_count}</td>
+              <td className="px-4 py-2.5">
+                <TypePill docType={file.doc_type} />
+              </td>
+              <td className="px-4 py-2.5 whitespace-nowrap text-taupe">{file.semester ?? "-"}</td>
+              <td className="px-4 py-2.5 text-right whitespace-nowrap text-mocha">{file.chunk_count}조각</td>
               {onDeleteRequest && (
-                <td className="px-4 py-3 text-right">
+                <td className="px-4 py-2.5 text-right">
                   <DeleteButton file={file} onDeleteRequest={onDeleteRequest} />
                 </td>
               )}
@@ -173,32 +209,43 @@ function FilesCardList({
   files,
   onDeleteRequest,
   canEditRestricted,
+  onOpen,
 }: {
   files: FileEntry[];
   onDeleteRequest?: (file: FileEntry) => void;
   canEditRestricted: boolean;
+  onOpen: (file: FileEntry) => void;
 }) {
   return (
     // Phones: one compact row per file — name, then folder, then kind · semester and
     // badges. The chunk count is an indexing detail and stays in the wide table.
     // 휴대폰: 파일마다 짧은 행 하나 — 이름, 폴더, 종류·학기와 배지. 청크 수는 색인
     // 세부라 넓은 화면 표에만 둔다.
-    <ul className="flex flex-col overflow-hidden rounded-md border border-card-border bg-canvas md:hidden">
+    <ul className="flex flex-col overflow-hidden rounded-xl border border-hairline bg-canvas md:hidden">
       {files.map((file) => {
         const [folder, name] = splitPath(file.source_file);
         return (
           <li
             key={file.doc_id}
-            className="flex items-start gap-3 border-b border-hairline px-3 py-3 last:border-b-0"
+            onClick={() => onOpen(file)}
+            className="flex cursor-pointer items-start gap-3 border-b border-hairline-soft px-3 py-3 last:border-b-0"
           >
-            <FileText className="mt-0.5 size-4 shrink-0 text-taupe" aria-hidden="true" />
+            <FormatIcon name={file.source_file} />
             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <p className="line-clamp-2 break-all font-medium text-ink">{name}</p>
+              <button
+                type="button"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onOpen(file);
+                }}
+                className="line-clamp-2 text-left font-medium break-all text-ink"
+              >
+                {name}
+              </button>
               {folder && <p className="truncate text-caption text-taupe">{folder}</p>}
               <div className="mt-1 flex flex-wrap items-center gap-1.5 text-caption text-mocha">
-                <span>
-                  {docTypeLabel(file.doc_type)} · {file.semester ?? "학기 미상"}
-                </span>
+                <TypePill docType={file.doc_type} />
+                <span>{file.semester ?? "학기 미상"}</span>
                 <FileBadges file={file} canEditRestricted={canEditRestricted} />
               </div>
             </div>
@@ -230,46 +277,101 @@ export function FilesClient({
   const [internalReload, setInternalReload] = useState(0);
   const { files, loading, error } = useFiles(reloadKey + internalReload);
   const [query, setQuery] = useState("");
+  // Type pills, year and sort (운하 2026-12-13); all on the client.
+  // 종류 알약·연도·정렬 (운하 2026-12-13). 모두 브라우저에서.
+  const [type, setType] = useState("all");
+  const [year, setYear] = useState("all");
+  const [sort, setSort] = useState<FileSort>("name");
+  const [previewing, setPreviewing] = useState<FileEntry | null>(null);
   const role = useRole();
   const canEditRestricted = role === null || role === "owner" || role === "president";
 
-  const filteredFiles = useMemo(() => {
-    const normalizedQuery = query.trim().toLocaleLowerCase();
-    return [...files]
-      .filter((file) => file.source_file.toLocaleLowerCase().includes(normalizedQuery))
-      .sort((a, b) => a.source_file.localeCompare(b.source_file, "ko"));
-  }, [files, query]);
+  const filteredFiles = useMemo(
+    () => sortFiles(filterFiles(files, { type, year, query }), sort),
+    [files, type, year, query, sort],
+  );
+  const types = useMemo(() => typeCounts(files), [files]);
+  const years = useMemo(() => yearOptions(files), [files]);
+  const filtering = query.trim() !== "" || type !== "all" || year !== "all";
 
   if (loading && files.length === 0) {
     return <div className="p-8 text-center text-taupe">로딩 중...</div>;
   }
 
-  const toolbar = (
+  const actions = (
     <div className="flex items-center gap-2">
-      <div className="relative w-full sm:w-72">
-        <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-taupe" />
-        <Input
-          aria-label="파일명 검색"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder="파일명 검색"
-          className="bg-canvas pl-8"
-        />
-      </div>
       {!embedded && <NewNoteDialog />}
-      {!embedded && (
-        <DocumentUploadDialog canDelete={role === "owner" || role === "president"} />
-      )}
+      {!embedded && <DocumentUploadDialog canDelete={role === "owner" || role === "president"} />}
       {embedded && (
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label="목록 새로고침"
-          onClick={() => setInternalReload((n) => n + 1)}
-        >
+        <Button variant="ghost" size="icon" aria-label="목록 새로고침" onClick={() => setInternalReload((n) => n + 1)}>
           <RefreshCw className="size-4" />
         </Button>
       )}
+    </div>
+  );
+
+  const selectClass =
+    "h-9 rounded-lg border border-hairline bg-canvas px-2.5 text-body-sm text-ink focus-visible:border-primary focus-visible:outline-none";
+
+  const filters = (
+    <div className="flex flex-col gap-3">
+      <div role="group" aria-label="종류" className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:thin]">
+        {[{ type: "all", count: files.length }, ...types].map((entry) => {
+          const on = entry.type === type;
+          return (
+            <button
+              key={entry.type}
+              type="button"
+              aria-pressed={on}
+              onClick={() => setType(entry.type)}
+              className={cn(
+                "shrink-0 rounded-full border px-3 py-1 text-body-sm whitespace-nowrap transition-colors",
+                on
+                  ? "border-primary bg-primary text-primary-foreground"
+                  : "border-hairline bg-canvas text-mocha hover:border-hairline-strong hover:text-ink",
+              )}
+            >
+              {entry.type === "all" ? "전체" : docTypeLabel(entry.type)}{" "}
+              <span className={on ? "opacity-80" : "text-taupe"}>{entry.count}</span>
+            </button>
+          );
+        })}
+      </div>
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <div className="relative w-full sm:w-72">
+          <Search className="pointer-events-none absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2 text-taupe" />
+          <Input
+            aria-label="파일명 검색"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="파일명 검색"
+            className="bg-canvas pl-8"
+          />
+        </div>
+        <div className="flex gap-2">
+          <select aria-label="연도" value={year} onChange={(event) => setYear(event.target.value)} className={selectClass}>
+            <option value="all">전체 연도</option>
+            {years.map((value) => (
+              <option key={value} value={value}>
+                {value === UNKNOWN_YEAR ? "학기 미상" : `${value}년`}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="정렬"
+            value={sort}
+            onChange={(event) => setSort(event.target.value as FileSort)}
+            className={selectClass}
+          >
+            <option value="name">파일명순</option>
+            <option value="semester">최신 학기순</option>
+            <option value="chunks">AI 조각 많은순</option>
+          </select>
+        </div>
+        {filtering && (
+          <p className="text-caption text-taupe sm:ml-auto">{filteredFiles.length}개 보는 중</p>
+        )}
+      </div>
     </div>
   );
 
@@ -287,13 +389,15 @@ export function FilesClient({
       {embedded ? (
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <p className="text-caption text-taupe">{files.length}개 자료</p>
-          {toolbar}
+          {actions}
         </div>
       ) : (
-        <PageHeader icon={FileText} title="자료 목록" action={toolbar}>
+        <PageHeader icon={FileText} title="자료 목록" action={actions}>
           <p>{files.length}개 자료 · 다정 AI가 답할 때 찾아보는 동아리 자료</p>
         </PageHeader>
       )}
+
+      {files.length > 0 && filters}
 
       {error && (
         <div
@@ -305,7 +409,7 @@ export function FilesClient({
       )}
 
       {!error && filteredFiles.length === 0 ? (
-        <FilesEmpty hasSearch={query.trim().length > 0} />
+        <FilesEmpty hasSearch={filtering} />
       ) : (
         !error && (
           <>
@@ -313,15 +417,18 @@ export function FilesClient({
               files={filteredFiles}
               onDeleteRequest={onDeleteRequest}
               canEditRestricted={canEditRestricted}
+              onOpen={setPreviewing}
             />
             <FilesCardList
               files={filteredFiles}
               onDeleteRequest={onDeleteRequest}
               canEditRestricted={canEditRestricted}
+              onOpen={setPreviewing}
             />
           </>
         )
       )}
+      <FilePreviewPanel file={previewing} onClose={() => setPreviewing(null)} />
     </div>
   );
 }
