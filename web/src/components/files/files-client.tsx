@@ -158,10 +158,10 @@ function FilesTable({
   onOpen: (file: FileEntry) => void;
 }) {
   return (
-    <div className="hidden w-full overflow-x-auto rounded-xl border border-hairline bg-canvas md:block">
+    <div className="hidden w-full overflow-x-auto rounded-xl border border-primary-soft bg-canvas md:block">
       <table className="w-full border-collapse text-left">
         <thead>
-          <tr className="border-b border-hairline bg-primary-soft text-caption-bold text-primary">
+          <tr className="border-b border-primary-soft bg-primary-soft text-caption-bold text-primary">
             <th className="px-4 py-3">파일명</th>
             <th className="px-4 py-3">종류</th>
             <th className="px-4 py-3">학기</th>
@@ -182,7 +182,7 @@ function FilesTable({
             <tr
               key={file.doc_id}
               onClick={() => onOpen(file)}
-              className="cursor-pointer border-b border-hairline-soft transition-colors last:border-b-0 hover:bg-primary-soft/30"
+              className="cursor-pointer border-b border-primary-soft/70 transition-colors last:border-b-0 hover:bg-primary-soft/40"
             >
               <td className="max-w-[34rem] px-4 py-2.5">
                 <FileName file={file} canEditRestricted={canEditRestricted} onOpen={onOpen} />
@@ -221,14 +221,14 @@ function FilesCardList({
     // badges. The chunk count is an indexing detail and stays in the wide table.
     // 휴대폰: 파일마다 짧은 행 하나 — 이름, 폴더, 종류·학기와 배지. 청크 수는 색인
     // 세부라 넓은 화면 표에만 둔다.
-    <ul className="flex flex-col overflow-hidden rounded-xl border border-hairline bg-canvas md:hidden">
+    <ul className="flex flex-col overflow-hidden rounded-xl border border-primary-soft bg-canvas md:hidden">
       {files.map((file) => {
         const [folder, name] = splitPath(file.source_file);
         return (
           <li
             key={file.doc_id}
             onClick={() => onOpen(file)}
-            className="flex cursor-pointer items-start gap-3 border-b border-hairline-soft px-3 py-3 last:border-b-0"
+            className="flex cursor-pointer items-start gap-3 border-b border-primary-soft/70 px-3 py-3 last:border-b-0"
           >
             <FormatIcon name={file.source_file} />
             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -315,7 +315,7 @@ export function FilesClient({
 
   const filters = (
     <div className="flex flex-col gap-3">
-      <div role="group" aria-label="종류" className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:thin]">
+      <div role="group" aria-label="종류" className="flex flex-wrap gap-1.5">
         {[{ type: "all", count: files.length }, ...types].map((entry) => {
           const on = entry.type === type;
           return (
