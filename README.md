@@ -1,5 +1,17 @@
 # Dajung Ark
 
+## 한눈에 보기 · At a glance
+
+- **문제** — 동아리 운영진은 1년마다 바뀌고, 그때마다 운영 노하우·예산 근거·인수인계 내용이 사라졌다.
+- **만든 것** — 동아리 자료를 근거로 인용하며 답하는 운영진용 AI. 설계·개발·운영을 혼자 맡았다 (2026.07–, 동아리 서버에서 실제 운영 중).
+- **비용** — 답변은 무료 로컬 모델(`qwen3.5:9b`)이 기본이고, 로컬이 연속으로 실패할 때만 운영진 계정에 한해 30분 동안 유료 모델로 바꾼다. 창은 늘어나지 않아 비용 상한을 미리 알 수 있다 ([ADR-033](docs/ADR/ADR-033-paid-fallback.md)).
+- **보안** — 문서 색인은 외부 호출 없이 서버 안에서 끝나고, 권한 밖 문서는 AI에 닿기 전에 걸러진다. 명부·영수증·사건 기록은 아예 색인하지 않는다.
+- **판단 기록** — 외화 가격 질문에는 한국수출입은행 환율을 붙이고 조회에 실패하면 추정하지 않는다 ([ADR-028](docs/ADR/ADR-028-exchange-rate.md)). 이런 설계 결정은 모두 ADR로 남겼다. 다음 단계는 운영진 승인(HITL)을 거치는 예산안 작성 에이전트다.
+
+*EN — The club's officers change every year and their know-how, budget rationale and handover notes kept disappearing. Dajung Ark answers from the club's own documents with citations; built and run solo on the club's home server. A free local model writes answers by default, and only executive accounts fall back to a paid model for a fixed 30-minute window when the local model keeps failing, so cost stays capped. Indexing never leaves the server, and restricted passages are filtered out before any model sees them.*
+
+---
+
 **EN** — A self-hosted knowledge & handover assistant for a university coffee/tea club ("Dajung", SKKU). Retrieval-augmented answers over the club's own documents, with a budget-drafting HITL agent planned next. Runs on a home server: indexing is fully local (parsing, scanned-page reading, context headers and embeddings never leave it), and answers are written either by the same local model (the club's own server runs this way, so nothing leaves it) or by the Anthropic API, which then receives the question, recent turns of the chat, the user's short memory note and the retrieved passages.
 
 **KO** — 성균관대 커피·차 동아리 '다정'의 자가호스팅 지식·인수인계 어시스턴트. 동아리 자료 기반 RAG 답변을 제공하며, 다음 단계로 예산안 작성 HITL 에이전트를 붙인다. 홈서버에서 구동한다: 색인은 전부 로컬(파싱·스캔 쪽 판독·맥락 헤더·임베딩이 서버 밖으로 나가지 않음)이고, 답변은 같은 로컬 모델이 쓰거나(동아리 서버는 이렇게 돌려 아무것도 밖으로 나가지 않는다) Anthropic API가 쓴다. 후자일 때만 질문·최근 대화·사용자 메모·검색된 단락이 전달된다.
