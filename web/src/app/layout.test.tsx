@@ -5,6 +5,10 @@ vi.mock("next/font/google", () => ({
   IBM_Plex_Sans_KR: () => ({ variable: "font-sans-var" }),
   Gowun_Batang: () => ({ variable: "font-serif-var" }),
   JetBrains_Mono: () => ({ variable: "font-mono-var" }),
+  Noto_Sans_KR: () => ({ variable: "hanja-sans-kr-var" }),
+  Noto_Sans_SC: () => ({ variable: "hanja-sans-sc-var" }),
+  Noto_Serif_KR: () => ({ variable: "hanja-serif-kr-var" }),
+  Noto_Serif_SC: () => ({ variable: "hanja-serif-sc-var" }),
 }));
 vi.mock("@/components/pwa/service-worker-register", () => ({ ServiceWorkerRegister: () => null }));
 // The stylesheet needs the Tailwind PostCSS pipeline, which the test runner does not load.
@@ -26,7 +30,17 @@ describe("RootLayout fonts (DESIGN.md typography)", () => {
     );
     const htmlTag = markup.match(/<html[^>]*>/)?.[0] ?? "";
     const bodyTag = markup.match(/<body[^>]*>/)?.[0] ?? "";
-    for (const variable of ["font-sans-var", "font-serif-var", "font-mono-var"]) {
+    // Hanja fallbacks too (2026-12-12): globals.css lists them after each face.
+    // 한자 대체 글꼴도 (2026-12-12): globals.css가 각 글꼴 뒤에 둔다.
+    for (const variable of [
+      "font-sans-var",
+      "font-serif-var",
+      "font-mono-var",
+      "hanja-sans-kr-var",
+      "hanja-sans-sc-var",
+      "hanja-serif-kr-var",
+      "hanja-serif-sc-var",
+    ]) {
       expect(htmlTag).toContain(variable);
       expect(bodyTag).not.toContain(variable);
     }

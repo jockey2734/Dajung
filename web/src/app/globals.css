@@ -86,11 +86,18 @@
   --color-semantic-error: #e03131;
   --color-semantic-error-soft: #fbe4e4;
 
-  /* Fonts — IBM Plex Sans KR body, Gowun Batang headings (next/font, layout.tsx) */
-  --font-sans: var(--font-sans), 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
-  --font-serif: var(--font-serif), 'Nanum Myeongjo', serif;
+  /* Fonts — IBM Plex Sans KR body, Gowun Batang headings (next/font, layout.tsx).
+     Hanja fall through to Noto KR (Korean-style), then Noto SC (simplified, rare). */
+  --font-sans: var(--font-sans), var(--font-hanja-sans-kr), var(--font-hanja-sans-sc),
+    'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  --font-serif: var(--font-serif), var(--font-hanja-serif-kr), var(--font-hanja-serif-sc),
+    'Nanum Myeongjo', serif;
   --font-mono: var(--font-mono), 'JetBrains Mono', monospace;
-  --font-heading: var(--font-serif);
+  /* The full list again, not var(--font-serif): @theme inline copies that reference
+     as written, so headings got only next/font's Gowun Batang and none of the
+     fallbacks above (empty boxes for hanja, found 2026-12-12). */
+  --font-heading: var(--font-serif), var(--font-hanja-serif-kr), var(--font-hanja-serif-sc),
+    'Nanum Myeongjo', serif;
 
   /* Radius — DESIGN.md `rounded` scale (rounded.full uses Tailwind's built-in) */
   --radius-xs: 4px;
