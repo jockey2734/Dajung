@@ -16,6 +16,7 @@ from api.app.ingest import pipeline
 from api.app.ingest.chunker import Chunk
 from api.app.ingest.context_header import HeaderResult
 from api.app.ingest.header_backend import HeaderBackendUnavailableError, HeaderGenerationError
+from api.app.ingest.metadata import doc_id_for
 from api.app.ingest.parsers import ParsedDoc, parse_file
 from api.app.ingest.pipeline import InventoryMissingError, run_ingest, run_ingest_file
 
@@ -435,3 +436,89 @@ def test_graph_list_folder_is_never_ingested(live: Path, monkeypatch: pytest.Mon
     report = run_ingest(live, dry_run=True)
     assert report.excluded["graph_lists"] == 1
     assert report.errors == []
+
+
+def _flag_as_pii(docs: Path, csv_dir: Path, monkeypatch: pytest.MonkeyPatch, tag: str) -> None:
+    csv_path = csv_dir / "list.csv"
+    csv_path.write_text(
+        _INVENTORY_HEADER
+        + f"1,a.md,,a.md,.md,운영/회의록,2019,1,,{tag}\n"
+        + "2,b.md,,b.md,.md,운영/회의록,2019,1,,\n",
+        encoding="utf-8-sig",
+    )
+    monkeypatch.setattr(config.settings, "csv_path", csv_path)
+    monkeypatch.setattr(config.settings, "data_dir", docs)
+
+
+def _record_deletes(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    from api.app.rag import qdrant_store
+
+    deleted: list[str] = []
+    monkeypatch.setattr(qdrant_store, "delete_doc", deleted.append)
+    return deleted
+
+
+def test_a_file_flagged_after_indexing_loses_its_chunks(
+    live: Path,
+    tmp_path: Path,
+    tmp_path_factory: pytest.TempPathFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # 2026-12-13: another club's sample form was tagged PII-정제필요 after it was indexed;
+    # its chunks stayed searchable until removed by hand.
+    # 2026-12-13: 다른 동아리 견본 서류를 색인 뒤에 PII-정제필요로 표시했지만 손으로
+    # 지울 때까지 청크가 검색에 남았다.
+    monkeypatch.setattr(pipeline, "summarize_document", _describe(set(), []))
+    _write(live, "a.md", "b.md")
+    csv_dir = tmp_path_factory.mktemp("csv")
+    _flag_as_pii(live, csv_dir, monkeypatch, tag="")
+    run_ingest(live)
+    deleted = _record_deletes(monkeypatch)
+
+    _flag_as_pii(live, csv_dir, monkeypatch, tag="PII-정제필요")
+    report = run_ingest(live)
+
+    assert deleted == [doc_id_for(str(live / "a.md"))]
+    manifest = json.loads((tmp_path / "manifest.json").read_text(encoding="utf-8"))
+    assert [Path(key).name for key in manifest] == ["b.md"]
+    assert report.pruned == ["a.md"]
+    assert "pruned (now excluded): 1" in report.summary()
+    assert run_ingest(live).pruned == []
+
+
+def test_a_dry_run_never_prunes(
+    live: Path,
+    tmp_path: Path,
+    tmp_path_factory: pytest.TempPathFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(pipeline, "summarize_document", _describe(set(), []))
+    _write(live, "a.md", "b.md")
+    csv_dir = tmp_path_factory.mktemp("csv")
+    _flag_as_pii(live, csv_dir, monkeypatch, tag="")
+    run_ingest(live)
+    deleted = _record_deletes(monkeypatch)
+
+    _flag_as_pii(live, csv_dir, monkeypatch, tag="PII-정제필요")
+    report = run_ingest(live, dry_run=True)
+
+    assert deleted == []
+    assert report.pruned == []
+    manifest = json.loads((tmp_path / "manifest.json").read_text(encoding="utf-8"))
+    assert sorted(Path(key).name for key in manifest) == ["a.md", "b.md"]
+
+
+def test_a_file_excluded_from_the_start_is_not_deleted(
+    live: Path, tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(pipeline, "summarize_document", _describe(set(), []))
+    _write(live, "a.md", "b.md")
+    _flag_as_pii(live, tmp_path_factory.mktemp("csv"), monkeypatch, tag="PII-정제필요")
+    deleted = _record_deletes(monkeypatch)
+
+    report = run_ingest(live)
+
+    # b.md is re-indexed (delete then upsert); a.md was never indexed, so nothing to prune.
+    # b.md는 다시 색인(지우고 넣기)되고, a.md는 색인된 적이 없어 지울 것이 없다.
+    assert deleted == [doc_id_for(str(live / "b.md"))]
+    assert report.pruned == []
