@@ -1,6 +1,7 @@
 "use client";
 
-import { ChevronDown } from "lucide-react";
+import Link from "next/link";
+import { ChevronDown, Trophy } from "lucide-react";
 import { motion } from "motion/react";
 
 // Smooth "ease out expo"-like curve shared by the page's entrances.
@@ -43,6 +44,15 @@ export function TimelineHero({ founded, still }: { founded: number | null; still
       <motion.p {...rise(0.65)} className="relative mt-3 text-body-sm text-mocha">
         우리가 걸어온 길
       </motion.p>
+      <motion.div {...rise(0.8)} className="relative mt-8">
+        <Link
+          href="/history/hall-of-fame"
+          className="inline-flex items-center gap-2 rounded-full bg-[#2C1D15] px-5 py-2.5 text-body-sm font-medium text-[#F1CD86] shadow-[0_8px_24px_-10px_rgba(44,29,21,0.8)] transition-transform hover:-translate-y-0.5"
+        >
+          <Trophy aria-hidden className="size-4" />
+          명예의 전당
+        </Link>
+      </motion.div>
       <motion.div
         aria-hidden
         className="absolute bottom-8 flex flex-col items-center gap-1 text-caption text-taupe"
