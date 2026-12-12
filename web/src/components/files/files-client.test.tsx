@@ -56,7 +56,16 @@ describe("FilesClient", () => {
     expect(screen.getAllByText("제한").length).toBeGreaterThan(0);
   });
 
-  it("renders the empty indexed-files message", () => {
+  it("opens already searched from a 피드백 link (2026-12-13)", () => {
+    mockUseFiles.mockReturnValue({ files: FILES, loading: false, error: null, refetch: () => {} });
+
+    render(<FilesClient initialQuery="예산안.xlsx" />);
+
+    expect(screen.getByLabelText("파일명 검색")).toHaveValue("예산안.xlsx");
+    expect(screen.queryByText("운영 가이드.md")).toBeNull();
+  });
+
+    it("renders the empty indexed-files message", () => {
     mockUseFiles.mockReturnValue({ files: [], loading: false, error: null, refetch: () => {} });
 
     render(<FilesClient />);

@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import type { ReactNode } from "react";
 import { ThumbsDown } from "lucide-react";
 import { activeAccounts, downParts } from "@/lib/admin-pulse";
@@ -11,8 +12,21 @@ import type { AdminUserOut } from "@/types/admin";
 // questions, AI health, and for the operator the last 7 days of 👎.
 // 머리말 아래 한 줄 상태 (운하 2026-12-13): 활성 부원, 오늘 질문, AI 상태, 운영자에게는
 // 최근 7일 👎.
-export function AdminPulse({ users, owner }: { users: AdminUserOut[]; owner: boolean }) {
-  const { questions, health, down } = useAdminPulse(owner);
+export function AdminPulse({
+  users,
+  owner,
+  onUnresolved,
+}: {
+  users: AdminUserOut[];
+  owner: boolean;
+  // Hands the 미처리 👎 count up for the 피드백 tab badge (2026-12-13).
+  // 미처리 👎 수를 피드백 탭 배지로 올려 준다 (2026-12-13).
+  onUnresolved?: (count: number) => void;
+}) {
+  const { questions, health, down, unresolved } = useAdminPulse(owner);
+  useEffect(() => {
+    if (unresolved != null) onUnresolved?.(unresolved);
+  }, [unresolved, onUnresolved]);
   const broken = health ? downParts(health) : [];
   const ok = health?.status === "ok";
   return (

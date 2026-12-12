@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { Shield } from "lucide-react";
 import { PageHeader } from "@/components/shell/page-header";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -33,6 +34,10 @@ export function AdminShell({ viewerId, viewerRole }: { viewerId: string; viewerR
     resetPassword,
   } = useAdmin();
 
+  // 미처리 👎: seeded by the pulse, kept current by the 피드백 tab (운하 2026-12-13).
+  // 미처리 👎: 현황 줄이 처음 채우고 피드백 탭이 최신으로 유지한다 (운하 2026-12-13).
+  const [unresolved, setUnresolved] = useState(0);
+
   if (loading && users.length === 0) {
     return <div className="p-8 text-center text-taupe">로딩 중...</div>;
   }
@@ -42,7 +47,7 @@ export function AdminShell({ viewerId, viewerRole }: { viewerId: string; viewerR
       <PageHeader icon={Shield} title="관리자">
         <p>부원과 접근, 자료와 시스템을 한곳에서 관리합니다.</p>
       </PageHeader>
-      <AdminPulse users={users} owner={viewerRole === "owner"} />
+      <AdminPulse users={users} owner={viewerRole === "owner"} onUnresolved={setUnresolved} />
       {error && (
         <div className="rounded-md border border-semantic-error/20 bg-semantic-error-soft p-3 text-sm text-semantic-error">
           {error}
@@ -64,7 +69,19 @@ export function AdminShell({ viewerId, viewerRole }: { viewerId: string; viewerR
           {/* Owner only: the privacy notice says only the operator reads others' chats.
               owner 전용: 개인정보 안내상 다른 사람의 대화는 운영자만 본다. */}
           {viewerRole === "owner" && <TabsTrigger value="chats">대화</TabsTrigger>}
-          {viewerRole === "owner" && <TabsTrigger value="feedback">피드백</TabsTrigger>}
+          {viewerRole === "owner" && (
+            <TabsTrigger value="feedback" aria-label={unresolved > 0 ? `피드백, 미처리 ${unresolved}개` : undefined}>
+              피드백
+              {unresolved > 0 && (
+                <span
+                  data-unresolved-badge
+                  className="ml-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-semantic-error px-1 text-[11px] leading-none font-semibold text-white tabular-nums"
+                >
+                  {unresolved > 99 ? "99+" : unresolved}
+                </span>
+              )}
+            </TabsTrigger>
+          )}
           {viewerRole === "owner" && <TabsTrigger value="system">시스템</TabsTrigger>}
         </TabsList>
         <TabsContent value="transfer" className="pt-2">
@@ -105,7 +122,7 @@ export function AdminShell({ viewerId, viewerRole }: { viewerId: string; viewerR
         )}
         {viewerRole === "owner" && (
           <TabsContent value="feedback" className="pt-2">
-            <FeedbackTab />
+            <FeedbackTab onUnresolvedChange={setUnresolved} />
           </TabsContent>
         )}
         {viewerRole === "owner" && (
