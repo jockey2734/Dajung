@@ -16,8 +16,6 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from api.app.timeline.schema import SEMESTER_PATTERN
-
 Category = Literal["operations", "events", "tea", "culture"]
 
 
@@ -56,7 +54,11 @@ class Inductee(_Strict):
     # One character for the card; the name's first character when left out.
     # 카드에 쓸 한 글자. 비우면 이름 첫 글자.
     monogram: str | None = Field(default=None, min_length=1, max_length=1)
-    joined: str = Field(pattern=SEMESTER_PATTERN)
+    # 기수: the club counts members by the year they joined (2015 = 1기); the
+    # semester does not matter here (운하 2026-12-12).
+    # 기수: 동아리는 들어온 해로 부원을 센다 (2015 = 1기). 여기서 학기는 중요하지 않다
+    # (운하 2026-12-12).
+    cohort: int = Field(ge=1, le=99)
     category: Category
     title: str = Field(min_length=1, max_length=30)
     summary: str = Field(min_length=1, max_length=80)

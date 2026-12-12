@@ -61,7 +61,7 @@ export function HallClient() {
               <AnimatePresence mode="popLayout" initial={false}>
                 {shown.map((inductee, index) => (
                   <motion.li
-                    key={`${inductee.name}-${inductee.joined}`}
+                    key={`${inductee.name}-${inductee.cohort}`}
                     layout={!still}
                     initial={still ? false : { opacity: 0, y: 28 }}
                     whileInView={{ opacity: 1, y: 0 }}

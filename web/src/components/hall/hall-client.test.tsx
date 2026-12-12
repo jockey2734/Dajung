@@ -5,7 +5,7 @@ import { HallClient } from "@/components/hall/hall-client";
 import type { HallOfFame, Inductee } from "@/types/hall-of-fame";
 
 const base: Omit<Inductee, "name" | "monogram" | "category" | "title"> = {
-  joined: "2024-1",
+  cohort: 10,
   summary: "한 줄 소개",
   story: "",
   featured: false,
@@ -31,7 +31,7 @@ const hall: HallOfFame = {
         { label: "기사", href: "https://example.com/a" },
       ],
     },
-    { ...base, name: "부원 B", monogram: "부", category: "tea", title: "찻잎 사전", joined: "2025-2" },
+    { ...base, name: "부원 B", monogram: "부", category: "tea", title: "찻잎 사전", cohort: 11 },
   ],
 };
 
@@ -67,10 +67,10 @@ describe("HallClient (명예의 전당, 2026-12-12)", () => {
     expect(await screen.findByRole("heading", { name: "명예의 전당" })).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledWith("/api/hall-of-fame");
     const first = within(card(/^부원 A · 새벽 동방 지킴이/));
-    expect(first.getByText("24-1 입부")).toBeInTheDocument();
+    expect(first.getByText("10기")).toBeInTheDocument();
     expect(first.getByText("운영")).toBeInTheDocument();
     expect(first.getByText("새벽 동방 지킴이")).toBeInTheDocument();
-    expect(within(card(/^부원 B/)).getByText("25-2 입부")).toBeInTheDocument();
+    expect(within(card(/^부원 B/)).getByText("11기")).toBeInTheDocument();
   });
 
   it("offers only the categories someone is in, and filters the cards", async () => {

@@ -1,12 +1,11 @@
 "use client";
 
 import { TiltCard } from "@/components/hall/tilt-card";
-import { CATEGORY_LABELS, joinedLabel } from "@/lib/hall-of-fame";
+import { CATEGORY_LABELS, cohortLabel } from "@/lib/hall-of-fame";
 import type { Inductee } from "@/types/hall-of-fame";
 
-// The face of one card (2026-12-12): a big monogram instead of a photo, the joined
-// semester, the name, the title badge and one line.
-// 카드 한 장의 앞면 (2026-12-12): 사진 대신 큰 모노그램, 입부 학기, 이름, 별칭 배지,
+// The face of one card (2026-12-12): a big monogram instead of a photo, the 기수, the name, the title badge and one line.
+// 카드 한 장의 앞면 (2026-12-12): 사진 대신 큰 모노그램, 기수, 이름, 별칭 배지,
 // 한 줄 소개.
 export function InducteeCard({
   inductee,
@@ -26,7 +25,7 @@ export function InducteeCard({
     >
       <div className="flex items-center justify-between text-caption text-[#CDBBA0]">
         <span className="rounded-full border border-[#E0B25B]/30 px-2 py-0.5">
-          {joinedLabel(inductee.joined)}
+          {cohortLabel(inductee.cohort)}
         </span>
         <span>{CATEGORY_LABELS[inductee.category]}</span>
       </div>
