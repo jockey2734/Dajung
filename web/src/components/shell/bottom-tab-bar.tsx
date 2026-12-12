@@ -24,7 +24,12 @@ export function BottomTabBar({ role }: { role: Role | null }) {
       aria-label="페이지"
       className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-canvas pb-[env(safe-area-inset-bottom)] sm:hidden"
     >
-      <div className={cn("grid h-16", pages.length === 2 ? "grid-cols-2" : "grid-cols-4")}>
+      {/* One column per page the role sees: 3 for members, 5 for executives.
+          역할이 보는 페이지마다 한 칸: 일반 부원 3칸, 집행부 5칸. */}
+      <div
+        className="grid h-16"
+        style={{ gridTemplateColumns: `repeat(${pages.length}, minmax(0, 1fr))` }}
+      >
         {pages.map(({ href, label, icon: Icon }) => {
           const active = pathname.startsWith(href);
           return (

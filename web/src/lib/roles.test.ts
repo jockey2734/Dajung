@@ -18,13 +18,9 @@ describe("roles (ADR-034)", () => {
     expect(isExecutive("member")).toBe(false);
   });
 
-  it("shows members chat and 찻장 only; everyone else every page", () => {
-    expect(["/chat", "/pantry", "/files", "/info"].map((h) => showsPage("member", h))).toEqual([
-      true,
-      true,
-      false,
-      false,
-    ]);
+  it("shows members chat, 찻장 and 연혁 only; everyone else every page", () => {
+    const pages = ["/chat", "/pantry", "/files", "/info", "/history"];
+    expect(pages.map((h) => showsPage("member", h))).toEqual([true, true, false, false, true]);
     expect(showsPage("staff", "/files")).toBe(true);
     expect(showsPage(null, "/info")).toBe(true);
   });

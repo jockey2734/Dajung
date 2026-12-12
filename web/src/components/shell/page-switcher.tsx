@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ClipboardList, Coffee, FileText, MessageSquare } from "lucide-react";
+import { ClipboardList, Coffee, FileText, Landmark, MessageSquare } from "lucide-react";
 import { pageThemeFor } from "@/components/shell/page-theme";
 import { showsPage } from "@/lib/roles";
 import { cn } from "@/lib/utils";
@@ -13,6 +13,7 @@ export const PAGES = [
   { href: "/pantry", label: "찻장", icon: Coffee },
   { href: "/files", label: "자료", icon: FileText },
   { href: "/info", label: "정보", icon: ClipboardList },
+  { href: "/history", label: "연혁", icon: Landmark },
 ] as const;
 
 // Wide screens only; phones get BottomTabBar instead (2026-12-09 mobile layout).

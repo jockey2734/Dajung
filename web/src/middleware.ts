@@ -27,6 +27,7 @@ export const config = {
     "/me/:path*",
     "/guide/:path*",
     "/info/:path*",
+    "/history/:path*",
     "/password",
   ],
 };
