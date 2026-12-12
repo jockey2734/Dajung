@@ -129,10 +129,12 @@ export default function ChatPage() {
         ) : (
           <div className="flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-6">
             {/* The scroll area spans the screen (scrollbar at the edge); the reading
-                column is centred, ~768px (운하 2026-12-13).
+                column is centred, 1024px, holding both the question bubbles (right) and
+                the answers (left) (운하 2026-12-13: 768px felt narrow on a 32" screen).
                 스크롤 영역은 화면 끝까지(스크롤바는 가장자리), 읽는 기둥은 가운데
-                약 768px (운하 2026-12-13). */}
-            <div className="mx-auto w-full max-w-3xl">
+                1024px. 질문 말풍선(오른쪽)과 답(왼쪽)이 같은 기둥 안에 있다
+                (운하 2026-12-13: 32인치 화면에서 768px는 좁았다). */}
+            <div className="mx-auto w-full max-w-5xl">
             <MessageList
               messages={messages}
               ragLabel={ragLabel}
