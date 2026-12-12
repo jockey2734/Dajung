@@ -96,6 +96,9 @@ _FRONTMATTER_DOC_TYPES = {
     "budget",
     "admin_doc",
     "misc",
+    # The one short club-basics note members may read (ADR-034 amendment 2026-12-12).
+    # 일반 부원도 읽는 짧은 동아리 기본 정보 노트 (ADR-034 개정 2026-12-12).
+    "club_basics",
 }
 
 # CSV 학기: a full semester or a year only — the archive often knows the year but

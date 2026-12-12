@@ -26,7 +26,7 @@ def permission_node(state: State) -> dict[str, list[dict[str, Any]]]:
     assert "candidates" in state and "user" in state
     user = state["user"]
     if user.get("role") == MEMBER:
-        # Normal members see curated tea/coffee/equipment notes only (ADR-034 amendment).
-        # 일반 부원은 차·커피·도구 정리 노트만 본다 (ADR-034 개정).
+        # Normal members see curated tea/coffee/equipment/club-basics notes only (ADR-034).
+        # 일반 부원은 차·커피·도구·동아리 기본 정보 노트만 본다 (ADR-034 개정).
         return {"candidates": [c for c in state["candidates"] if member_may_see(c["payload"])]}
     return {"candidates": [c for c in state["candidates"] if may_see(c["payload"], user)]}

@@ -260,6 +260,16 @@ def test_frontmatter_parse_and_override() -> None:
     assert payload["semester"] == "2026-1"
 
 
+def test_frontmatter_club_basics_is_kept() -> None:
+    # The members' club-basics note sets its own type (ADR-034 amendment 2026-12-12).
+    # 부원용 동아리 기본 정보 노트는 자기 종류를 정한다 (ADR-034 개정 2026-12-12).
+    meta, _ = parse_frontmatter("---\ndoc_type: club_basics\n---\n# 다정 기본 정보\n본문")
+    payload = build_payload(
+        Path("data/knowledge/history/동아리_기본_정보.md"), None, _chunk(), "h", frontmatter=meta
+    )
+    assert payload["doc_type"] == "club_basics"
+
+
 def test_no_frontmatter_passthrough() -> None:
     meta, body = parse_frontmatter("# 그냥 문서\n본문")
     assert meta == {} and body.startswith("# 그냥")

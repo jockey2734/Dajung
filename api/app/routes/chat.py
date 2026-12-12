@@ -192,10 +192,10 @@ async def chat_stream(
     graph: GraphDep,
     factory: SessionFactoryDep,
 ) -> EventSourceResponse:
-    # Normal members search the curated tea/coffee/equipment notes only, skipping the router
-    # and handover search; web becomes a plain answer (ADR-034 amendment, 2026-12-09).
-    # 일반 부원은 차·커피·도구 정리 노트만 검색한다. 라우터·인수인계 검색은 건너뛰고, 웹은
-    # 일반 답이 된다 (ADR-034 개정, 2026-12-09).
+    # Normal members search the curated tea/coffee/equipment/club-basics notes only,
+    # skipping the router and handover search; web becomes a plain answer (ADR-034).
+    # 일반 부원은 차·커피·도구·동아리 기본 정보 노트만 검색한다. 라우터·인수인계 검색은
+    # 건너뛰고, 웹은 일반 답이 된다 (ADR-034 개정).
     if current.role == MEMBER:
         rag = body.mode == "rag"
         body = body.model_copy(

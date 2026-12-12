@@ -6,6 +6,7 @@ const DOC_TYPE_LABELS: Record<string, string> = {
   admin_doc: "행정 서류",
   budget: "예산",
   checklist: "체크리스트",
+  club_basics: "동아리 기본 정보",
   coffee_knowledge: "커피 지식",
   equipment: "도구",
   handover: "인수인계",
