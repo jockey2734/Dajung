@@ -1,0 +1,19 @@
+# Format of data/timeline.yaml (copy it there and fill in real entries).
+# data/timeline.yaml의 형식 (거기로 복사해 실제 내용을 채운다).
+# Placeholder names only: the real file stays on the server, never in git.
+# 자리표시 이름만 — 실제 파일은 서버에만 두고 git에 넣지 않는다.
+founded: 2015
+presidents:            # semesters "YYYY-1" / "YYYY-2"; omit "to" for the current one
+  - name: 회장 A
+    from: 2015-1
+    to: 2016-2
+  - name: 회장 B
+    from: 2017-1
+events:                # date "YYYY", "YYYY-MM" or "YYYY-MM-DD"
+  - date: "2015"
+    title: 동아리 창립
+    kind: milestone    # milestone = dot on the overview graph; activity = card only
+    description: 커피와 차를 함께 다루는 동아리로 활동을 시작했다.
+  - date: 2016-05
+    title: 첫 시음회
+    description: 부원들이 고른 차 다섯 가지를 나눠 마셨다.

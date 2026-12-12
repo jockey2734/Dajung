@@ -49,6 +49,7 @@ from api.app.routes import (
     pantry,
     privacy,
     sessions,
+    timeline,
     uploads,
 )
 
@@ -158,6 +159,7 @@ def create_app() -> FastAPI:
     app.include_router(notes.router)
     app.include_router(privacy.router)
     app.include_router(pantry.router)
+    app.include_router(timeline.router)
     app.include_router(uploads.router)
 
     @app.get("/healthz")
