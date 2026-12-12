@@ -65,7 +65,9 @@ describe("GuideContent (2026-12-13)", () => {
     render(<GuideContent role="owner" contact={contact} />);
     await user.click(screen.getByRole("button", { name: "관리" }));
     await user.type(screen.getByRole("searchbox", { name: "안내 검색" }), "메모리");
-    expect(screen.queryByRole("group", { name: "주제" })).not.toBeInTheDocument();
+    // Tabs stay (they are the sheet's top edge) with 전체 보기 selected.
+    // 탭은 남는다(종이의 윗변) — 전체 보기가 선택된 채로.
+    expect(screen.getByRole("button", { name: "전체 보기" })).toHaveAttribute("aria-pressed", "true");
     expect(heading("내 정보")).toBeInTheDocument();
     expect(screen.queryByText(/별명과 비밀번호/)).not.toBeInTheDocument();
     expect(heading("관리")).not.toBeInTheDocument();
