@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
-import { CircleHelp, FileText, NotebookPen, RefreshCw, Search, Trash2 } from "lucide-react";
+import { useMemo, useState, type ReactNode } from "react";
+import { CircleHelp, FileText, Lock, NotebookPen, RefreshCw, Search, Trash2 } from "lucide-react";
 
 import { NewNoteDialog } from "@/components/notes/new-note-dialog";
 
@@ -10,6 +10,7 @@ import { EmptyState } from "@/components/shell/empty-state";
 import { PageHeader } from "@/components/shell/page-header";
 import { DocumentUploadDialog } from "@/components/files/document-upload-dialog";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { useFiles } from "@/lib/use-files";
 import { useRole } from "@/lib/role-context";
@@ -127,13 +128,28 @@ function FilesEmpty({ hasSearch }: { hasSearch: boolean }) {
   );
 }
 
-function DeleteButton({ file, onDeleteRequest }: { file: FileEntry; onDeleteRequest: (file: FileEntry) => void }) {
+// In the wide table the trash shows on row hover or focus, soft red on hover; phone
+// cards always show it, since touch has no hover (운하 2026-12-13).
+// 넓은 표에선 휴지통이 줄에 마우스를 올리거나 초점이 올 때 보이고 마우스를 올리면 옅은
+// 빨강. 휴대폰 카드는 마우스가 없어 늘 보인다 (운하 2026-12-13).
+function DeleteButton({
+  file,
+  onDeleteRequest,
+  reveal = false,
+}: {
+  file: FileEntry;
+  onDeleteRequest: (file: FileEntry) => void;
+  reveal?: boolean;
+}) {
   return (
     <Button
       variant="ghost"
       size="icon-sm"
       aria-label={`${file.source_file} 삭제`}
-      className="text-taupe hover:text-semantic-error"
+      className={cn(
+        "text-taupe hover:bg-semantic-error-soft hover:text-semantic-error focus-visible:opacity-100",
+        reveal && "opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100",
+      )}
       onClick={(event) => {
         event.stopPropagation();
         onDeleteRequest(file);
@@ -146,22 +162,54 @@ function DeleteButton({ file, onDeleteRequest }: { file: FileEntry; onDeleteRequ
 
 const PIECES_HELP = "다정 AI가 답의 근거를 찾으려고 문서를 나눈 문단 조각 수입니다";
 
+// Admin tab only: checkboxes for bulk delete (운하 2026-12-13).
+// 관리 탭 전용: 일괄 삭제용 체크 상자 (운하 2026-12-13).
+interface Selection {
+  has: (file: FileEntry) => boolean;
+  toggle: (file: FileEntry) => void;
+  all: boolean | "indeterminate";
+  toggleAll: () => void;
+}
+
+function RowCheck({ file, selection }: { file: FileEntry; selection: Selection }) {
+  return (
+    <Checkbox
+      aria-label={`${file.source_file} 선택`}
+      checked={selection.has(file)}
+      onCheckedChange={() => selection.toggle(file)}
+      onClick={(event) => event.stopPropagation()}
+    />
+  );
+}
+
 function FilesTable({
   files,
   onDeleteRequest,
   canEditRestricted,
   onOpen,
+  selection,
 }: {
   files: FileEntry[];
   onDeleteRequest?: (file: FileEntry) => void;
   canEditRestricted: boolean;
   onOpen: (file: FileEntry) => void;
+  selection?: Selection;
 }) {
   return (
     <div className="hidden w-full overflow-x-auto rounded-xl border border-primary-soft bg-canvas md:block">
       <table className="w-full border-collapse text-left">
         <thead>
           <tr className="border-b border-primary-soft bg-primary-soft text-caption-bold text-primary">
+            {selection && (
+              <th className="w-10 py-3 pr-0 pl-4">
+                <Checkbox
+                  aria-label="보이는 자료 모두 선택"
+                  checked={selection.all}
+                  onCheckedChange={selection.toggleAll}
+                  className="bg-canvas"
+                />
+              </th>
+            )}
             <th className="px-4 py-3">파일명</th>
             <th className="px-4 py-3">종류</th>
             <th className="px-4 py-3">학기</th>
@@ -182,8 +230,16 @@ function FilesTable({
             <tr
               key={file.doc_id}
               onClick={() => onOpen(file)}
-              className="cursor-pointer border-b border-primary-soft/70 transition-colors last:border-b-0 hover:bg-primary-soft/40"
+              className={cn(
+                "group cursor-pointer border-b border-primary-soft/70 transition-colors last:border-b-0 hover:bg-primary-soft/40",
+                selection?.has(file) && "bg-primary-soft/30",
+              )}
             >
+              {selection && (
+                <td className="w-10 py-2.5 pr-0 pl-4" onClick={(event) => event.stopPropagation()}>
+                  <RowCheck file={file} selection={selection} />
+                </td>
+              )}
               <td className="max-w-[34rem] px-4 py-2.5">
                 <FileName file={file} canEditRestricted={canEditRestricted} onOpen={onOpen} />
               </td>
@@ -194,7 +250,7 @@ function FilesTable({
               <td className="px-4 py-2.5 text-right whitespace-nowrap text-mocha">{file.chunk_count}조각</td>
               {onDeleteRequest && (
                 <td className="px-4 py-2.5 text-right">
-                  <DeleteButton file={file} onDeleteRequest={onDeleteRequest} />
+                  <DeleteButton file={file} onDeleteRequest={onDeleteRequest} reveal />
                 </td>
               )}
             </tr>
@@ -210,11 +266,13 @@ function FilesCardList({
   onDeleteRequest,
   canEditRestricted,
   onOpen,
+  selection,
 }: {
   files: FileEntry[];
   onDeleteRequest?: (file: FileEntry) => void;
   canEditRestricted: boolean;
   onOpen: (file: FileEntry) => void;
+  selection?: Selection;
 }) {
   return (
     // Phones: one compact row per file — name, then folder, then kind · semester and
@@ -230,6 +288,11 @@ function FilesCardList({
             onClick={() => onOpen(file)}
             className="flex cursor-pointer items-start gap-3 border-b border-primary-soft/70 px-3 py-3 last:border-b-0"
           >
+            {selection && (
+              <span className="pt-2" onClick={(event) => event.stopPropagation()}>
+                <RowCheck file={file} selection={selection} />
+              </span>
+            )}
             <FormatIcon name={file.source_file} />
             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
               <button
@@ -268,10 +331,22 @@ function FilesCardList({
 export function FilesClient({
   embedded = false,
   onDeleteRequest,
+  onBulkDeleteRequest,
+  actions: extraActions,
+  notice,
   reloadKey = 0,
 }: {
   embedded?: boolean;
   onDeleteRequest?: (file: FileEntry) => void;
+  // Admin tab: checkboxes and a bulk bar; the tab owns the confirm (2026-12-13).
+  // 관리 탭: 체크 상자와 일괄 막대. 확인 창은 탭이 맡는다 (2026-12-13).
+  onBulkDeleteRequest?: (files: FileEntry[]) => void;
+  // Admin tab: its upload button joins the one toolbar row (2026-12-13).
+  // 관리 탭: 자료 올리기 버튼이 한 줄 도구 막대에 들어온다 (2026-12-13).
+  actions?: ReactNode;
+  // Admin tab: shown under the toolbar row (indexing chips).
+  // 관리 탭: 도구 줄 아래에 보인다 (색인 중 칩).
+  notice?: ReactNode;
   reloadKey?: number;
 } = {}) {
   const [internalReload, setInternalReload] = useState(0);
@@ -282,17 +357,46 @@ export function FilesClient({
   const [type, setType] = useState("all");
   const [year, setYear] = useState("all");
   const [sort, setSort] = useState<FileSort>("name");
+  const [restrictedOnly, setRestrictedOnly] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(() => new Set());
+  // A new filter or a reload starts a fresh selection, so nothing hidden stays picked.
+  // 필터가 바뀌거나 다시 불러오면 선택을 비워, 안 보이는 것이 선택된 채 남지 않게 한다.
+  const selectionKey = `${type}|${year}|${query}|${restrictedOnly}|${reloadKey}|${internalReload}`;
+  const [seenSelectionKey, setSeenSelectionKey] = useState(selectionKey);
+  if (seenSelectionKey !== selectionKey) {
+    setSeenSelectionKey(selectionKey);
+    setSelected(new Set());
+  }
   const [previewing, setPreviewing] = useState<FileEntry | null>(null);
   const role = useRole();
   const canEditRestricted = role === null || role === "owner" || role === "president";
 
   const filteredFiles = useMemo(
-    () => sortFiles(filterFiles(files, { type, year, query }), sort),
-    [files, type, year, query, sort],
+    () => sortFiles(filterFiles(files, { type, year, query, restrictedOnly }), sort),
+    [files, type, year, query, restrictedOnly, sort],
   );
+  const restrictedCount = useMemo(() => files.filter((file) => file.restricted).length, [files]);
+  const picked = filteredFiles.filter((file) => selected.has(file.doc_id));
+  const selection: Selection | undefined = onBulkDeleteRequest
+    ? {
+        has: (file) => selected.has(file.doc_id),
+        toggle: (file) =>
+          setSelected((prev) => {
+            const next = new Set(prev);
+            if (next.has(file.doc_id)) next.delete(file.doc_id);
+            else next.add(file.doc_id);
+            return next;
+          }),
+        all: picked.length === 0 ? false : picked.length === filteredFiles.length ? true : "indeterminate",
+        toggleAll: () =>
+          setSelected(
+            picked.length === filteredFiles.length ? new Set() : new Set(filteredFiles.map((file) => file.doc_id)),
+          ),
+      }
+    : undefined;
   const types = useMemo(() => typeCounts(files), [files]);
   const years = useMemo(() => yearOptions(files), [files]);
-  const filtering = query.trim() !== "" || type !== "all" || year !== "all";
+  const filtering = query.trim() !== "" || type !== "all" || year !== "all" || restrictedOnly;
 
   if (loading && files.length === 0) {
     return <div className="p-8 text-center text-taupe">로딩 중...</div>;
@@ -307,6 +411,7 @@ export function FilesClient({
           <RefreshCw className="size-4" />
         </Button>
       )}
+      {extraActions}
     </div>
   );
 
@@ -336,6 +441,23 @@ export function FilesClient({
             </button>
           );
         })}
+        {restrictedCount > 0 && (
+          <button
+            type="button"
+            aria-pressed={restrictedOnly}
+            onClick={() => setRestrictedOnly((on) => !on)}
+            className={cn(
+              "inline-flex shrink-0 items-center gap-1 rounded-full border px-3 py-1 text-body-sm whitespace-nowrap transition-colors",
+              restrictedOnly
+                ? "border-espresso bg-espresso text-cream"
+                : "border-hairline bg-canvas text-mocha hover:border-hairline-strong hover:text-ink",
+            )}
+          >
+            <Lock aria-hidden className="size-3.5" />
+            제한{" "}
+            <span className={restrictedOnly ? "opacity-80" : "text-taupe"}>{restrictedCount}</span>
+          </button>
+        )}
       </div>
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <div className="relative w-full sm:w-72">
@@ -387,8 +509,8 @@ export function FilesClient({
           the admin tab embeds a compact row instead.
           단독 페이지는 검색을 동작으로 둔 테마 제목 띠, 관리 탭 안에서는 간단한 줄. */}
       {embedded ? (
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <p className="text-caption text-taupe">{files.length}개 자료</p>
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-body-sm font-semibold text-ink">{files.length}개 자료</p>
           {actions}
         </div>
       ) : (
@@ -397,6 +519,7 @@ export function FilesClient({
         </PageHeader>
       )}
 
+      {notice}
       {files.length > 0 && filters}
 
       {error && (
@@ -413,17 +536,42 @@ export function FilesClient({
       ) : (
         !error && (
           <>
+            {onBulkDeleteRequest && picked.length > 0 && (
+              <div
+                role="region"
+                aria-label="선택한 자료"
+                className="flex animate-in items-center justify-between gap-3 rounded-xl border border-hairline bg-surface px-4 py-2.5 duration-200 fade-in slide-in-from-top-1"
+              >
+                <span className="text-body-sm font-semibold text-ink">{picked.length}개 선택됨</span>
+                <div className="flex items-center gap-2">
+                  <Button variant="ghost" size="sm" onClick={() => setSelected(new Set())}>
+                    선택 해제
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => onBulkDeleteRequest(picked)}
+                    className="border-semantic-error/40 text-semantic-error hover:bg-semantic-error-soft hover:text-semantic-error"
+                  >
+                    <Trash2 aria-hidden className="size-4" />
+                    선택 삭제
+                  </Button>
+                </div>
+              </div>
+            )}
             <FilesTable
               files={filteredFiles}
               onDeleteRequest={onDeleteRequest}
               canEditRestricted={canEditRestricted}
               onOpen={setPreviewing}
+              selection={selection}
             />
             <FilesCardList
               files={filteredFiles}
               onDeleteRequest={onDeleteRequest}
               canEditRestricted={canEditRestricted}
               onOpen={setPreviewing}
+              selection={selection}
             />
           </>
         )

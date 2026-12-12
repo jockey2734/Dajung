@@ -78,4 +78,13 @@ describe("typeCounts and yearOptions", () => {
   it("lists years newest first with unknown last", () => {
     expect(yearOptions(files)).toEqual(["2025", "2024", "2019", UNKNOWN_YEAR]);
   });
+
+  it("keeps only restricted files with the 🔒 제한 pill (2026-12-13)", () => {
+    const locked = { ...file("잠긴 명단.xlsx", "admin_doc", "2025-1"), restricted: true };
+    const all = [...files, locked];
+    const base = { type: "all", year: "all", query: "" };
+    expect(filterFiles(all, { ...base, restrictedOnly: true }).map((f) => f.source_file)).toEqual(["잠긴 명단.xlsx"]);
+    expect(filterFiles(all, base)).toHaveLength(all.length);
+    expect(filterFiles(all, { ...base, type: "budget", restrictedOnly: true })).toEqual([]);
+  });
 });
