@@ -109,7 +109,7 @@ def test_edits_show_without_restart(data_dir: Path) -> None:
     assert second is not None and [e.title for e in second.events] == ["새 사건"]
 
 
-async def test_members_read_the_timeline_sorted(api_harness: ApiHarness, data_dir: Path) -> None:
+async def test_staff_read_the_timeline_sorted(api_harness: ApiHarness, data_dir: Path) -> None:
     client, factory, _ = api_harness
     _write(
         data_dir,
@@ -121,7 +121,7 @@ async def test_members_read_the_timeline_sorted(api_harness: ApiHarness, data_di
         "  - {date: 2020-10-28, title: 승격, kind: milestone}\n"
         "  - {date: '2015', title: 창립}\n",
     )
-    response = await client.get("/timeline", headers=await _headers(factory, "member"))
+    response = await client.get("/timeline", headers=await _headers(factory, "staff"))
 
     assert response.status_code == 200
     body = response.json()
@@ -149,6 +149,16 @@ async def test_broken_file_is_503(api_harness: ApiHarness, data_dir: Path) -> No
     response = await client.get("/timeline", headers=await _headers(factory, "owner"))
     assert response.status_code == 503
     assert response.json()["error"]["code"] == "timeline_unavailable"
+
+
+async def test_members_cannot_read_the_timeline(api_harness: ApiHarness, data_dir: Path) -> None:
+    # Past presidents and events are staff-only (운하 2026-12-12, ADR-034 amendment).
+    # 역대 회장·사건은 집행부만 본다 (운하 2026-12-12, ADR-034 개정).
+    client, factory, _ = api_harness
+    _write(data_dir, "founded: 2015\npresidents:\n  - {name: 회장 A, from: 2015-1}\n")
+    response = await client.get("/timeline", headers=await _headers(factory, "member"))
+    assert response.status_code == 403
+    assert "회장 A" not in response.text
 
 
 async def test_timeline_needs_login(api_harness: ApiHarness) -> None:

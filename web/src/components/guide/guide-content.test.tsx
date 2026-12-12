@@ -37,6 +37,8 @@ describe("GuideContent sections by role (ADR-034)", () => {
     // 일반 부원은 찻장을 보고, 편집을 허락받을 수 있다 (ADR-034, 2026-12-10).
     expect(heading("찻장")).toBeInTheDocument();
     expect(screen.getByText(/찻장 편집.*허락하면/)).toBeInTheDocument();
+    // 연혁 is staff-only (운하 2026-12-12). 연혁은 집행부만 본다.
+    expect(heading("연혁")).not.toBeInTheDocument();
   });
 
   it("shows 집행부 the documents, pantry and term rules but not admin work", () => {

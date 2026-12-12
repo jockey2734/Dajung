@@ -1,6 +1,11 @@
-"""Club history timeline for every signed-in role, members included (2026-12-12).
+"""Club history timeline for 집행부 accounts only (2026-12-12).
 
-로그인한 모든 역할(부원 포함)이 보는 동아리 연혁 타임라인 (2026-12-12).
+집행부 계정만 보는 동아리 연혁 타임라인 (2026-12-12).
+
+운하 2026-12-12: past presidents and events are staff-only; members get the club
+basics from the club_basics note in chat instead (ADR-034 amendment).
+운하 2026-12-12: 역대 회장·사건은 집행부만 본다. 일반 부원은 채팅에서 club_basics
+노트로 기본 정보만 받는다 (ADR-034 개정).
 
 The data is a server-side file (data/timeline.yaml) edited by hand; there is no edit
 endpoint by design (spec 2026-12-12, option B).
@@ -13,7 +18,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter
 
-from api.app.core.deps import CurrentUser
+from api.app.core.deps import StaffUser
 from api.app.core.errors import ApiError
 from api.app.schemas.timeline import PresidentTermOut, TimelineEventOut, TimelineOut
 from api.app.timeline.load import TimelineError, load_timeline
@@ -22,7 +27,7 @@ router = APIRouter(prefix="/timeline", tags=["timeline"])
 
 
 @router.get("")
-async def get_timeline(current: CurrentUser) -> TimelineOut:
+async def get_timeline(current: StaffUser) -> TimelineOut:
     """President terms and events, oldest first; empty until the file exists.
 
     회장 임기와 사건을 오래된 순으로. 파일이 생기기 전에는 비어 있다.

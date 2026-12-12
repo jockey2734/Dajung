@@ -23,9 +23,9 @@ export function resolveAppGate(me: MeGate | null): "/password" | null {
   return null;
 }
 
-// /files, /info and notes: normal members go back to chat (ADR-034). A missing me is
+// /files, /info, /history and notes: normal members go back to chat (ADR-034). A missing me is
 // let through — the API answers 403 anyway, and privileges never hinge on it.
-// /files·/info·노트: 일반 부원은 채팅으로 돌려보낸다 (ADR-034). me 조회 실패는
+// /files·/info·/history·노트: 일반 부원은 채팅으로 돌려보낸다 (ADR-034). me 조회 실패는
 // 통과시킨다 — 어차피 API가 403을 준다.
 export function resolveDocsGate(me: { role: Role } | null): "/chat" | null {
   if (me && !isExecutive(me.role)) return "/chat";

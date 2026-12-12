@@ -22,9 +22,9 @@ describe("BottomTabBar", () => {
     expect(screen.getByRole("link", { name: "채팅" })).not.toHaveAttribute("aria-current");
   });
 
-  it("gives normal members 채팅, 찻장 and 연혁 (ADR-034; 연혁 2026-12-12)", () => {
+  it("gives normal members 채팅 and 찻장 only (ADR-034; 연혁 staff-only 2026-12-12)", () => {
     render(<BottomTabBar role="member" />);
     const links = screen.getAllByRole("link").map((link) => link.getAttribute("href"));
-    expect(links).toEqual(["/chat", "/pantry", "/history"]);
+    expect(links).toEqual(["/chat", "/pantry"]);
   });
 });
