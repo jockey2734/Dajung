@@ -15,16 +15,16 @@ describe("BottomTabBar", () => {
     render(<BottomTabBar role="staff" />);
     const nav = screen.getByRole("navigation", { name: "페이지" });
     expect(nav).toHaveClass("sm:hidden");
-    for (const [label, href] of [["채팅", "/chat"], ["찻장", "/pantry"], ["자료", "/files"], ["정보", "/info"]]) {
+    for (const [label, href] of [["채팅", "/chat"], ["찻장", "/pantry"], ["자료", "/files"], ["정보", "/info"], ["연혁", "/history"]]) {
       expect(screen.getByRole("link", { name: label })).toHaveAttribute("href", href);
     }
     expect(screen.getByRole("link", { name: "찻장" })).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("link", { name: "채팅" })).not.toHaveAttribute("aria-current");
   });
 
-  it("gives normal members only 채팅 and 찻장 (ADR-034, 2026-12-10)", () => {
+  it("gives normal members 채팅, 찻장 and 연혁 (ADR-034; 연혁 2026-12-12)", () => {
     render(<BottomTabBar role="member" />);
     const links = screen.getAllByRole("link").map((link) => link.getAttribute("href"));
-    expect(links).toEqual(["/chat", "/pantry"]);
+    expect(links).toEqual(["/chat", "/pantry", "/history"]);
   });
 });

@@ -219,6 +219,14 @@
   --ring: #7D3C3A;
   --page-bg: #F6E9E6;
 }
+[data-page="history"] {
+  /* 보이차 aged amber (연혁, 2026-12-12) */
+  --primary: #7A5418;
+  --primary-soft: #F3E6CC;
+  --primary-pressed: #5C3F12;
+  --ring: #7A5418;
+  --page-bg: #F8F0DF;
+}
 
 @layer base {
   * {

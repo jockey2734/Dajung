@@ -21,9 +21,10 @@ export function isExecutive(role: Role): boolean {
 // null (me failed) keeps every page — the API still guards them.
 // 일반 부원은 채팅뿐이라 바꿀 페이지가 없다 (ADR-034).
 // null(me 실패)은 다 보여 준다 — API가 여전히 막는다.
-// Pages a normal member sees: chat and a view-only 찻장 (ADR-034, 2026-12-10).
-// 일반 부원이 보는 페이지: 채팅과 보기 전용 찻장 (ADR-034, 2026-12-10).
-const MEMBER_PAGES: ReadonlySet<string> = new Set(["/chat", "/pantry"]);
+// Pages a normal member sees: chat, a view-only 찻장 (ADR-034, 2026-12-10) and the
+// club history (2026-12-12).
+// 일반 부원이 보는 페이지: 채팅, 보기 전용 찻장 (ADR-034, 2026-12-10), 연혁 (2026-12-12).
+const MEMBER_PAGES: ReadonlySet<string> = new Set(["/chat", "/pantry", "/history"]);
 
 // A missing role (me lookup failed) shows every page; the API still refuses.
 // 역할을 모르면(me 조회 실패) 모든 페이지를 보인다. 어차피 API가 거절한다.

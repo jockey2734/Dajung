@@ -192,6 +192,17 @@ export function GuideContent({
         </Section>
       )}
 
+      <Section title="연혁">
+        <Points
+          items={[
+            "연혁: 2015년 창립부터 지금까지 다정이 걸어온 길을 봅니다. 위 그래프의 막대(회장 임기)나 점(주요 사건)을 누르면 그해 카드로 이동합니다.",
+            ...(executive
+              ? ["연혁은 화면에서 고칠 수 없습니다. 빠지거나 틀린 내용은 운영자에게 알려 주세요."]
+              : []),
+          ]}
+        />
+      </Section>
+
       <Section title="내 정보">
         <Points items={accountPoints} />
       </Section>
