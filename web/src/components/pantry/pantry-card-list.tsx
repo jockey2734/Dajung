@@ -15,43 +15,11 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { formatRelativeTime } from "@/lib/relative-time";
+import { finishOpenPack, isLow } from "@/lib/pantry-view";
+import { ItemMenu, KindPill, LowTag, RemainingGauge } from "./pantry-bits";
 
 import { parseQuantity } from "@/types/pantry";
 import type { NewPantryItem, OrderField, PantryItemOut, PantryKind, PantryRemainingPct, SortField } from "@/types/pantry";
-
-function RemainingSegmentBar({ pct, isCoffee }: { pct: PantryRemainingPct, isCoffee: boolean }) {
-  const blocks = pct / 25;
-  const isWarning = isCoffee && pct <= 25;
-  const isDanger = isCoffee && pct === 0;
-  
-  const colorClass = isDanger 
-    ? "bg-semantic-error" 
-    : isWarning 
-      ? "bg-semantic-warning" 
-      : "bg-espresso";
-      
-  return (
-    <div className="flex gap-[2px]">
-      {[1, 2, 3, 4, 5].map(i => (
-        <div 
-          key={i} 
-          className={`h-2 w-4 rounded-sm ${i <= blocks ? colorClass : 'bg-muted-token'}`} 
-        />
-      ))}
-    </div>
-  )
-}
-
-function KindBadge({ kind }: { kind: PantryKind }) {
-  const label = kind === "coffee" ? "커피" : kind === "tea" ? "차" : "기타";
-  const bgClass = kind === "coffee" ? "bg-espresso text-cream" : kind === "tea" ? "bg-tea-green-soft text-tea-green" : "bg-surface text-taupe border border-hairline";
-  
-  return (
-    <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-caption-bold ${bgClass}`}>
-      {label}
-    </span>
-  );
-}
 
 interface PantryCardListProps {
   items: PantryItemOut[];
@@ -162,42 +130,55 @@ export function PantryCardList({ items, sort, order, onSortChange, onUpdate, onD
       </div>
 
       <div className="grid gap-3">
-        {items.map(item => (
-          <div 
-            key={item.id}
-            onClick={canEdit ? () => openEdit(item) : undefined}
-            className={cn(
-              "flex flex-col gap-2 p-3 rounded-lg border border-card-border bg-canvas shadow-sm",
-              canEdit && "cursor-pointer hover:border-input transition-colors",
-            )}
-          >
-            {/* Phones stack the name over the gauge so a long name is not squeezed.
-                휴대폰은 이름 아래에 잔량을 놓아 긴 이름이 눌리지 않게 한다. */}
-            <div className="flex flex-col gap-1.5 sm:flex-row sm:items-start sm:justify-between">
-              <div className="flex min-w-0 items-center gap-2">
-                <span className="min-w-0 font-semibold text-ink">{item.name}</span>
-                <KindBadge kind={item.kind} />
-              </div>
-              <div className="flex shrink-0 items-center gap-2">
-                <span className="text-sm text-taupe">{item.quantity}개</span>
-                <RemainingSegmentBar pct={item.remaining_pct} isCoffee={item.kind === "coffee"} />
-                <span className="text-sm font-mono text-taupe">{item.remaining_pct}%</span>
-                {item.estimated_g !== null && (
-                  <span className="text-caption text-taupe">{item.estimated_g}g</span>
+        {items.map((item) => {
+          const low = isLow(item);
+          return (
+            <div
+              key={item.id}
+              onClick={canEdit ? () => openEdit(item) : undefined}
+              className={cn(
+                "flex flex-col gap-2 rounded-xl border border-hairline bg-canvas p-3.5",
+                canEdit && "cursor-pointer transition-colors hover:border-hairline-strong",
+              )}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                  <span className="min-w-0 font-semibold text-ink">{item.name}</span>
+                  <KindPill kind={item.kind} />
+                  {low && <LowTag />}
+                </div>
+                {canEdit && (
+                  <ItemMenu
+                    name={item.name}
+                    onEdit={() => openEdit(item)}
+                    onFinish={() => void onUpdate(item.id, finishOpenPack(item))}
+                    onDelete={() => setDeleteId(item.id)}
+                    className="-mt-1 -mr-1.5 shrink-0"
+                  />
                 )}
               </div>
-            </div>
-            
-            <div className="flex justify-between items-end mt-1">
-              <div className="text-caption text-taupe line-clamp-1 flex-1 pr-4">
-                {item.note || "-"}
+              {/* Tap a step to set what is left in the open pack, without opening the form.
+                  칸을 눌러 연 봉지의 남은 양을 바로 바꾼다 (편집 창은 안 열림). */}
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <RemainingGauge
+                  pct={item.remaining_pct}
+                  low={low}
+                  name={item.name}
+                  onChange={canEdit ? (pct) => void onUpdate(item.id, { remaining_pct: pct }) : undefined}
+                />
+                <span className="font-mono text-sm text-ink">{item.remaining_pct}%</span>
+                <span className="text-sm text-taupe">{item.quantity}개</span>
+                {item.estimated_g !== null && <span className="text-caption text-taupe">{item.estimated_g}g</span>}
               </div>
-              <div className="text-micro text-sand whitespace-nowrap">
-                {item.updated_by.name} · {formatRelativeTime(item.updated_at)}
+              <div className="flex items-end justify-between gap-4">
+                <div className="line-clamp-1 flex-1 text-caption text-taupe">{item.note || "-"}</div>
+                <div className="text-micro whitespace-nowrap text-sand">
+                  {item.updated_by.name} · {formatRelativeTime(item.updated_at)}
+                </div>
               </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
 
       <Dialog open={!!editingItem || adding} onOpenChange={(open) => {

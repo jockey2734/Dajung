@@ -1,23 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { 
-  ArrowDownIcon, 
-  ArrowUpIcon, 
-  MoreHorizontal, 
-  Trash2,
-  Check,
-  X
-} from "lucide-react";
+import { ArrowDownIcon, ArrowUpIcon, Check, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import {
   Dialog,
   DialogContent,
@@ -27,32 +14,12 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { formatRelativeTime } from "@/lib/relative-time";
+import { finishOpenPack, isLow } from "@/lib/pantry-view";
+import { cn } from "@/lib/utils";
+import { ItemMenu, KindPill, LowTag, RemainingGauge, kindTint } from "./pantry-bits";
 
 import { parseQuantity } from "@/types/pantry";
 import type { NewPantryItem, PantryItemOut, PantryKind, PantryRemainingPct, SortField, OrderField } from "@/types/pantry";
-
-function RemainingSegmentBar({ pct, isCoffee }: { pct: PantryRemainingPct, isCoffee: boolean }) {
-  const blocks = pct / 25;
-  const isWarning = isCoffee && pct <= 25;
-  const isDanger = isCoffee && pct === 0;
-  
-  const colorClass = isDanger 
-    ? "bg-semantic-error" 
-    : isWarning 
-      ? "bg-semantic-warning" 
-      : "bg-espresso";
-      
-  return (
-    <div className="flex gap-[2px]">
-      {[1, 2, 3, 4, 5].map(i => (
-        <div 
-          key={i} 
-          className={`h-2 w-4 rounded-sm ${i <= blocks ? colorClass : 'bg-muted-token'}`} 
-        />
-      ))}
-    </div>
-  )
-}
 
 interface PantryTableProps {
   items: PantryItemOut[];
@@ -110,7 +77,7 @@ export function PantryTable({ items, sort, order, onSortChange, onUpdate, onDele
 
   return (
     <>
-      <div className="w-full overflow-x-auto rounded-md border border-card-border bg-canvas">
+      <div className="w-full overflow-x-auto rounded-xl border border-hairline bg-canvas">
         <table className="w-full text-left border-collapse">
           <thead>
             <tr className="bg-primary-soft text-caption-bold text-primary border-b border-hairline">
@@ -128,13 +95,13 @@ export function PantryTable({ items, sort, order, onSortChange, onUpdate, onDele
               >
                 남은 양 <SortIcon field="remaining_pct" />
               </th>
-              <th className="px-4 py-3">용량(g)</th>
+              <th className="px-4 py-3" title="한 봉지·통의 무게">총 용량</th>
               <th className="px-4 py-3">메모</th>
               <th 
                 className="px-4 py-3 cursor-pointer hover:bg-primary-soft/60"
                 onClick={() => onSortChange("updated_at")}
               >
-                수정 <SortIcon field="updated_at" />
+                최근 수정 <SortIcon field="updated_at" />
               </th>
               {canEdit && <th className="px-4 py-3 w-10"></th>}
             </tr>
@@ -146,6 +113,7 @@ export function PantryTable({ items, sort, order, onSortChange, onUpdate, onDele
                   key={item.id}
                   item={item}
                   onUpdate={(updates) => onUpdate(item.id, updates)}
+                  onFinish={() => onUpdate(item.id, finishOpenPack(item))}
                   onDeleteRequest={() => setDeleteId(item.id)}
                 />
               ) : (
@@ -255,26 +223,30 @@ export function PantryTable({ items, sort, order, onSortChange, onUpdate, onDele
   );
 }
 
-const KIND_LABELS: Record<PantryKind, string> = { coffee: "커피", tea: "차", other: "기타" };
-
 function ReadOnlyRow({ item }: { item: PantryItemOut }) {
+  const low = isLow(item);
   return (
-    <tr className="border-b border-hairline">
-      <td className="px-4 py-3 font-medium text-espresso">{item.name}</td>
-      <td className="px-4 py-3">{KIND_LABELS[item.kind]}</td>
+    <tr className="border-b border-hairline-soft">
+      <td className="px-4 py-3">
+        <span className="flex items-center gap-1.5 font-medium text-ink">
+          {item.name}
+          {low && <LowTag />}
+        </span>
+      </td>
+      <td className="px-4 py-3">
+        <KindPill kind={item.kind} />
+      </td>
       <td className="px-4 py-3">{item.quantity}개</td>
       <td className="px-4 py-3">
         <div className="flex items-center gap-2">
-          <RemainingSegmentBar pct={item.remaining_pct} isCoffee={item.kind === "coffee"} />
+          <RemainingGauge pct={item.remaining_pct} low={low} name={item.name} />
           <span className="font-mono text-sm">{item.remaining_pct}%</span>
-          {item.estimated_g !== null && (
-            <span className="text-caption text-taupe ml-1">{item.estimated_g}g</span>
-          )}
+          {item.estimated_g !== null && <span className="text-caption text-taupe">{item.estimated_g}g</span>}
         </div>
       </td>
-      <td className="px-4 py-3">{item.capacity_g ?? "-"}</td>
+      <td className="px-4 py-3">{item.capacity_g === null ? "-" : `${item.capacity_g}g`}</td>
       <td className="px-4 py-3 text-taupe">{item.note || "-"}</td>
-      <td className="px-4 py-3 text-caption text-taupe whitespace-nowrap">
+      <td className="px-4 py-3 text-caption whitespace-nowrap text-taupe">
         {item.updated_by.name} · {formatRelativeTime(item.updated_at)}
       </td>
     </tr>
@@ -284,16 +256,28 @@ function ReadOnlyRow({ item }: { item: PantryItemOut }) {
 function EditableRow({ 
   item, 
   onUpdate, 
+  onFinish,
   onDeleteRequest 
 }: { 
   item: PantryItemOut, 
   onUpdate: (u: Partial<PantryItemOut>) => void,
+  onFinish: () => void,
   onDeleteRequest: () => void 
 }) {
+  const low = isLow(item);
   const [name, setName] = useState(item.name);
   const [note, setNote] = useState(item.note || "");
   const [capacity, setCapacity] = useState(item.capacity_g?.toString() || "");
   const [quantity, setQuantity] = useState(item.quantity.toString());
+  // 다 마심 changes the count from outside this box: follow the saved value
+  // (React's "adjust state on prop change" pattern, no effect needed).
+  // 다 마심은 이 칸 밖에서 수를 바꾼다. 저장된 값을 따라간다 (effect 없이 prop
+  // 변화에 맞춰 state를 고치는 React 방식).
+  const [seenQuantity, setSeenQuantity] = useState(item.quantity);
+  if (seenQuantity !== item.quantity) {
+    setSeenQuantity(item.quantity);
+    setQuantity(item.quantity.toString());
+  }
 
   // An empty or out-of-range 수량 is not sent; the field goes back to the saved count.
   // 비었거나 범위 밖인 수량은 보내지 않고, 칸은 저장된 수로 되돌린다.
@@ -318,20 +302,30 @@ function EditableRow({
   const timeStr = formatRelativeTime(item.updated_at);
 
   return (
-    <tr className="border-b border-hairline hover:bg-primary-soft/40 transition-colors group">
+    <tr className="group border-b border-hairline-soft transition-colors hover:bg-primary-soft/30">
       <td className="px-4 py-2">
-        <Input 
-          value={name}
-          onChange={e => setName(e.target.value)}
-          onBlur={() => handleBlur("name", name)}
-          className="h-8 border-transparent bg-transparent hover:border-input focus:bg-canvas"
-        />
+        <div className="flex items-center gap-1">
+          <Input 
+            value={name}
+            onChange={e => setName(e.target.value)}
+            onBlur={() => handleBlur("name", name)}
+            aria-label="항목 이름"
+            className="h-8 border-transparent bg-transparent hover:border-input focus:bg-canvas"
+          />
+          {low && <LowTag />}
+        </div>
       </td>
       <td className="px-4 py-2">
         <select 
           value={item.kind}
           onChange={e => onUpdate({ kind: e.target.value as PantryKind })}
-          className="h-8 bg-transparent text-sm cursor-pointer outline-none"
+          aria-label={`${item.name} 종류`}
+          // A tinted pill so 차/커피/기타 read at a glance (2026-12-13).
+          // 차·커피·기타가 한눈에 보이도록 색 알약 (2026-12-13).
+          className={cn(
+            "h-7 cursor-pointer appearance-none rounded-full px-2.5 text-caption-bold outline-none focus-visible:ring-1 focus-visible:ring-ring",
+            kindTint(item.kind),
+          )}
         >
           <option value="coffee">커피</option>
           <option value="tea">차</option>
@@ -348,16 +342,22 @@ function EditableRow({
             type="number"
             min={0}
             max={999}
-            className="h-8 w-16 border-transparent bg-transparent hover:border-input focus:bg-canvas"
+            className="h-8 w-14 px-1.5 text-right [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none border-transparent bg-transparent hover:border-input focus:bg-canvas"
           />
           <span className="text-caption text-taupe">개</span>
         </div>
       </td>
       <td className="px-4 py-2">
         <div className="flex items-center gap-2">
-          <RemainingSegmentBar pct={item.remaining_pct} isCoffee={item.kind === "coffee"} />
+          <RemainingGauge
+            pct={item.remaining_pct}
+            low={low}
+            name={item.name}
+            onChange={(pct) => onUpdate({ remaining_pct: pct })}
+          />
           <select 
             value={item.remaining_pct}
+            aria-label={`${item.name} 남은 양`}
             onChange={e => onUpdate({ remaining_pct: parseInt(e.target.value) as PantryRemainingPct })}
             className="bg-transparent text-sm cursor-pointer outline-none font-mono"
           >
@@ -373,13 +373,17 @@ function EditableRow({
         </div>
       </td>
       <td className="px-4 py-2">
-        <Input 
-          value={capacity}
-          onChange={e => setCapacity(e.target.value)}
-          onBlur={() => handleBlur("capacity_g", capacity ? parseInt(capacity, 10) : null)}
-          className="h-8 w-20 border-transparent bg-transparent hover:border-input focus:bg-canvas"
-          type="number"
-        />
+        <div className="flex items-center gap-1">
+          <Input 
+            value={capacity}
+            onChange={e => setCapacity(e.target.value)}
+            onBlur={() => handleBlur("capacity_g", capacity ? parseInt(capacity, 10) : null)}
+            aria-label={`${item.name} 총 용량`}
+            className="h-8 w-16 px-1.5 text-right [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none border-transparent bg-transparent hover:border-input focus:bg-canvas"
+            type="number"
+          />
+          <span className="text-caption text-taupe">g</span>
+        </div>
       </td>
       <td className="px-4 py-2">
         <Input 
@@ -393,19 +397,10 @@ function EditableRow({
       <td className="px-4 py-2 text-caption text-taupe whitespace-nowrap">
         {item.updated_by.name} · {timeStr}
       </td>
-      <td className="px-4 py-2 opacity-0 group-hover:opacity-100 transition-opacity">
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" className="h-8 w-8 text-taupe hover:text-espresso">
-              <MoreHorizontal className="w-4 h-4" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem onClick={onDeleteRequest} className="text-semantic-error focus:text-semantic-error focus:bg-semantic-error-soft">
-              <Trash2 className="w-4 h-4 mr-2" /> 삭제
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+      {/* Shown on hover, and on keyboard focus anywhere in the row.
+          마우스를 올리거나 줄 안에 키보드 초점이 있을 때 보인다. */}
+      <td className="px-2 py-2 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
+        <ItemMenu name={item.name} onFinish={onFinish} onDelete={onDeleteRequest} />
       </td>
     </tr>
   );

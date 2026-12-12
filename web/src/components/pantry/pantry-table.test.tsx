@@ -125,3 +125,66 @@ describe("PantryTable view-only for members (ADR-034, 2026-12-10)", () => {
     expect(screen.queryByRole("button", { name: /항목 추가/ })).not.toBeInTheDocument();
   });
 });
+
+describe("PantryTable gauge, 부족 and 다 마심 (2026-12-13)", () => {
+  it("sets what is left with one click on the gauge", async () => {
+    const user = userEvent.setup();
+    const onUpdate = renderTable();
+    await user.click(screen.getByRole("button", { name: "예시녹차 남은 양 75%로" }));
+    expect(onUpdate).toHaveBeenCalledWith("t1", { remaining_pct: 75 });
+  });
+
+  it("drops one step when the top filled step is clicked again", async () => {
+    const user = userEvent.setup();
+    const onUpdate = renderTable();
+    // At 50% the second step is the top filled one.
+    // 50%면 두 번째 칸이 맨 위 찬 칸.
+    const [, second] = screen.getAllByRole("button", { name: "예시녹차 남은 양 25%로" });
+    await user.click(second);
+    expect(onUpdate).toHaveBeenCalledWith("t1", { remaining_pct: 25 });
+  });
+
+  it("tags the last pack at 25% or below as 부족, not one with packs behind it", () => {
+    renderTable(vi.fn(), [
+      { ...tea, id: "a", name: "마지막", remaining_pct: 25, quantity: 1 },
+      { ...tea, id: "b", name: "넉넉", remaining_pct: 25, quantity: 3 },
+    ]);
+    expect(screen.getAllByText("부족")).toHaveLength(1);
+  });
+
+  it("다 마심 opens the next pack, from the row menu", async () => {
+    const user = userEvent.setup();
+    const onUpdate = renderTable(vi.fn().mockResolvedValue(undefined), [{ ...tea, quantity: 3 }]);
+    await user.click(screen.getByRole("button", { name: "예시녹차 메뉴" }));
+    await user.click(await screen.findByRole("menuitem", { name: /다 마심/ }));
+    expect(onUpdate).toHaveBeenCalledWith("t1", { quantity: 2, remaining_pct: 100 });
+  });
+
+  it("shows the new count in the row after 다 마심 is saved", () => {
+    const { rerender } = render(
+      <PantryTable
+        items={[{ ...tea, quantity: 3 }]}
+        sort="updated_at"
+        order="desc"
+        onSortChange={vi.fn()}
+        onUpdate={vi.fn()}
+        onDelete={vi.fn()}
+        onAdd={vi.fn()}
+        canEdit
+      />,
+    );
+    rerender(
+      <PantryTable
+        items={[{ ...tea, quantity: 2, remaining_pct: 100 }]}
+        sort="updated_at"
+        order="desc"
+        onSortChange={vi.fn()}
+        onUpdate={vi.fn()}
+        onDelete={vi.fn()}
+        onAdd={vi.fn()}
+        canEdit
+      />,
+    );
+    expect(screen.getByLabelText("예시녹차 수량")).toHaveValue(2);
+  });
+});
