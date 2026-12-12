@@ -69,13 +69,13 @@ def build_permission_filter(user: dict[str, str]) -> Filter | None:
 
     Rules (CLAUDE.md §5.2 — cut at retrieval, before the LLM sees anything):
     - owner: no filter at all — full visibility, including restricted docs.
-    - member: curated tea/coffee/equipment notes only (ADR-034 amendment, rag/member_scope).
+    - member: curated tea/coffee/equipment/club-basics notes only (ADR-034, rag/member_scope).
     - everyone else: a chunk is visible iff it is not restricted OR the
       user id is explicitly whitelisted in allowed_users OR the user's role is in
       allowed_roles (rosters are president-only, ADR-037).
     규칙 (CLAUDE.md §5.2 — LLM에 닿기 전 검색 단계에서 차단):
     - owner: 필터 없음 — restricted 포함 전부 열람.
-    - member: 차·커피·도구 정리 노트만 (ADR-034 개정, rag/member_scope).
+    - member: 차·커피·도구·동아리 기본 정보 노트만 (ADR-034 개정, rag/member_scope).
     - 그 외: restricted가 아니거나 allowed_users에 명시됐거나 역할이 allowed_roles에
       있는 청크만 보인다 (재등록 명단은 회장만, ADR-037).
     """

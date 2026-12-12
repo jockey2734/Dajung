@@ -55,7 +55,7 @@ describe("ChatExampleList (webapp-spec S12)", () => {
 describe("Chat empty screen for normal members (ADR-034)", () => {
   it("says answers come from general knowledge", () => {
     render(<ChatEmptyState member />);
-    expect(screen.getByText(/차·커피·도구 정리 자료로 답/)).toBeInTheDocument();
+    expect(screen.getByText(/차·커피·도구 정리 자료와 동아리 기본 정보로 답/)).toBeInTheDocument();
   });
 
   it("drops the club-material examples", () => {

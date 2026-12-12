@@ -194,6 +194,11 @@ def test_member_filter_is_curated_open_tea_coffee_equipment() -> None:
     assert FieldCondition(key="curated", match=MatchValue(value=True)) in (flt.must or [])
     assert FieldCondition(key="restricted", match=MatchValue(value=False)) in (flt.must or [])
     assert FieldCondition(key="sensitivity", match=MatchValue(value="high")) in (flt.must_not or [])
+    types = FieldCondition(
+        key="doc_type",
+        match=MatchAny(any=["tea_knowledge", "coffee_knowledge", "equipment", "club_basics"]),
+    )
+    assert types in (flt.must or [])
 
 
 def test_member_node_keeps_only_curated_tea_coffee_equipment() -> None:
@@ -201,8 +206,13 @@ def test_member_node_keeps_only_curated_tea_coffee_equipment() -> None:
         _member_payload(doc_id="tea"),
         _member_payload(doc_id="coffee", doc_type="coffee_knowledge"),
         _member_payload(doc_id="tools", doc_type="equipment"),
+        _member_payload(doc_id="basics", doc_type="club_basics"),
     ]
     drop = [
+        # The full history note (past presidents, events) stays staff-only (2026-12-12).
+        # 전체 연혁 노트(역대 회장·사건)는 집행부만 본다 (2026-12-12).
+        _member_payload(doc_id="history", doc_type="misc"),
+        _member_payload(doc_id="raw-basics", doc_type="club_basics", curated=False),
         _member_payload(doc_id="handover", doc_type="handover"),
         _member_payload(doc_id="budget", doc_type="budget"),
         _member_payload(doc_id="rules", doc_type="operation_rule"),
@@ -213,7 +223,7 @@ def test_member_node_keeps_only_curated_tea_coffee_equipment() -> None:
     ]
     chunks = [{"payload": p, "score": 0.9} for p in keep + drop]
     kept = _run_node(_MEMBER, chunks)
-    assert [c["payload"]["doc_id"] for c in kept] == ["tea", "coffee", "tools"]
+    assert [c["payload"]["doc_id"] for c in kept] == ["tea", "coffee", "tools", "basics"]
 
 
 def test_member_gets_no_raw_files(fake_chunks: list[dict[str, Any]]) -> None:
