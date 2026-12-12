@@ -1,0 +1,80 @@
+import { describe, expect, it } from "vitest";
+import { guideCards, ROLE_COLUMNS, searchCards, topicsFor } from "@/lib/guide";
+
+const text = (role: Parameters<typeof guideCards>[0]) =>
+  guideCards(role)
+    .flatMap((card) => [card.title, card.lead ?? "", ...card.points, ...card.callouts.map((c) => c.text)])
+    .join("\n");
+
+describe("guide cards by role (ADR-034, 2026-12-13)", () => {
+  it("never offers web search: the live backend answers that nothing was found", () => {
+    for (const role of ["member", "staff", "president", "owner", null] as const) {
+      expect(text(role)).not.toMatch(/웹 검색|일반 답변/);
+      expect(text(role)).toMatch(/찾지 못하면 그렇다고 알려 줍니다/);
+    }
+  });
+
+  it("never writes a limit number", () => {
+    for (const role of ["member", "staff", "owner"] as const) {
+      expect(text(role)).not.toMatch(/\d+\s*회/);
+    }
+  });
+
+  it("gives members photos, a view-only pantry and the 집행부 note, but no docs or admin", () => {
+    const cards = guideCards("member");
+    expect(topicsFor(cards)).toEqual(["all", "ask", "pantry", "history", "account"]);
+    expect(text("member")).toMatch(/사진 버튼으로/);
+    expect(text("member")).toMatch(/찻장 편집.*허락하면/);
+    expect(text("member")).toMatch(/동아리 규칙·인수인계·지난 연혁은 집행부에/);
+    expect(text("member")).not.toMatch(/파일을 끌어다 놓거나|자료 올리기|유료 모델/);
+  });
+
+  it("gives 집행부 files, uploads, info, the paid fallback and term rules, no admin", () => {
+    const all = text("staff");
+    expect(all).toMatch(/파일을 끌어다 놓거나/);
+    expect(all).toMatch(/파일을 업로드하시겠습니까\?/);
+    expect(all).toMatch(/올린 자료를 지울 수 없습니다/);
+    expect(all).toMatch(/유료 모델\(Claude\)/);
+    expect(all).toMatch(/임기가 끝나면 일반 부원/);
+    expect(all).toMatch(/연혁은 화면에서 고칠 수 없습니다/);
+    expect(topicsFor(guideCards("staff"))).not.toContain("admin");
+  });
+
+  it("adds admin work for the president, and 대화·시스템 for the owner only", () => {
+    expect(topicsFor(guideCards("president"))).toContain("admin");
+    expect(text("president")).toMatch(/통과번호:/);
+    expect(text("president")).not.toMatch(/시스템:|대화: 모든 사람/);
+    expect(text("owner")).toMatch(/시스템:/);
+    expect(text("owner")).toMatch(/대화: 모든 사람의 대화/);
+    expect(topicsFor(guideCards(null))).not.toContain("admin");
+  });
+
+  it("puts every role in exactly one comparison column", () => {
+    for (const role of ["member", "staff", "president", "owner"] as const) {
+      expect(ROLE_COLUMNS.filter((column) => column.roles.includes(role))).toHaveLength(1);
+    }
+  });
+});
+
+describe("searchCards", () => {
+  const cards = guideCards("staff");
+
+  it("ignores spaces and keeps only the matching lines", () => {
+    const found = searchCards(cards, "자 정");
+    expect(found.map((card) => card.id)).toEqual(["ask"]);
+    expect(found[0].points).toEqual([]);
+    expect(found[0].callouts.map((c) => c.text)).toEqual([expect.stringMatching(/자정/)]);
+    expect(found[0].demo).toBeUndefined();
+  });
+
+  it("keeps a whole card when its title matches", () => {
+    const [card] = searchCards(cards, "정보");
+    expect(searchCards(cards, "내 정보").find((c) => c.id === "account")?.points).toHaveLength(3);
+    expect(card).toBeDefined();
+  });
+
+  it("returns everything for an empty query and nothing for a miss", () => {
+    expect(searchCards(cards, "  ")).toBe(cards);
+    expect(searchCards(cards, "없는기능")).toEqual([]);
+  });
+});
