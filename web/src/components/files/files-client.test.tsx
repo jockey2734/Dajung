@@ -108,6 +108,64 @@ describe("FilesClient", () => {
 
 // Phones list each file as a short row: name, folder (if any), then kind · semester.
 // 휴대폰은 파일마다 짧은 행: 이름, 폴더(있으면), 종류·학기.
+describe("FilesClient filters and preview (2026-12-13)", () => {
+  function renderFiles() {
+    mockUseFiles.mockReturnValue({ files: FILES, loading: false, error: null, refetch: vi.fn() });
+    render(<FilesClient />);
+  }
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("filters by type pill and by year", async () => {
+    const user = userEvent.setup();
+    renderFiles();
+    expect(screen.getByRole("button", { name: "전체 2" })).toHaveAttribute("aria-pressed", "true");
+    await user.click(screen.getByRole("button", { name: "예산 1" }));
+    expect(screen.queryByText("운영 가이드.md")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "전체 2" }));
+    await user.selectOptions(screen.getByLabelText("연도"), "unknown");
+    expect(screen.queryAllByText("예산안.xlsx")).toHaveLength(0);
+    expect(screen.getAllByText("운영 가이드.md").length).toBeGreaterThan(0);
+  });
+
+  it("opens the preview with the AI description and the text pieces", async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn().mockResolvedValue(
+      Response.json({
+        ...FILES[1],
+        curated: false,
+        locked: false,
+        description: "가상 설명입니다",
+        chunks: [{ index: 0, locator: "1쪽", text: "가상 본문 조각" }],
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    renderFiles();
+    await user.click(screen.getAllByRole("button", { name: "운영 가이드.md" })[0]);
+    expect(fetchMock).toHaveBeenCalledWith("/api/files/doc-2");
+    expect(await screen.findByText("가상 설명입니다")).toBeInTheDocument();
+    expect(screen.getByText("가상 본문 조각")).toBeInTheDocument();
+    expect(screen.getByText("1번 조각 · 1쪽")).toBeInTheDocument();
+    // No download: original files stay on the server.
+    // 다운로드 없음: 원본은 서버에만.
+    expect(screen.queryByRole("button", { name: /다운로드/ })).toBeNull();
+  });
+
+  it("shows 열람 제한 and no text for a locked file", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        Response.json({ ...FILES[0], curated: false, locked: true, description: null, chunks: [] }),
+      ),
+    );
+    renderFiles();
+    await user.click(screen.getAllByRole("button", { name: "예산안.xlsx" })[0]);
+    expect(await screen.findByText("열람 제한")).toBeInTheDocument();
+    expect(screen.queryByText("AI 설명")).toBeNull();
+  });
+});
+
 describe("splitPath", () => {
   it("splits the folder from the name", () => {
     expect(splitPath("knowledge/차_지식/보이차.md")).toEqual(["knowledge/차_지식", "보이차.md"]);

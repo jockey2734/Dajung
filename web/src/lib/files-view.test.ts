@@ -1,0 +1,81 @@
+import { describe, expect, it } from "vitest";
+import {
+  UNKNOWN_YEAR,
+  fileFormat,
+  filterFiles,
+  sortFiles,
+  typeCounts,
+  yearOf,
+  yearOptions,
+} from "@/lib/files-view";
+import type { FileEntry } from "@/types/files";
+
+const file = (source_file: string, doc_type: string, semester: string | null, chunk_count = 1): FileEntry => ({
+  doc_id: source_file,
+  source_file,
+  doc_type,
+  semester,
+  restricted: false,
+  chunk_count,
+});
+
+const files = [
+  file("가상 예산안.xlsx", "budget", "2025-1", 3),
+  file("가상 인수인계.docx", "handover", "2025-2", 9),
+  file("녹차 노트.md", "tea_knowledge", null, 2),
+  file("옛 회의록.pdf", "minutes", "2019", 5),
+  file("가상 예산 추가.xlsx", "budget", "2024", 1),
+];
+
+describe("fileFormat and yearOf", () => {
+  it("maps extensions to formats", () => {
+    expect(["a.pdf", "b.DOCX", "c.hwp", "d.xlsx", "e.pptx", "f.md", "g.txt", "h.zip"].map(fileFormat)).toEqual([
+      "pdf",
+      "word",
+      "word",
+      "sheet",
+      "slides",
+      "note",
+      "text",
+      "other",
+    ]);
+  });
+
+  it("reads the year of a semester", () => {
+    expect([yearOf("2025-1"), yearOf("2019"), yearOf(null), yearOf("미상")]).toEqual(["2025", "2019", null, null]);
+  });
+});
+
+describe("filterFiles", () => {
+  it("filters by type, year and name (spaces and case ignored)", () => {
+    const names = (f: FileEntry[]) => f.map((x) => x.source_file);
+    expect(names(filterFiles(files, { type: "budget", year: "all", query: "" }))).toEqual([
+      "가상 예산안.xlsx",
+      "가상 예산 추가.xlsx",
+    ]);
+    expect(names(filterFiles(files, { type: "all", year: "2025", query: "" }))).toHaveLength(2);
+    expect(names(filterFiles(files, { type: "all", year: UNKNOWN_YEAR, query: "" }))).toEqual(["녹차 노트.md"]);
+    expect(names(filterFiles(files, { type: "all", year: "all", query: "예산추가" }))).toEqual(["가상 예산 추가.xlsx"]);
+  });
+});
+
+describe("sortFiles", () => {
+  it("puts the newest semester first and unknown last", () => {
+    expect(sortFiles(files, "semester").map((f) => f.semester)).toEqual(["2025-2", "2025-1", "2024", "2019", null]);
+  });
+
+  it("puts the most AI pieces first", () => {
+    expect(sortFiles(files, "chunks").map((f) => f.chunk_count)).toEqual([9, 5, 3, 2, 1]);
+  });
+});
+
+describe("typeCounts and yearOptions", () => {
+  it("counts types, most first", () => {
+    expect(typeCounts(files)[0]).toEqual({ type: "budget", count: 2 });
+    expect(typeCounts(files)).toHaveLength(4);
+  });
+
+  it("lists years newest first with unknown last", () => {
+    expect(yearOptions(files)).toEqual(["2025", "2024", "2019", UNKNOWN_YEAR]);
+  });
+});
