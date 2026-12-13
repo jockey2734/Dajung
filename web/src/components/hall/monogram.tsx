@@ -11,25 +11,63 @@ export function Monogram({
   letter,
   badge = null,
   size,
+  burst = 0,
   className,
 }: {
   letter: string;
   badge?: HallBadge | null;
   size: "card" | "dialog";
+  // Bumped by the creator badge's secret click: one spin and a gold shockwave.
+  // 제작자 배지의 숨은 클릭이 올린다: 한 바퀴와 금빛 충격파.
+  burst?: number;
   className?: string;
 }) {
   return (
     <span aria-hidden data-seal={badge ?? "plain"} className={cn("relative inline-block shrink-0", className)}>
-      <span className="relative grid size-full place-items-center overflow-hidden rounded-full border border-[#E0B25B]/45 bg-[radial-gradient(circle_at_30%_25%,rgba(224,178,91,0.28),rgba(44,29,21,0.2)_70%)] font-heading font-bold text-[#F1CD86] shadow-[inset_0_0_24px_rgba(224,178,91,0.18)]">
+      {burst > 0 && <span key={`wave-${burst}`} data-seal-burst className="hall-shockwave" />}
+      <span
+        key={`seal-${burst}`}
+        className={cn(
+          "relative grid size-full place-items-center overflow-hidden rounded-full border border-[#E0B25B]/45 bg-[radial-gradient(circle_at_30%_25%,rgba(224,178,91,0.28),rgba(44,29,21,0.2)_70%)] font-heading font-bold text-[#F1CD86] shadow-[inset_0_0_24px_rgba(224,178,91,0.18)]",
+          burst > 0 && "hall-seal-spin",
+        )}
+      >
         <Watermark badge={badge} />
         {/* Hairline inner ring: the second ring of a carved seal.
             가는 안쪽 고리: 새긴 인장의 두 번째 고리. */}
         <span className="pointer-events-none absolute inset-[6%] rounded-full ring-1 ring-[#E0B25B]/25 ring-inset" />
         {badge === "creator" && <span data-seal-sheen className="hall-seal-sheen pointer-events-none absolute inset-0" />}
+        {badge === "creator" && <Sparkles />}
         <span className="relative">{letter}</span>
       </span>
       <Stamp size={size} />
     </span>
+  );
+}
+
+// Gold dust drifting up inside the creator's seal, each grain on its own beat.
+// 제작자 인장 안에서 피어오르는 금빛 먼지, 알갱이마다 박자가 다르다.
+const DUST = [
+  { left: "22%", top: "62%", delay: "0s" },
+  { left: "70%", top: "30%", delay: "0.6s" },
+  { left: "34%", top: "26%", delay: "1.3s" },
+  { left: "78%", top: "64%", delay: "1.9s" },
+  { left: "50%", top: "78%", delay: "2.4s" },
+  { left: "14%", top: "40%", delay: "2.9s" },
+];
+
+function Sparkles() {
+  return (
+    <>
+      {DUST.map((grain) => (
+        <span
+          key={grain.delay}
+          data-seal-dust
+          className="hall-sparkle"
+          style={{ left: grain.left, top: grain.top, animationDelay: grain.delay }}
+        />
+      ))}
+    </>
   );
 }
 
@@ -78,11 +116,11 @@ function Watermark({ badge }: { badge: HallBadge | null }) {
       <svg
         data-seal-mark="code"
         viewBox="0 0 100 100"
-        className="absolute inset-0 size-full text-[#E0B25B] opacity-20"
+        className="absolute inset-0 size-full text-[#E0B25B] opacity-25"
         fill="none"
         stroke="currentColor"
       >
-        <g strokeWidth="0.8" opacity="0.7">
+        <g className="hall-circuit" strokeWidth="0.8">
           <path d="M14 34h22v-12h18M86 66H64v12H46M14 66h16v10M86 34H70V24" />
           <circle cx="54" cy="22" r="2" fill="currentColor" />
           <circle cx="46" cy="78" r="2" fill="currentColor" />

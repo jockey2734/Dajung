@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+import { ArchitectToast } from "@/components/hall/architect-toast";
 import { Monogram } from "@/components/hall/monogram";
 import { SpecialBadge } from "@/components/hall/special-badge";
 import { TiltCard } from "@/components/hall/tilt-card";
@@ -18,45 +20,53 @@ export function InducteeCard({
   still: boolean;
   onOpen: () => void;
 }) {
+  // Counts the creator badge's secret clicks; each one replays the seal and the toast.
+  // 제작자 배지의 숨은 클릭 수. 누를 때마다 인장과 알림을 다시 튼다.
+  const [burst, setBurst] = useState(0);
+  const secret = inductee.badge === "creator" ? () => setBurst((n) => n + 1) : undefined;
   return (
-    <TiltCard
-      label={`${inductee.name} · ${inductee.title}`}
-      onOpen={onOpen}
-      still={still}
-      featured={inductee.featured}
-      badge={inductee.badge ?? null}
-    >
-      <div className="flex items-center justify-between text-caption text-[#CDBBA0]">
-        <span className="rounded-full border border-[#E0B25B]/30 px-2 py-0.5">
-          {cohortLabel(inductee.cohort)}
-        </span>
-        {inductee.badge ? (
-          <SpecialBadge badge={inductee.badge} />
-        ) : (
-          <span>{CATEGORY_LABELS[inductee.category]}</span>
-        )}
-      </div>
-      <Monogram
-        letter={inductee.monogram}
+    <>
+      <TiltCard
+        label={`${inductee.name} · ${inductee.title}`}
+        onOpen={onOpen}
+        still={still}
+        featured={inductee.featured}
         badge={inductee.badge ?? null}
-        size="card"
-        className="mx-auto my-6 size-28 text-6xl"
-      />
-      <p className="text-center font-heading text-heading-3 font-bold text-[#FFF5DA]">
-        {inductee.name}
-      </p>
-      <p className="mt-2 self-center rounded-full bg-[#E0B25B]/15 px-3 py-1 text-center text-caption-bold text-[#F1CD86]">
-        {inductee.title}
-      </p>
-      <p className="mt-4 text-center text-body-sm text-[#CDBBA0]">{inductee.summary}</p>
-      {/* Says the card opens, only on hover or keyboard focus (운하 2026-12-13).
-          카드가 열린다는 표시, 마우스를 올리거나 키보드 초점일 때만 (운하 2026-12-13). */}
-      <span
-        aria-hidden
-        className="mt-auto pt-4 text-center text-caption text-[#CDBBA0] opacity-0 transition-opacity duration-300 group-hover:opacity-70 group-focus-visible:opacity-70"
       >
-        자세히 보기 →
-      </span>
-    </TiltCard>
+        <div className="flex items-center justify-between text-caption text-[#CDBBA0]">
+          <span className="rounded-full border border-[#E0B25B]/30 px-2 py-0.5">
+            {cohortLabel(inductee.cohort)}
+          </span>
+          {inductee.badge ? (
+            <SpecialBadge badge={inductee.badge} onSecret={secret} />
+          ) : (
+            <span>{CATEGORY_LABELS[inductee.category]}</span>
+          )}
+        </div>
+        <Monogram
+          letter={inductee.monogram}
+          badge={inductee.badge ?? null}
+          size="card"
+          burst={burst}
+          className="mx-auto my-6 size-28 text-6xl"
+        />
+        <p className="text-center font-heading text-heading-3 font-bold text-[#FFF5DA]">
+          {inductee.name}
+        </p>
+        <p className="mt-2 self-center rounded-full bg-[#E0B25B]/15 px-3 py-1 text-center text-caption-bold text-[#F1CD86]">
+          {inductee.title}
+        </p>
+        <p className="mt-4 text-center text-body-sm text-[#CDBBA0]">{inductee.summary}</p>
+        {/* Says the card opens, only on hover or keyboard focus (운하 2026-12-13).
+            카드가 열린다는 표시, 마우스를 올리거나 키보드 초점일 때만 (운하 2026-12-13). */}
+        <span
+          aria-hidden
+          className="mt-auto pt-4 text-center text-caption text-[#CDBBA0] opacity-0 transition-opacity duration-300 group-hover:opacity-70 group-focus-visible:opacity-70"
+        >
+          자세히 보기 →
+        </span>
+      </TiltCard>
+      {secret && <ArchitectToast shot={burst} />}
+    </>
   );
 }

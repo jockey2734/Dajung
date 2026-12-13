@@ -369,24 +369,68 @@
 .hall-creator-badge {
   animation: hall-glow 3.2s ease-in-out infinite;
 }
-.hall-holo-border::before {
+/* Creator card, the secret-rare (운하 2026-12-13): a conic gold-emerald border that
+   turns slowly even at rest and a breathing aura; both brighten on hover or focus.
+   A browser that cannot animate --hall-angle shows a still glowing border.
+   제작자 카드 SR (운하 2026-12-13): 쉬는 동안에도 천천히 도는 금·에메랄드 원뿔 테두리와
+   숨 쉬는 빛. hover·초점이면 밝아진다. --hall-angle을 못 돌리는 브라우저는 멈춘 빛 테두리. */
+@property --hall-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+@keyframes hall-spin {
+  to {
+    --hall-angle: 360deg;
+  }
+}
+@keyframes hall-aura {
+  0%,
+  100% {
+    box-shadow: 0 0 34px -6px rgba(224, 178, 91, 0.55);
+  }
+  50% {
+    box-shadow: 0 0 42px -4px rgba(111, 201, 164, 0.5);
+  }
+}
+.hall-holo-border {
+  animation: hall-aura 5s ease-in-out infinite;
+}
+/* ::after is the same ring turning faster; it fades in on hover, so the spin speeds
+   up without the jump a changed animation-duration would cause.
+   ::after는 더 빨리 도는 같은 고리. hover 때 나타나 duration을 바꿀 때의 튐 없이 빨라진다. */
+.hall-holo-border::before,
+.hall-holo-border::after {
   content: "";
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  padding: 1.5px;
-  background: linear-gradient(115deg, #e0b25b, #fff1c9, #6fc9a4, #b9a6e8, #f4b8c8, #e0b25b, #fff1c9, #6fc9a4);
-  background-size: 300% 100%;
+  padding: 2px;
+  background: conic-gradient(
+    from var(--hall-angle),
+    #e0b25b,
+    #fff1c9 10%,
+    #6fc9a4 22%,
+    rgba(111, 201, 164, 0.15) 34%,
+    #b9a6e8 50%,
+    #e0b25b 62%,
+    #fff1c9 72%,
+    rgba(224, 178, 91, 0.15) 84%,
+    #e0b25b
+  );
   -webkit-mask:
     linear-gradient(#000 0 0) content-box,
     linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
   mask-composite: exclude;
-  opacity: 0.35;
+  opacity: 0.7;
   pointer-events: none;
   transition: opacity 0.4s;
-  animation: hall-flow 5s linear infinite;
-  animation-play-state: paused;
+  animation: hall-spin 7s linear infinite;
+}
+.hall-holo-border::after {
+  opacity: 0;
+  animation-duration: 2.4s;
 }
 /* Creator seal: a soft light sweeps across on card hover or focus (운하 2026-12-13).
    제작자 인장: 카드에 마우스를 올리거나 초점이 가면 부드러운 빛이 지나간다. */
@@ -404,14 +448,123 @@
 }
 .hall-holo-border:hover::before,
 .hall-holo-border:focus-visible::before {
+  opacity: 0.35;
+}
+.hall-holo-border:hover::after,
+.hall-holo-border:focus-visible::after {
   opacity: 1;
-  animation-play-state: running;
+}
+.hall-holo-border:hover,
+.hall-holo-border:focus-visible {
+  box-shadow: 0 0 64px -4px rgba(224, 178, 91, 0.75), 0 0 28px -6px rgba(111, 201, 164, 0.6);
+}
+/* Creator seal: gold dust rising and a pulse along the circuit lines.
+   제작자 인장: 피어오르는 금빛 먼지와 회로 선을 따라 도는 맥동. */
+@keyframes hall-sparkle {
+  0% {
+    opacity: 0;
+    transform: translateY(4px) scale(0.6);
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-14px) scale(1);
+  }
+}
+.hall-sparkle {
+  position: absolute;
+  width: 3px;
+  height: 3px;
+  border-radius: 9999px;
+  background: #fff1c9;
+  box-shadow: 0 0 6px 1px rgba(241, 205, 134, 0.9);
+  opacity: 0;
+  pointer-events: none;
+  animation: hall-sparkle 3.4s ease-in-out infinite;
+}
+@keyframes hall-pulse {
+  0%,
+  100% {
+    opacity: 0.45;
+    filter: none;
+  }
+  50% {
+    opacity: 1;
+    filter: drop-shadow(0 0 2px #f1cd86);
+  }
+}
+.hall-circuit {
+  animation: hall-pulse 2.8s ease-in-out infinite;
+}
+/* The badge's secret: a gold shockwave and one spin of the seal.
+   배지의 숨은 장치: 금빛 충격파와 인장 한 바퀴. */
+@keyframes hall-shock {
+  from {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.9);
+  }
+}
+.hall-shockwave {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  border: 2px solid #f1cd86;
+  box-shadow: 0 0 18px rgba(241, 205, 134, 0.8);
+  pointer-events: none;
+  animation: hall-shock 0.9s ease-out forwards;
+}
+@keyframes hall-seal-spin {
+  from {
+    transform: rotate(0deg) scale(1);
+  }
+  50% {
+    transform: rotate(200deg) scale(1.08);
+  }
+  to {
+    transform: rotate(360deg) scale(1);
+  }
+}
+.hall-seal-spin {
+  animation: hall-seal-spin 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes hall-toast {
+  0% {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  12%,
+  85% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+.hall-toast {
+  animation: hall-toast 3.2s ease-in-out forwards;
 }
 @media (prefers-reduced-motion: reduce) {
   .hall-shimmer-text,
   .hall-creator-badge,
-  .hall-holo-border::before {
+  .hall-holo-border,
+  .hall-holo-border::before,
+  .hall-holo-border::after,
+  .hall-circuit,
+  .hall-seal-spin,
+  .hall-toast {
     animation: none;
+  }
+  .hall-sparkle,
+  .hall-shockwave {
+    display: none;
   }
   .hall-seal-sheen {
     display: none;
