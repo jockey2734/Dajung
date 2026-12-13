@@ -62,7 +62,9 @@ export function InfoEditor() {
   const [syncedKey, setSyncedKey] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  const [preview, setPreview] = useState(false);
+  // The free box opens rendered; 편집 switches to the textarea (운하 2026-12-13).
+  // 추가 정보는 그려진 미리보기로 연다. 편집을 누르면 입력칸 (운하 2026-12-13).
+  const [preview, setPreview] = useState(true);
   const extraRef = useRef<HTMLTextAreaElement>(null);
 
   const dirty = base !== null && contentOf(form) !== base.content;
