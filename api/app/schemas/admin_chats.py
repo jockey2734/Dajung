@@ -11,7 +11,7 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-from api.app.schemas.admin_feedback import FeedbackRaterOut
+from api.app.schemas.admin_feedback import FeedbackCitationOut, FeedbackRaterOut
 
 
 class ChatSummaryOut(BaseModel):
@@ -41,6 +41,9 @@ class ChatMessageOut(BaseModel):
     backend: str | None
     model: str | None
     sources: list[str]
+    # Same shape as the feedback tab's, so the answer renders like chat with its markers.
+    # 피드백 탭과 같은 모양이라 답을 인용 번호까지 채팅처럼 그린다.
+    citations: list[FeedbackCitationOut] = []
     attachments: list[str]
     rating: Literal[-1, 1] | None
     rating_comment: str | None
