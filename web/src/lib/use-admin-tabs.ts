@@ -159,7 +159,9 @@ export function useAdminDocs() {
 // `scripts/restore.sh check`. Read once per visit — runs are daily at most.
 // owner 전용 백업 상태. 행은 scripts/backup.sh와 `scripts/restore.sh check`가
 // 쓴다. 실행이 하루 한 번 수준이라 방문당 한 번만 읽는다.
-export function useBackupStatus() {
+// reloadKey: bump it to fetch again (시스템 tab's 새로고침, 2026-12-13).
+// reloadKey: 올리면 다시 불러온다 (시스템 탭 새로고침, 2026-12-13).
+export function useBackupStatus(reloadKey = 0) {
   const escalate = useAdminEscalate();
   const [status, setStatus] = useState<BackupStatusOut | null>(null);
   const [loading, setLoading] = useState(true);
@@ -168,11 +170,15 @@ export function useBackupStatus() {
   useEffect(() => {
     let cancelled = false;
     void (async () => {
+      setLoading(true);
       try {
         const res = await fetch("/api/admin/system/backups");
         if (!res.ok) await escalate(res);
         const body = (await res.json()) as BackupStatusOut;
-        if (!cancelled) setStatus(body);
+        if (!cancelled) {
+          setStatus(body);
+          setError(null);
+        }
       } catch {
         if (!cancelled) setError("백업 상태를 불러오지 못했습니다.");
       } finally {
@@ -182,7 +188,7 @@ export function useBackupStatus() {
     return () => {
       cancelled = true;
     };
-  }, [escalate]);
+  }, [escalate, reloadKey]);
 
   return { status, loading, error };
 }
