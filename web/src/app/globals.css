@@ -533,6 +533,31 @@
 .hall-seal-spin {
   animation: hall-seal-spin 0.9s cubic-bezier(0.22, 1, 0.36, 1);
 }
+/* Creator badge celebration: thrown out fast, slowing at the top, then falling and
+   fading, a rough gravity arc with one timing function per leg.
+   제작자 배지 축하: 빠르게 던져져 꼭대기에서 느려졌다가 떨어지며 사라진다. 구간마다
+   다른 타이밍 함수로 대략의 중력 곡선. */
+@keyframes hall-confetti {
+  0% {
+    transform: translate(0, 0) rotate(0deg) scale(1);
+    opacity: 1;
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
+  }
+  40% {
+    transform: translate(calc(var(--dx) * 0.75), var(--rise)) rotate(calc(var(--spin) * 0.5)) scale(1);
+    opacity: 1;
+    animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6);
+  }
+  100% {
+    transform: translate(var(--dx), calc(var(--rise) + var(--fall))) rotate(var(--spin)) scale(0.6);
+    opacity: 0;
+  }
+}
+.hall-confetti {
+  opacity: 0;
+  animation-name: hall-confetti;
+  animation-fill-mode: both;
+}
 @keyframes hall-toast {
   0% {
     opacity: 0;
@@ -563,7 +588,8 @@
     animation: none;
   }
   .hall-sparkle,
-  .hall-shockwave {
+  .hall-shockwave,
+  .hall-confetti {
     display: none;
   }
   .hall-seal-sheen {

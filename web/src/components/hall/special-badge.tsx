@@ -22,7 +22,9 @@ export function SpecialBadge({
   // from reaching the card, which would open the dialog.
   // 제작자 카드의 숨은 장치. 배지가 카드 버튼 안에 있고 버튼 안에 버튼은 못 두니,
   // 마우스·터치 전용이다. 클릭이 카드에 닿아 대화상자를 열지 않게 막는다.
-  onSecret?: () => void;
+  // Gets the badge box, so the celebration can start from it.
+  // 배지 위치를 받아 축하가 거기서 시작된다.
+  onSecret?: (from: DOMRect) => void;
 }) {
   if (badge === "creator") {
     return (
@@ -33,7 +35,7 @@ export function SpecialBadge({
             ? (event) => {
                 event.stopPropagation();
                 event.preventDefault();
-                onSecret();
+                onSecret(event.currentTarget.getBoundingClientRect());
               }
             : undefined
         }

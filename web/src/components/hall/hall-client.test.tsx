@@ -173,6 +173,7 @@ describe("HallClient special cards (운하 2026-12-13)", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.getByRole("status")).toHaveTextContent("SYSTEM ARCHITECT · 다정 AI 설계 및 개발 (2026)");
     expect(card(/^부원 D/).querySelector("[data-seal-burst]")).not.toBeNull();
+    expect(document.body.querySelectorAll("[data-confetti] [data-particle]")).toHaveLength(28);
 
     // The founder's badge is no secret: a click there still opens the card.
     // 창립 배지는 숨은 장치가 아니다: 거기를 눌러도 카드가 열린다.
