@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import type { BackupRunOut, BackupStatusOut } from "@/types/admin";
 
 const routerMock = { push: vi.fn(), refresh: vi.fn() };
@@ -37,8 +38,11 @@ const FRESH: BackupStatusOut = {
 
 const fetchMock = vi.fn();
 
-function serve(body: BackupStatusOut | null, status = 200) {
+const OK_HEALTH = { status: "ok", db: "ok", qdrant: "ok", ollama: "ok" };
+
+function serve(body: BackupStatusOut | null, status = 200, health: Record<string, string> = OK_HEALTH) {
   fetchMock.mockImplementation(async (input: RequestInfo | URL) => {
+    if (String(input) === "/api/healthz") return Response.json(health);
     if (String(input) !== "/api/admin/system/backups")
       throw new Error(`unexpected ${input}`);
     return body === null
@@ -83,7 +87,8 @@ describe("SystemTab backup status", () => {
     render(<SystemTab />);
 
     const backup = await screen.findByRole("group", { name: "마지막 백업" });
-    expect(within(backup).getByText("확인 필요")).toBeInTheDocument();
+    expect(within(backup).getByText("지연")).toBeInTheDocument();
+    expect(backup).toHaveAttribute("data-tone", "warn");
     const check = screen.getByRole("group", { name: "복구 점검" });
     expect(within(check).getByText("기록 없음")).toBeInTheDocument();
   });
@@ -125,5 +130,42 @@ describe("SystemTab backup status", () => {
     expect(
       await screen.findByText("백업 상태를 불러오지 못했습니다."),
     ).toBeInTheDocument();
+  });
+});
+
+describe("SystemTab polish (운하 2026-12-13)", () => {
+  it("says all is well, shows each service and the snapshot as a chip", async () => {
+    serve(FRESH);
+    render(<SystemTab />);
+
+    expect(await screen.findByRole("status")).toHaveTextContent("모두 정상");
+    const services = within(screen.getByRole("list", { name: "서비스 상태" }));
+    expect(services.getAllByText("정상")).toHaveLength(3);
+    const backup = screen.getByRole("group", { name: "마지막 백업" });
+    expect(within(backup).getByText("2026-12-08_0200").tagName).toBe("CODE");
+    expect(screen.getByText("페르소나·시스템 설정은 SSH로 관리합니다.")).toBeInTheDocument();
+  });
+
+  it("counts what needs a look, including a stopped service", async () => {
+    serve({ ...FRESH, backup_stale: true }, 200, { status: "degraded", db: "ok", qdrant: "ok", ollama: "down" });
+    render(<SystemTab />);
+
+    expect(await screen.findByRole("status")).toHaveTextContent("확인 필요 2건");
+    const model = within(screen.getByRole("list", { name: "서비스 상태" })).getByText("로컬 모델").closest("li") as HTMLElement;
+    expect(within(model).getByText("멈춤")).toBeInTheDocument();
+  });
+
+  it("fetches both again on 새로고침", async () => {
+    serve(FRESH);
+    const user = userEvent.setup();
+    render(<SystemTab />);
+    await screen.findByRole("status");
+    const before = fetchMock.mock.calls.length;
+
+    await user.click(screen.getByRole("button", { name: "새로고침" }));
+    await screen.findByRole("status");
+
+    const urls = fetchMock.mock.calls.slice(before).map(([url]) => String(url));
+    expect(urls).toEqual(expect.arrayContaining(["/api/admin/system/backups", "/api/healthz"]));
   });
 });
