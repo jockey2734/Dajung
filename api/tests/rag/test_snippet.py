@@ -86,3 +86,6 @@ def test_lone_bold_marks_go_but_masks_stay() -> None:
         "강조가 잘린 끝",
         "번호 010-**-1234 끝",
     ]
+    # One line: the opening mark must not pair with the mask.
+    # 한 줄 안: 여는 표시가 가림과 짝이 되면 안 된다.
+    assert plain_lines("**잘린 강조 010-**-1234 끝") == ["잘린 강조 010-**-1234 끝"]

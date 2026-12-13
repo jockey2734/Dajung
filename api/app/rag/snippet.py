@@ -24,7 +24,9 @@ _HTML_BREAK = re.compile(r"<br\s*/?>", re.IGNORECASE)
 _HTML_TAG = re.compile(r"</?[A-Za-z][^>]*>")
 # An opening ** never follows a word or dash, so masks like 010-**-1234 never pair up.
 # 여는 **는 글자나 줄표 바로 뒤에 오지 않는다. 그래서 010-**-1234 같은 가림은 짝이 안 된다.
-_STRONG = re.compile(r"(?<![-\w*])(\*\*|__)(?!\s)(.+?)\1")
+# A closing ** never follows a space or dash either.
+# 닫는 **도 빈칸이나 줄표 바로 뒤에 오지 않는다.
+_STRONG = re.compile(r"(?<![-\w*])(\*\*|__)(?!\s)(.+?)(?<![\s-])\1")
 # Bold cut by a chunk edge leaves a lone ** at a word edge; masks like 010-**-1234 stay.
 # 청크 경계에 잘린 굵게 표시는 단어 끝에 ** 하나를 남긴다. 010-**-1234 같은 가림은 둔다.
 _LONE_STRONG = re.compile(r"(?<!\S)\*\*|\*\*(?!\S)")
