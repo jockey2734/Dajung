@@ -120,6 +120,13 @@ _SEM_YEAR = re.compile(r"(?<!\d)(1[7-9]|2[0-9])년")
 ROSTER_MARK = "재등록"
 ROSTER_ROLES = ("president",)
 
+# Meeting minutes are president only as well; summary notes made from them stay
+# open (운하 2026-12-13, ADR-038).
+# 회의록도 회장만 본다. 회의록으로 만든 정리 노트는 그대로 열려 있다
+# (운하 2026-12-13, ADR-038).
+MINUTES_CATEGORY = "운영/회의록"
+MINUTES_ROLES = ("president",)
+
 
 @dataclass
 class CsvRow:
@@ -319,6 +326,9 @@ def build_payload(
     if ROSTER_MARK in path.name and not payload["curated"]:
         payload["restricted"] = True
         payload["allowed_roles"] = list(ROSTER_ROLES)
+    if category == MINUTES_CATEGORY and not payload["curated"]:
+        payload["restricted"] = True
+        payload["allowed_roles"] = list(MINUTES_ROLES)
 
     # Curated markdown overrides via frontmatter (Dajung.md §8.5).
     # 큐레이션 마크다운은 frontmatter로 덮어쓴다 (Dajung.md §8.5).

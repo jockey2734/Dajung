@@ -428,6 +428,27 @@ def curated_mark() -> None:
     typer.echo(f"정리 자료로 표시한 문서: {len(doc_ids)}개")
 
 
+@app.command("minutes-restrict")
+def minutes_restrict() -> None:
+    """Make already-indexed meeting minutes president only (ADR-038, one-off).
+
+    이미 색인된 회의록을 회장만 보게 한다 (ADR-038, 일회성).
+    New ingests mark minutes themselves; this applies the rule to files indexed
+    before it, without re-embedding. Safe to run again.
+    새 인제스트는 스스로 표시한다. 이 명령은 그 전에 색인된 파일에 재임베딩 없이
+    규칙을 입힌다. 다시 돌려도 안전하다.
+    """
+    from api.app.ingest.metadata import MINUTES_CATEGORY, MINUTES_ROLES
+    from api.app.rag.qdrant_store import restrict_category
+
+    try:
+        restrict_category(MINUTES_CATEGORY, list(MINUTES_ROLES))
+    except Exception as exc:
+        typer.echo(f"Qdrant 연결 실패 ({settings.qdrant_url}): {type(exc).__name__}")
+        raise typer.Exit(code=1) from exc
+    typer.echo(f"{MINUTES_CATEGORY}: 회장만 보도록 표시했습니다.")
+
+
 if __name__ == "__main__":
     app()
 

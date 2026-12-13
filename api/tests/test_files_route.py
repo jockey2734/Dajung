@@ -14,13 +14,15 @@ from api.app.routes import files as files_mod
 from api.tests.conftest import ApiHarness
 
 
-async def _headers(factory: async_sessionmaker[AsyncSession]) -> dict[str, str]:
+async def _headers(
+    factory: async_sessionmaker[AsyncSession], role: str = "staff"
+) -> dict[str, str]:
     async with factory() as session:
         user = User(
-            email="staff@test.local",
+            email=f"{role}@test.local",
             password_hash=hash_password("pw12345678"),
             name="스태프",
-            role="staff",
+            role=role,
             status="active",
             profile={},
         )
@@ -65,6 +67,50 @@ async def test_files_aggregated_per_doc(
     # Curated notes are flagged for the 정리 badge and edit link (ADR-036).
     # 정리 노트는 정리 배지·편집 링크용으로 표시된다 (ADR-036).
     assert [f["curated"] for f in files] == [False, True]
+
+
+async def test_files_list_hides_what_the_user_cannot_search(
+    api_harness: ApiHarness, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The list follows the chat rule: 회의록 are president only (ADR-038).
+    # 목록도 채팅 규칙을 따른다: 회의록은 회장만 (ADR-038).
+    client, factory, _ = api_harness
+
+    def fake_scan() -> list[dict[str, object]]:
+        return [
+            {
+                "doc_id": "open",
+                "source_file": "녹차.md",
+                "doc_type": "tea_knowledge",
+                "semester": None,
+                "restricted": False,
+                "allowed_users": [],
+                "allowed_roles": [],
+                "chunk_count": 1,
+            },
+            {
+                "doc_id": "minutes",
+                "source_file": "정기회의 회의록.docx",
+                "doc_type": "minutes",
+                "semester": "2025-2",
+                "restricted": True,
+                "allowed_users": [],
+                "allowed_roles": ["president"],
+                "chunk_count": 2,
+            },
+        ]
+
+    monkeypatch.setattr(files_mod, "_scan_files", fake_scan)
+    staff = await client.get("/files", headers=await _headers(factory, "staff"))
+    assert [f["doc_id"] for f in staff.json()["files"]] == ["open"]
+    president = await client.get("/files", headers=await _headers(factory, "president"))
+    shown = president.json()["files"]
+    assert [f["doc_id"] for f in shown] == ["open", "minutes"]
+    # Access lists stay on the server.
+    # 접근 목록은 서버에만 남는다.
+    assert "allowed_roles" not in shown[1]
+    owner = await client.get("/files", headers=await _headers(factory, "owner"))
+    assert [f["doc_id"] for f in owner.json()["files"]] == ["open", "minutes"]
 
 
 async def test_files_qdrant_down_503(
