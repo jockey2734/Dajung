@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { InfoOut, InfoVersionSummary } from "@/types/info";
 
@@ -60,7 +60,40 @@ describe("InfoEditor", () => {
     expect(await screen.findByDisplayValue("학기당 30,000원")).toBeInTheDocument();
     expect(screen.getByText(/마지막 저장: .* · 총무/)).toBeInTheDocument();
     expect(screen.getByText(/답변에 반영됨/)).toBeInTheDocument();
-    expect(screen.getByText(/개인정보는 적지 마세요/)).toBeInTheDocument();
+    expect(screen.getByRole("note")).toHaveTextContent("연락처·계좌번호 같은 개인정보는 적지 마세요.");
+    expect(screen.getByRole("banner")).not.toHaveTextContent(/개인정보|마지막 저장/);
+  });
+
+  it("says when there are unsaved changes, next to 저장", async () => {
+    const user = userEvent.setup();
+    serve({ "GET /api/info": () => Response.json(SAVED) });
+    render(<InfoEditor />);
+    await user.type(await screen.findByDisplayValue("Teams"), ", 노션");
+    expect(screen.getByText("저장되지 않은 변경사항이 있습니다")).toBeInTheDocument();
+    expect(screen.queryByText(/마지막 저장/)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "저장" })).toBeEnabled();
+  });
+
+  it("adds heading and list marks to the free box and previews them", async () => {
+    const user = userEvent.setup();
+    serve({ "GET /api/info": () => Response.json(SAVED) });
+    render(<InfoEditor />);
+    const box = await screen.findByRole("textbox", { name: "추가 정보" });
+    await user.type(box, "동방 열쇠");
+    await user.click(screen.getByRole("button", { name: "소제목 넣기" }));
+    expect(box).toHaveValue("### 동방 열쇠");
+    await user.type(box, "{Enter}과방 2층");
+    await user.click(screen.getByRole("button", { name: "목록 넣기" }));
+    expect(box).toHaveValue("### 동방 열쇠\n- 과방 2층");
+
+    await user.click(screen.getByRole("button", { name: "미리보기" }));
+    const shown = screen.getByRole("region", { name: "추가 정보 미리보기" });
+    expect(within(shown).getByRole("heading", { level: 3, name: "동방 열쇠" })).toBeInTheDocument();
+    expect(within(shown).getByRole("listitem")).toHaveTextContent("과방 2층");
+    expect(screen.getByRole("button", { name: "소제목 넣기" })).toBeDisabled();
+
+    await user.click(screen.getByRole("button", { name: "편집" }));
+    expect(screen.getByRole("textbox", { name: "추가 정보" })).toHaveValue("### 동방 열쇠\n- 과방 2층");
   });
 
   it("saves edits with the version it started from", async () => {
@@ -201,7 +234,9 @@ describe("InfoEditor", () => {
         Response.json({ ...SAVED, version_id: "v3", seq: 3, can_restore: true, index_status: "pending" }),
     });
     render(<InfoEditor />);
-    await user.click(await screen.findByRole("button", { name: "기록" }));
+    await user.click(await screen.findByRole("button", { name: "수정 기록 보기" }));
+    expect(screen.getByRole("button", { name: "수정 기록 보기" })).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByText("지금 판")).toBeInTheDocument();
     await user.click(await screen.findByRole("button", { name: "판 1 되돌리기" }));
     await user.click(await screen.findByRole("button", { name: "되돌리기" }));
     expect(fetchMock).toHaveBeenCalledWith("/api/info/versions/v1/restore", { method: "POST" });
@@ -220,7 +255,7 @@ describe("InfoEditor", () => {
         Response.json({ ...SAVED, sections: [{ title: "회비", body: "옛 금액 20,000원", changed_on: "2026-03-01" }] }),
     });
     render(<InfoEditor />);
-    await user.click(await screen.findByRole("button", { name: "기록" }));
+    await user.click(await screen.findByRole("button", { name: "수정 기록 보기" }));
     expect(screen.queryByRole("button", { name: /되돌리기/ })).not.toBeInTheDocument();
     await user.click(await screen.findByRole("button", { name: "판 1 보기" }));
     expect(await screen.findByText("옛 금액 20,000원")).toBeInTheDocument();

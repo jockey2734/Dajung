@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { ClipboardList, Plus, Trash2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ClipboardList, Heading3, List, Plus, ShieldAlert, Trash2 } from "lucide-react";
+import ReactMarkdown from "react-markdown";
 import { InfoHistory } from "@/components/info/info-history";
 import { PageHeader } from "@/components/shell/page-header";
 import { Button } from "@/components/ui/button";
@@ -13,6 +14,8 @@ import {
   sectionsFromForm,
   type InfoForm,
 } from "@/lib/info-form";
+import { HEADING_MARK, LIST_MARK, markLines } from "@/lib/info-markdown";
+import { cn } from "@/lib/utils";
 import { formatSaved, useInfo } from "@/lib/use-info";
 import type { IndexStatus, InfoOut } from "@/types/info";
 
@@ -59,6 +62,8 @@ export function InfoEditor() {
   const [syncedKey, setSyncedKey] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [preview, setPreview] = useState(false);
+  const extraRef = useRef<HTMLTextAreaElement>(null);
 
   const dirty = base !== null && contentOf(form) !== base.content;
 
@@ -106,6 +111,20 @@ export function InfoEditor() {
     setForm((f) => ({ ...f, fields: f.fields.filter((field) => field.key !== key) }));
   }
 
+  // Mark the lines under the cursor, then put the cursor back after the change.
+  // 커서가 있는 줄에 표시를 붙이고, 바뀐 뒤 커서를 다시 둔다.
+  function mark(prefix: string) {
+    const box = extraRef.current;
+    if (!box) return;
+    const next = markLines(form.extra, box.selectionStart, box.selectionEnd, prefix);
+    if (next.text.length > MAX_EXTRA_CHARS) return;
+    setForm((f) => ({ ...f, extra: next.text }));
+    requestAnimationFrame(() => {
+      box.focus();
+      box.setSelectionRange(next.start, next.end);
+    });
+  }
+
   async function handleSave() {
     setSaving(true);
     setMessage(null);
@@ -141,14 +160,17 @@ export function InfoEditor() {
           회비·쓰는 플랫폼처럼 지금 기준의 동아리 정보입니다. 짧은 답은 한 줄로, 그 밖의
           내용은 아래 추가 정보 칸에 적어 주세요. 저장하면 잠시 뒤 다정 AI의 답에 반영됩니다.
         </p>
-        <p>연락처·계좌번호 같은 개인정보는 적지 마세요.</p>
-        <p className="text-ink">
-          {info.saved_at
-            ? `마지막 저장: ${formatSaved(info.saved_at)} · ${info.saved_by_name ?? "알 수 없음"}`
-            : "아직 저장된 판이 없습니다."}
-          {status && ` · ${status}`}
-        </p>
       </PageHeader>
+
+      {/* Pulled out of the header so nobody misses it (운하 2026-12-13).
+          놓치지 않게 머리말에서 꺼냈다 (운하 2026-12-13). */}
+      <p
+        role="note"
+        className="flex items-start gap-2 rounded-lg border border-[#E8C48A] bg-[#FBF1DF] px-4 py-2.5 text-body-sm text-[#9A5B13]"
+      >
+        <ShieldAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
+        연락처·계좌번호 같은 개인정보는 적지 마세요.
+      </p>
 
       <section
         aria-label="기본 정보"
@@ -160,9 +182,11 @@ export function InfoEditor() {
           // 휴대폰은 이름을 한 줄에 따로 두어 내용 칸이 폭을 다 쓰게 한다.
           <div key={field.key} className="flex flex-wrap items-center gap-x-2 gap-y-1 sm:flex-nowrap">
             {field.fixed ? (
+              // Same box as an added field's name input, so every name lines up.
+              // 더한 항목의 이름 칸과 같은 상자라 모든 이름이 나란히 선다.
               <label
                 htmlFor={`info-field-${field.key}`}
-                className="w-full shrink-0 text-body-sm-medium text-ink sm:w-32"
+                className="flex h-8 w-full shrink-0 items-center rounded-md border border-transparent bg-primary-soft/60 px-2.5 text-sm font-medium text-ink sm:w-32"
               >
                 {field.title}
               </label>
@@ -172,7 +196,7 @@ export function InfoEditor() {
                 value={field.title}
                 maxLength={40}
                 placeholder="항목 이름"
-                className="w-full shrink-0 sm:w-32"
+                className="w-full shrink-0 font-medium sm:w-32"
                 onChange={(e) => editField(field.key, { title: e.target.value })}
               />
             )}
@@ -186,7 +210,9 @@ export function InfoEditor() {
               onChange={(e) => editField(field.key, { value: e.target.value })}
             />
             {field.fixed ? (
-              <span aria-hidden className="hidden size-8 shrink-0 sm:block" />
+              // Same width as the icon-sm delete button, so every answer box ends in line.
+              // icon-sm 삭제 버튼과 같은 폭이라 모든 내용 칸 끝이 맞는다.
+              <span aria-hidden className="hidden size-7 shrink-0 sm:block" />
             ) : (
               <Button
                 variant="ghost"
@@ -219,28 +245,116 @@ export function InfoEditor() {
         aria-label="추가 정보"
         className="flex flex-col gap-2 rounded-lg border border-card-border bg-canvas p-4"
       >
-        <label htmlFor="info-extra" className="text-body-sm-medium text-mocha">
-          추가 정보
-        </label>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <label htmlFor="info-extra" className="text-body-sm-medium text-mocha">
+            추가 정보
+          </label>
+          <div className="flex flex-wrap items-center gap-1">
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label="소제목 넣기"
+              disabled={preview}
+              onClick={() => mark(HEADING_MARK)}
+            >
+              <Heading3 aria-hidden />
+              소제목
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label="목록 넣기"
+              disabled={preview}
+              onClick={() => mark(LIST_MARK)}
+            >
+              <List aria-hidden />
+              목록
+            </Button>
+            <div role="group" aria-label="보기 방식" className="ml-1 flex rounded-md border border-hairline p-0.5">
+              {[
+                { on: !preview, label: "편집", next: false },
+                { on: preview, label: "미리보기", next: true },
+              ].map((option) => (
+                <button
+                  key={option.label}
+                  type="button"
+                  aria-pressed={option.on}
+                  onClick={() => setPreview(option.next)}
+                  className={cn(
+                    "h-6 rounded-[5px] px-2.5 text-[0.8rem] transition-colors",
+                    option.on ? "bg-primary text-primary-foreground" : "text-taupe hover:text-ink",
+                  )}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
         <p id="info-extra-hint" className="text-body-sm text-taupe">
           {EXTRA_HINT}
         </p>
-        <textarea
-          id="info-extra"
-          value={form.extra}
-          maxLength={MAX_EXTRA_CHARS}
-          rows={8}
-          aria-describedby="info-extra-hint"
-          className="w-full rounded-md border border-hairline bg-canvas px-3 py-2 text-body-sm text-ink"
-          onChange={(e) => setForm((f) => ({ ...f, extra: e.target.value }))}
-        />
+        {preview ? (
+          <div
+            role="region"
+            aria-label="추가 정보 미리보기"
+            className="min-h-[12.5rem] rounded-md border border-hairline-soft bg-surface-soft px-4 py-3"
+          >
+            {form.extra.trim() ? (
+              <div className="markdown-content text-body-sm text-ink">
+                <ReactMarkdown>{form.extra}</ReactMarkdown>
+              </div>
+            ) : (
+              <p className="text-body-sm text-taupe">아직 적은 내용이 없습니다.</p>
+            )}
+          </div>
+        ) : (
+          <textarea
+            id="info-extra"
+            ref={extraRef}
+            value={form.extra}
+            maxLength={MAX_EXTRA_CHARS}
+            rows={8}
+            aria-describedby="info-extra-hint"
+            placeholder={"### 소제목\n- 목록 한 줄"}
+            className="w-full rounded-md border border-hairline bg-canvas px-3 py-2 text-body-sm text-ink placeholder:text-taupe/70"
+            onChange={(e) => setForm((f) => ({ ...f, extra: e.target.value }))}
+          />
+        )}
         <p className="self-end text-caption text-taupe">
           {form.extra.length.toLocaleString()} / {MAX_EXTRA_CHARS.toLocaleString()}자
         </p>
       </section>
 
-      <div className="flex items-center gap-2">
-        <Button disabled={!dirty || saving} onClick={() => void handleSave()}>
+      {/* Save status on the left, 저장 on the right (운하 2026-12-13).
+          왼쪽 저장 상태, 오른쪽 저장 (운하 2026-12-13). */}
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <p aria-live="polite" className="flex items-center gap-2 text-body-sm text-mocha">
+          <span
+            aria-hidden
+            className={cn(
+              "size-2 shrink-0 rounded-full",
+              dirty
+                ? "bg-[#D08A2E]"
+                : info.index_status === "failed"
+                  ? "bg-semantic-error"
+                  : info.index_status === "pending"
+                    ? "bg-taupe"
+                    : "bg-tea-green",
+            )}
+          />
+          {dirty ? (
+            "저장되지 않은 변경사항이 있습니다"
+          ) : (
+            <span>
+              {info.saved_at
+                ? `마지막 저장: ${formatSaved(info.saved_at)} · ${info.saved_by_name ?? "알 수 없음"}`
+                : "아직 저장된 판이 없습니다."}
+              {status && ` · ${status}`}
+            </span>
+          )}
+        </p>
+        <Button className="self-end sm:self-auto" disabled={!dirty || saving} onClick={() => void handleSave()}>
           {saving ? "저장 중…" : "저장"}
         </Button>
       </div>
