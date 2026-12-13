@@ -14,16 +14,16 @@ service (privacy-consent-modal.tsx). Each opened chat is logged by id only.
 from __future__ import annotations
 
 import uuid
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Query
-from sqlalchemy import func, select
+from sqlalchemy import ColumnElement, and_, exists, func, or_, select
 
 from api.app.core.deps import OwnerUser, SessionDep
 from api.app.core.errors import ApiError
 from api.app.core.logging import get_logger
 from api.app.db.models import Attachment, ChatSession, Feedback, Message, User
-from api.app.routes.admin_feedback import _sources, _text
+from api.app.routes.admin_feedback import _citations, _sources, _text
 from api.app.schemas.admin_chats import (
     ChatDetailOut,
     ChatListOut,
@@ -49,24 +49,74 @@ def _summary(chat: ChatSession, user: User) -> ChatSummaryOut:
     )
 
 
+def _paid() -> ColumnElement[bool]:
+    # A paid fallback answer: backend says so, or a Claude model name from before the field.
+    # 유료 대체 답: backend가 그렇다고 하거나, 그 필드 이전의 Claude 모델 이름.
+    # Coalesce so a missing key is "" not NULL; NOT NULL would drop old rows from "local".
+    # 없는 키를 NULL이 아닌 ""로 — NOT NULL이면 옛 행이 "로컬"에서 빠진다.
+    return or_(
+        func.coalesce(Message.meta["backend"].as_string(), "") == "anthropic",
+        func.coalesce(Message.meta["model_used"].as_string(), "").like("claude%"),
+    )
+
+
+def _answered_by(model: Literal["local", "paid"]) -> ColumnElement[bool]:
+    """Chats with at least one answer from the local model, or from the paid fallback.
+
+    로컬 모델 답이, 또는 유료 대체 답이 하나라도 있는 대화.
+
+    "none" is the file-list answer, written without any model, so it counts as neither.
+    "none"은 모델 없이 쓰는 자료 목록 답이라 어느 쪽에도 넣지 않는다.
+    """
+    used = Message.meta["model_used"].as_string()
+    which = (
+        _paid() if model == "paid" else and_(used.is_not(None), used.not_in(["", "none"]), ~_paid())
+    )
+    return exists().where(
+        Message.session_id == ChatSession.id,
+        Message.role == "assistant",
+        Message.deleted_at.is_(None),
+        which,
+    )
+
+
+def _matches(q: str) -> ColumnElement[bool]:
+    # Title or any visible message, case-insensitive; % and _ are taken literally.
+    # 제목이나 보이는 메시지 어디든, 대소문자 무시. %와 _는 글자 그대로.
+    return or_(
+        ChatSession.title.icontains(q, autoescape=True),
+        exists().where(
+            Message.session_id == ChatSession.id,
+            Message.deleted_at.is_(None),
+            Message.content.icontains(q, autoescape=True),
+        ),
+    )
+
+
 @router.get("")
 async def list_chats(
     current: OwnerUser,
     session: SessionDep,
     user_id: Annotated[uuid.UUID | None, Query()] = None,
     include_deleted: Annotated[bool, Query()] = False,
+    q: Annotated[str | None, Query(max_length=100)] = None,
+    model: Annotated[Literal["local", "paid"] | None, Query()] = None,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> ChatListOut:
-    """Chats, most recently active first; one person's with user_id.
+    """Chats, most recently active first; narrowed by person, text and answering model.
 
-    대화 목록, 최근 활동 순. user_id를 주면 그 사람 것만.
+    대화 목록, 최근 활동 순. 사람·글·답한 모델로 좁힌다.
     """
     query = select(ChatSession, User).join(User, ChatSession.user_id == User.id)
     if user_id is not None:
         query = query.where(ChatSession.user_id == user_id)
     if not include_deleted:
         query = query.where(ChatSession.status != "deleted")
+    if q and (q := q.strip()):
+        query = query.where(_matches(q))
+    if model is not None:
+        query = query.where(_answered_by(model))
     total = (await session.execute(select(func.count()).select_from(query.subquery()))).scalar_one()
     rows = (
         await session.execute(
@@ -141,6 +191,7 @@ async def get_chat(chat_id: uuid.UUID, current: OwnerUser, session: SessionDep) 
                 backend=_text(meta, "backend"),
                 model=_text(meta, "model_used"),
                 sources=_sources(meta),
+                citations=_citations(meta),
                 attachments=files.get(message.id, []),
                 rating=None if feedback is None else (1 if feedback.rating > 0 else -1),
                 rating_comment=None if feedback is None else feedback.comment,
