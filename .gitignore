@@ -70,3 +70,6 @@ pyvenv.cfg
 /*.docx
 /*.hwp
 /*.csv
+
+# Weekly ingest run marker (scripts/ingest_weekly.sh)
+/.ingest_weekly.stamp
