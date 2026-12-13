@@ -149,6 +149,24 @@ describe("HallClient special cards (운하 2026-12-13)", () => {
     expect(screen.queryByRole("group", { name: "분류" })).toBeNull();
   });
 
+  it("draws each monogram as a seal whose mark follows the badge", async () => {
+    fetchMock.mockResolvedValue(Response.json(special));
+    render(<HallClient />);
+    await screen.findByRole("heading", { name: "명예의 전당" });
+
+    const seal = (name: RegExp) => card(name).querySelector("[data-seal]") as HTMLElement;
+    expect(seal(/^부원 C/).dataset.seal).toBe("founder");
+    expect(seal(/^부원 C/).querySelector('[data-seal-mark="crest"]')).not.toBeNull();
+    expect(seal(/^부원 D/).querySelector('[data-seal-mark="code"]')).not.toBeNull();
+    expect(seal(/^부원 E/).querySelector('[data-seal-mark="leaf"]')).not.toBeNull();
+    expect(document.querySelectorAll("[data-seal-sheen]")).toHaveLength(1);
+    expect(seal(/^부원 D/).querySelector("[data-seal-sheen]")).not.toBeNull();
+    for (const name of [/^부원 C/, /^부원 D/, /^부원 E/]) {
+      expect(seal(name).querySelector("[data-seal-stamp]")).toHaveTextContent("다정");
+      expect(seal(name)).toHaveAttribute("aria-hidden", "true");
+    }
+  });
+
   it("shows the badge and the story box, and walks everyone with ‹ › and arrow keys", async () => {
     fetchMock.mockResolvedValue(Response.json(special));
     const user = userEvent.setup();

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, ExternalLink, Quote } from "lucide-react";
-import { Monogram } from "@/components/hall/inductee-card";
+import { Monogram } from "@/components/hall/monogram";
 import { SpecialBadge } from "@/components/hall/special-badge";
 import {
   Dialog,
@@ -44,7 +44,12 @@ export function InducteeDialog({
           }}
           className="max-h-[85dvh] overflow-y-auto border border-[#E0B25B]/35 bg-[#241710] p-6 text-[#FFF5DA] ring-0 sm:max-w-lg [&_[data-slot=dialog-close]]:text-[#CDBBA0]">
           <div className="flex items-center gap-4">
-            <Monogram letter={inductee.monogram} className="size-20 shrink-0 text-4xl" />
+            <Monogram
+              letter={inductee.monogram}
+              badge={inductee.badge ?? null}
+              size="dialog"
+              className="size-20 text-4xl"
+            />
             <div className="flex min-w-0 flex-col gap-1">
               <DialogTitle className="font-heading text-heading-2 font-bold text-[#FFF5DA]">
                 {inductee.name}
