@@ -78,7 +78,14 @@ describe("InfoEditor", () => {
     const user = userEvent.setup();
     serve({ "GET /api/info": () => Response.json(SAVED) });
     render(<InfoEditor />);
-    const box = await screen.findByRole("textbox", { name: "추가 정보" });
+    // Opens in 미리보기 with the toolbar off (운하 2026-12-13); 편집 brings the box.
+    // 미리보기로 열리고 도구 막대는 꺼져 있다 (운하 2026-12-13). 편집을 누르면 입력칸.
+    await screen.findByDisplayValue("Teams");
+    expect(screen.getByRole("region", { name: "추가 정보 미리보기" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "미리보기" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "소제목 넣기" })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "편집" }));
+    const box = screen.getByRole("textbox", { name: "추가 정보" });
     await user.type(box, "동방 열쇠");
     await user.click(screen.getByRole("button", { name: "소제목 넣기" }));
     expect(box).toHaveValue("### 동방 열쇠");
@@ -152,6 +159,7 @@ describe("InfoEditor", () => {
     expect(
       screen.getByText("다정 AI가 추가로 알아야 할 정보가 있으면 입력해 주세요."),
     ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "편집" }));
     await user.type(screen.getByRole("textbox", { name: "추가 정보" }), "신입 환영회는 3월 둘째 주.");
     await user.click(screen.getByRole("button", { name: "저장" }));
     expect(puts()[0].sections).toEqual([
@@ -173,7 +181,10 @@ describe("InfoEditor", () => {
       "PUT /api/info": () => Response.json({ ...SAVED, version_id: "v2", seq: 2 }),
     });
     render(<InfoEditor />);
-    const extra = await screen.findByRole("textbox", { name: "추가 정보" });
+    const shown = await screen.findByRole("region", { name: "추가 정보 미리보기" });
+    expect(await within(shown).findByRole("heading", { level: 3, name: "회비" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "편집" }));
+    const extra = screen.getByRole("textbox", { name: "추가 정보" });
     expect(extra).toHaveValue("### 회비\n학기마다 걷는다.\n- 25-1: 3만 원");
     expect(screen.getByRole("textbox", { name: "회비" })).toHaveValue("");
     expect(screen.getByRole("button", { name: "저장" })).toBeDisabled();
