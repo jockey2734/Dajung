@@ -29,7 +29,7 @@ afterEach(() => {
 describe("ProfileForm (plan I-2)", () => {
   it("shows the account as text the user cannot edit", () => {
     render(<ProfileForm me={me} />);
-    expect(screen.getByText("가상 실명")).toBeInTheDocument();
+    expect(screen.getByText("가상 실명", { selector: "p" })).toBeInTheDocument();
     expect(screen.getByText("staff@example.com")).toBeInTheDocument();
     expect(screen.getByText("집행부")).toBeInTheDocument();
     expect(screen.getByText("총무부장")).toBeInTheDocument();
@@ -64,9 +64,28 @@ describe("ProfileForm (plan I-2)", () => {
     const user = userEvent.setup();
     render(<ProfileForm me={{ ...me, nickname: "옛 별명" }} />);
 
+    await user.type(screen.getByLabelText("별명"), "!");
     await user.click(screen.getByRole("button", { name: "별명 저장" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("별명은 30자까지 쓸 수 있습니다.");
     expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it("shows the avatar letter, role pills and the name others will see as you type", async () => {
+    const user = userEvent.setup();
+    render(<ProfileForm me={me} />);
+    expect(document.querySelector("[data-avatar]")).toHaveTextContent("가");
+    expect(screen.getByText(/화면 표시 이름/)).toHaveTextContent("화면 표시 이름: 가상 실명");
+    expect(screen.getByRole("button", { name: "별명 저장" })).toBeDisabled();
+
+    await user.type(screen.getByLabelText("별명"), "차덕후");
+    expect(screen.getByText(/화면 표시 이름/)).toHaveTextContent("화면 표시 이름: 차덕후");
+    expect(screen.getByRole("button", { name: "별명 저장" })).toBeEnabled();
+    // The avatar changes only once the nickname is saved.
+    // 아바타는 별명을 저장한 뒤에야 바뀐다.
+    expect(document.querySelector("[data-avatar]")).toHaveTextContent("가");
+
+    await user.clear(screen.getByLabelText("별명"));
+    expect(screen.getByRole("button", { name: "별명 저장" })).toBeDisabled();
   });
 });

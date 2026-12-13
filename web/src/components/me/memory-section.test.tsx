@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { MyMemory } from "@/lib/server-me";
 
@@ -20,11 +20,18 @@ afterEach(() => {
 });
 
 describe("MemorySection (plan I-3)", () => {
-  it("shows the memory, its length and the switch", () => {
+  it("shows the memory rendered, its length and the switch", async () => {
+    const user = userEvent.setup();
     render(<MemorySection initial={memory} />);
+    // Opens as a rendered preview (운하 2026-12-13); 편집 shows the box.
+    // 그려진 미리보기로 연다 (운하 2026-12-13). 편집을 누르면 칸이 나온다.
+    const shown = screen.getByRole("region", { name: "메모리 미리보기" });
+    expect(within(shown).getByRole("listitem")).toHaveTextContent("인수인계 문서를 자주 확인함");
+    expect(screen.getByText("● 답변에 반영 중")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "편집" }));
     expect(screen.getByLabelText("메모리 내용")).toHaveValue("- 인수인계 문서를 자주 확인함");
     expect(screen.getByText("17 / 1000")).toBeInTheDocument();
-    expect(screen.getByRole("checkbox", { name: "답변에 메모리 사용" })).toBeChecked();
+    expect(screen.getByRole("switch", { name: "답변에 메모리 사용" })).toBeChecked();
     // Owner decision 2026-12-06: off keeps the weekly update, answers skip it.
     // 운하 결정 2026-12-06: 꺼도 주간 갱신은 계속되고 답변에만 쓰지 않는다.
     expect(screen.getByText(/꺼도 매주 갱신은 계속됩니다/)).toBeInTheDocument();
@@ -36,14 +43,15 @@ describe("MemorySection (plan I-3)", () => {
     const user = userEvent.setup();
     render(<MemorySection initial={memory} />);
 
-    await user.click(screen.getByRole("checkbox", { name: "답변에 메모리 사용" }));
+    await user.click(screen.getByRole("switch", { name: "답변에 메모리 사용" }));
 
     expect(fetchSpy).toHaveBeenCalledWith(
       "/api/me",
       expect.objectContaining({ method: "PATCH", body: JSON.stringify({ memory_enabled: false }) }),
     );
     expect(await screen.findByText("답변에 메모리를 쓰지 않습니다.")).toBeInTheDocument();
-    expect(screen.getByRole("checkbox", { name: "답변에 메모리 사용" })).not.toBeChecked();
+    expect(screen.getByRole("switch", { name: "답변에 메모리 사용" })).not.toBeChecked();
+    expect(screen.getByText("○ 일시 중지됨")).toBeInTheDocument();
     // The layout re-reads /auth/me so the chat footer follows.
     // 레이아웃이 /auth/me를 다시 읽어 채팅 아래 표시가 따라온다.
     expect(refresh).toHaveBeenCalled();
@@ -54,10 +62,10 @@ describe("MemorySection (plan I-3)", () => {
     const user = userEvent.setup();
     render(<MemorySection initial={memory} />);
 
-    await user.click(screen.getByRole("checkbox", { name: "답변에 메모리 사용" }));
+    await user.click(screen.getByRole("switch", { name: "답변에 메모리 사용" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("설정을 바꾸지 못했습니다.");
-    expect(screen.getByRole("checkbox", { name: "답변에 메모리 사용" })).toBeChecked();
+    expect(screen.getByRole("switch", { name: "답변에 메모리 사용" })).toBeChecked();
   });
 
   it("saves an edited memory", async () => {
@@ -70,6 +78,8 @@ describe("MemorySection (plan I-3)", () => {
     const user = userEvent.setup();
     render(<MemorySection initial={memory} />);
 
+    expect(screen.getByRole("button", { name: "메모리 저장" })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "편집" }));
     const box = screen.getByLabelText("메모리 내용");
     await user.clear(box);
     await user.type(box, "- 새 메모");
@@ -108,5 +118,17 @@ describe("MemorySection (plan I-3)", () => {
       expect.stringContaining("매주 대화를 바탕으로"),
     );
     expect(screen.getByRole("button", { name: "비우기" })).toBeDisabled();
+  });
+
+  it("warns in amber from 90% with what the weekly update really does", async () => {
+    const user = userEvent.setup();
+    render(<MemorySection initial={{ ...memory, content: "가".repeat(899) }} />);
+    expect(document.querySelector("[data-memory-warning]")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "편집" }));
+    await user.type(screen.getByLabelText("메모리 내용"), "나");
+    expect(screen.getByText("900 / 1000")).toHaveClass("text-[#9A5B13]");
+    expect(document.querySelector("[data-memory-warning]")).toHaveTextContent(
+      "매주 갱신 때 다정 AI가 다시 줄여 정리하며, 1000자를 넘는 끝부분은 잘립니다.",
+    );
   });
 });

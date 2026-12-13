@@ -1,6 +1,6 @@
 import { UserRound } from "lucide-react";
-import { PasswordChangeForm } from "@/components/auth/password-change-form";
 import { MemorySection } from "@/components/me/memory-section";
+import { PasswordCard } from "@/components/me/password-card";
 import { ProfileForm } from "@/components/me/profile-form";
 import { PageHeader } from "@/components/shell/page-header";
 import { getMe, getMyMemory } from "@/lib/server-me";
@@ -43,9 +43,7 @@ export default async function MePage() {
                 </p>
               )}
             </Section>
-            <Section title="비밀번호">
-              <PasswordChangeForm stayAfterChange />
-            </Section>
+            <PasswordCard />
           </>
         ) : (
           <p role="alert" className="text-body-sm text-semantic-error">

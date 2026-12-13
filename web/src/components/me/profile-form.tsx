@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { displayName } from "@/lib/display-name";
 import { ROLE_LABELS } from "@/lib/roles";
 import type { Me } from "@/lib/server-me";
 
@@ -12,12 +13,12 @@ const NICKNAME_MAX = 30;
 const TOO_LONG = `별명은 ${NICKNAME_MAX}자까지 쓸 수 있습니다.`;
 const SAVE_FAILED = "별명을 저장하지 못했습니다. 다시 시도해 주세요.";
 
-function Field({ label, value }: { label: string; value: string }) {
+function Pill({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex flex-col gap-0.5">
-      <dt className="text-caption text-taupe">{label}</dt>
-      <dd className="text-body-sm text-ink">{value}</dd>
-    </div>
+    <span className="inline-flex items-center gap-1 rounded-full border border-hairline bg-canvas px-2.5 py-0.5 text-caption text-mocha">
+      <span className="text-taupe">{label}</span>
+      <span className="font-medium text-ink">{value}</span>
+    </span>
   );
 }
 
@@ -29,6 +30,14 @@ function Field({ label, value }: { label: string; value: string }) {
 export function ProfileForm({ me }: { me: Me }) {
   const router = useRouter();
   const [nickname, setNickname] = useState(me.nickname ?? "");
+  // The last saved nickname: 별명 저장 wakes up only when the box differs from it.
+  // 마지막으로 저장한 별명. 칸이 이것과 다를 때만 별명 저장이 켜진다.
+  const [savedNickname, setSavedNickname] = useState(me.nickname ?? "");
+  const changed = nickname !== savedNickname;
+  // The avatar follows the saved name; the caption follows the box as you type.
+  // 아바타는 저장된 이름을, 안내 글은 입력하는 대로 칸을 따른다.
+  const shown = displayName({ name: me.name, nickname: savedNickname });
+  const preview = displayName({ name: me.name, nickname });
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -47,6 +56,7 @@ export function ProfileForm({ me }: { me: Me }) {
         setError(res.status === 422 ? TOO_LONG : SAVE_FAILED);
         return;
       }
+      setSavedNickname(nickname);
       setNotice("별명을 저장했습니다.");
       router.refresh();
     });
@@ -54,12 +64,26 @@ export function ProfileForm({ me }: { me: Me }) {
 
   return (
     <div className="flex flex-col gap-5">
-      <dl className="grid grid-cols-2 gap-4">
-        <Field label="실명" value={me.name} />
-        <Field label="이메일" value={me.email} />
-        <Field label="역할" value={ROLE_LABELS[me.role]} />
-        <Field label="직책" value={me.title ?? "없음"} />
-      </dl>
+      {/* Espresso monogram like the hall of fame, then the facts as pills (운하 2026-12-13).
+          명예의 전당 같은 에스프레소 모노그램, 그 옆에 계정 정보를 알약으로 (운하 2026-12-13). */}
+      <div className="flex items-center gap-4">
+        <span
+          aria-hidden
+          data-avatar
+          className="relative grid size-14 shrink-0 place-items-center rounded-full border border-[#E0B25B]/50 bg-[radial-gradient(circle_at_30%_25%,#5A4030,#2C1D15_75%)] font-heading text-2xl font-bold text-[#F1CD86] shadow-[inset_0_0_14px_rgba(224,178,91,0.25)]"
+        >
+          <span className="pointer-events-none absolute inset-[5px] rounded-full ring-1 ring-[#E0B25B]/25 ring-inset" />
+          {Array.from(shown)[0] ?? ""}
+        </span>
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <p className="truncate text-body-md font-semibold text-ink">{me.name}</p>
+          <p className="truncate text-caption text-taupe">{me.email}</p>
+          <div className="flex flex-wrap gap-1.5">
+            <Pill label="역할" value={ROLE_LABELS[me.role]} />
+            {me.title && <Pill label="직책" value={me.title} />}
+          </div>
+        </div>
+      </div>
       <p className="text-caption text-taupe">실명 오타는 관리자에게 말해 주세요.</p>
       <form onSubmit={handleSubmit} className="flex flex-col gap-2">
         <Label htmlFor="nickname">별명</Label>
@@ -72,10 +96,13 @@ export function ProfileForm({ me }: { me: Me }) {
             value={nickname}
             onChange={(event) => setNickname(event.target.value)}
           />
-          <Button type="submit" disabled={isPending}>
+          <Button type="submit" variant={changed ? "default" : "outline"} disabled={isPending || !changed}>
             {isPending ? "저장 중..." : "별명 저장"}
           </Button>
         </div>
+        <p className="text-caption text-taupe" aria-live="polite">
+          화면 표시 이름: <span className="font-medium text-mocha">{preview}</span>
+        </p>
         {error && (
           <p role="alert" className="text-body-sm text-semantic-error">
             {error}
