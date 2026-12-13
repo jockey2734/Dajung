@@ -196,6 +196,9 @@ class Settings(BaseSettings):
     # SSE pseudo-token chunk size in chars (whole answers re-chunked).
     # SSE 유사 토큰 조각 크기(문자) — 통째 답변을 재분할한다.
     sse_chunk_chars: int = 60
+    # Citation hover text: plain text around the cited passage (운하 2026-12-13).
+    # 인용 미리보기 글: 인용한 부분 둘레의 일반 글 (운하 2026-12-13).
+    citation_snippet_chars: int = 160
     # An answer row still "streaming" after this many seconds will never finish: the
     # longest turn (rerank retries + a local answer + its repair) stays well under it.
     # Such a row no longer blocks its session and reads as failed (2026-12-05).

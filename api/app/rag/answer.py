@@ -23,6 +23,7 @@ from api.app.llm.anthropic_client import (
 from api.app.llm.chat_backend import answer_model, complete
 from api.app.rag.qdrant_store import build_permission_filter, hybrid_search
 from api.app.rag.reranker import rerank
+from api.app.rag.snippet import cited_sentence, snippet_for
 
 log = get_logger(__name__)
 
@@ -221,7 +222,14 @@ def citations_for(answer: str, reranked: list[dict[str, Any]]) -> list[dict[str,
                 "locator": p.get("locator", ""),
                 "category": p.get("category", ""),
                 "semester": p.get("semester"),
-                "snippet": str(p.get("text", ""))[:120],
+                # Plain text from the sentence most like the one citing it.
+                # 인용한 문장과 가장 닮은 문장부터, 일반 글로.
+                "snippet": snippet_for(
+                    str(p.get("text", "")),
+                    str(p.get("source_file", "")),
+                    cited_sentence(answer, n),
+                    settings.citation_snippet_chars,
+                ),
             }
         )
     return out
