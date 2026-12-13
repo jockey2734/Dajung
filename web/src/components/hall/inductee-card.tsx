@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { ArchitectToast } from "@/components/hall/architect-toast";
 import { type Burst, ConfettiBurst, makeBurst } from "@/components/hall/confetti-burst";
+import { MeteorShower, makeShower, type Shower } from "@/components/hall/meteor-shower";
 import { Monogram } from "@/components/hall/monogram";
 import { SpecialBadge } from "@/components/hall/special-badge";
 import { TiltCard } from "@/components/hall/tilt-card";
@@ -25,13 +26,14 @@ export function InducteeCard({
   // 제작자 배지의 숨은 클릭 수. 누를 때마다 인장과 알림을 다시 튼다.
   const [burst, setBurst] = useState(0);
   const [confetti, setConfetti] = useState<Burst | null>(null);
+  const [shower, setShower] = useState<Shower | null>(null);
   const secret =
     inductee.badge === "creator"
       ? (from: DOMRect) => {
           const shot = burst + 1;
           setBurst(shot);
-          // Reduced motion keeps the toast and skips the particles.
-          // 동작 줄이기는 알림만 남기고 조각은 건너뛴다.
+          // Reduced motion keeps the toast and skips the particles and meteors.
+          // 동작 줄이기는 알림만 남기고 조각과 유성우는 건너뛴다.
           if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
           setConfetti({
             shot,
@@ -39,6 +41,7 @@ export function InducteeCard({
             y: from.top + from.height / 2,
             particles: makeBurst(),
           });
+          setShower({ shot, meteors: makeShower(window.innerWidth, window.innerHeight) });
         }
       : undefined;
   return (
@@ -85,6 +88,7 @@ export function InducteeCard({
       </TiltCard>
       {secret && <ArchitectToast shot={burst} />}
       {secret && <ConfettiBurst burst={confetti} />}
+      {secret && <MeteorShower shower={shower} />}
     </>
   );
 }

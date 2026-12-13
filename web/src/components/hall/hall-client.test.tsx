@@ -171,9 +171,13 @@ describe("HallClient special cards (운하 2026-12-13)", () => {
     await user.click(within(card(/^부원 D/)).getByText("다정 AI 제작자"));
 
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(screen.getByRole("status")).toHaveTextContent("SYSTEM ARCHITECT · 다정 AI 설계 및 개발 (2026)");
+    expect(screen.getByRole("status")).toHaveTextContent(/^SYSTEM ARCHITECT · 다정 AI 설계 및 개발$/);
     expect(card(/^부원 D/).querySelector("[data-seal-burst]")).not.toBeNull();
     expect(document.body.querySelectorAll("[data-confetti] [data-particle]")).toHaveLength(28);
+    const meteors = document.body.querySelectorAll("[data-meteors] [data-meteor]");
+    expect(meteors.length).toBeGreaterThanOrEqual(10);
+    expect(meteors.length).toBeLessThanOrEqual(14);
+    expect(meteors[0].querySelector("img")?.getAttribute("src")).toBe("/icons/mascot-192.png");
 
     // The founder's badge is no secret: a click there still opens the card.
     // 창립 배지는 숨은 장치가 아니다: 거기를 눌러도 카드가 열린다.
