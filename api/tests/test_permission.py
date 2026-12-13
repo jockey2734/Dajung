@@ -279,6 +279,20 @@ def test_file_list_hides_rosters_from_staff() -> None:
     assert file_list._visible(roster, {"id": "o", "role": "owner"}) is True
 
 
+def test_minutes_reach_president_only() -> None:
+    # 회의록 are president only like the rosters (운하 2026-12-13, ADR-038).
+    # 회의록도 재등록 서류처럼 회장만 (운하 2026-12-13, ADR-038).
+    minutes = [_roster("minutes")]
+    president = {"id": "user-pres", "email": "p@test.local", "role": "president"}
+    staff = {"id": "user-staff-9", "email": "s@test.local", "role": "staff"}
+    owner = {"id": "user-owner-9", "email": "o@test.local", "role": "owner"}
+    member = {"id": "member-1", "email": "m@test.local", "role": "member"}
+    assert [c["payload"]["doc_id"] for c in _run_node(president, minutes)] == ["minutes"]
+    assert [c["payload"]["doc_id"] for c in _run_node(owner, minutes)] == ["minutes"]
+    assert _run_node(staff, minutes) == []
+    assert _run_node(member, minutes) == []
+
+
 # --- 자료 preview panel: same filter as search, re-checked per chunk (2026-12-13) ---
 # --- 자료 미리 보기: 검색과 같은 필터, 청크마다 재확인 (2026-12-13) ---
 

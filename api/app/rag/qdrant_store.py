@@ -140,6 +140,23 @@ def mark_curated(doc_ids: list[str]) -> None:
     )
 
 
+def restrict_category(category: str, roles: list[str]) -> None:
+    """Mark every non-curated chunk of one category restricted to these roles.
+
+    한 카테고리의 정리 노트가 아닌 청크를 모두 이 역할에만 열리도록 표시한다.
+    No re-embedding; used to apply a new access rule to already-indexed files.
+    재임베딩 없음. 이미 색인된 파일에 새 접근 규칙을 입힐 때 쓴다.
+    """
+    get_client().set_payload(
+        collection_name=settings.collection,
+        payload={"restricted": True, "allowed_roles": roles},
+        points=Filter(
+            must=[FieldCondition(key="category", match=MatchValue(value=category))],
+            must_not=[FieldCondition(key="curated", match=MatchValue(value=True))],
+        ),
+    )
+
+
 def upsert_chunks(
     payloads: list[dict[str, Any]],
     dense_vectors: list[list[float]],

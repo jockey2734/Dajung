@@ -295,3 +295,18 @@ def test_registration_forms_are_president_only() -> None:
     speech = build_payload(Path("다정 중동 발표문 (2017).hwp.txt"), row, _chunk(), "h")
     assert speech["restricted"] is False
     assert speech["allowed_roles"] == []
+
+
+def test_meeting_minutes_are_president_only() -> None:
+    # 회의록: owner and president only; notes made from them stay open (ADR-038).
+    # 회의록: owner와 회장만. 회의록으로 만든 정리 노트는 열려 있다 (ADR-038).
+    row = CsvRow(category="운영/회의록", folder="", modified="", semester="2025-2")
+    minutes = build_payload(Path("25-2 정기회의 회의록.docx"), row, _chunk(), "h")
+    assert minutes["restricted"] is True
+    assert minutes["allowed_roles"] == ["president"]
+    # A joint meeting with other clubs is filed under 교류 and stays open (운하 2026-12-13).
+    # 다른 동아리와의 연합 회의는 교류에 있고 열려 있다 (운하 2026-12-13).
+    joint = CsvRow(category="교류/연합-차동연", folder="", modified="", semester="2025-2")
+    union = build_payload(Path("차동연 회의록.docx"), joint, _chunk(), "h")
+    assert union["restricted"] is False
+    assert union["allowed_roles"] == []

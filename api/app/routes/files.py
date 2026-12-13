@@ -15,13 +15,27 @@ from starlette.concurrency import run_in_threadpool
 from api.app.core.config import settings
 from api.app.core.deps import StaffUser
 from api.app.core.errors import ApiError
+from api.app.rag.access import may_see
 from api.app.rag.file_preview import load_preview
 from api.app.schemas.chat import FileEntry, FileListResponse, FilePreviewResponse
 
 router = APIRouter(tags=["files"])
 
 _PAGE = 256
-_FIELDS = ["doc_id", "source_file", "doc_type", "semester", "restricted", "total_chunks", "curated"]
+_FIELDS = [
+    "doc_id",
+    "source_file",
+    "doc_type",
+    "semester",
+    "restricted",
+    "allowed_users",
+    "allowed_roles",
+    "total_chunks",
+    "curated",
+]
+# Access fields decide who sees a row; they are not sent to the browser.
+# 접근 필드는 누가 행을 볼지 정할 뿐 브라우저로 보내지 않는다.
+_ACCESS_KEYS = ("allowed_users", "allowed_roles")
 
 
 def _scan_files() -> list[dict[str, Any]]:
@@ -60,6 +74,8 @@ def _scan_files() -> list[dict[str, Any]]:
                     # Curated notes get a 정리 badge and an edit link (ADR-036).
                     # 정리 노트는 정리 배지와 편집 링크를 받는다 (ADR-036).
                     "curated": bool(payload.get("curated", False)),
+                    "allowed_users": list(payload.get("allowed_users") or []),
+                    "allowed_roles": list(payload.get("allowed_roles") or []),
                     "chunk_count": 0,
                 },
             )
@@ -77,7 +93,13 @@ async def list_files(current: StaffUser) -> FileListResponse:
         entries = await run_in_threadpool(_scan_files)
     except Exception as exc:
         raise ApiError(503, "qdrant_down", "검색 시스템에 연결할 수 없습니다.") from exc
-    return FileListResponse(files=[FileEntry(**e) for e in entries])
+    # The list follows the chat rule: a file you can't search isn't listed (ADR-038).
+    # 목록도 채팅 규칙을 따른다: 검색할 수 없는 파일은 목록에도 없다 (ADR-038).
+    user = {"id": str(current.id), "email": current.email, "role": current.role}
+    visible = [e for e in entries if may_see(e, user)]
+    return FileListResponse(
+        files=[FileEntry(**{k: v for k, v in e.items() if k not in _ACCESS_KEYS}) for e in visible]
+    )
 
 
 @router.get("/files/{doc_id}")
