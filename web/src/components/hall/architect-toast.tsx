@@ -28,7 +28,7 @@ export function ArchitectToast({ shot }: { shot: number }) {
       className="hall-toast fixed bottom-8 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-full border border-[#E0B25B]/60 bg-[#1E140E]/95 px-4 py-2 text-caption-bold whitespace-nowrap shadow-[0_0_32px_-4px_rgba(224,178,91,0.7)] backdrop-blur-md"
     >
       <Sparkle aria-hidden className="size-3.5 fill-[#F1CD86] text-[#F1CD86]" />
-      <span className="hall-shimmer-text tracking-wide">SYSTEM ARCHITECT · 다정 AI 설계 및 개발 (2026)</span>
+      <span className="hall-shimmer-text tracking-wide">SYSTEM ARCHITECT · 다정 AI 설계 및 개발</span>
     </div>,
     document.body,
   );
