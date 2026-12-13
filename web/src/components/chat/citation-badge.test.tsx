@@ -30,4 +30,22 @@ describe("CitationBadge", () => {
     fireEvent.pointerDown(screen.getByRole("button", { name: "[1]" }), { pointerType: "mouse" });
     expect(screen.queryByText("개완 4개와 숙우 2개")).not.toBeInTheDocument();
   });
+
+  it("shows an old Markdown snippet as plain text and hides the sec locator", async () => {
+    // Saved before plain snippets (운하 2026-12-13): raw table text, locator "sec".
+    // 일반 글 미리보기 전에 저장된 답 (운하 2026-12-13): 표 원문, 위치 "sec".
+    const old = {
+      ...CITATION,
+      source_file: "동아리 성격과 매체 소개.docx",
+      category: "행정/재등록",
+      locator: "sec",
+      semester: "2020",
+      snippet: "|  |\n| --- |\n| 동아리 성격과 매체 소개 |\n| ‘다정’은 커피 차 동아리입니다. |",
+    } as DocCitation;
+    render(<CitationBadge citation={old} />);
+    fireEvent.pointerDown(screen.getByRole("button", { name: "[1]" }), { pointerType: "touch" });
+    expect(await screen.findByText("‘다정’은 커피 차 동아리입니다.")).toBeInTheDocument();
+    expect(screen.getByText("행정/재등록 · 2020")).toBeInTheDocument();
+    expect(screen.queryByText(/\|/)).not.toBeInTheDocument();
+  });
 });

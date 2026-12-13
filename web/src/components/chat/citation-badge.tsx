@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { HoverCard as HoverCardPrimitive } from "radix-ui";
 import type { DocCitation } from "@/lib/chat-types";
+import { citationMeta, tidySnippet } from "@/lib/citation-text";
 
 // DESIGN.md citation-badge token: surface bg, mocha text, micro type, xs
 // rounded, hairline border. Hover card shows source_file/locator/snippet
@@ -10,6 +11,8 @@ import type { DocCitation } from "@/lib/chat-types";
 // in message-list.tsx (webapp-spec S27).
 export function CitationBadge({ citation }: { citation: DocCitation }) {
   const [open, setOpen] = useState(false);
+  const meta = citationMeta(citation.category, citation.locator, citation.semester);
+  const snippet = tidySnippet(citation.snippet ?? "", citation.source_file);
   return (
     <HoverCardPrimitive.Root openDelay={150} open={open} onOpenChange={setOpen}>
       <HoverCardPrimitive.Trigger asChild>
@@ -40,11 +43,8 @@ export function CitationBadge({ citation }: { citation: DocCitation }) {
           className="z-50 w-72 rounded-md border border-hairline bg-canvas p-3 text-body-sm text-ink shadow-md"
         >
           <p className="font-medium">{citation.source_file}</p>
-          <p className="text-micro text-taupe">
-            {citation.category} · {citation.locator}
-            {citation.semester ? ` · ${citation.semester}` : ""}
-          </p>
-          <p className="mt-2 text-body-sm text-mocha">{citation.snippet}</p>
+          {meta && <p className="text-micro text-taupe">{meta}</p>}
+          {snippet && <p className="mt-2 text-body-sm text-mocha">{snippet}</p>}
         </HoverCardPrimitive.Content>
       </HoverCardPrimitive.Portal>
     </HoverCardPrimitive.Root>
