@@ -149,6 +149,37 @@ describe("HallClient special cards (운하 2026-12-13)", () => {
     expect(screen.queryByRole("group", { name: "분류" })).toBeNull();
   });
 
+  it("keeps the foil and gold dust for the creator's card alone", async () => {
+    fetchMock.mockResolvedValue(Response.json(special));
+    render(<HallClient />);
+    await screen.findByRole("heading", { name: "명예의 전당" });
+
+    expect(document.querySelectorAll("[data-foil]")).toHaveLength(1);
+    expect(card(/^부원 D/).querySelector("[data-foil]")).not.toBeNull();
+    expect(card(/^부원 D/).querySelectorAll("[data-seal-dust]")).toHaveLength(6);
+    expect(card(/^부원 C/).querySelectorAll("[data-seal-dust]")).toHaveLength(0);
+    expect(card(/^부원 D/).querySelector(".hall-circuit")).not.toBeNull();
+  });
+
+  it("plays the secret on a creator badge click without opening the card", async () => {
+    const user = userEvent.setup();
+    fetchMock.mockResolvedValue(Response.json(special));
+    render(<HallClient />);
+    await screen.findByRole("heading", { name: "명예의 전당" });
+
+    expect(card(/^부원 D/).querySelector("[data-seal-burst]")).toBeNull();
+    await user.click(within(card(/^부원 D/)).getByText("다정 AI 제작자"));
+
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("status")).toHaveTextContent("SYSTEM ARCHITECT · 다정 AI 설계 및 개발 (2026)");
+    expect(card(/^부원 D/).querySelector("[data-seal-burst]")).not.toBeNull();
+
+    // The founder's badge is no secret: a click there still opens the card.
+    // 창립 배지는 숨은 장치가 아니다: 거기를 눌러도 카드가 열린다.
+    await user.click(within(card(/^부원 C/)).getByText("창립"));
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+  });
+
   it("draws each monogram as a seal whose mark follows the badge", async () => {
     fetchMock.mockResolvedValue(Response.json(special));
     render(<HallClient />);
