@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { AUTH_BUTTON, AUTH_INPUT } from "@/components/auth/auth-card";
 
 // serving-plan §3 error codes for /auth/signup.
 const ERROR_MESSAGES: Record<string, string> = {
@@ -58,9 +59,9 @@ export function SignupForm() {
 
   if (success) {
     return (
-      <div className="flex w-full max-w-sm flex-col items-center gap-4 text-center">
+      <div className="flex w-full flex-col items-center gap-4 text-center">
         <p className="text-body text-ink">가입이 완료되었습니다. 로그인해 주세요.</p>
-        <Button asChild>
+        <Button asChild className={AUTH_BUTTON}>
           <Link href="/login">로그인하러 가기</Link>
         </Button>
       </div>
@@ -68,14 +69,15 @@ export function SignupForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex w-full max-w-sm flex-col gap-4">
+    <form onSubmit={handleSubmit} className="flex w-full flex-col gap-4">
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="name">이름</Label>
-        <Input id="name" required value={name} onChange={(event) => setName(event.target.value)} />
+        <Input id="name" className={AUTH_INPUT} required value={name} onChange={(event) => setName(event.target.value)} />
       </div>
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="email">이메일</Label>
         <Input
+          className={AUTH_INPUT}
           id="email"
           type="email"
           autoComplete="email"
@@ -87,6 +89,7 @@ export function SignupForm() {
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="password">비밀번호</Label>
         <Input
+          className={AUTH_INPUT}
           id="password"
           type="password"
           autoComplete="new-password"
@@ -100,6 +103,7 @@ export function SignupForm() {
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="invitation-code">통과번호</Label>
         <Input
+          className={AUTH_INPUT}
           id="invitation-code"
           required
           value={invitationCode}
@@ -111,14 +115,15 @@ export function SignupForm() {
           {error}
         </p>
       )}
-      <div className="flex items-center gap-3">
-        <Button type="submit" disabled={isPending}>
-          가입
-        </Button>
-        <Link href="/login" className="text-body-sm-medium text-link">
-          로그인으로 돌아가기
-        </Link>
-      </div>
+      <Button type="submit" disabled={isPending} className={`mt-2 ${AUTH_BUTTON}`}>
+        가입
+      </Button>
+      <Link
+        href="/login"
+        className="self-center rounded-md px-2 py-1 text-body-sm-medium text-mocha transition-colors hover:text-ink"
+      >
+        ← 로그인으로 돌아가기
+      </Link>
     </form>
   );
 }

@@ -23,4 +23,25 @@ describe.each([
     expect(mascot.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(container.textContent).not.toContain("🍵");
   });
+
+  it("puts the mascot in a medallion inside one card, with the club line from our records", () => {
+    const { container } = render(<Page />);
+    // The subtitle follows the persona and club basics (커피·차), 운하 2026-12-13.
+    // 부제는 페르소나·동아리 기본 정보(커피·차)를 따른다, 운하 2026-12-13.
+    expect(screen.getByText("성균관대학교 커피·차 동아리 다정 전용 AI")).toBeInTheDocument();
+    const card = container.querySelector("main");
+    expect(card?.querySelector("[data-mascot-medallion] img")).not.toBeNull();
+    expect(card?.querySelector("form")).not.toBeNull();
+  });
+});
+
+describe("login page footer", () => {
+  it("keeps every notice line, centred under the card", () => {
+    render(<LoginPage />);
+    const footer = screen.getByRole("contentinfo");
+    expect(footer).toHaveClass("text-center");
+    expect(footer.querySelectorAll("p")).toHaveLength(5);
+    expect(footer).toHaveTextContent("All rights reserved.");
+    expect(footer).toHaveTextContent("다정 정식 등록 구성원이 아닌 자의 이용은 일절 허용되지 않습니다.");
+  });
 });

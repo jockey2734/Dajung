@@ -7,6 +7,7 @@ import { signIn } from "next-auth/react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { AUTH_BUTTON, AUTH_INPUT } from "@/components/auth/auth-card";
 import { safeCallbackPath } from "@/lib/callback-path";
 
 // serving-plan §3 error codes for /auth/signin, rendered verbatim in Korean.
@@ -49,10 +50,11 @@ export function LoginForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex w-full max-w-sm flex-col gap-4">
+    <form onSubmit={handleSubmit} className="flex w-full flex-col gap-4">
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="email">이메일</Label>
         <Input
+          className={AUTH_INPUT}
           id="email"
           type="email"
           autoComplete="email"
@@ -64,6 +66,7 @@ export function LoginForm() {
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="password">비밀번호</Label>
         <Input
+          className={AUTH_INPUT}
           id="password"
           type="password"
           autoComplete="current-password"
@@ -77,14 +80,20 @@ export function LoginForm() {
           {error}
         </p>
       )}
-      <div className="flex items-center gap-3">
-        <Button type="submit" disabled={isPending}>
-          로그인
-        </Button>
-        <Link href="/signup" className="text-body-sm-medium text-link">
-          가입 (통과번호)
-        </Link>
+      <Button type="submit" disabled={isPending} className={`mt-2 ${AUTH_BUTTON}`}>
+        로그인
+      </Button>
+      <div className="mt-2 flex items-center gap-3 text-caption text-taupe">
+        <span aria-hidden className="h-px flex-1 bg-hairline" />
+        처음이신가요?
+        <span aria-hidden className="h-px flex-1 bg-hairline" />
       </div>
+      <Link
+        href="/signup"
+        className="self-center rounded-md px-2 py-1 text-body-sm-medium text-mocha transition-colors hover:text-ink"
+      >
+        통과번호로 가입하기 →
+      </Link>
     </form>
   );
 }

@@ -1,0 +1,52 @@
+import Image from "next/image";
+import type { ReactNode } from "react";
+
+// Shared look for the sign-in pages' fields and main button (운하 2026-12-13):
+// taller warm inputs with an espresso focus ring, and a full-width button.
+// 로그인·가입 화면 공용 칸·버튼 모양 (운하 2026-12-13): 더 높은 따뜻한 입력칸과
+// 에스프레소 초점 테, 전체 폭 버튼.
+export const AUTH_INPUT =
+  "h-11 rounded-lg border-hairline-strong bg-surface-soft px-3 focus-visible:border-espresso focus-visible:ring-2 focus-visible:ring-espresso/10";
+export const AUTH_BUTTON = "h-11 w-full rounded-xl text-sm font-medium";
+
+// Login and signup sit in one centred white card over the cream page, with a soft
+// golden glow behind it so wide monitors don't feel empty (운하 2026-12-13).
+// 로그인·가입은 크림 바탕 위 가운데 흰 카드 하나에 담고, 뒤에 은은한 금빛을 둬
+// 넓은 모니터에서도 비어 보이지 않게 한다 (운하 2026-12-13).
+export function AuthCard({ children, footer }: { children: ReactNode; footer?: ReactNode }) {
+  return (
+    <div className="relative isolate flex min-h-screen flex-col overflow-hidden bg-cream px-4 py-10 sm:px-6">
+      <div
+        aria-hidden
+        className="pointer-events-none absolute top-1/2 left-1/2 -z-10 size-[min(1100px,140vw)] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgba(224,178,91,0.22)_0%,rgba(160,150,90,0.08)_40%,transparent_70%)]"
+      />
+      <div className="flex flex-1 flex-col items-center justify-center">
+        <main className="w-full max-w-[420px] rounded-2xl border border-hairline bg-canvas p-8 shadow-[0_8px_30px_rgba(61,46,30,0.06)] sm:p-10">
+          <div className="mb-8 flex flex-col items-center gap-3 text-center">
+            {/* The mascot PNG has a cream background, so it sits in a round cream
+                medallion with a thin gold rim (운하 2026-12-13). unoptimized — see
+                top-bar.tsx: no sharp in the standalone image.
+                마스코트 PNG 배경이 크림이라 금테 두른 둥근 크림 메달 안에 둔다
+                (운하 2026-12-13). unoptimized — top-bar.tsx 참고: standalone 이미지에 sharp 없음. */}
+            <span
+              data-mascot-medallion
+              className="grid size-[104px] place-items-center overflow-hidden rounded-full border-[1.5px] border-[#E0B25B]/70 bg-cream shadow-[0_2px_10px_rgba(61,46,30,0.08)]"
+            >
+              <Image
+                src="/icons/mascot-512.png"
+                alt="다정 마스코트"
+                width={104}
+                height={104}
+                unoptimized
+              />
+            </span>
+            <h1 className="text-display text-ink">다정 AI</h1>
+            <p className="text-body-sm text-taupe">성균관대학교 커피·차 동아리 다정 전용 AI</p>
+          </div>
+          {children}
+        </main>
+      </div>
+      {footer}
+    </div>
+  );
+}
