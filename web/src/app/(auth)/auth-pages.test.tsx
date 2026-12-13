@@ -42,6 +42,7 @@ describe("login page footer", () => {
     expect(footer).toHaveClass("text-center");
     expect(footer.querySelectorAll("p")).toHaveLength(5);
     expect(footer).toHaveTextContent("All rights reserved.");
+    expect(footer).toHaveTextContent("jockey2734@naver.com");
     expect(footer).toHaveTextContent("다정 정식 등록 구성원이 아닌 자의 이용은 일절 허용되지 않습니다.");
   });
 });

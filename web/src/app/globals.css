@@ -637,3 +637,21 @@
     display: none;
   }
 }
+
+/* Browsers paint autofilled fields cold blue with !important; an inset shadow
+   covers it so saved logins keep the warm tint, and the focus ring is re-added
+   (운하 2026-12-13).
+   브라우저는 자동 완성 칸을 !important로 차가운 파랑으로 칠한다. 안쪽 그림자로
+   덮어 저장된 로그인도 따뜻한 바탕을 지키고, 초점 링은 다시 붙인다 (운하 2026-12-13). */
+.auth-input:-webkit-autofill,
+.auth-input:autofill {
+  box-shadow: 0 0 0 1000px #F5EFE4 inset;
+  -webkit-text-fill-color: var(--color-ink);
+  caret-color: var(--color-ink);
+}
+.auth-input:-webkit-autofill:focus-visible,
+.auth-input:autofill:focus-visible {
+  box-shadow:
+    0 0 0 1000px #F5EFE4 inset,
+    0 0 0 2px rgb(66 42 30 / 0.1);
+}

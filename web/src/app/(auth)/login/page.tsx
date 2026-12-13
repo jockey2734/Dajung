@@ -14,7 +14,7 @@ export default function LoginPage() {
           </p>
           <p>저작권자의 사전 서면 동의 없이 제3자의 사용, 복제, 수정, 배포 및 상업적 이용을 금지합니다.</p>
           <p>다정 정식 등록 구성원이 아닌 자의 이용은 일절 허용되지 않습니다.</p>
-          <p>문의: 임운하 +82 10-9787-0867 · unhayim@gmail.com</p>
+          <p>문의: 임운하 +82 10-9787-0867 · jockey2734@naver.com</p>
         </footer>
       }
     >
