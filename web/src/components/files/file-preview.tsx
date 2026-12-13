@@ -6,6 +6,7 @@ import { LockKeyhole, Sparkles, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import type { FileEntry, FilePreview } from "@/types/files";
+import { shownLocator } from "@/lib/citation-text";
 import { FormatIcon, RestrictedBadge, TypePill } from "./file-bits";
 
 type State =
@@ -114,7 +115,7 @@ function PreviewContent({ preview }: { preview: FilePreview }) {
           {preview.chunks.map((chunk) => (
             <li key={chunk.index} className="flex flex-col gap-1 py-3 first:pt-0">
               <span className="text-micro text-taupe">
-                {chunk.index + 1}번 조각{chunk.locator ? ` · ${chunk.locator}` : ""}
+                {chunk.index + 1}번 조각{shownLocator(chunk.locator) ? ` · ${shownLocator(chunk.locator)}` : ""}
               </span>
               <p className="text-body-sm break-words whitespace-pre-wrap text-ink">{chunk.text}</p>
             </li>
