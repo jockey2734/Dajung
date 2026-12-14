@@ -1,7 +1,7 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import { motion, useScroll, useTransform, type MotionValue } from "motion/react";
+import { useLayoutEffect, useState, type ReactNode, type RefObject } from "react";
+import { motion, useScroll, useTransform } from "motion/react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Glow } from "@/components/timeline/timeline-hero";
 import { YearCard } from "@/components/timeline/year-card";
@@ -64,7 +64,7 @@ export function TimelineTrack({
         <div className="relative flex min-h-0 flex-1 items-center">
           <motion.div ref={trackRef} style={{ x }} className="relative flex h-full w-max gap-10 px-[12vw] py-4">
             {groups.map((group) => (
-              <Panel key={group.year} group={group} x={x} />
+              <Panel key={group.year} group={group} />
             ))}
           </motion.div>
         </div>
@@ -97,25 +97,12 @@ export function TimelineTrack({
   );
 }
 
-function Panel({ group, x }: { group: YearGroup; x: MotionValue<number> }) {
-  const ref = useRef<HTMLDivElement>(null);
-  // The year drifts a little against the card, at most 24px either way, so it never
-  // reaches the next year's number (운하 2026-12-15: a quarter of the distance did).
-  // 연도 숫자가 카드와 반대로 조금 흐른다. 양쪽 최대 24px이라 이웃 해의 숫자에 닿지
-  // 않는다 (운하 2026-12-15: 거리의 1/4일 때 닿았다).
-  const numberX = useTransform(x, (value) => {
-    const panel = ref.current;
-    if (!panel) return 0;
-    const offCentre = panel.offsetLeft + panel.offsetWidth / 2 + value - window.innerWidth / 2;
-    return Math.max(-24, Math.min(24, offCentre * -0.06));
-  });
+function Panel({ group }: { group: YearGroup }) {
   return (
-    // Top-aligned (운하 2026-12-15): every card starts on one line, so each big year
-    // number sits at the same height whatever the card's length.
-    // 위쪽 정렬 (운하 2026-12-15): 모든 카드가 한 줄에서 시작해, 카드 길이와 상관없이
-    // 큰 연도 숫자가 같은 높이에 놓인다.
-    <div ref={ref} className="flex h-full w-[min(70vw,28rem)] shrink-0 flex-col justify-start">
-      <YearCard group={group} numberX={numberX} boxed />
+    // Top-aligned (운하 2026-12-15): every card starts on one line.
+    // 위쪽 정렬 (운하 2026-12-15): 모든 카드가 한 줄에서 시작한다.
+    <div className="flex h-full w-[min(70vw,28rem)] shrink-0 flex-col justify-start">
+      <YearCard group={group} boxed />
     </div>
   );
 }

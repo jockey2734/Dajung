@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef } from "react";
-import { motion, useScroll, useTransform } from "motion/react";
+import { motion, useScroll } from "motion/react";
 import { EASE } from "@/components/timeline/timeline-hero";
 import { YearCard } from "@/components/timeline/year-card";
 import type { YearGroup } from "@/lib/timeline";
@@ -54,10 +54,6 @@ export function TimelineStack({
 
 function RisingCard({ group }: { group: YearGroup }) {
   const ref = useRef<HTMLDivElement>(null);
-  const { scrollYProgress } = useScroll({ target: ref, offset: ["start end", "end start"] });
-  // Upward drift only, so the year never slides down onto its card (운하 2026-12-15).
-  // 위로만 흐른다. 연도가 카드 위로 내려와 겹치지 않게 (운하 2026-12-15).
-  const numberY = useTransform(scrollYProgress, [0, 1], [0, -20]);
   return (
     <motion.div
       ref={ref}
@@ -66,7 +62,7 @@ function RisingCard({ group }: { group: YearGroup }) {
       viewport={{ once: true, amount: 0.2 }}
       transition={{ duration: 0.8, ease: EASE }}
     >
-      <YearCard group={group} numberY={numberY} />
+      <YearCard group={group} />
     </motion.div>
   );
 }
