@@ -33,7 +33,10 @@ export function AdminPulse({
     <section
       aria-label="운영 현황"
       className={cn(
-        "grid grid-cols-2 overflow-hidden rounded-xl border border-card-border bg-canvas",
+        // A plain strip between two hairlines, not a box; big numbers, small labels
+        // (운하 2026-12-15).
+        // 상자 대신 위아래 얇은 선 사이의 띠. 숫자는 크게, 이름은 작게 (운하 2026-12-15).
+        "grid grid-cols-2 border-y border-hairline",
         owner ? "sm:grid-cols-4" : "sm:grid-cols-3",
       )}
     >
@@ -74,10 +77,10 @@ function Tile({ label, value, title }: { label: ReactNode; value: ReactNode; tit
   return (
     <div
       title={title}
-      className="flex flex-col gap-0.5 border-hairline px-4 py-3 not-last:border-r max-sm:nth-[2n]:border-r-0 max-sm:nth-[-n+2]:border-b"
+      className="flex flex-col gap-0.5 border-hairline px-4 py-3.5 not-last:border-r max-sm:nth-[2n]:border-r-0 max-sm:nth-[-n+2]:border-b"
     >
-      <span className="text-caption text-taupe">{label}</span>
-      <span className="text-body font-semibold text-ink">{value}</span>
+      <span className="text-micro text-taupe">{label}</span>
+      <span className="text-[22px] leading-8 font-semibold text-ink tabular-nums">{value}</span>
     </div>
   );
 }

@@ -130,10 +130,10 @@ export function TransferTab({
         {transfers.length === 0 ? (
           <p className="text-body-sm text-taupe">이양 기록이 없습니다.</p>
         ) : (
-          <div className="overflow-x-auto rounded-xl border border-card-border bg-canvas">
+          <div className="overflow-x-auto border-b border-hairline">
             <table className="w-full border-collapse text-left text-body-sm">
               <thead>
-                <tr className="border-b border-hairline bg-surface text-caption-bold whitespace-nowrap text-taupe">
+                <tr className="border-b border-hairline-strong text-caption-bold whitespace-nowrap text-taupe">
                   <th className="px-4 py-2.5">일시</th>
                   <th className="px-4 py-2.5">이전 회장</th>
                   <th className="px-4 py-2.5">새 회장</th>

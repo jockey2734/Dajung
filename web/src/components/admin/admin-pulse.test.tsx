@@ -30,6 +30,10 @@ describe("AdminPulse (운하 2026-12-13)", () => {
     expect(await screen.findByText("7회")).toBeInTheDocument();
     expect(screen.getByText("정상")).toBeInTheDocument();
     expect(screen.getByText("1건")).toBeInTheDocument();
+    // Big tabular numbers in a hairline strip, not a box (운하 2026-12-15).
+    // 상자 대신 얇은 선 띠에 큰 고정폭 숫자 (운하 2026-12-15).
+    expect(screen.getByText("2명")).toHaveClass("tabular-nums", "text-[22px]");
+    expect(screen.getByRole("region", { name: "운영 현황" })).not.toHaveClass("rounded-xl");
   });
 
   it("hands the 미처리 👎 count up for the 피드백 tab badge", async () => {
