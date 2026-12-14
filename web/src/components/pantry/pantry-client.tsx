@@ -1,20 +1,29 @@
 "use client";
 
-import { useState } from "react";
-import { Coffee } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Coffee, LayoutGrid, List } from "lucide-react";
 import { PageHeader } from "@/components/shell/page-header";
 import { EmptyState } from "@/components/shell/empty-state";
 import { usePantry } from "@/lib/use-pantry";
 import { CoffeeAlertBanner } from "./coffee-alert-banner";
 import { PantryTable } from "./pantry-table";
 import { PantryCardList } from "./pantry-card-list";
+import { PantryShelf } from "./pantry-shelf";
 import { PantryToolbar } from "./pantry-toolbar";
+import { cn } from "@/lib/utils";
 import { filterPantry, pantryCounts, type KindFilter } from "@/lib/pantry-view";
 
 // canEdit: executives, or a member given the 찻장 편집 switch (ADR-034). The API
 // enforces the same rule; this only hides controls that would get a 403.
 // canEdit: 집행부, 또는 찻장 편집 스위치를 받은 일반 부원 (ADR-034). API가 같은
 // 규칙을 지키고, 여기서는 403을 받을 버튼만 숨긴다.
+// 찻장 보기 (shelf) is the default; 목록 보기 keeps the table / phone cards for quick
+// bulk edits. The choice is remembered on this device (운하 2026-12-15).
+// 찻장 보기(선반)가 기본, 목록 보기는 빠른 일괄 수정용 표·휴대폰 카드. 고른 보기는 이
+// 기기에 기억한다 (운하 2026-12-15).
+export type PantryView = "shelf" | "list";
+const VIEW_KEY = "dajung.pantry.view";
+
 export function PantryClient({ canEdit }: { canEdit: boolean }) {
   const { 
     items, 
@@ -35,6 +44,14 @@ export function PantryClient({ canEdit }: { canEdit: boolean }) {
   const [kind, setKind] = useState<KindFilter>("all");
   const [query, setQuery] = useState("");
   const shown = filterPantry(items, kind, query);
+  const [view, setView] = useState<PantryView>("shelf");
+  useEffect(() => {
+    if (window.localStorage.getItem(VIEW_KEY) === "list") setView("list");
+  }, []);
+  const pickView = (next: PantryView) => {
+    setView(next);
+    window.localStorage.setItem(VIEW_KEY, next);
+  };
 
   const handleSortChange = (field: "updated_at" | "name" | "remaining_pct") => {
     if (sort === field) {
@@ -51,7 +68,11 @@ export function PantryClient({ canEdit }: { canEdit: boolean }) {
 
   return (
     <div className="flex flex-col gap-4 w-full max-w-5xl mx-auto p-4 sm:p-6 pb-20">
-      <PageHeader icon={Coffee} title="다정 찻장">
+      <PageHeader
+        icon={Coffee}
+        title="다정 찻장"
+        action={items.length > 0 && <ViewToggle view={view} onView={pickView} />}
+      >
         <p>동아리방 차·커피 재고</p>
       </PageHeader>
 
@@ -95,6 +116,12 @@ export function PantryClient({ canEdit }: { canEdit: boolean }) {
           paint is already right (the old JS width check flashed the table).
           md 미만은 카드, md 이상은 표. CSS로 고르므로 첫 화면부터 맞다 (예전 JS
           너비 확인은 잠깐 표가 보였다). */}
+      {view === "shelf" && shown.length > 0 && (
+        <PantryShelf items={shown} canEdit={canEdit} onUpdate={updateItem} onAdd={addItem} onDelete={deleteItem} />
+      )}
+
+      {view === "list" && (
+      <>
       <div className="md:hidden">
         <PantryCardList
           items={shown}
@@ -119,6 +146,37 @@ export function PantryClient({ canEdit }: { canEdit: boolean }) {
           canEdit={canEdit}
         />
       </div>
+      </>
+      )}
+    </div>
+  );
+}
+
+// [ 찻장 보기 | 목록 보기 ]; icons only on phones, the names stay for screen readers.
+// [ 찻장 보기 | 목록 보기 ]. 휴대폰에서는 아이콘만, 이름은 화면 읽기용으로 남는다.
+function ViewToggle({ view, onView }: { view: PantryView; onView: (view: PantryView) => void }) {
+  const options = [
+    { value: "shelf" as const, label: "찻장 보기", icon: LayoutGrid },
+    { value: "list" as const, label: "목록 보기", icon: List },
+  ];
+  return (
+    <div role="group" aria-label="보기 방식" className="flex rounded-lg border border-hairline bg-canvas p-0.5">
+      {options.map(({ value, label, icon: Icon }) => (
+        <button
+          key={value}
+          type="button"
+          aria-pressed={view === value}
+          aria-label={label}
+          onClick={() => onView(value)}
+          className={cn(
+            "inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-body-sm whitespace-nowrap transition-colors",
+            view === value ? "bg-primary text-primary-foreground" : "text-mocha hover:text-ink",
+          )}
+        >
+          <Icon aria-hidden className="size-4" />
+          <span className="hidden sm:inline">{label}</span>
+        </button>
+      ))}
     </div>
   );
 }

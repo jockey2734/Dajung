@@ -1,25 +1,16 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowDownIcon, ArrowUpIcon, Trash2 } from "lucide-react";
+import { ArrowDownIcon, ArrowUpIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { Input } from "@/components/ui/input";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-  DialogDescription,
-} from "@/components/ui/dialog";
 import { formatRelativeTime } from "@/lib/relative-time";
 import { finishOpenPack, isLow } from "@/lib/pantry-view";
 import { ItemMenu, KindPill, LowTag, RemainingGauge } from "./pantry-bits";
+import { DeleteItemDialog, PantryItemDialog } from "./pantry-item-dialog";
 
-import { parseQuantity } from "@/types/pantry";
-import type { NewPantryItem, OrderField, PantryItemOut, PantryKind, PantryRemainingPct, SortField } from "@/types/pantry";
+import type { NewPantryItem, OrderField, PantryItemOut, SortField } from "@/types/pantry";
 
 interface PantryCardListProps {
   items: PantryItemOut[];
@@ -39,63 +30,11 @@ export function PantryCardList({ items, sort, order, onSortChange, onUpdate, onD
   const [adding, setAdding] = useState(false);
   const [deleteId, setDeleteId] = useState<string | null>(null);
 
-  // Edit / Add form state
-  const [formName, setFormName] = useState("");
-  const [formKind, setFormKind] = useState<PantryKind>("coffee");
-  const [formPct, setFormPct] = useState<PantryRemainingPct>(100);
-  const [formCapacity, setFormCapacity] = useState("");
-  const [formQuantity, setFormQuantity] = useState("1");
-  const [formNote, setFormNote] = useState("");
-
-  const openEdit = (item: PantryItemOut) => {
-    setEditingItem(item);
-    setFormName(item.name);
-    setFormKind(item.kind);
-    setFormPct(item.remaining_pct);
-    setFormCapacity(item.capacity_g?.toString() || "");
-    setFormQuantity(item.quantity.toString());
-    setFormNote(item.note || "");
-  };
-
-  const openAdd = () => {
-    setAdding(true);
-    setFormName("");
-    setFormKind("coffee");
-    setFormPct(100);
-    setFormCapacity("");
-    setFormQuantity("1");
-    setFormNote("");
-  };
-
-  const handleSave = async () => {
-    if (!formName.trim()) return;
-    
-    const capacity_g = formCapacity ? parseInt(formCapacity, 10) : null;
-    // An unreadable 수량 keeps the saved count (or one pack for a new item).
-    // 읽을 수 없는 수량은 저장된 수(새 항목은 한 봉지)를 쓴다.
-    const quantity = parseQuantity(formQuantity) ?? editingItem?.quantity ?? 1;
-    
-    if (editingItem) {
-      await onUpdate(editingItem.id, {
-        name: formName,
-        kind: formKind,
-        remaining_pct: formPct,
-        capacity_g,
-        quantity,
-        note: formNote || null
-      });
-      setEditingItem(null);
-    } else if (adding) {
-      await onAdd({
-        name: formName,
-        kind: formKind,
-        remaining_pct: formPct,
-        capacity_g,
-        quantity,
-        note: formNote || null
-      });
-      setAdding(false);
-    }
+  const openEdit = (item: PantryItemOut) => setEditingItem(item);
+  const openAdd = () => setAdding(true);
+  const closeForm = () => {
+    setEditingItem(null);
+    setAdding(false);
   };
 
   return (
@@ -180,117 +119,17 @@ export function PantryCardList({ items, sort, order, onSortChange, onUpdate, onD
         })}
       </div>
 
-      <Dialog open={!!editingItem || adding} onOpenChange={(open) => {
-        if (!open) { setEditingItem(null); setAdding(false); }
-      }}>
-        <DialogContent className="sm:max-w-[425px]">
-          <DialogHeader>
-            <DialogTitle>{editingItem ? "항목 수정" : "새 항목 추가"}</DialogTitle>
-          </DialogHeader>
-          <div className="grid gap-4 py-4">
-            <div className="grid grid-cols-4 items-center gap-4">
-              <label className="text-right text-sm font-medium">이름</label>
-              <Input 
-                value={formName} 
-                onChange={e => setFormName(e.target.value)} 
-                className="col-span-3" 
-                autoFocus
-              />
-            </div>
-            <div className="grid grid-cols-4 items-center gap-4">
-              <label className="text-right text-sm font-medium">종류</label>
-              <select 
-                value={formKind} 
-                onChange={e => setFormKind(e.target.value as PantryKind)}
-                className="col-span-3 h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-              >
-                <option value="coffee">커피</option>
-                <option value="tea">차</option>
-                <option value="other">기타</option>
-              </select>
-            </div>
-            <div className="grid grid-cols-4 items-center gap-4">
-              {/* With several packs, 잔량 is the open one (운하, 2026-12-05). */}
-              {/* 여러 봉지면 잔량은 연 한 개 기준 (운하, 2026-12-05). */}
-              <label className="text-right text-sm font-medium">잔량(연 것)</label>
-              <select 
-                value={formPct} 
-                onChange={e => setFormPct(parseInt(e.target.value) as PantryRemainingPct)}
-                className="col-span-3 h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-              >
-                <option value={100}>100%</option>
-                <option value={75}>75%</option>
-                <option value={50}>50%</option>
-                <option value={25}>25%</option>
-                <option value={0}>0%</option>
-              </select>
-            </div>
-            <div className="grid grid-cols-4 items-center gap-4">
-              <label className="text-right text-sm font-medium">수량</label>
-              <Input
-                value={formQuantity}
-                onChange={e => setFormQuantity(e.target.value)}
-                aria-label="수량"
-                className="col-span-3"
-                type="number"
-                min={0}
-                max={999}
-              />
-            </div>
-            <div className="grid grid-cols-4 items-center gap-4">
-              <label className="text-right text-sm font-medium">용량(g)</label>
-              <Input 
-                value={formCapacity} 
-                onChange={e => setFormCapacity(e.target.value)} 
-                className="col-span-3" 
-                type="number"
-                placeholder="예: 250"
-              />
-            </div>
-            <div className="grid grid-cols-4 items-center gap-4">
-              <label className="text-right text-sm font-medium">메모</label>
-              <Input 
-                value={formNote} 
-                onChange={e => setFormNote(e.target.value)} 
-                className="col-span-3" 
-              />
-            </div>
-          </div>
-          <DialogFooter className="flex justify-between items-center sm:justify-between">
-            {editingItem ? (
-              <Button 
-                variant="ghost" 
-                className="text-semantic-error hover:text-semantic-error hover:bg-semantic-error-soft px-2"
-                onClick={() => { setDeleteId(editingItem.id); setEditingItem(null); }}
-              >
-                <Trash2 className="w-4 h-4 mr-2" /> 삭제
-              </Button>
-            ) : <div />}
-            <div className="flex gap-2">
-              <Button variant="outline" onClick={() => { setEditingItem(null); setAdding(false); }}>취소</Button>
-              <Button onClick={handleSave}>저장</Button>
-            </div>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={!!deleteId} onOpenChange={(open) => !open && setDeleteId(null)}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>항목 삭제</DialogTitle>
-            <DialogDescription>
-              정말 이 항목을 삭제하시겠습니까?
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setDeleteId(null)}>취소</Button>
-            <Button variant="destructive" onClick={async () => {
-              if (deleteId) await onDelete(deleteId);
-              setDeleteId(null);
-            }}>삭제</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <PantryItemDialog
+        open={!!editingItem || adding}
+        item={editingItem}
+        onClose={closeForm}
+        onSave={(fields) => (editingItem ? onUpdate(editingItem.id, fields) : onAdd(fields))}
+        onDeleteRequest={(item) => {
+          setDeleteId(item.id);
+          setEditingItem(null);
+        }}
+      />
+      <DeleteItemDialog itemId={deleteId} onClose={() => setDeleteId(null)} onDelete={onDelete} />
     </div>
   );
 }

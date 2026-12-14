@@ -1,0 +1,101 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { PantryShelf, gramsLabel } from "./pantry-shelf";
+import type { PantryItemOut } from "@/types/pantry";
+
+afterEach(cleanup);
+
+function item(overrides: Partial<PantryItemOut>): PantryItemOut {
+  return {
+    id: "1",
+    name: "원두",
+    kind: "coffee",
+    remaining_pct: 75,
+    capacity_g: 500,
+    quantity: 2,
+    estimated_g: 875,
+    note: null,
+    updated_by: { id: "u", name: "테스트" },
+    created_at: "2026-12-15T00:00:00Z",
+    updated_at: "2026-12-15T00:00:00Z",
+    ...overrides,
+  };
+}
+
+// 찻장 보기 (운하 2026-12-15): tins on shelf rows with a kind lid, %, about-grams and
+// packs; editors quick-edit 25–100% / 수량 / 메모 from the tin.
+// 찻장 보기 (운하 2026-12-15): 선반 줄의 통, 종류 뚜껑, %·약 그램·봉지 수. 편집할 수
+// 있으면 통에서 25–100%·수량·메모를 빠르게 고친다.
+describe("PantryShelf (2026-12-15)", () => {
+  it("shows each tin's fill, about-grams and packs, with a shelf ledge", () => {
+    render(
+      <PantryShelf
+        items={[item({}), item({ id: "2", name: "대홍포", kind: "tea", remaining_pct: 25, quantity: 1, estimated_g: 25 })]}
+        canEdit={false}
+        onUpdate={vi.fn()}
+        onAdd={vi.fn()}
+        onDelete={vi.fn()}
+      />,
+    );
+    const coffee = screen.getByRole("article", { name: "원두" });
+    expect(within(coffee).getByText("75%")).toBeInTheDocument();
+    expect(within(coffee).getByText("약 875g · 2개")).toBeInTheDocument();
+    const tea = screen.getByRole("article", { name: "대홍포" });
+    expect(tea).toHaveAttribute("data-tin", "tea");
+    expect(within(tea).getByText("부족")).toBeInTheDocument();
+    expect(document.querySelectorAll("[data-shelf-ledge]")).toHaveLength(2);
+  });
+
+  it("gives view-only members no edit buttons and no empty slot", () => {
+    render(<PantryShelf items={[item({})]} canEdit={false} onUpdate={vi.fn()} onAdd={vi.fn()} onDelete={vi.fn()} />);
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("quick-edits the open pack, packs and memo from a tin", async () => {
+    const user = userEvent.setup();
+    const onUpdate = vi.fn().mockResolvedValue(undefined);
+    render(<PantryShelf items={[item({})]} canEdit onUpdate={onUpdate} onAdd={vi.fn()} onDelete={vi.fn()} />);
+    await user.click(screen.getByRole("button", { name: "원두 빠르게 수정" }));
+    await user.click(screen.getByRole("button", { name: "50%" }));
+    await user.click(screen.getByRole("button", { name: "수량 하나 늘리기" }));
+    await user.type(screen.getByRole("textbox", { name: "메모" }), "새로 삼");
+    await user.click(screen.getByRole("button", { name: "저장" }));
+    expect(onUpdate).toHaveBeenCalledWith("1", { remaining_pct: 50, quantity: 3, note: "새로 삼" });
+  });
+
+  it("finishes the open pack from the ⋯ menu, not the quick edit", async () => {
+    const user = userEvent.setup();
+    const onUpdate = vi.fn().mockResolvedValue(undefined);
+    render(<PantryShelf items={[item({})]} canEdit onUpdate={onUpdate} onAdd={vi.fn()} onDelete={vi.fn()} />);
+    await user.click(screen.getByRole("button", { name: "원두 메뉴" }));
+    await user.click(await screen.findByRole("menuitem", { name: /다 마심/ }));
+    expect(onUpdate).toHaveBeenCalledWith("1", { quantity: 1, remaining_pct: 100 });
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("opens the add form from the empty shelf slot", async () => {
+    const user = userEvent.setup();
+    render(<PantryShelf items={[]} canEdit onUpdate={vi.fn()} onAdd={vi.fn()} onDelete={vi.fn()} />);
+    await user.click(screen.getByRole("button", { name: /새 차·커피 놓기/ }));
+    expect(await screen.findByRole("heading", { name: "새 항목 추가" })).toBeInTheDocument();
+  });
+
+  it("writes grams as an estimate", () => {
+    expect(gramsLabel(875)).toBe("약 875g");
+    expect(gramsLabel(1500)).toBe("약 1.5kg");
+    expect(gramsLabel(2000)).toBe("약 2kg");
+    expect(gramsLabel(null)).toBeNull();
+  });
+});
+
+describe("PantryShelf ledge fillers (2026-12-15)", () => {
+  it("fills the last row's ledge for 2, 3 and 4 columns", () => {
+    // 3 cells (2 tins + the slot): 2 cols need 1, 3 cols need 0, 4 cols need 1.
+    // 3칸(통 2 + 빈 자리): 2열은 1칸, 3열은 0칸, 4열은 1칸이 더 필요하다.
+    render(<PantryShelf items={[item({}), item({ id: "2" })]} canEdit onUpdate={vi.fn()} onAdd={vi.fn()} onDelete={vi.fn()} />);
+    const fillers = [...document.querySelectorAll("[data-shelf-filler]")];
+    expect(fillers[0]).toHaveClass("flex", "sm:hidden", "lg:flex");
+    expect(fillers[1]).toHaveClass("hidden", "sm:hidden", "lg:hidden");
+  });
+});
