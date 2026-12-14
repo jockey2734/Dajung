@@ -1,11 +1,18 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
+import { ChevronDown, ChevronUp } from "lucide-react";
 import { eventKey, useTimelineView } from "@/components/timeline/timeline-view";
 import { formatDate } from "@/lib/timeline";
 import { cn } from "@/lib/utils";
+import type { TimelineEvent } from "@/types/timeline";
 import type { YearGroup } from "@/lib/timeline";
+
+// Busy years on the pinned track show this many events, the rest behind a toggle
+// (운하 2026-12-15).
+// 고정 트랙의 바쁜 해는 사건을 이만큼만 보이고 나머지는 토글 뒤에 (운하 2026-12-15).
+const FIRST_EVENTS = 3;
 
 // One year of club history (2026-12-12): a glass card listing that year's presidents
 // and events, its year as a faint serif watermark in the top-right corner
@@ -28,7 +35,35 @@ export function YearCard({
   const { majorOnly, highlight } = useTimelineView();
   const events = majorOnly ? group.events.filter((event) => event.kind === "milestone") : group.events;
   const listRef = useRef<HTMLOListElement>(null);
-  const more = useMoreBelow(listRef, boxed, events.length);
+  const [open, setOpen] = useState(false);
+  const folds = boxed && events.length > FIRST_EVENTS;
+  const shown = folds ? events.slice(0, FIRST_EVENTS) : events;
+  const extra = folds ? events.slice(FIRST_EVENTS) : [];
+  // A jump from the graph to a folded event opens the card first, then scrolls its
+  // list to that event (the jump itself only found the card).
+  // 그래프에서 접힌 사건으로 오면 카드를 먼저 펼치고, 목록을 그 사건까지 스크롤한다
+  // (점프는 카드까지만 찾았다).
+  const wanted = highlight !== null && extra.some((event) => eventKey(event) === highlight);
+  if (wanted && !open) setOpen(true);
+  // On opening, bring the first newly shown event into view: on short screens the
+  // list scrolls inside the card, so the new events would otherwise stay out of sight.
+  // 펼치면 새로 보인 첫 사건을 보이게 한다. 낮은 화면에서는 목록이 카드 안에서
+  // 스크롤되어, 그러지 않으면 새 사건이 안 보이는 곳에 남는다.
+  // It waits for the rows to finish growing (0.3s), or there is nothing to scroll yet.
+  // 줄이 다 자란 뒤(0.3초) 움직인다. 그 전엔 아직 스크롤할 길이가 없다.
+  useEffect(() => {
+    if (!open) return;
+    const timer = window.setTimeout(() => {
+      const list = listRef.current;
+      const item =
+        highlight !== null
+          ? list?.querySelector<HTMLElement>(`[data-event-key="${CSS.escape(highlight)}"]`)
+          : (list?.children[FIRST_EVENTS] as HTMLElement | undefined);
+      if (list && item) list.scrollTo?.({ top: Math.max(0, item.offsetTop - 8), behavior: "smooth" });
+    }, 320);
+    return () => window.clearTimeout(timer);
+  }, [open, highlight]);
+  const more = useMoreBelow(listRef, boxed, events.length + (open ? 1 : 0));
   return (
     <article
       data-year-card={group.year}
@@ -78,48 +113,80 @@ export function YearCard({
                   "-mx-2 min-h-0 overflow-y-auto overscroll-contain px-2 [scrollbar-color:var(--primary-soft)_transparent] [scrollbar-width:thin]",
               )}
             >
-              {events.map((event) => {
-                const key = eventKey(event);
-                return (
-                  <li
-                    key={key}
-                    data-event-key={key}
-                    className={cn(
-                      "-mx-2 flex flex-col gap-1 rounded-lg px-2 py-1.5 transition-colors duration-700",
-                      highlight === key && "bg-[#F6E7C1] ring-1 ring-[#E3C37A]",
-                    )}
-                  >
-                    <span className="flex items-center gap-2 text-caption text-taupe">
-                      {formatDate(event.date)}
-                      {event.kind === "milestone" && (
-                        <span className="rounded-full bg-primary px-2 text-caption-bold text-primary-foreground">
-                          주요
-                        </span>
-                      )}
-                    </span>
-                    <span className="font-semibold text-ink">{event.title}</span>
-                    {event.description && <span className="text-body-sm text-mocha">{event.description}</span>}
-                  </li>
-                );
-              })}
+              {shown.map((event) => (
+                <li key={eventKey(event)} data-event-key={eventKey(event)} className="-mx-2 shrink-0">
+                  <EventRow event={event} lit={highlight === eventKey(event)} />
+                </li>
+              ))}
+              <AnimatePresence initial={false}>
+                {open &&
+                  extra.map((event) => (
+                    <motion.li
+                      key={eventKey(event)}
+                      data-event-key={eventKey(event)}
+                      initial={{ height: 0, opacity: 0 }}
+                      animate={{ height: "auto", opacity: 1 }}
+                      exit={{ height: 0, opacity: 0 }}
+                      transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+                      className="-mx-2 shrink-0 overflow-hidden"
+                    >
+                      <EventRow event={event} lit={highlight === eventKey(event)} />
+                    </motion.li>
+                  ))}
+              </AnimatePresence>
             </ol>
-            {/* More below: a soft fade and a small pill, gone at the bottom.
-                아래에 더 있으면 옅은 그러데이션과 작은 알약, 끝에 닿으면 사라진다. */}
+            {/* Opened on a short screen, the list may still scroll: a soft fade marks it.
+                낮은 화면에서 펼치면 목록이 여전히 스크롤될 수 있어 옅은 그러데이션으로 알린다. */}
             {more && (
-              <div className="pointer-events-none absolute inset-x-0 bottom-0 flex h-16 items-end justify-center bg-gradient-to-t from-canvas/85 via-canvas/45 to-transparent">
-                <button
-                  type="button"
-                  onClick={() => listRef.current?.scrollBy({ top: 160, behavior: "smooth" })}
-                  className="pointer-events-auto mb-1 inline-flex items-center gap-1 rounded-full border border-hairline bg-canvas px-2.5 py-0.5 text-caption text-mocha shadow-sm hover:text-ink"
-                >
-                  <ChevronDown aria-hidden className="size-3.5" />더 보기
-                </button>
-              </div>
+              <div
+                aria-hidden
+                className={cn(
+                  "pointer-events-none absolute inset-x-0 h-12 bg-gradient-to-t from-canvas/85 to-transparent",
+                  folds ? "bottom-9" : "bottom-0",
+                )}
+              />
+            )}
+            {/* A quiet text toggle, no box (운하 2026-12-15).
+                상자 없는 조용한 글자 토글 (운하 2026-12-15). */}
+            {folds && (
+              <button
+                type="button"
+                aria-expanded={open}
+                onClick={() => setOpen((value) => !value)}
+                className="mt-2 inline-flex shrink-0 items-center gap-1 self-start rounded-md py-1 text-caption-bold text-mocha/80 transition-colors hover:text-espresso focus-visible:outline-2 focus-visible:outline-ring"
+              >
+                {open ? "접기" : `사건 ${extra.length}개 더 보기`}
+                {open ? (
+                  <ChevronUp aria-hidden className="size-3.5" />
+                ) : (
+                  <ChevronDown aria-hidden className="size-3.5" />
+                )}
+              </button>
             )}
           </div>
         )}
       </div>
     </article>
+  );
+}
+
+function EventRow({ event, lit }: { event: TimelineEvent; lit: boolean }) {
+  return (
+    <div
+      className={cn(
+        "flex flex-col gap-1 rounded-lg px-2 py-1.5 transition-colors duration-700",
+        lit && "bg-[#F6E7C1] ring-1 ring-[#E3C37A] ring-inset",
+      )}
+    >
+      <span className="flex items-center gap-2 text-caption text-taupe">
+        {formatDate(event.date)}
+        {event.kind === "milestone" && (
+          <span className="rounded-full bg-primary px-2 text-caption-bold text-primary-foreground">주요</span>
+        )}
+      </span>
+      <span className="font-semibold text-ink">{event.title}</span>
+      {event.description && <span className="text-body-sm text-mocha">{event.description}</span>}
+    </div>
   );
 }
 

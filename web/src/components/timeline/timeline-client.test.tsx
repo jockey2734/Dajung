@@ -113,7 +113,7 @@ describe("TimelineClient (연혁, 2026-12-12)", () => {
     const item = scrollIntoView.mock.contexts[0] as HTMLElement;
     expect(card(2020)?.contains(item)).toBe(true);
     expect(item).toHaveAttribute("data-event-key", "2020-10-28-중앙동아리 승격");
-    expect(item.className).toContain("bg-[#F6E7C1]");
+    expect((item.firstElementChild as HTMLElement).className).toContain("bg-[#F6E7C1]");
 
     // A term starting in a year without a card jumps to the card before it.
     // 카드 없는 해에 시작한 임기는 그 앞 카드로 이동한다.
