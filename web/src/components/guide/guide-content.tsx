@@ -127,17 +127,18 @@ export function GuideContent({
 
       <RoleComparison role={role} />
 
-      {/* Folder tabs on the left, a slim search on the right; the active tab merges
-          into one white sheet below (editorial layout, 운하 2026-12-13). Phones put
-          the search above the tabs.
-          왼쪽 폴더 탭, 오른쪽 작은 검색창. 선택한 탭은 아래 흰 종이 한 장과 이어진다
-          (편집형 배치, 운하 2026-12-13). 휴대폰은 검색창이 탭 위로 간다. */}
-      <div className="flex flex-col">
+      {/* Underline tabs on the left, a slim search on the right, standing apart above
+          a bento grid of section cards (운하 2026-12-15; was folder tabs on one sheet,
+          2026-12-13). Phones put the search above the tabs.
+          왼쪽 밑줄 탭, 오른쪽 작은 검색창이 섹션 카드 벤토 격자 위에 따로 선다 (운하
+          2026-12-15. 예전엔 한 장의 종이에 붙은 폴더 탭, 2026-12-13). 휴대폰은 검색창이
+          탭 위로 간다. */}
+      <div className="flex flex-col gap-4">
         <div className="flex flex-col-reverse gap-3 md:flex-row md:items-end md:justify-between md:gap-4">
           <div
             role="group"
             aria-label="주제"
-            className="relative z-10 -mb-px flex overflow-x-auto [scrollbar-width:none]"
+            className="flex gap-1 overflow-x-auto shadow-[inset_0_-1px_0_var(--color-hairline)] [scrollbar-width:none] md:flex-1"
           >
             {topicsFor(cards).map((value) => {
               const on = value === topic;
@@ -148,10 +149,8 @@ export function GuideContent({
                   aria-pressed={on}
                   onClick={() => setTopic(value)}
                   className={cn(
-                    "shrink-0 rounded-t-xl border px-4 py-2.5 text-body-sm transition-colors",
-                    on
-                      ? "border-hairline border-b-canvas bg-canvas font-semibold text-ink"
-                      : "border-transparent text-mocha hover:text-ink",
+                    "h-10 shrink-0 border-b-2 px-3 text-body-sm whitespace-nowrap transition-colors",
+                    on ? "border-espresso font-semibold text-ink" : "border-transparent text-mocha hover:text-ink",
                   )}
                 >
                   {value === "all" ? "전체 보기" : TOPIC_LABELS[value]}
@@ -159,7 +158,7 @@ export function GuideContent({
               );
             })}
           </div>
-          <label className="relative block md:mb-2 md:w-60 md:shrink-0">
+          <label className="relative block md:mb-1 md:w-60 md:shrink-0">
             <span className="sr-only">안내 검색</span>
             <Search
               aria-hidden
@@ -190,21 +189,17 @@ export function GuideContent({
           </label>
         </div>
 
-        <div className="overflow-hidden rounded-2xl rounded-tl-none border border-hairline bg-canvas">
-          {shown.length > 0 ? (
-            // -mb-px tucks the last row's divider under the sheet's own edge.
-            // -mb-px로 마지막 줄 구분선을 종이 가장자리 밑으로 숨긴다.
-            <div className="-mb-px grid grid-cols-1 md:grid-cols-2">
-              {withColumns(shown).map(({ card, left }) => (
-                <GuideSection key={card.id} card={card} left={left} role={role} />
-              ))}
-            </div>
-          ) : (
-            <p className="px-6 py-12 text-center text-body-sm text-taupe">
-              &lsquo;{query.trim()}&rsquo;에 맞는 안내가 없습니다. 아래 문의처로 물어봐 주세요.
-            </p>
-          )}
-        </div>
+        {shown.length > 0 ? (
+          <div data-guide-grid="" className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            {shown.map((card) => (
+              <GuideSection key={card.id} card={card} role={role} />
+            ))}
+          </div>
+        ) : (
+          <p className="rounded-2xl border border-hairline bg-canvas px-6 py-12 text-center text-body-sm text-taupe">
+            &lsquo;{query.trim()}&rsquo;에 맞는 안내가 없습니다. 아래 문의처로 물어봐 주세요.
+          </p>
+        )}
       </div>
 
       <section
@@ -265,24 +260,9 @@ function RoleComparison({ role }: { role: Role | null }) {
   );
 }
 
-// Which half-width sections sit in the left column (they get the middle divider).
-// 반폭 구역 중 왼쪽 칸에 놓이는 것 (가운데 구분선을 갖는다).
-function withColumns(cards: GuideCard[]): { card: GuideCard; left: boolean }[] {
-  let column = 0;
-  return cards.map((card) => {
-    if (card.wide) {
-      column = 0;
-      return { card, left: false };
-    }
-    const left = column % 2 === 0;
-    column += 1;
-    return { card, left };
-  });
-}
-
-// One topic inside the sheet: no box of its own, only hairline dividers.
-// 종이 안의 주제 하나: 자기 상자 없이 얇은 구분선만.
-function GuideSection({ card, left, role }: { card: GuideCard; left: boolean; role: Role | null }) {
+// One topic as its own bento card; 질문하기 and 관리 span both columns (wide).
+// 주제 하나를 자기 벤토 카드로. 질문하기와 관리는 두 칸을 다 쓴다 (wide).
+function GuideSection({ card, role }: { card: GuideCard; role: Role | null }) {
   const Icon = CARD_ICONS[card.id] ?? TOPIC_ICONS[card.topic];
   const page = CARD_PAGES[card.id];
   const link = page && card.id !== "ask" && canOpen(role, page.gate) ? page.href : null;
@@ -291,9 +271,8 @@ function GuideSection({ card, left, role }: { card: GuideCard; left: boolean; ro
     <section
       aria-labelledby={`guide-${card.id}`}
       className={cn(
-        "flex flex-col gap-3 border-b border-hairline-soft p-6 text-pretty sm:p-7",
+        "flex flex-col gap-3 rounded-2xl border border-hairline bg-canvas p-6 text-pretty shadow-[0_1px_2px_rgba(66,42,30,0.05),0_10px_28px_-18px_rgba(66,42,30,0.3)] sm:p-7",
         card.wide && "md:col-span-2",
-        left && "md:border-r",
       )}
     >
       <div className="flex items-center justify-between gap-3">
