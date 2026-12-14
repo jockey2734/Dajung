@@ -100,8 +100,9 @@ function Summary() {
   );
 }
 
-// Borderless toggle; the panel opens with a grid-rows transition and is inert while shut.
-// 테두리 없는 토글. 패널은 grid-rows 전환으로 열리고, 닫혀 있을 때는 inert다.
+// Borderless soft-tinted toggle bar; the panel opens with a grid-rows transition and is
+// inert while shut.
+// 테두리 없이 옅게 칠한 토글 막대. 패널은 grid-rows 전환으로 열리고, 닫혀 있을 때는 inert다.
 function Details() {
   const [open, setOpen] = useState(false);
   return (
@@ -111,7 +112,7 @@ function Details() {
         aria-expanded={open}
         aria-controls="privacy-details"
         onClick={() => setOpen((v) => !v)}
-        className="-mx-2 flex min-h-11 w-[calc(100%+1rem)] items-center justify-between rounded-lg px-2 text-body-sm-medium font-semibold text-espresso outline-none focus-visible:ring-2 focus-visible:ring-espresso/20"
+        className="flex min-h-11 w-full items-center justify-between rounded-[12px] bg-surface-soft px-4 text-body-sm-medium font-semibold text-espresso transition-colors outline-none hover:bg-surface focus-visible:ring-2 focus-visible:ring-espresso/20"
       >
         세부 처리 기준 자세히 보기
         <ChevronDown
@@ -125,7 +126,7 @@ function Details() {
         className={`grid transition-[grid-template-rows] duration-200 ${open ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}
       >
         <div className="overflow-hidden">
-          <dl className="mt-1 flex flex-col gap-3 rounded-xl bg-surface-soft px-4 py-4">
+          <dl className="mt-2 flex flex-col gap-3 rounded-[12px] bg-surface-soft px-4 py-4">
             {POLICY.map((item) => (
               <div key={item.title} className="flex flex-col gap-0.5">
                 <dt className="text-body-sm-medium font-semibold text-ink">{item.title}</dt>
@@ -180,8 +181,8 @@ export function PrivacyConsentModal({ version }: { version: string }) {
         onInteractOutside={(event) => event.preventDefault()}
         onEscapeKeyDown={(event) => event.preventDefault()}
       >
-        <div className="flex flex-col gap-6 px-6 pt-7 sm:min-h-0 sm:flex-1 sm:overflow-y-auto sm:px-8 sm:pt-8">
-          <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-5 px-6 pt-6 pb-3 sm:min-h-0 sm:flex-1 sm:overflow-y-auto sm:px-8 sm:pt-7">
+          <div className="flex flex-col gap-2">
             <span className="flex size-10 items-center justify-center rounded-full bg-surface">
               <ShieldCheck aria-hidden className="size-5 text-mocha" />
             </span>
@@ -198,9 +199,11 @@ export function PrivacyConsentModal({ version }: { version: string }) {
           <Details />
         </div>
 
-        <div className="flex shrink-0 flex-col gap-3 px-6 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:px-8 sm:pb-7">
-          {/* The whole row is the label, so tapping anywhere on it ticks the box. */}
-          {/* 줄 전체가 label이라 어디를 눌러도 체크된다. */}
+        <div className="flex shrink-0 flex-col gap-3 border-t border-hairline px-6 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:px-8 sm:pb-7">
+          {/* A hairline above splits reading from acting. The whole row is the label, so
+              tapping anywhere on it ticks the box; the note below lines up with its text. */}
+          {/* 위쪽 hairline이 읽는 곳과 누르는 곳을 나눈다. 줄 전체가 label이라 어디를 눌러도
+              체크되고, 아래 안내 줄은 label 글자 시작에 맞춘다. */}
           <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg text-body-sm-medium font-semibold text-ink">
             <Checkbox
               checked={agreed}
@@ -209,7 +212,7 @@ export function PrivacyConsentModal({ version }: { version: string }) {
             />
             위 개인정보 처리 안내를 확인했으며 동의합니다.
           </label>
-          <p className="-mt-2 text-micro leading-relaxed text-taupe">
+          <p className="-mt-2 pl-8 text-micro leading-relaxed text-taupe">
             동의하지 않으면 다정 AI를 쓸 수 없으며, 취소하면 로그아웃됩니다.
           </p>
           {error && (
@@ -217,7 +220,7 @@ export function PrivacyConsentModal({ version }: { version: string }) {
               {error}
             </p>
           )}
-          <div className="flex flex-col gap-1 sm:flex-row-reverse sm:items-center sm:gap-2">
+          <div className="flex flex-col gap-1 sm:flex-row-reverse sm:items-center sm:justify-between sm:gap-2">
             <button
               type="button"
               disabled={!agreed || isPending}
