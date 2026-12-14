@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef } from "react";
-import { motion, useScroll, useTransform } from "motion/react";
+import { motion, useScroll } from "motion/react";
 import { EASE } from "@/components/timeline/timeline-hero";
 import { YearCard } from "@/components/timeline/year-card";
 import type { YearGroup } from "@/lib/timeline";
@@ -54,8 +54,6 @@ export function TimelineStack({
 
 function RisingCard({ group }: { group: YearGroup }) {
   const ref = useRef<HTMLDivElement>(null);
-  const { scrollYProgress } = useScroll({ target: ref, offset: ["start end", "end start"] });
-  const numberY = useTransform(scrollYProgress, [0, 1], [36, -36]);
   return (
     <motion.div
       ref={ref}
@@ -64,7 +62,7 @@ function RisingCard({ group }: { group: YearGroup }) {
       viewport={{ once: true, amount: 0.2 }}
       transition={{ duration: 0.8, ease: EASE }}
     >
-      <YearCard group={group} numberY={numberY} />
+      <YearCard group={group} />
     </motion.div>
   );
 }

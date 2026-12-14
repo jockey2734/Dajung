@@ -1,28 +1,23 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { motion, type MotionValue } from "motion/react";
 import { ChevronDown } from "lucide-react";
 import { eventKey, useTimelineView } from "@/components/timeline/timeline-view";
 import { formatDate } from "@/lib/timeline";
 import { cn } from "@/lib/utils";
 import type { YearGroup } from "@/lib/timeline";
 
-// One year of club history (2026-12-12): a huge faded year number behind a glass
-// card listing that year's presidents and events. The number's motion values come
-// from the layout around it, so it drifts at a different speed (parallax).
-// 동아리 연혁의 한 해 (2026-12-12): 큰 반투명 연도 숫자 위에 그해 회장과 사건을 적은
-// 유리 카드. 숫자의 움직임 값은 바깥 배치가 주어 다른 속도로 흐른다 (패럴랙스).
+// One year of club history (2026-12-12): a glass card listing that year's presidents
+// and events, its year as a faint serif watermark in the top-right corner
+// (운하 2026-12-15; it used to float above the card and drift).
+// 동아리 연혁의 한 해 (2026-12-12): 그해 회장과 사건을 적은 유리 카드. 연도는 오른쪽
+// 위 구석의 옅은 명조 워터마크 (운하 2026-12-15. 예전엔 카드 위에 떠서 흘렀다).
 export function YearCard({
   group,
-  numberX,
-  numberY,
   className,
   boxed = false,
 }: {
   group: YearGroup;
-  numberX?: MotionValue<number>;
-  numberY?: MotionValue<number>;
   className?: string;
   // Pinned track: the card fits the screen and its event list scrolls inside, with
   // the year and presidents held on top (운하 2026-12-13: busy years were cut off).
@@ -38,33 +33,28 @@ export function YearCard({
     <article
       data-year-card={group.year}
       aria-labelledby={`year-${group.year}`}
-      className={cn(
-        "relative pt-16 sm:pt-20",
-        // Short laptop screens: less room above the card for the big year.
-        // 낮은 노트북 화면: 큰 연도 숫자 자리를 줄인다.
-        boxed && "flex min-h-0 flex-col [@media(max-height:820px)]:pt-12",
-        className,
-      )}
+      className={cn("relative", boxed && "flex min-h-0 flex-col", className)}
     >
-      {/* The big editorial year overlaps the card's top edge, drawn in front of it so
-          the card never hides its lower half; it is faint and lets clicks through so
-          the card text stays readable and usable (운하 2026-12-15).
-          큰 연도가 카드 위쪽 가장자리에 겹친다. 카드 앞에 그려 아래 절반이 가려지지
-          않게 하고, 옅고 클릭은 통과시켜 카드 글을 읽고 누를 수 있다 (운하 2026-12-15). */}
-      <motion.span
-        aria-hidden
-        style={{ x: numberX, y: numberY }}
-        data-year-number=""
-        className="pointer-events-none absolute top-0 left-2 z-10 font-heading text-[6.5rem] leading-none font-bold text-primary/15 select-none sm:text-[9rem]"
-      >
-        {group.year}
-      </motion.span>
       <div
         className={cn(
           "group relative overflow-hidden rounded-2xl border border-white/60 bg-canvas/65 p-5 shadow-[0_12px_40px_-12px_rgba(44,29,21,0.25)] backdrop-blur-md transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1 sm:p-6",
           boxed && "flex min-h-0 flex-col",
+          // Card text sits above the watermark (positioned, later in the order).
+          // 카드 글은 워터마크 위에 놓인다 (위치 지정, 뒤 순서).
+          "[&>*:not([data-year-number])]:relative",
         )}
       >
+        {/* The year as an editorial watermark tucked into the top-right corner, clipped
+            by the card, faint and untouchable (운하 2026-12-15).
+            오른쪽 위 구석에 넣은 편집풍 워터마크 연도. 카드가 자르고, 옅고, 클릭을
+            통과시킨다 (운하 2026-12-15). */}
+        <span
+          aria-hidden
+          data-year-number=""
+          className="pointer-events-none absolute -top-2 right-4 font-heading text-[4.5rem] leading-none font-bold text-primary/10 select-none sm:text-[5.25rem]"
+        >
+          {group.year}
+        </span>
         <h3 id={`year-${group.year}`} className="font-heading text-heading-3 font-bold text-ink">
           {group.year}
         </h3>
