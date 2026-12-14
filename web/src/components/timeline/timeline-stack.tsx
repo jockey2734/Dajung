@@ -55,7 +55,9 @@ export function TimelineStack({
 function RisingCard({ group }: { group: YearGroup }) {
   const ref = useRef<HTMLDivElement>(null);
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start end", "end start"] });
-  const numberY = useTransform(scrollYProgress, [0, 1], [36, -36]);
+  // Upward drift only, so the year never slides down onto its card (운하 2026-12-15).
+  // 위로만 흐른다. 연도가 카드 위로 내려와 겹치지 않게 (운하 2026-12-15).
+  const numberY = useTransform(scrollYProgress, [0, 1], [0, -20]);
   return (
     <motion.div
       ref={ref}

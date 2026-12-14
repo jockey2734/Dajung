@@ -39,17 +39,20 @@ export function YearCard({
       data-year-card={group.year}
       aria-labelledby={`year-${group.year}`}
       className={cn(
-        "relative pt-16 sm:pt-20",
-        // Short laptop screens: less room above the card for the big year.
-        // 낮은 노트북 화면: 큰 연도 숫자 자리를 줄인다.
-        boxed && "flex min-h-0 flex-col [@media(max-height:820px)]:pt-12",
+        // The year sits wholly above its card (운하 2026-12-15): 44px / 52px numbers
+        // with room for the full line plus a gap, so the card never covers them.
+        // 연도는 카드 위에 온전히 (운하 2026-12-15): 44px / 52px 숫자에 줄 높이 전체와
+        // 간격만큼 자리를 두어 카드가 가리지 않는다.
+        "relative pt-14 sm:pt-16",
+        boxed && "flex min-h-0 flex-col",
         className,
       )}
     >
       <motion.span
         aria-hidden
         style={{ x: numberX, y: numberY }}
-        className="pointer-events-none absolute top-0 left-2 font-heading text-[6.5rem] leading-none font-bold text-primary/12 select-none sm:text-[9rem]"
+        data-year-number=""
+        className="pointer-events-none absolute top-0 left-2 font-heading text-[2.75rem] leading-none font-bold text-primary/20 select-none sm:text-[3.25rem]"
       >
         {group.year}
       </motion.span>
