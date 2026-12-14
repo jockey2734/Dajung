@@ -94,8 +94,8 @@ describe("TimelineClient (연혁, 2026-12-12)", () => {
     render(<TimelineClient />);
     await screen.findByText("2015 — PRESENT");
     const mark = (card(2015) as HTMLElement).querySelector("[data-year-number]") as HTMLElement;
-    expect(mark.parentElement).toHaveClass("overflow-hidden", "rounded-2xl");
-    expect(mark).toHaveClass("absolute", "right-4", "pointer-events-none", "select-none");
+    expect(mark.parentElement).toHaveClass("overflow-visible", "rounded-2xl");
+    expect(mark).toHaveClass("absolute", "-top-[22px]", "right-5", "pointer-events-none", "select-none");
   });
 
   it("previews a node on hover and jumps to its year card on click", async () => {

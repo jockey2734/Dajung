@@ -2,7 +2,8 @@
 
 import { useLayoutEffect, useState, type ReactNode, type RefObject } from "react";
 import { motion, useScroll, useTransform } from "motion/react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ArrowLeft, ArrowRight } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { Glow } from "@/components/timeline/timeline-hero";
 import { YearCard } from "@/components/timeline/year-card";
 import type { YearGroup } from "@/lib/timeline";
@@ -62,7 +63,7 @@ export function TimelineTrack({
             min-h-0 + h-full로 카드 높이가 정해져, 사건 많은 해가 잘리지 않고 화면에
             맞춰 줄어든 뒤 안에서 스크롤된다. */}
         <div className="relative flex min-h-0 flex-1 items-center">
-          <motion.div ref={trackRef} style={{ x }} className="relative flex h-full w-max gap-10 px-[12vw] py-4">
+          <motion.div ref={trackRef} style={{ x }} className="relative flex h-full w-max gap-10 px-[12vw] pt-8 pb-4">
             {groups.map((group) => (
               <Panel key={group.year} group={group} />
             ))}
@@ -79,11 +80,13 @@ export function TimelineTrack({
           ) : (
             <span aria-hidden className="w-24 shrink-0" />
           )}
-          <div className="h-1 flex-1 overflow-hidden rounded-full bg-primary/15">
+          {/* A 2px hairline, quiet against the cream page (운하 2026-12-15).
+              크림색 바탕에 묻히는 2px 실선 (운하 2026-12-15). */}
+          <div className="h-0.5 flex-1 overflow-hidden rounded-full bg-mocha/15">
             <motion.div
               data-testid="timeline-progress"
               style={{ scaleX: scrollYProgress }}
-              className="h-full origin-left rounded-full bg-primary"
+              className="h-full origin-left rounded-full bg-mocha/80"
             />
           </div>
           {next !== null ? (
@@ -107,6 +110,10 @@ function Panel({ group }: { group: YearGroup }) {
   );
 }
 
+// Quiet text links, not pills (운하 2026-12-15): muted brown, darker on hover, the
+// arrow nudging outward; py-2 px-3 keeps the hit area generous.
+// 알약이 아닌 조용한 글자 링크 (운하 2026-12-15): 옅은 갈색, 올리면 진해지고 화살표가
+// 바깥으로 살짝 밀린다. py-2 px-3으로 누를 자리는 넉넉하다.
 function YearButton({ side, year, onClick }: { side: "left" | "right"; year: number; onClick: () => void }) {
   const left = side === "left";
   return (
@@ -114,11 +121,18 @@ function YearButton({ side, year, onClick }: { side: "left" | "right"; year: num
       type="button"
       onClick={onClick}
       aria-label={left ? `이전 해 ${year}` : `다음 해 ${year}`}
-      className="inline-flex h-9 w-24 shrink-0 items-center justify-center gap-1 rounded-full border border-hairline bg-canvas/85 text-caption-bold text-mocha shadow-sm backdrop-blur-sm transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-ring"
+      className={cn(
+        "group/year inline-flex w-24 shrink-0 items-center gap-1.5 rounded-md px-3 py-2 text-caption-bold text-mocha/80 transition-colors hover:text-espresso focus-visible:outline-2 focus-visible:outline-ring",
+        left ? "justify-start" : "justify-end",
+      )}
     >
-      {left && <ChevronLeft aria-hidden className="size-4" />}
+      {left && (
+        <ArrowLeft aria-hidden className="size-3.5 transition-transform group-hover/year:-translate-x-0.5" />
+      )}
       {year}
-      {!left && <ChevronRight aria-hidden className="size-4" />}
+      {!left && (
+        <ArrowRight aria-hidden className="size-3.5 transition-transform group-hover/year:translate-x-0.5" />
+      )}
     </button>
   );
 }

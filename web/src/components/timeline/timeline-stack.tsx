@@ -31,15 +31,15 @@ export function TimelineStack({
           <span>연혁</span>
           <span className="font-bold text-primary">{activeYear ?? ""}</span>
         </div>
-        <div className="mt-1 h-1 overflow-hidden rounded-full bg-primary/15">
+        <div className="mt-1 h-0.5 overflow-hidden rounded-full bg-mocha/15">
           <motion.div
             data-testid="timeline-progress"
             style={{ scaleX: scrollYProgress }}
-            className="h-full origin-left rounded-full bg-primary"
+            className="h-full origin-left rounded-full bg-mocha/80"
           />
         </div>
       </div>
-      <div className="mt-4 flex flex-col gap-8">
+      <div className="mt-7 flex flex-col gap-8">
         {groups.map((group) =>
           still ? (
             <YearCard key={group.year} group={group} />
