@@ -102,7 +102,9 @@ def test_lock_is_released_after_an_error() -> None:
 def test_ingest_run_holds_the_lock(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     seen: list[bool] = []
 
-    def fake(paths: list[Path], *, rebuild: bool, dry_run: bool) -> pipeline.IngestReport:
+    def fake(
+        paths: list[Path], *, rebuild: bool, dry_run: bool, force: bool = False
+    ) -> pipeline.IngestReport:
         seen.append(_is_locked())
         return pipeline.IngestReport()
 
@@ -117,7 +119,9 @@ def test_dry_run_does_not_wait_for_the_lock(
 ) -> None:
     seen: list[bool] = []
 
-    def fake(paths: list[Path], *, rebuild: bool, dry_run: bool) -> pipeline.IngestReport:
+    def fake(
+        paths: list[Path], *, rebuild: bool, dry_run: bool, force: bool = False
+    ) -> pipeline.IngestReport:
         seen.append(dry_run)
         return pipeline.IngestReport()
 

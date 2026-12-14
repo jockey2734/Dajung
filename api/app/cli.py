@@ -449,6 +449,36 @@ def minutes_restrict() -> None:
     typer.echo(f"{MINUTES_CATEGORY}: 회장만 보도록 표시했습니다.")
 
 
+@app.command("pii-reindex")
+def pii_reindex(
+    dry_run: bool = typer.Option(False, "--dry-run", help="개수만 보고 색인하지 않음"),
+) -> None:
+    """Re-index files whose indexed text still holds 학번, phones or accounts (one-off).
+
+    색인된 글에 학번·전화번호·계좌가 남은 파일만 다시 색인한다 (일회성).
+    New ingests mask these numbers themselves (core/pii.py); this applies the rule
+    to files indexed before it. Safe to run again: a clean index finds nothing.
+    새 인제스트는 스스로 가린다 (core/pii.py). 이 명령은 그 전에 색인된 파일에 규칙을
+    입힌다. 다시 돌려도 안전하다: 깨끗한 색인에서는 아무것도 찾지 않는다.
+    """
+    from api.app.ingest.metadata import doc_id_for
+    from api.app.ingest.pipeline import load_manifest, reindex_files
+    from api.app.rag.qdrant_store import doc_ids_with_pii
+
+    try:
+        dirty = doc_ids_with_pii()
+    except Exception as exc:
+        typer.echo(f"Qdrant 연결 실패 ({settings.qdrant_url}): {type(exc).__name__}")
+        raise typer.Exit(code=1) from exc
+    paths = [Path(key) for key in load_manifest() if doc_id_for(key) in dirty]
+    missing = len(dirty) - len(paths)
+    typer.echo(f"번호가 남은 문서: {len(dirty)}개 (매니페스트에 없는 문서 {missing}개)")
+    if dry_run or not paths:
+        return
+    report = reindex_files(paths)
+    typer.echo(report.summary())
+
+
 if __name__ == "__main__":
     app()
 

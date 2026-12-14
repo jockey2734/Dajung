@@ -297,6 +297,17 @@ def test_registration_forms_are_president_only() -> None:
     assert speech["allowed_roles"] == []
 
 
+def test_content_roster_is_president_only_whatever_the_name() -> None:
+    # A file with many 학번 or phones is a roster even without 재등록 in its name (2026-12-15).
+    # 학번이나 전화번호가 많은 파일은 이름에 재등록이 없어도 명단이다 (2026-12-15).
+    row = CsvRow(category="운영/활동보고", folder="", modified="", semester="2025-1")
+    roster = build_payload(Path("챌린지스퀘어 활동 내역.xlsx"), row, _chunk(), "h", roster=True)
+    assert roster["restricted"] is True
+    assert roster["allowed_roles"] == ["president"]
+    plain = build_payload(Path("챌린지스퀘어 활동 내역.xlsx"), row, _chunk(), "h")
+    assert plain["restricted"] is False
+
+
 def test_meeting_minutes_are_president_only() -> None:
     # 회의록: owner and president only; notes made from them stay open (ADR-038).
     # 회의록: owner와 회장만. 회의록으로 만든 정리 노트는 열려 있다 (ADR-038).

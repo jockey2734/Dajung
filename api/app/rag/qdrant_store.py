@@ -140,6 +140,34 @@ def mark_curated(doc_ids: list[str]) -> None:
     )
 
 
+def doc_ids_with_pii() -> set[str]:
+    """Doc ids whose indexed text still holds a 학번, phone or account number.
+
+    색인된 글에 학번·전화번호·계좌번호가 아직 남은 문서 id.
+    Reads only chunk text and doc_id; the numbers themselves never leave this function.
+    청크 글과 doc_id만 읽고, 번호 자체는 이 함수 밖으로 나가지 않는다.
+    """
+    from api.app.core.pii import mask_numbers
+
+    found: set[str] = set()
+    offset = None
+    while True:
+        points, offset = get_client().scroll(
+            collection_name=settings.collection,
+            limit=256,
+            offset=offset,
+            with_payload=["doc_id", "text"],
+            with_vectors=False,
+        )
+        for point in points:
+            payload = point.payload or {}
+            _, counts = mask_numbers(str(payload.get("text", "")))
+            if counts.student_ids or counts.phones or counts.accounts:
+                found.add(str(payload.get("doc_id", "")))
+        if offset is None:
+            return found
+
+
 def restrict_category(category: str, roles: list[str]) -> None:
     """Mark every non-curated chunk of one category restricted to these roles.
 

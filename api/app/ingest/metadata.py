@@ -285,10 +285,15 @@ def build_payload(
     doc_hash: str,
     context_header: str = "",
     frontmatter: dict[str, Any] | None = None,
+    roster: bool = False,
 ) -> dict[str, Any]:
     """Assemble the Qdrant payload for one chunk (system-design §4.3).
 
     청크 하나의 Qdrant payload를 조립한다 (system-design §4.3).
+    roster: the whole document lists many 학번 or phones (core/pii.py), so it is
+    president only whatever its file name says.
+    roster: 문서 전체에 학번이나 전화번호가 많다 (core/pii.py). 파일 이름과 상관없이
+    회장만 본다.
     """
     category = csv_row.category if csv_row else ""
     doc_type, restricted, sensitivity = category_meta(category)
@@ -323,7 +328,7 @@ def build_payload(
         "curated": is_curated(path),
     }
 
-    if ROSTER_MARK in path.name and not payload["curated"]:
+    if (roster or ROSTER_MARK in path.name) and not payload["curated"]:
         payload["restricted"] = True
         payload["allowed_roles"] = list(ROSTER_ROLES)
     if category == MINUTES_CATEGORY and not payload["curated"]:

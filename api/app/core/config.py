@@ -121,6 +121,11 @@ class Settings(BaseSettings):
     # Stop the run once this many files in a row fail on the header backend.
     # 헤더 백엔드 오류로 연속 이만큼 파일이 실패하면 실행을 멈춘다.
     header_abort_after_failures: int = 3
+    # A document with at least this many distinct 학번 or phone numbers is a roster and
+    # is president only (core/pii.py, 2026-12-15).
+    # 서로 다른 학번이나 전화번호가 이만큼 이상인 문서는 명단으로 보고 회장만 본다
+    # (core/pii.py, 2026-12-15).
+    pii_roster_threshold: int = 5
 
     # --- ollama ---
     ollama_base_url: str = "http://localhost:11434"
