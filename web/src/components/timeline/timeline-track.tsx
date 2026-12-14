@@ -62,28 +62,35 @@ export function TimelineTrack({
             min-h-0 + h-full로 카드 높이가 정해져, 사건 많은 해가 잘리지 않고 화면에
             맞춰 줄어든 뒤 안에서 스크롤된다. */}
         <div className="relative flex min-h-0 flex-1 items-center">
-          {/* Previous / next year (운하 2026-12-13); arrow keys do the same. They sit
-              up in the big-year band so they never cover a card's text.
-              이전·다음 해 (운하 2026-12-13). 화살표 키도 같다. 큰 연도 숫자 띠에 두어
-              카드 글을 가리지 않는다. */}
-          {prev !== null && (
-            <YearButton side="left" year={prev} onClick={() => onYear(prev)} />
-          )}
-          {next !== null && (
-            <YearButton side="right" year={next} onClick={() => onYear(next)} />
-          )}
           <motion.div ref={trackRef} style={{ x }} className="relative flex h-full w-max gap-10 px-[12vw] py-4">
             {groups.map((group) => (
               <Panel key={group.year} group={group} x={x} />
             ))}
           </motion.div>
         </div>
-        <div className="relative mx-auto mb-6 h-1 w-full max-w-5xl overflow-hidden rounded-full bg-primary/15 px-6">
-          <motion.div
-            data-testid="timeline-progress"
-            style={{ scaleX: scrollYProgress }}
-            className="h-full origin-left rounded-full bg-primary"
-          />
+        {/* Previous / next year flank the progress bar (운하 2026-12-15, was up in the
+            screen corners); arrow keys do the same. A blank slot keeps the bar centred
+            at the first and last year.
+            이전·다음 해는 진행 막대 양옆 (운하 2026-12-15, 전에는 화면 위 구석). 화살표
+            키도 같다. 첫 해·마지막 해에는 빈 칸이 막대를 가운데에 둔다. */}
+        <div className="relative mx-auto mb-5 flex w-full max-w-5xl items-center gap-4 px-6">
+          {prev !== null ? (
+            <YearButton side="left" year={prev} onClick={() => onYear(prev)} />
+          ) : (
+            <span aria-hidden className="w-24 shrink-0" />
+          )}
+          <div className="h-1 flex-1 overflow-hidden rounded-full bg-primary/15">
+            <motion.div
+              data-testid="timeline-progress"
+              style={{ scaleX: scrollYProgress }}
+              className="h-full origin-left rounded-full bg-primary"
+            />
+          </div>
+          {next !== null ? (
+            <YearButton side="right" year={next} onClick={() => onYear(next)} />
+          ) : (
+            <span aria-hidden className="w-24 shrink-0" />
+          )}
         </div>
       </div>
     </section>
@@ -101,7 +108,11 @@ function Panel({ group, x }: { group: YearGroup; x: MotionValue<number> }) {
     return offCentre * -0.25;
   });
   return (
-    <div ref={ref} className="flex h-full w-[min(70vw,28rem)] shrink-0 flex-col justify-center">
+    // Top-aligned (운하 2026-12-15): every card starts on one line, so each big year
+    // number sits at the same height whatever the card's length.
+    // 위쪽 정렬 (운하 2026-12-15): 모든 카드가 한 줄에서 시작해, 카드 길이와 상관없이
+    // 큰 연도 숫자가 같은 높이에 놓인다.
+    <div ref={ref} className="flex h-full w-[min(70vw,28rem)] shrink-0 flex-col justify-start">
       <YearCard group={group} numberX={numberX} boxed />
     </div>
   );
@@ -114,7 +125,7 @@ function YearButton({ side, year, onClick }: { side: "left" | "right"; year: num
       type="button"
       onClick={onClick}
       aria-label={left ? `이전 해 ${year}` : `다음 해 ${year}`}
-      className={`absolute top-3 z-10 inline-flex items-center gap-1 rounded-full border border-hairline bg-canvas/85 px-3 py-1.5 text-caption-bold text-mocha shadow-sm backdrop-blur-sm transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-ring ${left ? "left-4" : "right-4"}`}
+      className="inline-flex h-9 w-24 shrink-0 items-center justify-center gap-1 rounded-full border border-hairline bg-canvas/85 text-caption-bold text-mocha shadow-sm backdrop-blur-sm transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-ring"
     >
       {left && <ChevronLeft aria-hidden className="size-4" />}
       {year}
