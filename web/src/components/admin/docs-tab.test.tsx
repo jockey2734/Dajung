@@ -156,10 +156,10 @@ describe("DocsTab bulk delete (운하 2026-12-13)", () => {
     render(<DocsTab />);
     await user.click((await screen.findAllByRole("checkbox", { name: "다도_기초.md 선택" }))[0]);
     expect(screen.getByText("1개 선택됨")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: /제한 1/ }));
+    await user.click(screen.getByRole("button", { name: /제한 문서만 1/ }));
     expect(screen.queryByText("1개 선택됨")).toBeNull();
     const table = within(screen.getByRole("table"));
-    expect(table.getByText("명단.xlsx")).toBeInTheDocument();
-    expect(table.queryByText("다도_기초.md")).toBeNull();
+    expect(table.getByRole("button", { name: "명단.xlsx" })).toBeInTheDocument();
+    expect(table.queryByRole("button", { name: "다도_기초.md" })).toBeNull();
   });
 });

@@ -18,7 +18,9 @@ import { docTypeLabel } from "@/lib/doc-types";
 import {
   UNKNOWN_YEAR,
   filterFiles,
+  periodLabel,
   sortFiles,
+  splitExt,
   typeCounts,
   yearOptions,
   type FileSort,
@@ -98,11 +100,23 @@ function FileName({
           }}
           className="min-w-0 text-left font-medium break-words text-ink hover:underline focus-visible:outline-2 focus-visible:outline-ring"
         >
-          {file.source_file}
+          <NameWithExt name={file.source_file} />
         </button>
         <FileBadges file={file} canEditRestricted={canEditRestricted} />
       </div>
     </div>
+  );
+}
+
+// The title in ink and the extension muted, so titles scan quickly (운하 2026-12-15).
+// 제목은 진하게, 확장자는 옅게 — 제목이 빨리 읽히도록 (운하 2026-12-15).
+function NameWithExt({ name }: { name: string }) {
+  const [title, ext] = splitExt(name);
+  return (
+    <>
+      {title}
+      {ext && <span className="font-normal text-taupe">{ext}</span>}
+    </>
   );
 }
 
@@ -212,7 +226,7 @@ function FilesTable({
             )}
             <th className="px-4 py-3">파일명</th>
             <th className="px-4 py-3">종류</th>
-            <th className="px-4 py-3">학기</th>
+            <th className="px-4 py-3">시기</th>
             <th className="px-4 py-3 text-right whitespace-nowrap">
               <span className="inline-flex items-center gap-1" title={PIECES_HELP}>
                 AI 조각
@@ -231,7 +245,7 @@ function FilesTable({
               key={file.doc_id}
               onClick={() => onOpen(file)}
               className={cn(
-                "group cursor-pointer border-b border-primary-soft/70 transition-colors last:border-b-0 hover:bg-primary-soft/40",
+                "group cursor-pointer border-b border-primary-soft/70 transition-colors last:border-b-0 hover:bg-primary-soft/60",
                 selection?.has(file) && "bg-primary-soft/30",
               )}
             >
@@ -246,7 +260,7 @@ function FilesTable({
               <td className="px-4 py-2.5">
                 <TypePill docType={file.doc_type} />
               </td>
-              <td className="px-4 py-2.5 whitespace-nowrap text-taupe">{file.semester ?? "-"}</td>
+              <td className="px-4 py-2.5 whitespace-nowrap text-taupe">{periodLabel(file.semester) ?? "-"}</td>
               <td className="px-4 py-2.5 text-right whitespace-nowrap text-mocha">{file.chunk_count}조각</td>
               {onDeleteRequest && (
                 <td className="px-4 py-2.5 text-right">
@@ -275,9 +289,9 @@ function FilesCardList({
   selection?: Selection;
 }) {
   return (
-    // Phones: one compact row per file — name, then folder, then kind · semester and
+    // Phones: one compact row per file — name, then folder, then kind · period and
     // badges. The chunk count is an indexing detail and stays in the wide table.
-    // 휴대폰: 파일마다 짧은 행 하나 — 이름, 폴더, 종류·학기와 배지. 청크 수는 색인
+    // 휴대폰: 파일마다 짧은 행 하나 — 이름, 폴더, 종류·시기와 배지. 청크 수는 색인
     // 세부라 넓은 화면 표에만 둔다.
     <ul className="flex flex-col overflow-hidden rounded-xl border border-primary-soft bg-canvas md:hidden">
       {files.map((file) => {
@@ -303,12 +317,12 @@ function FilesCardList({
                 }}
                 className="line-clamp-2 text-left font-medium break-all text-ink"
               >
-                {name}
+                <NameWithExt name={name} />
               </button>
               {folder && <p className="truncate text-caption text-taupe">{folder}</p>}
               <div className="mt-1 flex flex-wrap items-center gap-1.5 text-caption text-mocha">
                 <TypePill docType={file.doc_type} />
-                <span>{file.semester ?? "학기 미상"}</span>
+                <span>{periodLabel(file.semester) ?? "시기 미상"}</span>
                 <FileBadges file={file} canEditRestricted={canEditRestricted} />
               </div>
             </div>
@@ -445,23 +459,6 @@ export function FilesClient({
             </button>
           );
         })}
-        {restrictedCount > 0 && (
-          <button
-            type="button"
-            aria-pressed={restrictedOnly}
-            onClick={() => setRestrictedOnly((on) => !on)}
-            className={cn(
-              "inline-flex shrink-0 items-center gap-1 rounded-full border px-3 py-1 text-body-sm whitespace-nowrap transition-colors",
-              restrictedOnly
-                ? "border-espresso bg-espresso text-cream"
-                : "border-hairline bg-canvas text-mocha hover:border-hairline-strong hover:text-ink",
-            )}
-          >
-            <Lock aria-hidden className="size-3.5" />
-            제한{" "}
-            <span className={restrictedOnly ? "opacity-80" : "text-taupe"}>{restrictedCount}</span>
-          </button>
-        )}
       </div>
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <div className="relative w-full sm:w-72">
@@ -479,7 +476,7 @@ export function FilesClient({
             <option value="all">전체 연도</option>
             {years.map((value) => (
               <option key={value} value={value}>
-                {value === UNKNOWN_YEAR ? "학기 미상" : `${value}년`}
+                {value === UNKNOWN_YEAR ? "시기 미상" : `${value}년`}
               </option>
             ))}
           </select>
@@ -490,10 +487,31 @@ export function FilesClient({
             className={selectClass}
           >
             <option value="name">파일명순</option>
-            <option value="semester">최신 학기순</option>
+            <option value="semester">최신순</option>
             <option value="chunks">AI 조각 많은순</option>
           </select>
         </div>
+        {/* 제한 is an access filter, not a kind, so it sits with search and sort (운하
+            2026-12-15); on, it takes the page accent like the kind pills.
+            제한은 종류가 아니라 접근 거르기라 검색·정렬 옆에 둔다 (운하 2026-12-15).
+            켜면 종류 알약처럼 페이지 강조색. */}
+        {restrictedCount > 0 && (
+          <button
+            type="button"
+            aria-pressed={restrictedOnly}
+            onClick={() => setRestrictedOnly((on) => !on)}
+            className={cn(
+              "inline-flex h-9 shrink-0 items-center gap-1.5 self-start rounded-lg border px-3 text-body-sm whitespace-nowrap transition-colors sm:self-auto",
+              restrictedOnly
+                ? "border-primary bg-primary text-primary-foreground"
+                : "border-hairline bg-canvas text-mocha hover:border-hairline-strong hover:text-ink",
+            )}
+          >
+            <Lock aria-hidden className="size-3.5" />
+            제한 문서만{" "}
+            <span className={restrictedOnly ? "opacity-80" : "text-taupe"}>{restrictedCount}</span>
+          </button>
+        )}
         {filtering && (
           <p className="text-caption text-taupe sm:ml-auto">{filteredFiles.length}개 보는 중</p>
         )}
