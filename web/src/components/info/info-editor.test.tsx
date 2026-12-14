@@ -78,12 +78,14 @@ describe("InfoEditor", () => {
     const user = userEvent.setup();
     serve({ "GET /api/info": () => Response.json(SAVED) });
     render(<InfoEditor />);
-    // Opens in 미리보기 with the toolbar off (운하 2026-12-13); 편집 brings the box.
-    // 미리보기로 열리고 도구 막대는 꺼져 있다 (운하 2026-12-13). 편집을 누르면 입력칸.
+    // Opens in 미리보기 with the editing helpers hidden (운하 2026-12-13, 2026-12-15);
+    // 편집 brings the box and the helpers.
+    // 미리보기로 열리고 편집 도구는 숨는다 (운하 2026-12-13, 2026-12-15). 편집을 누르면
+    // 입력칸과 도구가 나온다.
     await screen.findByDisplayValue("Teams");
     expect(screen.getByRole("region", { name: "추가 정보 미리보기" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "미리보기" })).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByRole("button", { name: "소제목 넣기" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "소제목 넣기" })).toBeNull();
     await user.click(screen.getByRole("button", { name: "편집" }));
     const box = screen.getByRole("textbox", { name: "추가 정보" });
     await user.type(box, "동방 열쇠");
@@ -97,10 +99,24 @@ describe("InfoEditor", () => {
     const shown = screen.getByRole("region", { name: "추가 정보 미리보기" });
     expect(within(shown).getByRole("heading", { level: 3, name: "동방 열쇠" })).toBeInTheDocument();
     expect(within(shown).getByRole("listitem")).toHaveTextContent("과방 2층");
-    expect(screen.getByRole("button", { name: "소제목 넣기" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "소제목 넣기" })).toBeNull();
 
     await user.click(screen.getByRole("button", { name: "편집" }));
     expect(screen.getByRole("textbox", { name: "추가 정보" })).toHaveValue("### 동방 열쇠\n- 과방 2층");
+  });
+
+  it("puts the cursor back without scrolling the page (운하 2026-12-15)", async () => {
+    const user = userEvent.setup();
+    serve({ "GET /api/info": () => Response.json(SAVED) });
+    render(<InfoEditor />);
+    await screen.findByDisplayValue("Teams");
+    await user.click(screen.getByRole("button", { name: "편집" }));
+    const box = screen.getByRole("textbox", { name: "추가 정보" });
+    await user.type(box, "동방 열쇠");
+    const focus = vi.spyOn(box, "focus");
+    await user.click(screen.getByRole("button", { name: "소제목 넣기" }));
+    await new Promise((done) => requestAnimationFrame(() => done(null)));
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
   });
 
   it("saves edits with the version it started from", async () => {
