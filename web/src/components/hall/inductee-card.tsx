@@ -77,11 +77,13 @@ export function InducteeCard({
           {inductee.title}
         </p>
         <p className="mt-4 text-center text-body-sm text-[#CDBBA0]">{inductee.summary}</p>
-        {/* Says the card opens, only on hover or keyboard focus (운하 2026-12-13).
-            카드가 열린다는 표시, 마우스를 올리거나 키보드 초점일 때만 (운하 2026-12-13). */}
+        {/* Says the card opens, only on hover or keyboard focus (운하 2026-12-13). Its
+            space is always kept, so the card never changes height; it fades and lifts in.
+            카드가 열린다는 표시, 마우스를 올리거나 키보드 초점일 때만 (운하 2026-12-13).
+            자리는 늘 잡혀 있어 카드 높이가 변하지 않고, 흐릿하게 떠오르며 나타난다. */}
         <span
           aria-hidden
-          className="mt-auto pt-4 text-center text-caption text-[#CDBBA0] opacity-0 transition-opacity duration-300 group-hover:opacity-70 group-focus-visible:opacity-70"
+          className="mt-auto translate-y-1 pt-4 text-center text-caption text-[#CDBBA0] opacity-0 transition-[opacity,transform] duration-300 group-hover:translate-y-0 group-hover:opacity-70 group-focus-visible:translate-y-0 group-focus-visible:opacity-70"
         >
           자세히 보기 →
         </span>
