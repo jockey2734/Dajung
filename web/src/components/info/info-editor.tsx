@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ClipboardList, Heading3, List, Plus, ShieldAlert, Trash2 } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import { InfoHistory } from "@/components/info/info-history";
@@ -113,19 +113,40 @@ export function InfoEditor() {
     setForm((f) => ({ ...f, fields: f.fields.filter((field) => field.key !== key) }));
   }
 
-  // Mark the lines under the cursor, then put the cursor back after the change.
-  // 커서가 있는 줄에 표시를 붙이고, 바뀐 뒤 커서를 다시 둔다.
+  // Mark the lines under the cursor, then put the cursor back after the change without
+  // moving the page or the box (운하 2026-12-15: 소제목·목록 made the page jump).
+  // 커서가 있는 줄에 표시를 붙이고, 바뀐 뒤 커서를 다시 둔다. 페이지와 입력칸은 그대로
+  // (운하 2026-12-15: 소제목·목록을 누르면 화면이 튀었다).
   function mark(prefix: string) {
     const box = extraRef.current;
     if (!box) return;
     const next = markLines(form.extra, box.selectionStart, box.selectionEnd, prefix);
     if (next.text.length > MAX_EXTRA_CHARS) return;
+    const boxTop = box.scrollTop;
+    const pageTop = window.scrollY;
     setForm((f) => ({ ...f, extra: next.text }));
     requestAnimationFrame(() => {
-      box.focus();
+      box.focus({ preventScroll: true });
       box.setSelectionRange(next.start, next.end);
+      box.scrollTop = boxTop;
+      if (window.scrollY !== pageTop) window.scrollTo({ top: pageTop });
     });
   }
+
+  // The box grows with its text (at least 20rem, at most 70% of the screen, then it
+  // scrolls), keeping the page where it is while it measures.
+  // 입력칸이 글에 맞춰 자란다 (최소 20rem, 최대 화면의 70%, 그 뒤는 안에서 스크롤).
+  // 높이를 재는 동안 페이지 위치는 그대로 둔다.
+  useLayoutEffect(() => {
+    const box = extraRef.current;
+    if (!box || preview) return;
+    const pageTop = window.scrollY;
+    const boxTop = box.scrollTop;
+    box.style.height = "auto";
+    box.style.height = `${box.scrollHeight + 2}px`;
+    box.scrollTop = boxTop;
+    if (window.scrollY !== pageTop) window.scrollTo({ top: pageTop });
+  }, [form.extra, preview]);
 
   async function handleSave() {
     setSaving(true);
@@ -252,26 +273,20 @@ export function InfoEditor() {
             추가 정보
           </label>
           <div className="flex flex-wrap items-center gap-1">
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-label="소제목 넣기"
-              disabled={preview}
-              onClick={() => mark(HEADING_MARK)}
-            >
-              <Heading3 aria-hidden />
-              소제목
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-label="목록 넣기"
-              disabled={preview}
-              onClick={() => mark(LIST_MARK)}
-            >
-              <List aria-hidden />
-              목록
-            </Button>
+            {/* Editing helpers only while editing (운하 2026-12-15).
+                편집 도구는 편집할 때만 (운하 2026-12-15). */}
+            {!preview && (
+              <>
+                <Button variant="ghost" size="sm" aria-label="소제목 넣기" onClick={() => mark(HEADING_MARK)}>
+                  <Heading3 aria-hidden />
+                  소제목
+                </Button>
+                <Button variant="ghost" size="sm" aria-label="목록 넣기" onClick={() => mark(LIST_MARK)}>
+                  <List aria-hidden />
+                  목록
+                </Button>
+              </>
+            )}
             <div role="group" aria-label="보기 방식" className="ml-1 flex rounded-md border border-hairline p-0.5">
               {[
                 { on: !preview, label: "편집", next: false },
@@ -319,7 +334,7 @@ export function InfoEditor() {
             rows={8}
             aria-describedby="info-extra-hint"
             placeholder={"### 소제목\n- 목록 한 줄"}
-            className="w-full rounded-md border border-hairline bg-canvas px-3 py-2 text-body-sm text-ink placeholder:text-taupe/70"
+            className="max-h-[70vh] min-h-80 w-full resize-none overflow-y-auto rounded-md border border-hairline bg-canvas px-3 py-2 text-body-sm text-ink placeholder:text-taupe/70"
             onChange={(e) => setForm((f) => ({ ...f, extra: e.target.value }))}
           />
         )}
