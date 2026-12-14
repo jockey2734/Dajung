@@ -63,7 +63,16 @@ export function TimelineTrack({
             min-h-0 + h-full로 카드 높이가 정해져, 사건 많은 해가 잘리지 않고 화면에
             맞춰 줄어든 뒤 안에서 스크롤된다. */}
         <div className="relative flex min-h-0 flex-1 items-center">
-          <motion.div ref={trackRef} style={{ x }} className="relative flex h-full w-max gap-10 px-[12vw] pt-8 pb-4">
+          {/* Side padding of half the leftover width, so the first and last years
+              (2015, the newest) can reach the centre and become the current year
+              (운하 2026-12-15: 12vw stopped at 2017 and the year before the last).
+              남은 폭의 절반을 양옆 여백으로 둬, 첫 해(2015)와 마지막 해도 가운데에 와서
+              현재 해가 된다 (운하 2026-12-15: 12vw는 2017과 마지막 앞 해에서 멈췄다). */}
+          <motion.div
+            ref={trackRef}
+            style={{ x }}
+            className="relative flex h-full w-max gap-10 px-[calc((100vw-min(70vw,28rem))/2)] pt-8 pb-4"
+          >
             {groups.map((group) => (
               <Panel key={group.year} group={group} />
             ))}
