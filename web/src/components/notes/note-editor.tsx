@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { ArrowLeft, NotebookPen } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { ArrowLeft, Heading2, List, NotebookPen } from "lucide-react";
 import { NoteHistory } from "@/components/notes/note-history";
 import { NotePreview } from "@/components/notes/note-preview";
 import { PageHeader } from "@/components/shell/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { LIST_MARK, markLines } from "@/lib/info-markdown";
 import { formatSaved } from "@/lib/use-info";
 import { MAX_NOTE_CHARS, folderLabel, useNote } from "@/lib/use-note";
 import type { NoteIndexStatus, NoteOut } from "@/types/notes";
@@ -29,6 +30,10 @@ function baseOf(note: NoteOut): Base {
 // and untouched; only the body and the semester are edited.
 // data/knowledge/ 정리 노트 하나를 고친다 (ADR-036). frontmatter는 숨기고 그대로 두며,
 // 본문과 학기만 고친다.
+// Notes use ## for sections (# is the title), unlike the 정보 box's ###.
+// 노트는 섹션에 ##를 쓴다 (#은 제목). 정보 칸의 ###와 다르다.
+const NOTE_HEADING_MARK = "## ";
+
 export function NoteEditor({ docId }: { docId: string }) {
   const { note, loading, error, pollStopped, save, listVersions, getVersion, restore, setHidden } =
     useNote(docId);
@@ -37,6 +42,7 @@ export function NoteEditor({ docId }: { docId: string }) {
   const [preview, setPreview] = useState(false);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const bodyRef = useRef<HTMLTextAreaElement>(null);
 
   const dirty =
     base !== null && (draft.body.trim() !== base.body.trim() || draft.semester.trim() !== base.semester);
@@ -57,6 +63,41 @@ export function NoteEditor({ docId }: { docId: string }) {
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
+
+  // The same editing help as the 정보 page (운하 2026-12-15): mark the lines under the
+  // cursor, then put the cursor back without moving the page or the box.
+  // 정보 페이지와 같은 편집 도움 (운하 2026-12-15): 커서가 있는 줄에 표시를 붙이고,
+  // 페이지와 입력칸을 움직이지 않고 커서를 되돌린다.
+  function mark(prefix: string) {
+    const box = bodyRef.current;
+    if (!box) return;
+    const next = markLines(draft.body, box.selectionStart, box.selectionEnd, prefix);
+    if (next.text.length > MAX_NOTE_CHARS) return;
+    const boxTop = box.scrollTop;
+    const pageTop = window.scrollY;
+    setDraft((d) => ({ ...d, body: next.text }));
+    requestAnimationFrame(() => {
+      box.focus({ preventScroll: true });
+      box.setSelectionRange(next.start, next.end);
+      box.scrollTop = boxTop;
+      if (window.scrollY !== pageTop) window.scrollTo({ top: pageTop });
+    });
+  }
+
+  // The box grows with its text (at least 20rem, at most 70% of the screen, then it
+  // scrolls), keeping the page where it is while it measures.
+  // 입력칸이 글에 맞춰 자란다 (최소 20rem, 최대 화면의 70%, 그 뒤는 안에서 스크롤).
+  // 높이를 재는 동안 페이지 위치는 그대로 둔다.
+  useLayoutEffect(() => {
+    const box = bodyRef.current;
+    if (!box || preview) return;
+    const pageTop = window.scrollY;
+    const boxTop = box.scrollTop;
+    box.style.height = "auto";
+    box.style.height = `${box.scrollHeight + 2}px`;
+    box.scrollTop = boxTop;
+    if (window.scrollY !== pageTop) window.scrollTo({ top: pageTop });
+  }, [draft.body, preview, loading]);
 
   function adopt(next: NoteOut) {
     const fresh = baseOf(next);
@@ -137,7 +178,22 @@ export function NoteEditor({ docId }: { docId: string }) {
             onChange={(e) => setDraft((d) => ({ ...d, semester: e.target.value }))}
           />
           <span className="text-caption text-taupe">비워 두면 학기 없음</span>
-          <div className="ml-auto flex gap-1" role="group" aria-label="보기 방식">
+          <div className="ml-auto flex flex-wrap items-center gap-1">
+            {/* Editing helpers only while editing, as on 정보 (운하 2026-12-15).
+                편집 도구는 편집할 때만, 정보와 같이 (운하 2026-12-15). */}
+            {!preview && (
+              <>
+                <Button variant="ghost" size="sm" aria-label="소제목 넣기" onClick={() => mark(NOTE_HEADING_MARK)}>
+                  <Heading2 aria-hidden />
+                  소제목
+                </Button>
+                <Button variant="ghost" size="sm" aria-label="목록 넣기" onClick={() => mark(LIST_MARK)}>
+                  <List aria-hidden />
+                  목록
+                </Button>
+              </>
+            )}
+          <div className="flex gap-1" role="group" aria-label="보기 방식">
             <Button
               variant={preview ? "ghost" : "secondary"}
               size="sm"
@@ -155,17 +211,18 @@ export function NoteEditor({ docId }: { docId: string }) {
               미리보기
             </Button>
           </div>
+          </div>
         </div>
         {preview ? (
           <NotePreview body={draft.body} label="미리보기" />
         ) : (
           <textarea
+            ref={bodyRef}
             aria-label="노트 본문"
             value={draft.body}
             maxLength={MAX_NOTE_CHARS}
-            rows={24}
             spellCheck={false}
-            className="w-full rounded-md border border-hairline bg-canvas px-3 py-2 text-body-sm leading-relaxed text-ink"
+            className="max-h-[70vh] min-h-80 w-full resize-none overflow-y-auto rounded-md border border-hairline bg-canvas px-3 py-2 text-body-sm leading-relaxed text-ink"
             onChange={(e) => setDraft((d) => ({ ...d, body: e.target.value }))}
           />
         )}
@@ -178,7 +235,14 @@ export function NoteEditor({ docId }: { docId: string }) {
         <Button disabled={!dirty || saving || !draft.body.trim()} onClick={() => void handleSave()}>
           {saving ? "저장 중…" : "저장"}
         </Button>
-        {dirty && <span className="text-caption text-taupe">저장하지 않은 고침이 있습니다</span>}
+        {/* Unsaved edits get the 정보 page's amber dot (운하 2026-12-15).
+            저장 안 된 고침은 정보 페이지의 주황 점으로 (운하 2026-12-15). */}
+        {dirty && (
+          <span className="flex items-center gap-1.5 text-caption text-espresso">
+            <span aria-hidden className="size-2 shrink-0 rounded-full bg-[#D08A2E]" />
+            저장하지 않은 고침이 있습니다
+          </span>
+        )}
       </div>
       {message && (
         <p role="alert" className="text-body-sm text-semantic-error">

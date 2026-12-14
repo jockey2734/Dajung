@@ -127,6 +127,30 @@ describe("NoteEditor", () => {
     const preview = screen.getByRole("region", { name: "미리보기" });
     expect(within(preview).getByRole("heading", { name: "녹차" })).toBeInTheDocument();
     expect(screen.queryByLabelText("노트 본문")).toBeNull();
+    // Editing helpers hide in 미리보기 (운하 2026-12-15).
+    // 미리보기에서는 편집 도구가 숨는다 (운하 2026-12-15).
+    expect(screen.queryByRole("button", { name: "소제목 넣기" })).toBeNull();
+  });
+
+  // The 정보 editor's help, on notes too (운하 2026-12-15): ## for sections, - for
+  // lists, the cursor put back without scrolling, and an amber unsaved line.
+  // 정보 편집 도움을 노트에도 (운하 2026-12-15): 섹션은 ##, 목록은 -, 스크롤 없이
+  // 커서를 되돌리고, 저장 안 된 줄에 주황 점.
+  it("marks the cursor line as a ## heading or list item without scrolling", async () => {
+    const user = userEvent.setup();
+    serve({ [`GET ${URL}`]: () => Response.json(NOTE) });
+    render(<NoteEditor docId="d1" />);
+    const box = (await screen.findByLabelText("노트 본문")) as HTMLTextAreaElement;
+    await user.clear(box);
+    await user.type(box, "우리는 법");
+    const focus = vi.spyOn(box, "focus");
+    await user.click(screen.getByRole("button", { name: "소제목 넣기" }));
+    expect(box).toHaveValue("## 우리는 법");
+    await user.click(screen.getByRole("button", { name: "목록 넣기" }));
+    expect(box).toHaveValue("- 우리는 법");
+    await new Promise((done) => requestAnimationFrame(() => done(null)));
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+    expect(screen.getByText("저장하지 않은 고침이 있습니다")).toBeInTheDocument();
   });
 
   it("shows the API error, e.g. a restricted note for staff", async () => {
