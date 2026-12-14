@@ -58,9 +58,12 @@ export function NewNoteDialog() {
 
   return (
     <>
-      <Button variant="outline" size="sm" className="bg-canvas" onClick={() => void openDialog()}>
+      {/* Short label on phones (운하 2026-12-15); the name stays "새 노트".
+          휴대폰에서는 짧게 (운하 2026-12-15). 이름은 "새 노트" 그대로. */}
+      <Button variant="outline" size="sm" className="bg-canvas" aria-label="새 노트" onClick={() => void openDialog()}>
         <Plus className="size-4" />
-        새 노트
+        <span className="sm:hidden">노트</span>
+        <span className="hidden sm:inline">새 노트</span>
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="sm:max-w-[425px]">

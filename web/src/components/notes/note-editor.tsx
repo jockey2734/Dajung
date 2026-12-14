@@ -150,7 +150,7 @@ export function NoteEditor({ docId }: { docId: string }) {
 
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-4 p-6">
-      <PageHeader icon={NotebookPen} title={note.name.replaceAll("_", " ")} action={back}>
+      <PageHeader icon={NotebookPen} title={note.name.replaceAll("_", " ")} action={back} keepDetails>
         <p>
           정리 자료 · {folderLabel(note.folder)}
           {note.restricted ? " · 제한 노트" : ""} — 저장하면 잠시 뒤 다정 AI의 답에 반영됩니다.
