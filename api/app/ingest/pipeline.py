@@ -20,6 +20,7 @@ from typing import TYPE_CHECKING
 
 from api.app.core.config import settings
 from api.app.core.logging import get_logger
+from api.app.core.pii import is_roster, mask_numbers
 from api.app.ingest.chunker import chunk_document
 from api.app.ingest.context_header import header_for_chunk, summarize_document
 from api.app.ingest.exclude import is_excluded
@@ -169,16 +170,31 @@ def run_ingest_file(path: Path, dry_run: bool = False) -> IngestReport:
     return _run_ingest_paths([path], rebuild=False, dry_run=dry_run)
 
 
-def _run_ingest_paths(paths: list[Path], *, rebuild: bool, dry_run: bool) -> IngestReport:
+def reindex_files(paths: list[Path]) -> IngestReport:
+    """Re-index these files even when unchanged, keeping the rest of the manifest.
+
+    바뀌지 않았어도 이 파일들만 다시 색인한다. 매니페스트의 나머지는 그대로 둔다.
+    Used when an ingest rule changes chunk text (e.g. PII masking) for files
+    already indexed.
+    이미 색인된 파일의 청크 글을 바꾸는 규칙(예: 개인정보 가리기)을 입힐 때 쓴다.
+    """
+    return _run_ingest_paths(paths, rebuild=False, dry_run=False, force=True)
+
+
+def _run_ingest_paths(
+    paths: list[Path], *, rebuild: bool, dry_run: bool, force: bool = False
+) -> IngestReport:
     # A dry run never writes the manifest, so it does not wait for the lock.
     # 예행연습은 매니페스트를 안 쓰므로 잠금을 기다리지 않는다.
     if dry_run:
-        return _run_ingest_paths_unlocked(paths, rebuild=rebuild, dry_run=True)
+        return _run_ingest_paths_unlocked(paths, rebuild=rebuild, dry_run=True, force=force)
     with ingest_lock():
-        return _run_ingest_paths_unlocked(paths, rebuild=rebuild, dry_run=False)
+        return _run_ingest_paths_unlocked(paths, rebuild=rebuild, dry_run=False, force=force)
 
 
-def _run_ingest_paths_unlocked(paths: list[Path], *, rebuild: bool, dry_run: bool) -> IngestReport:
+def _run_ingest_paths_unlocked(
+    paths: list[Path], *, rebuild: bool, dry_run: bool, force: bool = False
+) -> IngestReport:
     report = IngestReport()
     csv_index = load_csv_index(settings.csv_path)
     if not csv_index and any(_is_under(path, settings.data_dir) for path in paths):
@@ -231,7 +247,7 @@ def _run_ingest_paths_unlocked(paths: list[Path], *, rebuild: bool, dry_run: boo
         try:
             raw = path.read_bytes()
             doc_hash = hashlib.sha256(raw).hexdigest()[:16]
-            if manifest.get(str(path)) == doc_hash:
+            if not force and manifest.get(str(path)) == doc_hash:
                 report.skipped_manifest += 1
                 continue
 
@@ -246,6 +262,13 @@ def _run_ingest_paths_unlocked(paths: list[Path], *, rebuild: bool, dry_run: boo
             if path.suffix.lower() == ".md":
                 frontmatter, body = parse_frontmatter(parsed.text)
                 parsed.text = body
+
+            # Mask 학번, phones and accounts before chunking and the header model.
+            # 청킹과 헤더 모델 전에 학번·전화번호·계좌를 가린다.
+            parsed.text, pii = mask_numbers(parsed.text)
+            if parsed.pages is not None:
+                parsed.pages = [mask_numbers(page)[0] for page in parsed.pages]
+            roster = is_roster(pii, settings.pii_roster_threshold)
 
             chunks = chunk_document(parsed, path.suffix)
             for chunk in chunks:
@@ -285,6 +308,7 @@ def _run_ingest_paths_unlocked(paths: list[Path], *, rebuild: bool, dry_run: boo
                         doc_hash,
                         context_header=result.header,
                         frontmatter=frontmatter,
+                        roster=roster,
                     )
                 )
                 texts.append(f"{result.header}\n---\n{chunk.text}")

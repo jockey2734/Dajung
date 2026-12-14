@@ -522,3 +522,68 @@ def test_a_file_excluded_from_the_start_is_not_deleted(
     # b.md는 다시 색인(지우고 넣기)되고, a.md는 색인된 적이 없어 지울 것이 없다.
     assert deleted == [doc_id_for(str(live / "b.md"))]
     assert report.pruned == []
+
+
+# --- PII masking (2026-12-15): numbers never reach chunks, the header model or Qdrant ---
+
+
+def _capture(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, object]]:
+    from api.app.rag import qdrant_store
+
+    stored: list[dict[str, object]] = []
+
+    def upsert(payloads: list[dict[str, object]], dense: object, sparse: object) -> int:
+        stored.extend(payloads)
+        return len(payloads)
+
+    monkeypatch.setattr(qdrant_store, "upsert_chunks", upsert)
+    return stored
+
+
+def test_numbers_are_masked_before_chunks_and_header_model(
+    live: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    stored = _capture(monkeypatch)
+    calls: list[str] = []
+    monkeypatch.setattr(pipeline, "summarize_document", _describe(set(), calls))
+    (live / "form.md").write_text(
+        "# 신청서\n\n대표 2099000001, 010-1234-5678, 토스뱅크 1000-1234-5678\n",
+        encoding="utf-8",
+    )
+    run_ingest(live)
+    texts = [str(p["text"]) for p in stored] + calls
+    assert texts
+    for text in texts:
+        assert "2099000001" not in text
+        assert "5678" not in text
+    assert "[학번]" in str(stored[0]["text"])
+    # One person's numbers do not make a roster.
+    # 한 사람의 번호로는 명단이 되지 않는다.
+    assert stored[0]["restricted"] is False
+
+
+def test_many_student_ids_make_a_president_only_roster(
+    live: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    stored = _capture(monkeypatch)
+    monkeypatch.setattr(pipeline, "summarize_document", _describe(set(), []))
+    rows = "\n".join(f"| 부원{i} | 20990000{i:02d} |" for i in range(5))
+    (live / "활동 내역.md").write_text(f"# 활동 내역\n\n{rows}\n", encoding="utf-8")
+    run_ingest(live)
+    assert stored
+    assert all(p["restricted"] is True for p in stored)
+    assert all(p["allowed_roles"] == ["president"] for p in stored)
+
+
+def test_reindex_files_ignores_the_manifest(live: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from api.app.ingest.pipeline import reindex_files
+
+    _capture(monkeypatch)
+    monkeypatch.setattr(pipeline, "summarize_document", _describe(set(), []))
+    _write(live, "a.md", "b.md")
+    run_ingest(live)
+    assert run_ingest(live).skipped_manifest == 2
+    report = reindex_files([live / "a.md"])
+    assert report.skipped_manifest == 0
+    assert report.upserted_chunks >= 1
+    assert run_ingest(live).skipped_manifest == 2
