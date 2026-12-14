@@ -56,7 +56,7 @@ export function AdminShell({ viewerId, viewerRole }: { viewerId: string; viewerR
       <Tabs defaultValue="transfer">
         {/* justify-start: centred tabs that overflow cut off the first tab on phones.
             justify-start: 넘치는 탭을 가운데 정렬하면 휴대폰에서 첫 탭이 잘린다. */}
-        <TabsList className="w-full justify-start overflow-x-auto sm:w-fit">
+        <TabsList className="overflow-x-auto">
           <TabsTrigger value="transfer">권한 이양</TabsTrigger>
           <TabsTrigger value="accounts">계정</TabsTrigger>
           <TabsTrigger value="quota">질문 한도</TabsTrigger>

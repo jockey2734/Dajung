@@ -138,5 +138,10 @@ describe("TransferTab look (2026-12-13)", () => {
     expect(screen.getByText("현직 회장 · 임기 무기한")).toBeInTheDocument();
     expect(screen.getByText("최초 임명")).toBeInTheDocument();
     expect(screen.getByText(/^2026\.12\.0[78] \d\d:30$/)).toBeInTheDocument();
+    // The history table is flat: no rounded box, a strong header line (운하 2026-12-15).
+    // 이력 표는 상자 없이 평평하게, 머리 줄에 진한 선 (운하 2026-12-15).
+    const table = screen.getByRole("table");
+    expect(table.parentElement).not.toHaveClass("rounded-xl");
+    expect(table.querySelector("thead tr")).toHaveClass("border-hairline-strong");
   });
 });

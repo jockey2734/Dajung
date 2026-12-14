@@ -241,10 +241,10 @@ export function QuotaTab() {
         ))}
       </ul>
 
-      <div className="hidden overflow-x-auto rounded-xl border border-card-border bg-canvas md:block">
+      <div className="hidden overflow-x-auto border-b border-hairline md:block">
         <table className="w-full border-collapse text-left text-body-sm">
           <thead>
-            <tr className="border-b border-hairline bg-surface text-caption-bold whitespace-nowrap text-taupe">
+            <tr className="border-b border-hairline-strong text-caption-bold whitespace-nowrap text-taupe">
               <th className="px-4 py-2.5">이름</th>
               <th className="px-4 py-2.5">역할</th>
               <th className="px-4 py-2.5">오늘 사용</th>
