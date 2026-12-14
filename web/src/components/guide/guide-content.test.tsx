@@ -115,3 +115,44 @@ describe("GuideContent support card", () => {
     expect(screen.queryByRole("link", { name: /GitHub Issues/ })).not.toBeInTheDocument();
   });
 });
+
+// 운하 2026-12-15: themed icon badges, 바로 가기 only to pages the role can open,
+// example pills that fill the chat unsent, and bold lead-ins.
+// 운하 2026-12-15: 테마 색 아이콘 배지, 역할이 열 수 있는 페이지만 바로 가기,
+// 보내지 않고 채팅을 채우는 예시 알약, 굵은 앞 낱말.
+describe("GuideContent actions (2026-12-15)", () => {
+  it("tints each badge with its page theme", () => {
+    render(<GuideContent role="staff" contact={contact} />);
+    expect(document.querySelector('[data-guide-badge="pantry"]')).toHaveAttribute("data-page", "pantry");
+    expect(document.querySelector('[data-guide-badge="files"]')).toHaveAttribute("data-page", "files");
+    expect(document.querySelector('[data-guide-badge="info"]')).toHaveAttribute("data-page", "info");
+  });
+
+  it("links only to pages a member can open", () => {
+    render(<GuideContent role="member" contact={contact} />);
+    const hrefs = screen.getAllByRole("link", { name: "바로 가기" }).map((link) => link.getAttribute("href"));
+    expect(hrefs).toContain("/pantry");
+    expect(hrefs).toContain("/history");
+    expect(hrefs).not.toContain("/files");
+    expect(hrefs).not.toContain("/info");
+    expect(hrefs).not.toContain("/admin");
+  });
+
+  it("gives staff the 자료·정보 links but not 관리", () => {
+    render(<GuideContent role="staff" contact={contact} />);
+    const hrefs = screen.getAllByRole("link", { name: "바로 가기" }).map((link) => link.getAttribute("href"));
+    expect(hrefs).toEqual(expect.arrayContaining(["/files", "/info", "/pantry", "/me"]));
+    expect(hrefs).not.toContain("/admin");
+  });
+
+  it("opens the chat with a checked example filled in", () => {
+    render(<GuideContent role="member" contact={contact} />);
+    const pill = screen.getByRole("link", { name: "녹차는 몇 도 물에 우려요?" });
+    expect(pill).toHaveAttribute("href", `/chat?ask=${encodeURIComponent("녹차는 몇 도 물에 우려요?")}`);
+  });
+
+  it("bolds the keyword before the colon", () => {
+    render(<GuideContent role="owner" contact={contact} />);
+    expect(screen.getByText("계정:").tagName).toBe("STRONG");
+  });
+});
