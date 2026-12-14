@@ -37,6 +37,14 @@ const MEMBER_EXAMPLES: ExampleQuestion[] = [
   { route: "knowledge_query", text: "홍차와 녹차는 뭐가 달라요?" },
 ];
 
+// The example questions as plain text, for the guide's "try it" pills (운하 2026-12-15):
+// the same checked list, so a tried question has material behind it.
+// 예시 질문 글만 — 이용 안내의 "해 보기" 알약용 (운하 2026-12-15). 확인을 거친 같은
+// 목록이라 눌러 본 질문에 자료가 있다.
+export function exampleQuestions(member: boolean): string[] {
+  return (member ? MEMBER_EXAMPLES : EXAMPLES).map((example) => example.text);
+}
+
 // Each example row shows a topic word and a symbol in its route tint, so the
 // three read as different kinds of question at a glance.
 // 예시 줄마다 라우트 색으로 주제 말과 기호를 붙여, 세 질문의 종류가 한눈에 갈린다.

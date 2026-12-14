@@ -51,6 +51,17 @@ export default function ChatPage() {
     scrollAnchorRef.current?.scrollIntoView({ block: "end" });
   }, [messages]);
 
+  // /chat?ask=… (이용 안내 example pills, 운하 2026-12-15) fills the box once and never
+  // sends: the reader presses send, so no question is spent by just looking.
+  // /chat?ask=… (이용 안내 예시 알약, 운하 2026-12-15)는 입력칸을 한 번 채우기만 하고
+  // 보내지 않는다. 보내기는 읽는 사람이 눌러, 보기만 해서는 질문 수가 줄지 않는다.
+  useEffect(() => {
+    const ask = new URLSearchParams(window.location.search).get("ask")?.trim().slice(0, 500);
+    if (!ask) return;
+    setPrefill({ text: ask });
+    window.history.replaceState(null, "", "/chat");
+  }, []);
+
   function handleDragEnter(event: React.DragEvent) {
     event.preventDefault();
     dragDepth.current += 1;

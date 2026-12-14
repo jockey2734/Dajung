@@ -1,7 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import {
+  ArrowRight,
   BookOpen,
   FolderOpen,
   CircleAlert,
@@ -18,6 +20,7 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
+import { exampleQuestions } from "@/components/chat/chat-empty-state";
 import { CitationDemo } from "@/components/guide/citation-demo";
 import { PageHeader } from "@/components/shell/page-header";
 import {
@@ -33,6 +36,8 @@ import {
   topicsFor,
 } from "@/lib/guide";
 import { type SupportContact, telHref } from "@/lib/support";
+import { canAccessAdmin } from "@/lib/admin-access";
+import { isExecutive, showsPage } from "@/lib/roles";
 import { cn } from "@/lib/utils";
 import type { Role } from "@/types/admin";
 
@@ -49,6 +54,32 @@ const TOPIC_ICONS: Record<GuideTopic, LucideIcon> = {
   account: UserRound,
   admin: ShieldCheck,
 };
+
+// Where each section's 바로 가기 leads and whose colours its icon badge wears: the badge
+// sits inside that page's data-page theme, so the tint is the page's own token
+// (운하 2026-12-15). The hall badge paints its own dark room with gold.
+// 섹션마다 바로 가기 대상과 아이콘 배지 색. 배지를 그 페이지의 data-page 테마 안에 두어
+// 색이 페이지 자기 토큰이 된다 (운하 2026-12-15). 명예의 전당은 어두운 방에 금빛.
+const CARD_PAGES: Record<string, { href: string; theme?: string; gate: string }> = {
+  ask: { href: "/chat", theme: "chat", gate: "/chat" },
+  pantry: { href: "/pantry", theme: "pantry", gate: "/pantry" },
+  files: { href: "/files", theme: "files", gate: "/files" },
+  info: { href: "/info", theme: "info", gate: "/info" },
+  history: { href: "/history", theme: "history", gate: "/history" },
+  hall: { href: "/history/hall-of-fame", gate: "/history" },
+  account: { href: "/me", gate: "/me" },
+  admin: { href: "/admin", gate: "/admin" },
+};
+
+// Whether this reader can open the page a section links to; a member gets no link to
+// 자료 or 정보. /me is everyone's; /admin is owner and president.
+// 이 사람이 섹션의 링크 페이지를 열 수 있는지. 일반 부원에게는 자료·정보 링크가 없다.
+// /me는 모두, /admin은 운영자·회장.
+function canOpen(role: Role | null, gate: string): boolean {
+  if (gate === "/me") return true;
+  if (gate === "/admin") return role !== null && canAccessAdmin(role);
+  return showsPage(role, gate);
+}
 
 // Cards that share a topic still get their own icon.
 // 같은 주제의 카드도 저마다 아이콘을 갖는다.
@@ -165,7 +196,7 @@ export function GuideContent({
             // -mb-px로 마지막 줄 구분선을 종이 가장자리 밑으로 숨긴다.
             <div className="-mb-px grid grid-cols-1 md:grid-cols-2">
               {withColumns(shown).map(({ card, left }) => (
-                <GuideSection key={card.id} card={card} left={left} />
+                <GuideSection key={card.id} card={card} left={left} role={role} />
               ))}
             </div>
           ) : (
@@ -251,8 +282,10 @@ function withColumns(cards: GuideCard[]): { card: GuideCard; left: boolean }[] {
 
 // One topic inside the sheet: no box of its own, only hairline dividers.
 // 종이 안의 주제 하나: 자기 상자 없이 얇은 구분선만.
-function GuideSection({ card, left }: { card: GuideCard; left: boolean }) {
+function GuideSection({ card, left, role }: { card: GuideCard; left: boolean; role: Role | null }) {
   const Icon = CARD_ICONS[card.id] ?? TOPIC_ICONS[card.topic];
+  const page = CARD_PAGES[card.id];
+  const link = page && card.id !== "ask" && canOpen(role, page.gate) ? page.href : null;
   const side = card.demo !== undefined || (card.wide === true && card.callouts.length > 0);
   return (
     <section
@@ -263,10 +296,31 @@ function GuideSection({ card, left }: { card: GuideCard; left: boolean }) {
         left && "md:border-r",
       )}
     >
-      <h2 id={`guide-${card.id}`} className="flex items-center gap-2 text-body-md font-semibold text-ink">
-        <Icon aria-hidden className="size-4 text-primary" />
-        {card.title}
-      </h2>
+      <div className="flex items-center justify-between gap-3">
+        <h2 id={`guide-${card.id}`} className="flex items-center gap-2.5 text-body-md font-semibold text-ink">
+          <span
+            aria-hidden
+            data-page={page?.theme}
+            data-guide-badge={card.id}
+            className={cn(
+              "grid size-7 shrink-0 place-items-center rounded-lg",
+              card.id === "hall" ? "bg-[#241710] text-[#E0B25B]" : "bg-primary-soft text-primary",
+            )}
+          >
+            <Icon className="size-4" />
+          </span>
+          {card.title}
+        </h2>
+        {link && (
+          <Link
+            href={link}
+            className="inline-flex shrink-0 items-center gap-1 text-caption text-taupe transition-colors hover:text-ink"
+          >
+            바로 가기
+            <ArrowRight aria-hidden className="size-3.5" />
+          </Link>
+        )}
+      </div>
       {card.lead && <p className="text-body-sm text-taupe">{card.lead}</p>}
       <div className={cn("flex flex-col gap-3", side && "md:grid md:grid-cols-2 md:items-start md:gap-7")}>
         {card.points.length > 0 && (
@@ -277,13 +331,16 @@ function GuideSection({ card, left }: { card: GuideCard; left: boolean }) {
             )}
           >
             {card.points.map((point) => (
-              <li key={point}>{point}</li>
+              <li key={point}>
+                <PointText text={point} />
+              </li>
             ))}
           </ul>
         )}
         {(card.demo || card.callouts.length > 0) && (
           <div className="flex flex-col gap-2.5">
             {card.demo === "citation" && <CitationDemo />}
+            {card.id === "ask" && <TryQuestions member={role !== null && !isExecutive(role)} />}
             {card.callouts.map((callout) => (
               <Callout key={callout.text} callout={callout} />
             ))}
@@ -291,6 +348,41 @@ function GuideSection({ card, left }: { card: GuideCard; left: boolean }) {
         )}
       </div>
     </section>
+  );
+}
+
+// "계정: …" lines get a bold lead-in so long lists scan by keyword (운하 2026-12-15).
+// "계정: …" 같은 줄은 앞 낱말을 굵게 — 긴 목록을 낱말로 훑게 (운하 2026-12-15).
+function PointText({ text }: { text: string }) {
+  const match = text.match(/^([^:.]{1,14}): ([\s\S]+)$/);
+  if (!match) return <>{text}</>;
+  return (
+    <>
+      <strong className="font-semibold text-espresso">{match[1]}:</strong> {match[2]}
+    </>
+  );
+}
+
+// Example questions to try: each opens the chat with the question filled in, unsent
+// (운하 2026-12-15). The same checked lists as the chat's first screen.
+// 해 볼 예시 질문: 누르면 질문이 채워진 채팅이 열리고, 보내지는 않는다 (운하 2026-12-15).
+// 채팅 첫 화면과 같은 확인된 목록.
+function TryQuestions({ member }: { member: boolean }) {
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="text-caption text-taupe">눌러서 채팅에서 해 보기</p>
+      <div className="flex flex-wrap gap-1.5">
+        {exampleQuestions(member).map((question) => (
+          <Link
+            key={question}
+            href={`/chat?ask=${encodeURIComponent(question)}`}
+            className="rounded-full border border-hairline bg-canvas px-3 py-1 text-body-sm text-mocha transition-colors hover:border-hairline-strong hover:text-ink"
+          >
+            {question}
+          </Link>
+        ))}
+      </div>
+    </div>
   );
 }
 
