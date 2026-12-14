@@ -1,32 +1,70 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
+const signOut = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
-vi.mock("next-auth/react", () => ({ signOut: vi.fn() }));
+vi.mock("next-auth/react", () => ({ signOut: (...args: unknown[]) => signOut(...args) }));
 
 const { PrivacyConsentModal } = await import("@/components/shell/privacy-consent-modal");
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  signOut.mockClear();
+});
 
 describe("PrivacyConsentModal", () => {
-  it("states what is kept, where it goes, who reads it, how long, and how to delete", () => {
-    render(<PrivacyConsentModal version="2026-12-09" />);
-    for (const title of ["모으는 것", "쓰는 곳", "처리하는 곳", "보는 사람", "보관 기간", "삭제 요청"]) {
-      expect(screen.getByText(title)).toBeInTheDocument();
+  it("shows the four key points without opening the details", () => {
+    render(<PrivacyConsentModal version="2026-12-15" />);
+    const summary = screen.getByRole("list");
+    for (const title of ["수집 및 이용", "처리하는 곳", "보관 기간", "열람 및 삭제"]) {
+      expect(within(summary).getByText(title)).toBeInTheDocument();
     }
-    // The paid fallback sends data abroad; the notice must say so (SECURITY.md §11).
-    // 유료 대체는 국외로 보낸다. 고지문에 있어야 한다 (SECURITY.md §11).
-    expect(screen.getByText(/Anthropic\(미국\)/)).toBeInTheDocument();
-    expect(screen.getByText(/기한 없이 보관/)).toBeInTheDocument();
+    // Retention and the US transfer must be visible up front, not only behind the toggle.
+    // 보관 기간과 미국 전송은 토글 뒤가 아니라 처음부터 보여야 한다.
+    expect(within(summary).getByText(/기한 없이 보관/)).toBeInTheDocument();
+    expect(within(summary).getByText(/Anthropic\(미국\).*질문과 관련 자료 일부가 전송/)).toBeInTheDocument();
+    expect(within(summary).getByText(/답변 평가, 사용 기록/)).toBeInTheDocument();
   });
 
-  it("starts only after the box is ticked", async () => {
+  it("keeps the full six items behind an expandable toggle", async () => {
     const user = userEvent.setup();
-    render(<PrivacyConsentModal version="2026-12-09" />);
-    const start = screen.getByRole("button", { name: "동의 후 시작" });
+    render(<PrivacyConsentModal version="2026-12-15" />);
+    const toggle = screen.getByRole("button", { name: "세부 처리 기준 자세히 보기" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(document.getElementById("privacy-details")).toHaveAttribute("inert");
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(document.getElementById("privacy-details")).not.toHaveAttribute("inert");
+    const details = document.getElementById("privacy-details")!;
+    for (const title of ["모으는 것", "쓰는 곳", "처리하는 곳", "보는 사람", "보관 기간", "삭제 요청"]) {
+      expect(within(details).getByText(title)).toBeInTheDocument();
+    }
+  });
+
+  it("starts only after the box is ticked, and the whole row ticks it", async () => {
+    const user = userEvent.setup();
+    render(<PrivacyConsentModal version="2026-12-15" />);
+    const start = screen.getByRole("button", { name: "동의하고 시작하기" });
     expect(start).toBeDisabled();
-    await user.click(screen.getByRole("checkbox"));
+    await user.click(screen.getByText("위 개인정보 처리 안내를 확인했으며 동의합니다."));
+    expect(screen.getByRole("checkbox")).toBeChecked();
     expect(start).toBeEnabled();
+  });
+
+  it("says cancelling logs out, and does so", async () => {
+    const user = userEvent.setup();
+    render(<PrivacyConsentModal version="2026-12-15" />);
+    expect(screen.getByText(/동의하지 않으면 다정 AI를 쓸 수 없으며/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "취소하고 로그아웃" }));
+    expect(signOut).toHaveBeenCalledWith({ redirectTo: "/login" });
+  });
+
+  it("cannot be dismissed with Esc", async () => {
+    const user = userEvent.setup();
+    render(<PrivacyConsentModal version="2026-12-15" />);
+    await user.keyboard("{Escape}");
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(signOut).not.toHaveBeenCalled();
   });
 });

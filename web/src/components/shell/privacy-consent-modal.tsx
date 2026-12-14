@@ -3,21 +3,60 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { signOut } from "next-auth/react";
-import { Button } from "@/components/ui/button";
+import {
+  Archive,
+  ChevronDown,
+  ClipboardList,
+  Eye,
+  Server,
+  ShieldCheck,
+  type LucideIcon,
+} from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
-  DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
 
-// The notice itself (SECURITY.md §11, 운하 2026-12-09). Changing it means bumping
-// PRIVACY_POLICY_VERSION here and in api/app/routes/privacy.py, so everyone agrees again.
-// 고지문 본문 (SECURITY.md §11, 운하 2026-12-09). 바꾸면 여기와 api/app/routes/privacy.py의
-// PRIVACY_POLICY_VERSION을 올려 모두가 다시 동의하게 한다.
+// The notice itself (SECURITY.md §11, 운하 2026-12-09; summary added 2026-12-15). Changing
+// either list means bumping PRIVACY_POLICY_VERSION here and in api/app/routes/privacy.py,
+// so everyone agrees again.
+// 고지문 본문 (SECURITY.md §11, 운하 2026-12-09; 요약은 2026-12-15 추가). 두 목록 중
+// 하나라도 바꾸면 여기와 api/app/routes/privacy.py의 PRIVACY_POLICY_VERSION을 올려
+// 모두가 다시 동의하게 한다.
+
+// Always visible: what is collected and why, where it is processed (the US transfer),
+// how long it is kept, and who reads it and how to delete. These are the points a
+// consent must show plainly, so none of them hides behind the details toggle.
+// 항상 보이는 요약: 모으는 것과 목적, 처리하는 곳(미국 전송), 보관 기간, 보는 사람과
+// 삭제 방법. 동의 화면에 분명히 보여야 하는 내용이라 자세히 보기 뒤에 숨기지 않는다.
+const SUMMARY: { icon: LucideIcon; title: string; body: string }[] = [
+  {
+    icon: ClipboardList,
+    title: "수집 및 이용",
+    body: "계정 정보(이메일·이름·별명), 질문과 답변, 올린 파일, 답변 평가, 사용 기록을 모읍니다. 질문에 답하고 매주 개인 맞춤 메모리를 만드는 데만 쓰며, 외부에 팔거나 넘기지 않습니다.",
+  },
+  {
+    icon: Server,
+    title: "처리하는 곳",
+    body: "답변은 동아리 서버의 로컬 AI가 만듭니다. 집행부 계정은 로컬 답이 연속으로 실패하면 잠시 Anthropic(미국)의 Claude가 대신 답하며, 이때 질문과 관련 자료 일부가 전송됩니다. Anthropic은 이 내용을 AI 학습에 쓰지 않습니다.",
+  },
+  {
+    icon: Archive,
+    title: "보관 기간",
+    body: "기한 없이 보관합니다. 계정이 정지·탈퇴되어도 기록은 남습니다.",
+  },
+  {
+    icon: Eye,
+    title: "열람 및 삭제",
+    body: "다른 사람의 대화는 운영자 한 명만 오류 확인·개선 목적으로 볼 수 있습니다. 대화나 계정 삭제는 이용 안내(위쪽 책 아이콘)의 문의처로 요청하면 운영자가 지웁니다.",
+  },
+];
+
+// The full six items, word for word as agreed on 2026-12-09, behind the details toggle.
+// 2026-12-09에 동의받은 여섯 항목 원문 그대로, 자세히 보기 안에 둔다.
 const POLICY: { title: string; body: string }[] = [
   {
     title: "모으는 것",
@@ -45,23 +84,58 @@ const POLICY: { title: string; body: string }[] = [
   },
 ];
 
-// One row per item: a fixed label column and dark body text with dividers, so the six
-// items scan at a glance (운하 2026-12-09: the stacked light-brown text was hard to read).
-// 항목마다 한 줄: 고정 폭 제목 칸과 진한 본문, 구분선 — 여섯 항목이 한눈에 들어오게
-// (운하 2026-12-09: 세로로 쌓인 옅은 갈색 글씨가 읽기 어려웠다).
-function PolicyText() {
+function Summary() {
   return (
-    <dl className="max-h-[50vh] divide-y divide-hairline overflow-y-auto rounded-lg border border-hairline">
-      {POLICY.map((item) => (
-        <div
-          key={item.title}
-          className="flex flex-col gap-1 px-4 py-3 sm:grid sm:grid-cols-[6rem_1fr] sm:gap-3"
-        >
-          <dt className="text-body-sm-medium font-semibold text-primary">{item.title}</dt>
-          <dd className="text-body-sm leading-relaxed text-ink">{item.body}</dd>
-        </div>
+    <ul className="flex flex-col gap-5">
+      {SUMMARY.map(({ icon: Icon, title, body }) => (
+        <li key={title} className="flex gap-3">
+          <Icon aria-hidden className="mt-0.5 size-[18px] shrink-0 text-mocha" />
+          <div className="flex flex-col gap-1">
+            <p className="text-body-sm-medium font-semibold text-ink">{title}</p>
+            <p className="text-body-sm leading-relaxed text-mocha">{body}</p>
+          </div>
+        </li>
       ))}
-    </dl>
+    </ul>
+  );
+}
+
+// Borderless toggle; the panel opens with a grid-rows transition and is inert while shut.
+// 테두리 없는 토글. 패널은 grid-rows 전환으로 열리고, 닫혀 있을 때는 inert다.
+function Details() {
+  const [open, setOpen] = useState(false);
+  return (
+    <div>
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls="privacy-details"
+        onClick={() => setOpen((v) => !v)}
+        className="-mx-2 flex min-h-11 w-[calc(100%+1rem)] items-center justify-between rounded-lg px-2 text-body-sm-medium font-semibold text-espresso outline-none focus-visible:ring-2 focus-visible:ring-espresso/20"
+      >
+        세부 처리 기준 자세히 보기
+        <ChevronDown
+          aria-hidden
+          className={`size-4 transition-transform duration-200 ${open ? "rotate-180" : ""}`}
+        />
+      </button>
+      <div
+        id="privacy-details"
+        inert={!open}
+        className={`grid transition-[grid-template-rows] duration-200 ${open ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}
+      >
+        <div className="overflow-hidden">
+          <dl className="mt-1 flex flex-col gap-3 rounded-xl bg-surface-soft px-4 py-4">
+            {POLICY.map((item) => (
+              <div key={item.title} className="flex flex-col gap-0.5">
+                <dt className="text-body-sm-medium font-semibold text-ink">{item.title}</dt>
+                <dd className="text-body-sm leading-relaxed text-mocha">{item.body}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -92,43 +166,75 @@ export function PrivacyConsentModal({ version }: { version: string }) {
 
   return (
     <Dialog open>
+      {/* Consent is a gate: Esc and outside clicks do nothing; 취소 is the only way out.
+          Mobile: bottom sheet (no drag handle, it cannot be swiped away) that scrolls as one
+          page, so reaching the buttons means passing every point. sm+: centred card whose
+          body scrolls above pinned buttons.
+          동의는 관문이다: Esc·바깥 클릭은 아무 일도 안 하고, 취소만이 나가는 길이다.
+          모바일은 하단 시트(밀어서 닫을 수 없으니 손잡이 없음)가 한 장으로 스크롤돼 버튼에
+          닿으려면 모든 항목을 지나게 된다. sm 이상은 본문만 스크롤되고 버튼이 고정된 카드. */}
       <DialogContent
-        className="gap-5 p-5 sm:max-w-xl"
+        data-consent-sheet
+        className="top-auto bottom-0 left-0 flex max-h-[88dvh] overflow-y-auto overscroll-contain sm:overflow-visible w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-none rounded-t-3xl border border-b-0 border-hairline bg-canvas p-0 text-ink shadow-[0_20px_48px_rgb(66_42_30/0.12)] ring-0 max-sm:data-open:zoom-in-100 max-sm:data-open:slide-in-from-bottom max-sm:duration-300 sm:top-1/2 sm:bottom-auto sm:left-1/2 sm:max-h-[90dvh] sm:max-w-[460px] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-[20px] sm:border-b sm:duration-200"
         showCloseButton={false}
         onInteractOutside={(event) => event.preventDefault()}
         onEscapeKeyDown={(event) => event.preventDefault()}
       >
-        <DialogHeader className="rounded-lg bg-primary-soft px-4 py-4">
-          {/* `!` because cn() cannot tell text-heading-2 is a size and keeps the base text-base. */}
-          {/* cn()이 text-heading-2를 글자 크기로 알아보지 못해 기본 text-base가 남으므로 `!`. */}
-          <DialogTitle className="text-heading-2! leading-tight! font-bold text-ink">
-            개인정보 처리 안내
-          </DialogTitle>
-          <DialogDescription className="text-body-sm text-ink">
-            다정 AI를 쓰기 전에 아래 내용을 읽고 동의해 주세요.
-          </DialogDescription>
-        </DialogHeader>
-        <PolicyText />
-        <label className="flex items-center gap-2 text-body-sm-medium font-semibold text-ink">
-          <Checkbox
-            checked={agreed}
-            onCheckedChange={(checked) => setAgreed(checked === true)}
-          />
-          위 내용에 동의합니다.
-        </label>
-        {error && (
-          <p role="alert" className="text-body-sm text-semantic-error">
-            {error}
+        <div className="flex flex-col gap-6 px-6 pt-7 sm:min-h-0 sm:flex-1 sm:overflow-y-auto sm:px-8 sm:pt-8">
+          <div className="flex flex-col gap-3">
+            <span className="flex size-10 items-center justify-center rounded-full bg-surface">
+              <ShieldCheck aria-hidden className="size-5 text-mocha" />
+            </span>
+            <div className="flex flex-col gap-1.5">
+              <DialogTitle className="text-[21px] leading-tight font-semibold tracking-[-0.02em] text-ink">
+                개인정보 처리 안내
+              </DialogTitle>
+              <DialogDescription className="text-body-sm leading-normal text-mocha">
+                다정 AI를 시작하기 전에 아래 내용을 확인해 주세요.
+              </DialogDescription>
+            </div>
+          </div>
+          <Summary />
+          <Details />
+        </div>
+
+        <div className="flex shrink-0 flex-col gap-3 px-6 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:px-8 sm:pb-7">
+          {/* The whole row is the label, so tapping anywhere on it ticks the box. */}
+          {/* 줄 전체가 label이라 어디를 눌러도 체크된다. */}
+          <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg text-body-sm-medium font-semibold text-ink">
+            <Checkbox
+              checked={agreed}
+              onCheckedChange={(checked) => setAgreed(checked === true)}
+              className="size-5 rounded-md border-hairline-strong data-checked:border-espresso data-checked:bg-espresso"
+            />
+            위 개인정보 처리 안내를 확인했으며 동의합니다.
+          </label>
+          <p className="-mt-2 text-micro leading-relaxed text-taupe">
+            동의하지 않으면 다정 AI를 쓸 수 없으며, 취소하면 로그아웃됩니다.
           </p>
-        )}
-        <DialogFooter>
-          <Button variant="secondary" onClick={() => void signOut({ redirectTo: "/login" })}>
-            취소
-          </Button>
-          <Button disabled={!agreed || isPending} onClick={handleAgree}>
-            동의 후 시작
-          </Button>
-        </DialogFooter>
+          {error && (
+            <p role="alert" className="text-body-sm text-semantic-error">
+              {error}
+            </p>
+          )}
+          <div className="flex flex-col gap-1 sm:flex-row-reverse sm:items-center sm:gap-2">
+            <button
+              type="button"
+              disabled={!agreed || isPending}
+              onClick={handleAgree}
+              className="h-[50px] w-full rounded-xl bg-espresso px-5 text-body-sm-medium font-semibold text-on-primary transition-[background-color,opacity] duration-200 outline-none hover:bg-ink focus-visible:ring-2 focus-visible:ring-espresso/30 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-40 sm:h-11 sm:w-auto sm:rounded-full"
+            >
+              동의하고 시작하기
+            </button>
+            <button
+              type="button"
+              onClick={() => void signOut({ redirectTo: "/login" })}
+              className="h-11 w-full rounded-lg px-3 text-body-sm text-taupe transition-colors outline-none hover:text-ink focus-visible:ring-2 focus-visible:ring-espresso/20 sm:w-auto"
+            >
+              취소하고 로그아웃
+            </button>
+          </div>
+        </div>
       </DialogContent>
     </Dialog>
   );
