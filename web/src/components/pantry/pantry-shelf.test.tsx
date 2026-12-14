@@ -47,6 +47,29 @@ describe("PantryShelf (2026-12-15)", () => {
     expect(document.querySelectorAll("li:not([data-shelf-filler]) > [data-shelf-ledge]")).toHaveLength(2);
   });
 
+  // Tin labels (운하 2026-12-15): a kind icon instead of a text pill, the memo right
+  // under the name, and the level bar in the lid's colour unless the pack runs low.
+  // 통 라벨 (운하 2026-12-15): 글자 알약 대신 종류 아이콘, 이름 바로 아래 메모, 잔량
+  // 막대는 곧 떨어질 때 말고는 뚜껑 색.
+  it("labels each tin with a kind icon, a memo line and a lid-coloured bar", () => {
+    render(
+      <PantryShelf
+        items={[item({ note: "산미 있는 에티오피아" }), item({ id: "2", name: "대홍포", kind: "tea", remaining_pct: 25, quantity: 1, estimated_g: 25 })]}
+        canEdit={false}
+        onUpdate={vi.fn()}
+        onAdd={vi.fn()}
+        onDelete={vi.fn()}
+      />,
+    );
+    const coffee = screen.getByRole("article", { name: "원두" });
+    expect(within(coffee).getByRole("img", { name: "커피" })).toHaveAttribute("title", "커피");
+    expect(within(coffee).getByText("원두").nextElementSibling).toHaveTextContent("산미 있는 에티오피아");
+    const fill = (tin: HTMLElement) => within(tin).getByRole("img", { name: /남음/ }).firstElementChild;
+    expect(fill(coffee)).toHaveClass("bg-mocha");
+    expect(coffee.querySelector("[data-tin-lid]")).toHaveClass("bg-mocha");
+    expect(fill(screen.getByRole("article", { name: "대홍포" }))).toHaveClass("bg-[#D97706]");
+  });
+
   it("gives view-only members no edit buttons and no empty slot", () => {
     render(<PantryShelf items={[item({})]} canEdit={false} onUpdate={vi.fn()} onAdd={vi.fn()} onDelete={vi.fn()} />);
     expect(screen.queryByRole("button")).toBeNull();
