@@ -44,12 +44,27 @@ export function InducteeDialog({
           }}
           className="max-h-[85dvh] overflow-y-auto border border-[#E0B25B]/35 bg-[#241710] p-6 text-[#FFF5DA] ring-0 sm:max-w-lg [&_[data-slot=dialog-close]]:text-[#CDBBA0]">
           <div className="flex items-center gap-4">
-            <Monogram
-              letter={inductee.monogram}
-              badge={inductee.badge ?? null}
-              size="dialog"
-              className="size-20 text-4xl"
-            />
+            {/* A soft glow behind the seal carries the card's shine into the dialog,
+                keyed by badge: platinum for the creator, gold for everyone else.
+                도장 뒤 은은한 빛이 카드의 광채를 창 안으로 이어 준다. 배지 기준:
+                제작자는 플래티넘, 나머지는 금빛. */}
+            <div className="relative shrink-0">
+              <span
+                aria-hidden
+                data-medallion-glow={inductee.badge === "creator" ? "platinum" : "gold"}
+                className={
+                  inductee.badge === "creator"
+                    ? "pointer-events-none absolute -inset-5 rounded-full bg-[radial-gradient(circle,rgba(229,228,226,0.26),transparent_68%)] blur-md"
+                    : "pointer-events-none absolute -inset-5 rounded-full bg-[radial-gradient(circle,rgba(224,178,91,0.30),transparent_68%)] blur-md"
+                }
+              />
+              <Monogram
+                letter={inductee.monogram}
+                badge={inductee.badge ?? null}
+                size="dialog"
+                className="relative size-20 text-4xl"
+              />
+            </div>
             <div className="flex min-w-0 flex-col gap-1">
               <DialogTitle className="font-heading text-heading-2 font-bold text-[#FFF5DA]">
                 {inductee.name}
@@ -73,7 +88,7 @@ export function InducteeDialog({
               {inductee.achievements.map((item) => (
                 <li
                   key={item.label}
-                  className="rounded-xl border border-[#E0B25B]/25 bg-[#E0B25B]/8 px-3 py-2"
+                  className="rounded-xl border border-[#E0B25B]/12 bg-white/[0.03] px-3 py-2"
                 >
                   <p className="font-heading text-heading-3 font-bold text-[#F1CD86]">
                     {item.value}
@@ -88,7 +103,7 @@ export function InducteeDialog({
               이야기, 아직 없으면 카드의 한 줄 소개 (운하 2026-12-13). */}
           <section
             aria-label="이야기"
-            className="rounded-xl border border-[#E0B25B]/15 bg-[linear-gradient(160deg,rgba(224,178,91,0.1),rgba(255,245,218,0.03))] px-4 py-3"
+            className="border-l-2 border-[#E0B25B]/70 py-1 pr-2 pl-4"
           >
             <p className="text-body-sm leading-relaxed whitespace-pre-line text-[#EADBC2]">
               {inductee.story || inductee.summary}

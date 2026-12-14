@@ -94,7 +94,13 @@ export function TiltCard({
           "hover:border-[#E0B25B]/70 hover:shadow-[0_0_48px_-6px_rgba(224,178,91,0.6)]",
         )}
       >
-        {children}
+        {/* Text sits above the glare and foil so it stays crisp at every tilt (운하
+            2026-12-15); a faint shadow holds it against the brightest sheen.
+            글이 빛·포일 위에 있어 어느 각도에서도 또렷하다 (운하 2026-12-15). 가장 밝은
+            반사에도 옅은 그림자가 글을 붙잡는다. */}
+        <div className="relative z-10 flex flex-1 flex-col [text-shadow:0_1px_2px_rgba(0,0,0,0.35)]">
+          {children}
+        </div>
         {!still && (
           <>
             <motion.span

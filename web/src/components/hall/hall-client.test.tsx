@@ -215,11 +215,15 @@ describe("HallClient special cards (운하 2026-12-13)", () => {
     expect(dialog.getByText("다정 AI 제작자")).toBeInTheDocument();
     expect(within(dialog.getByRole("region", { name: "이야기" })).getByText("직접 만들었다.")).toBeInTheDocument();
     expect(dialog.getByText("2 / 3")).toBeInTheDocument();
+    // The seal glow follows the badge: platinum for the creator (운하 2026-12-15).
+    // 도장 뒤 빛은 배지를 따른다: 제작자는 플래티넘 (운하 2026-12-15).
+    expect(document.querySelector("[data-medallion-glow]")).toHaveAttribute("data-medallion-glow", "platinum");
 
     await user.click(dialog.getByRole("button", { name: "다음 사람" }));
     dialog = within(screen.getByRole("dialog"));
     expect(dialog.getByRole("heading", { name: "부원 E" })).toBeInTheDocument();
     expect(within(dialog.getByRole("region", { name: "이야기" })).getByText("한 해를 이끌었다.")).toBeInTheDocument();
+    expect(document.querySelector("[data-medallion-glow]")).toHaveAttribute("data-medallion-glow", "gold");
 
     await user.keyboard("{ArrowRight}");
     expect(within(screen.getByRole("dialog")).getByRole("heading", { name: "부원 C" })).toBeInTheDocument();
