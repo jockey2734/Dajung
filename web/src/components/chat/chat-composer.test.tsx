@@ -189,3 +189,15 @@ describe("ChatComposer pictures for members (ADR-034, 2026-12-10)", () => {
     expect(onSend).not.toHaveBeenCalled();
   });
 });
+
+// 운하 2026-12-15: no full-width divider; the input is a floating 18px card.
+// 운하 2026-12-15: 전체 폭 구분선 없이 입력창은 떠 있는 18px 카드.
+describe("ChatComposer floating card (2026-12-15)", () => {
+  it("drops the top divider and rounds the input card", () => {
+    const { container } = render(
+      <ChatComposer attachments={[]} onAttach={noop} onRemoveAttachment={noop} remaining={7} onSend={noop} />,
+    );
+    expect(container.firstElementChild).not.toHaveClass("border-t");
+    expect(container.querySelector("[data-composer-card]")).toHaveClass("rounded-[18px]");
+  });
+});
