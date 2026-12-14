@@ -31,7 +31,6 @@ function renderTable(onUpdate = vi.fn().mockResolvedValue(undefined), items: Pan
       onSortChange={vi.fn()}
       onUpdate={onUpdate}
       onDelete={vi.fn()}
-      onAdd={vi.fn()}
       canEdit
     />,
   );
@@ -77,31 +76,6 @@ describe("PantryTable 수량", () => {
     expect(onUpdate).not.toHaveBeenCalled();
     expect(quantity).toHaveValue(1);
   });
-
-  it("adds a new item with its 수량", async () => {
-    const user = userEvent.setup();
-    const onAdd = vi.fn().mockResolvedValue(undefined);
-    render(
-      <PantryTable
-        items={[]}
-        sort="updated_at"
-        order="desc"
-        onSortChange={vi.fn()}
-        onUpdate={vi.fn()}
-        onDelete={vi.fn()}
-        onAdd={onAdd}
-        canEdit
-      />,
-    );
-    await user.click(screen.getByText("+ 항목 추가"));
-    await user.type(screen.getByPlaceholderText("이름"), "예시티백");
-    const quantity = screen.getByLabelText("새 항목 수량");
-    expect(quantity).toHaveValue(1);
-    await user.clear(quantity);
-    await user.type(quantity, "20");
-    await user.click(screen.getByLabelText("새 항목 저장"));
-    expect(onAdd).toHaveBeenCalledWith(expect.objectContaining({ name: "예시티백", quantity: 20, capacity_g: null }));
-  });
 });
 
 describe("PantryTable view-only for members (ADR-034, 2026-12-10)", () => {
@@ -114,7 +88,6 @@ describe("PantryTable view-only for members (ADR-034, 2026-12-10)", () => {
         onSortChange={vi.fn()}
         onUpdate={vi.fn()}
         onDelete={vi.fn()}
-        onAdd={vi.fn()}
         canEdit={false}
       />,
     );
@@ -169,7 +142,6 @@ describe("PantryTable gauge, 부족 and 다 마심 (2026-12-13)", () => {
         onSortChange={vi.fn()}
         onUpdate={vi.fn()}
         onDelete={vi.fn()}
-        onAdd={vi.fn()}
         canEdit
       />,
     );
@@ -181,7 +153,6 @@ describe("PantryTable gauge, 부족 and 다 마심 (2026-12-13)", () => {
         onSortChange={vi.fn()}
         onUpdate={vi.fn()}
         onDelete={vi.fn()}
-        onAdd={vi.fn()}
         canEdit
       />,
     );

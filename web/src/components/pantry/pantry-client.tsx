@@ -1,17 +1,19 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Coffee, LayoutGrid, List } from "lucide-react";
+import { Coffee, LayoutGrid, List, Plus } from "lucide-react";
 import { PageHeader } from "@/components/shell/page-header";
 import { EmptyState } from "@/components/shell/empty-state";
 import { usePantry } from "@/lib/use-pantry";
 import { CoffeeAlertBanner } from "./coffee-alert-banner";
 import { PantryTable } from "./pantry-table";
 import { PantryCardList } from "./pantry-card-list";
+import { PantryItemDialog } from "./pantry-item-dialog";
 import { PantryShelf } from "./pantry-shelf";
 import { PantryToolbar } from "./pantry-toolbar";
 import { cn } from "@/lib/utils";
-import { filterPantry, pantryCounts, type KindFilter } from "@/lib/pantry-view";
+import { Button } from "@/components/ui/button";
+import { filterPantry, isLow, pantryCounts, type KindFilter } from "@/lib/pantry-view";
 
 // canEdit: executives, or a member given the 찻장 편집 switch (ADR-034). The API
 // enforces the same rule; this only hides controls that would get a 403.
@@ -43,7 +45,13 @@ export function PantryClient({ canEdit }: { canEdit: boolean }) {
   // 종류 알약과 이름 검색은 브라우저에서 바로 거른다 (2026-12-13).
   const [kind, setKind] = useState<KindFilter>("all");
   const [query, setQuery] = useState("");
-  const shown = filterPantry(items, kind, query);
+  // 부족 N개 is also a filter (운하 2026-12-15).
+  // 부족 N개도 거르기다 (운하 2026-12-15).
+  const [lowOnly, setLowOnly] = useState(false);
+  const shown = filterPantry(items, kind, query).filter((item) => !lowOnly || isLow(item));
+  // One add button in the header for every view (운하 2026-12-15).
+  // 모든 보기에 머리의 추가 버튼 하나 (운하 2026-12-15).
+  const [adding, setAdding] = useState(false);
   const [view, setView] = useState<PantryView>("shelf");
   useEffect(() => {
     if (window.localStorage.getItem(VIEW_KEY) === "list") setView("list");
@@ -71,7 +79,19 @@ export function PantryClient({ canEdit }: { canEdit: boolean }) {
       <PageHeader
         icon={Coffee}
         title="다정 찻장"
-        action={items.length > 0 && <ViewToggle view={view} onView={pickView} />}
+        action={
+          (canEdit || items.length > 0) && (
+            <div className="flex items-center gap-2">
+              {items.length > 0 && <ViewToggle view={view} onView={pickView} />}
+              {canEdit && (
+                <Button size="sm" aria-label="항목 추가" onClick={() => setAdding(true)} className="h-9">
+                  <Plus className="size-4" />
+                  <span className="hidden sm:inline">항목 추가</span>
+                </Button>
+              )}
+            </div>
+          )
+        }
       >
         <p>동아리방 차·커피 재고</p>
       </PageHeader>
@@ -89,7 +109,7 @@ export function PantryClient({ canEdit }: { canEdit: boolean }) {
           title="찻장이 비어 있습니다"
           hint={
             canEdit
-              ? "아래 '항목 추가'로 동아리방의 차·커피를 넣어 보세요."
+              ? "오른쪽 위 '항목 추가'로 동아리방의 차·커피를 넣어 보세요."
               : "집행부가 동아리방의 차·커피를 넣으면 여기에 보입니다."
           }
           className="rounded-lg border border-card-border bg-canvas"
@@ -103,6 +123,8 @@ export function PantryClient({ canEdit }: { canEdit: boolean }) {
           onKind={setKind}
           query={query}
           onQuery={setQuery}
+          lowOnly={lowOnly}
+          onLowOnly={setLowOnly}
         />
       )}
 
@@ -116,6 +138,8 @@ export function PantryClient({ canEdit }: { canEdit: boolean }) {
           paint is already right (the old JS width check flashed the table).
           md 미만은 카드, md 이상은 표. CSS로 고르므로 첫 화면부터 맞다 (예전 JS
           너비 확인은 잠깐 표가 보였다). */}
+      <PantryItemDialog open={adding} item={null} onClose={() => setAdding(false)} onSave={addItem} />
+
       {view === "shelf" && shown.length > 0 && (
         <PantryShelf items={shown} canEdit={canEdit} onUpdate={updateItem} onAdd={addItem} onDelete={deleteItem} />
       )}
@@ -130,7 +154,6 @@ export function PantryClient({ canEdit }: { canEdit: boolean }) {
           onSortChange={handleSortChange}
           onUpdate={updateItem}
           onDelete={deleteItem}
-          onAdd={addItem}
           canEdit={canEdit}
         />
       </div>
@@ -142,7 +165,6 @@ export function PantryClient({ canEdit }: { canEdit: boolean }) {
           onSortChange={handleSortChange}
           onUpdate={updateItem}
           onDelete={deleteItem}
-          onAdd={addItem}
           canEdit={canEdit}
         />
       </div>

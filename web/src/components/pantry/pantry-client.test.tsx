@@ -17,9 +17,12 @@ const ITEM: PantryItemOut = {
   updated_at: "2026-12-15T00:00:00Z",
 };
 
+const LOW: PantryItemOut = { ...ITEM, id: "2", name: "대홍포", kind: "tea", remaining_pct: 25, quantity: 1, estimated_g: 25 };
+const addItem = vi.fn();
+
 vi.mock("@/lib/use-pantry", () => ({
   usePantry: () => ({
-    items: [ITEM],
+    items: [ITEM, LOW],
     alert: null,
     loading: false,
     error: null,
@@ -28,7 +31,7 @@ vi.mock("@/lib/use-pantry", () => ({
     setSort: vi.fn(),
     setOrder: vi.fn(),
     updateItem: vi.fn(),
-    addItem: vi.fn(),
+    addItem,
     deleteItem: vi.fn(),
   }),
 }));
@@ -52,5 +55,32 @@ describe("PantryClient view toggle (2026-12-15)", () => {
     cleanup();
     render(<PantryClient canEdit />);
     expect(screen.getByRole("button", { name: "목록 보기" })).toHaveAttribute("aria-pressed", "true");
+  });
+});
+
+// The last 찻장 tidy-up (운하 2026-12-15): one 항목 추가 at the top right for every
+// view, and 부족 N개 filters the shelf to the low items.
+// 찻장 마무리 (운하 2026-12-15): 모든 보기에 오른쪽 위 항목 추가 하나, 부족 N개는
+// 찻장을 부족한 것만 보이게 거른다.
+describe("PantryClient header add and low filter (2026-12-15)", () => {
+  it("adds from the header button through the shared form", async () => {
+    const user = userEvent.setup();
+    render(<PantryClient canEdit />);
+    await user.click(screen.getByRole("button", { name: "항목 추가" }));
+    expect(await screen.findByRole("heading", { name: "새 항목 추가" })).toBeInTheDocument();
+    expect(screen.getByText("개당 용량(g)")).toBeInTheDocument();
+  });
+
+  it("hides the add button from view-only members", () => {
+    render(<PantryClient canEdit={false} />);
+    expect(screen.queryByRole("button", { name: "항목 추가" })).toBeNull();
+  });
+
+  it("shows only low items when 부족 is pressed", async () => {
+    const user = userEvent.setup();
+    render(<PantryClient canEdit={false} />);
+    expect(screen.getAllByRole("article")).toHaveLength(2);
+    await user.click(screen.getByRole("button", { name: "부족 1개" }));
+    expect(screen.getAllByRole("article").map((tin) => tin.getAttribute("aria-label"))).toEqual(["대홍포"]);
   });
 });

@@ -33,7 +33,6 @@ function renderList(order: "asc" | "desc", onSortChange = vi.fn()) {
       onSortChange={onSortChange}
       onUpdate={vi.fn()}
       onDelete={vi.fn()}
-      onAdd={vi.fn()}
       canEdit
     />,
   );
@@ -61,7 +60,6 @@ describe("PantryCardList sort toggle (webapp-spec S17)", () => {
         onSortChange={vi.fn()}
         onUpdate={vi.fn()}
         onDelete={vi.fn()}
-        onAdd={vi.fn()}
         canEdit
       />,
     );
@@ -91,7 +89,6 @@ describe("PantryCardList weight for every kind", () => {
         onSortChange={vi.fn()}
         onUpdate={vi.fn()}
         onDelete={vi.fn()}
-        onAdd={vi.fn()}
         canEdit
       />,
     );
@@ -132,7 +129,6 @@ describe("PantryCardList 수량", () => {
         onSortChange={vi.fn()}
         onUpdate={vi.fn()}
         onDelete={vi.fn()}
-        onAdd={vi.fn()}
         canEdit
       />,
     );
@@ -152,7 +148,6 @@ describe("PantryCardList 수량", () => {
         onSortChange={vi.fn()}
         onUpdate={onUpdate}
         onDelete={vi.fn()}
-        onAdd={vi.fn()}
         canEdit
       />,
     );
@@ -177,7 +172,6 @@ describe("PantryCardList view-only for members (ADR-034, 2026-12-10)", () => {
         onSortChange={vi.fn()}
         onUpdate={vi.fn()}
         onDelete={vi.fn()}
-        onAdd={vi.fn()}
         canEdit={false}
       />,
     );
@@ -199,7 +193,6 @@ describe("PantryCardList gauge (2026-12-13)", () => {
         onSortChange={vi.fn()}
         onUpdate={onUpdate}
         onDelete={vi.fn()}
-        onAdd={vi.fn()}
         canEdit
       />,
     );
@@ -217,7 +210,6 @@ describe("PantryCardList gauge (2026-12-13)", () => {
         onSortChange={vi.fn()}
         onUpdate={vi.fn()}
         onDelete={vi.fn()}
-        onAdd={vi.fn()}
         canEdit={false}
       />,
     );
