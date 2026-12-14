@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  periodLabel,
+  splitExt,
   UNKNOWN_YEAR,
   fileFormat,
   filterFiles,
@@ -86,5 +88,24 @@ describe("typeCounts and yearOptions", () => {
     expect(filterFiles(all, { ...base, restrictedOnly: true }).map((f) => f.source_file)).toEqual(["잠긴 명단.xlsx"]);
     expect(filterFiles(all, base)).toHaveLength(all.length);
     expect(filterFiles(all, { ...base, type: "budget", restrictedOnly: true })).toEqual([]);
+  });
+});
+
+describe("periodLabel", () => {
+  it("reads a semester, a bare year, or nothing (운하 2026-12-15)", () => {
+    expect(periodLabel("2020-1")).toBe("2020년 1학기");
+    expect(periodLabel("2019")).toBe("2019년");
+    expect(periodLabel(null)).toBeNull();
+    expect(periodLabel("")).toBeNull();
+  });
+});
+
+describe("splitExt", () => {
+  it("separates the extension, keeping .hwp.txt together", () => {
+    expect(splitExt("활동/공지.docx")).toEqual(["활동/공지", ".docx"]);
+    expect(splitExt("총회 자료.hwp.txt")).toEqual(["총회 자료", ".hwp.txt"]);
+    expect(splitExt("v1.2 예산.xlsx")).toEqual(["v1.2 예산", ".xlsx"]);
+    expect(splitExt("README")).toEqual(["README", ""]);
+    expect(splitExt(".env")).toEqual([".env", ""]);
   });
 });

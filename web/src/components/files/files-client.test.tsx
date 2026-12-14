@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { useFiles } from "@/lib/use-files";
@@ -46,12 +46,12 @@ describe("FilesClient", () => {
 
     render(<FilesClient />);
 
-    expect(screen.getAllByText("예산안.xlsx").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("운영 가이드.md").length).toBeGreaterThan(0);
+    expect(screen.getAllByRole("button", { name: "예산안.xlsx" }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole("button", { name: "운영 가이드.md" }).length).toBeGreaterThan(0);
 
     await user.type(screen.getByLabelText("파일명 검색"), "예산");
 
-    expect(screen.getAllByText("예산안.xlsx").length).toBeGreaterThan(0);
+    expect(screen.getAllByRole("button", { name: "예산안.xlsx" }).length).toBeGreaterThan(0);
     expect(screen.queryByText("운영 가이드.md")).toBeNull();
     expect(screen.getAllByText("제한").length).toBeGreaterThan(0);
   });
@@ -134,7 +134,7 @@ describe("FilesClient filters and preview (2026-12-13)", () => {
     await user.click(screen.getByRole("button", { name: "전체 2" }));
     await user.selectOptions(screen.getByLabelText("연도"), "unknown");
     expect(screen.queryAllByText("예산안.xlsx")).toHaveLength(0);
-    expect(screen.getAllByText("운영 가이드.md").length).toBeGreaterThan(0);
+    expect(screen.getAllByRole("button", { name: "운영 가이드.md" }).length).toBeGreaterThan(0);
   });
 
   it("opens the preview with the AI description and the text pieces", async () => {
@@ -185,3 +185,36 @@ describe("splitPath", () => {
   });
 });
 
+// 운하 2026-12-15: 제한 is an access filter in the toolbar, the 학기 column is 시기, and
+// extensions are muted.
+// 운하 2026-12-15: 제한은 도구 줄의 접근 거르기, 학기 칸은 시기, 확장자는 옅게.
+describe("FilesClient toolbar and table polish (2026-12-15)", () => {
+  it("keeps 제한 out of the kind pills and filters from the toolbar", async () => {
+    const user = userEvent.setup();
+    mockUseFiles.mockReturnValue({ files: FILES, loading: false, error: null, refetch: () => {} });
+    render(<FilesClient />);
+    const kinds = screen.getByRole("group", { name: "종류" });
+    expect(within(kinds).queryByRole("button", { name: /제한/ })).toBeNull();
+    const toggle = screen.getByRole("button", { name: "제한 문서만 1" });
+    expect(toggle).toHaveAttribute("aria-pressed", "false");
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByRole("button", { name: "운영 가이드.md" })).toBeNull();
+  });
+
+  it("labels the period column 시기 and reads the semester out", () => {
+    mockUseFiles.mockReturnValue({ files: FILES, loading: false, error: null, refetch: () => {} });
+    render(<FilesClient />);
+    expect(screen.getByRole("columnheader", { name: "시기" })).toBeInTheDocument();
+    expect(screen.queryByRole("columnheader", { name: "학기" })).toBeNull();
+    expect(screen.getAllByText("2026년 1학기").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("시기 미상").length).toBeGreaterThan(0);
+  });
+
+  it("mutes the extension apart from the title", () => {
+    mockUseFiles.mockReturnValue({ files: FILES, loading: false, error: null, refetch: () => {} });
+    render(<FilesClient />);
+    const ext = screen.getAllByText(".xlsx")[0];
+    expect(ext).toHaveClass("text-taupe");
+  });
+});

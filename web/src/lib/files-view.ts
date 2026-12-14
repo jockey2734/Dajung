@@ -25,6 +25,27 @@ export function yearOf(semester: string | null): string | null {
   return match ? match[1] : null;
 }
 
+// The 시기 column (운하 2026-12-15): the archive knows a full semester for some files and
+// only the year for others, so "2025-1" → "2025년 1학기", "2025" → "2025년", none → null.
+// 시기 칸 (운하 2026-12-15): 어떤 파일은 학기까지, 어떤 파일은 연도만 안다.
+// "2025-1" → "2025년 1학기", "2025" → "2025년", 없으면 null.
+export function periodLabel(semester: string | null): string | null {
+  const match = semester?.match(/^(\d{4})(?:-([12]))?$/);
+  if (!match) return null;
+  return match[2] ? `${match[1]}년 ${match[2]}학기` : `${match[1]}년`;
+}
+
+// Splits a file name into title and extension so the extension can be muted. Text
+// copies of Hangul files keep both parts ("공지.hwp.txt" → [".hwp.txt"]); a name with
+// no short extension keeps it all as the title.
+// 파일명을 제목과 확장자로 나눠 확장자를 옅게 보이게 한다. 한글 파일의 텍스트 사본은
+// 두 겹을 함께("공지.hwp.txt" → ".hwp.txt"), 짧은 확장자가 없으면 전부 제목.
+export function splitExt(name: string): [string, string] {
+  const match = name.match(/(\.(?:hwpx?|docx?|xlsx?|pptx?|pdf)\.txt|\.[A-Za-z0-9]{1,5})$/);
+  if (!match || match.index === 0) return [name, ""];
+  return [name.slice(0, match.index), match[1]];
+}
+
 export const UNKNOWN_YEAR = "unknown";
 export type FileSort = "name" | "semester" | "chunks";
 
