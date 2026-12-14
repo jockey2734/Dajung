@@ -156,3 +156,21 @@ describe("GuideContent actions (2026-12-15)", () => {
     expect(screen.getByText("계정:").tagName).toBe("STRONG");
   });
 });
+
+// Bento hub (운하 2026-12-15): every section is its own rounded card in a grid,
+// 질문하기 and 관리 span both columns, and the tabs stand apart above it.
+// 벤토 허브 (운하 2026-12-15): 섹션마다 둥근 카드 하나, 질문하기와 관리는 두 칸,
+// 탭은 격자 위에 따로.
+describe("GuideContent bento (2026-12-15)", () => {
+  it("renders each section as its own card, ask and admin full width", () => {
+    render(<GuideContent role="owner" contact={contact} />);
+    const grid = document.querySelector("[data-guide-grid]");
+    const sections = [...(grid?.querySelectorAll(":scope > section") ?? [])];
+    expect(sections.length).toBeGreaterThan(4);
+    for (const section of sections) expect(section).toHaveClass("rounded-2xl", "border");
+    const span = (id: string) => document.querySelector(`[aria-labelledby="guide-${id}"]`);
+    expect(span("ask")).toHaveClass("md:col-span-2");
+    expect(span("admin")).toHaveClass("md:col-span-2");
+    expect(span("pantry")).not.toHaveClass("md:col-span-2");
+  });
+});
