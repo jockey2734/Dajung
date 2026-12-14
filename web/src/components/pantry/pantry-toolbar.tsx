@@ -15,12 +15,16 @@ export function PantryToolbar({
   onKind,
   query,
   onQuery,
+  lowOnly,
+  onLowOnly,
 }: {
   counts: { total: number; low: number };
   kind: KindFilter;
   onKind: (kind: KindFilter) => void;
   query: string;
   onQuery: (query: string) => void;
+  lowOnly: boolean;
+  onLowOnly: (on: boolean) => void;
 }) {
   return (
     <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
@@ -28,10 +32,22 @@ export function PantryToolbar({
         <span className="rounded-full border border-hairline bg-canvas px-2.5 py-1 text-caption text-mocha">
           전체 {counts.total}개
         </span>
-        {counts.low > 0 && (
-          <span className="rounded-full bg-[#FBF1DF] px-2.5 py-1 text-caption-bold text-[#9A5B13]">
+        {/* 부족 N개 filters to the low items; clicking again shows all (운하 2026-12-15).
+            부족 N개를 누르면 부족한 것만, 다시 누르면 전체 (운하 2026-12-15). */}
+        {(counts.low > 0 || lowOnly) && (
+          <button
+            type="button"
+            aria-pressed={lowOnly}
+            onClick={() => onLowOnly(!lowOnly)}
+            className={cn(
+              "rounded-full border px-2.5 py-1 text-caption-bold transition-colors",
+              lowOnly
+                ? "border-[#9A5B13] bg-[#9A5B13] text-white"
+                : "border-transparent bg-[#FBF1DF] text-[#9A5B13] hover:border-[#E8C48A]",
+            )}
+          >
             부족 {counts.low}개
-          </span>
+          </button>
         )}
       </div>
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">

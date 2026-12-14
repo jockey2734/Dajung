@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowDownIcon, ArrowUpIcon, Check, X } from "lucide-react";
+import { ArrowDownIcon, ArrowUpIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,7 +19,7 @@ import { cn } from "@/lib/utils";
 import { ItemMenu, KindPill, LowTag, RemainingGauge, kindTint } from "./pantry-bits";
 
 import { parseQuantity } from "@/types/pantry";
-import type { NewPantryItem, PantryItemOut, PantryKind, PantryRemainingPct, SortField, OrderField } from "@/types/pantry";
+import type { PantryItemOut, PantryKind, PantryRemainingPct, SortField, OrderField } from "@/types/pantry";
 
 interface PantryTableProps {
   items: PantryItemOut[];
@@ -28,45 +28,19 @@ interface PantryTableProps {
   onSortChange: (field: SortField) => void;
   onUpdate: (id: string, updates: Partial<PantryItemOut>) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
-  onAdd: (item: NewPantryItem) => Promise<void>;
-  // False for members without the 찻장 편집 switch: plain text, no add/delete (ADR-034).
-  // 찻장 편집 권한이 없는 일반 부원은 false: 글자만, 추가·삭제 없음 (ADR-034).
+  // False for members without the 찻장 편집 switch: plain text, no delete (ADR-034); adding lives in the page header (2026-12-15).
+  // 찻장 편집 권한이 없는 일반 부원은 false: 글자만, 삭제 없음 (ADR-034). 추가는 페이지 머리에 (2026-12-15).
   canEdit: boolean;
 }
 
-export function PantryTable({ items, sort, order, onSortChange, onUpdate, onDelete, onAdd, canEdit }: PantryTableProps) {
-  const [adding, setAdding] = useState(false);
+export function PantryTable({ items, sort, order, onSortChange, onUpdate, onDelete, canEdit }: PantryTableProps) {
   const [deleteId, setDeleteId] = useState<string | null>(null);
   
-  // New item state
-  const [newName, setNewName] = useState("");
-  const [newKind, setNewKind] = useState<PantryKind>("coffee");
-  const [newPct, setNewPct] = useState<PantryRemainingPct>(100);
-  const [newCapacity, setNewCapacity] = useState<string>("");
-  const [newQuantity, setNewQuantity] = useState("1");
-  const [newNote, setNewNote] = useState("");
-
   const SortIcon = ({ field }: { field: SortField }) => {
     if (sort !== field) return null;
     return order === "asc" ? <ArrowUpIcon className="w-3 h-3 ml-1 inline" /> : <ArrowDownIcon className="w-3 h-3 ml-1 inline" />;
   };
 
-  const handleAddSubmit = async () => {
-    if (!newName.trim()) return;
-    await onAdd({
-      name: newName,
-      kind: newKind,
-      remaining_pct: newPct,
-      capacity_g: newCapacity ? parseInt(newCapacity, 10) : null,
-      quantity: parseQuantity(newQuantity) ?? 1,
-      note: newNote || null,
-    });
-    setAdding(false);
-    setNewName("");
-    setNewCapacity("");
-    setNewQuantity("1");
-    setNewNote("");
-  };
 
   const handleDeleteConfirm = async () => {
     if (deleteId) {
@@ -95,7 +69,7 @@ export function PantryTable({ items, sort, order, onSortChange, onUpdate, onDele
               >
                 남은 양 <SortIcon field="remaining_pct" />
               </th>
-              <th className="px-3 py-3" title="한 봉지·통의 무게">총 용량</th>
+              <th className="px-3 py-3" title="한 봉지·통의 무게">개당 용량</th>
               {/* 메모 needs room: hidden on narrow tablets so the row fits and ⋯ stays inside
                 (2026-12-13); still editable from lg up.
                 메모는 자리를 많이 쓴다. 좁은 태블릿에선 숨겨 줄이 들어맞고 ⋯가 안에
@@ -125,88 +99,9 @@ export function PantryTable({ items, sort, order, onSortChange, onUpdate, onDele
               ),
             )}
             
-            {adding && (
-              <tr className="border-b border-hairline bg-surface-soft/50">
-                <td className="px-3 py-2">
-                  <Input 
-                    value={newName} 
-                    onChange={e => setNewName(e.target.value)} 
-                    placeholder="이름" 
-                    className="h-8"
-                    autoFocus
-                  />
-                </td>
-                <td className="px-3 py-2">
-                  <select 
-                    value={newKind} 
-                    onChange={e => setNewKind(e.target.value as PantryKind)}
-                    className="h-8 rounded-md border border-input bg-canvas px-2 text-sm focus:outline-none focus:ring-1 focus:ring-ring"
-                  >
-                    <option value="coffee">커피</option>
-                    <option value="tea">차</option>
-                    <option value="other">기타</option>
-                  </select>
-                </td>
-                <td className="px-3 py-2">
-                  <Input
-                    value={newQuantity}
-                    onChange={e => setNewQuantity(e.target.value)}
-                    aria-label="새 항목 수량"
-                    type="number"
-                    min={0}
-                    max={999}
-                    className="h-8 w-16"
-                  />
-                </td>
-                <td className="px-3 py-2">
-                  <select 
-                    value={newPct} 
-                    onChange={e => setNewPct(parseInt(e.target.value) as PantryRemainingPct)}
-                    className="h-8 rounded-md border border-input bg-canvas px-2 text-sm focus:outline-none focus:ring-1 focus:ring-ring"
-                  >
-                    <option value={100}>100%</option>
-                    <option value={75}>75%</option>
-                    <option value={50}>50%</option>
-                    <option value={25}>25%</option>
-                    <option value={0}>0%</option>
-                  </select>
-                </td>
-                <td className="px-3 py-2">
-                  <Input 
-                    value={newCapacity} 
-                    onChange={e => setNewCapacity(e.target.value)} 
-                    placeholder="ex: 250" 
-                    type="number"
-                    className="h-8 w-20"
-                  />
-                </td>
-                <td className="hidden px-3 py-2 lg:table-cell">
-                  <Input 
-                    value={newNote} 
-                    onChange={e => setNewNote(e.target.value)} 
-                    placeholder="메모" 
-                    className="h-8"
-                  />
-                </td>
-                <td className="px-3 py-2 text-taupe text-caption">저장 대기</td>
-                <td className="px-3 py-2">
-                  <div className="flex gap-1">
-                    <Button variant="ghost" size="icon" aria-label="새 항목 저장" className="h-6 w-6 text-semantic-success" onClick={handleAddSubmit}><Check className="w-4 h-4"/></Button>
-                    <Button variant="ghost" size="icon" aria-label="새 항목 취소" className="h-6 w-6 text-taupe" onClick={() => setAdding(false)}><X className="w-4 h-4"/></Button>
-                  </div>
-                </td>
-              </tr>
-            )}
           </tbody>
         </table>
         
-        {canEdit && !adding && (
-          <div className="p-2 flex justify-center border-t border-hairline bg-canvas">
-            <Button variant="ghost" size="sm" onClick={() => setAdding(true)} className="text-primary hover:bg-primary-soft">
-              + 항목 추가
-            </Button>
-          </div>
-        )}
       </div>
 
       <Dialog open={!!deleteId} onOpenChange={(open) => !open && setDeleteId(null)}>
@@ -392,7 +287,7 @@ function EditableRow({
             value={capacity}
             onChange={e => setCapacity(e.target.value)}
             onBlur={() => handleBlur("capacity_g", capacity ? parseInt(capacity, 10) : null)}
-            aria-label={`${item.name} 총 용량`}
+            aria-label={`${item.name} 개당 용량`}
             className="h-8 w-16 px-1.5 text-right [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none border-transparent bg-transparent hover:border-input focus:bg-canvas"
             type="number"
           />

@@ -132,13 +132,13 @@ function ItemForm({
           />
         </div>
         <div className="grid grid-cols-4 items-center gap-4">
-          <label className="text-right text-sm font-medium">용량(g)</label>
+          <label className="text-right text-sm font-medium">개당 용량(g)</label>
           <Input
             value={formCapacity}
             onChange={(e) => setFormCapacity(e.target.value)}
             className="col-span-3"
             type="number"
-            placeholder="예: 250"
+            placeholder="한 봉지·통, 예: 250"
           />
         </div>
         <div className="grid grid-cols-4 items-center gap-4">

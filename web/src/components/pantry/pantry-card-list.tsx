@@ -10,7 +10,7 @@ import { finishOpenPack, isLow } from "@/lib/pantry-view";
 import { ItemMenu, KindPill, LowTag, RemainingGauge } from "./pantry-bits";
 import { DeleteItemDialog, PantryItemDialog } from "./pantry-item-dialog";
 
-import type { NewPantryItem, OrderField, PantryItemOut, SortField } from "@/types/pantry";
+import type { OrderField, PantryItemOut, SortField } from "@/types/pantry";
 
 interface PantryCardListProps {
   items: PantryItemOut[];
@@ -19,23 +19,17 @@ interface PantryCardListProps {
   onSortChange: (field: SortField) => void;
   onUpdate: (id: string, updates: Partial<PantryItemOut>) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
-  onAdd: (item: NewPantryItem) => Promise<void>;
   // False for members without the 찻장 편집 switch: cards only, no add/edit (ADR-034).
   // 찻장 편집 권한이 없는 일반 부원은 false: 카드만, 추가·수정 없음 (ADR-034).
   canEdit: boolean;
 }
 
-export function PantryCardList({ items, sort, order, onSortChange, onUpdate, onDelete, onAdd, canEdit }: PantryCardListProps) {
+export function PantryCardList({ items, sort, order, onSortChange, onUpdate, onDelete, canEdit }: PantryCardListProps) {
   const [editingItem, setEditingItem] = useState<PantryItemOut | null>(null);
-  const [adding, setAdding] = useState(false);
   const [deleteId, setDeleteId] = useState<string | null>(null);
 
   const openEdit = (item: PantryItemOut) => setEditingItem(item);
-  const openAdd = () => setAdding(true);
-  const closeForm = () => {
-    setEditingItem(null);
-    setAdding(false);
-  };
+  const closeForm = () => setEditingItem(null);
 
   return (
     <div className="flex flex-col gap-4">
@@ -61,11 +55,6 @@ export function PantryCardList({ items, sort, order, onSortChange, onUpdate, onD
             {order === "asc" ? <ArrowUpIcon className="size-4" /> : <ArrowDownIcon className="size-4" />}
           </Button>
         </div>
-        {canEdit && (
-          <Button size="sm" onClick={openAdd}>
-            + 추가
-          </Button>
-        )}
       </div>
 
       <div className="grid gap-3">
@@ -120,10 +109,12 @@ export function PantryCardList({ items, sort, order, onSortChange, onUpdate, onD
       </div>
 
       <PantryItemDialog
-        open={!!editingItem || adding}
+        open={!!editingItem}
         item={editingItem}
         onClose={closeForm}
-        onSave={(fields) => (editingItem ? onUpdate(editingItem.id, fields) : onAdd(fields))}
+        onSave={async (fields) => {
+          if (editingItem) await onUpdate(editingItem.id, fields);
+        }}
         onDeleteRequest={(item) => {
           setDeleteId(item.id);
           setEditingItem(null);
