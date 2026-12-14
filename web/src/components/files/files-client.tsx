@@ -438,7 +438,16 @@ export function FilesClient({
 
   const filters = (
     <div className="flex flex-col gap-3">
-      <div role="group" aria-label="종류" className="flex flex-wrap gap-1.5">
+      {/* Phones: one swipeable row with a fade at the right edge instead of four
+          wrapped rows (운하 2026-12-15); wider screens still wrap.
+          휴대폰: 네 줄로 감기는 대신 밀어 넘기는 한 줄, 오른쪽 끝은 흐리게 (운하
+          2026-12-15). 넓은 화면은 그대로 감긴다. */}
+      <div className="relative max-sm:-mx-4">
+      <div
+        role="group"
+        aria-label="종류"
+        className="flex gap-1.5 max-sm:overflow-x-auto max-sm:px-4 max-sm:[scrollbar-width:none] sm:flex-wrap max-sm:[&::-webkit-scrollbar]:hidden"
+      >
         {[{ type: "all", count: files.length }, ...types].map((entry) => {
           const on = entry.type === type;
           return (
@@ -460,6 +469,11 @@ export function FilesClient({
           );
         })}
       </div>
+      <span
+        aria-hidden
+        className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-[var(--page-bg)] to-transparent sm:hidden"
+      />
+      </div>
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <div className="relative w-full sm:w-72">
           <Search className="pointer-events-none absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2 text-taupe" />
@@ -471,8 +485,15 @@ export function FilesClient({
             className="bg-canvas pl-8"
           />
         </div>
+        {/* Year, sort and 제한 share one row on phones too (운하 2026-12-15).
+            연도·정렬·제한은 휴대폰에서도 한 줄 (운하 2026-12-15). */}
         <div className="flex gap-2">
-          <select aria-label="연도" value={year} onChange={(event) => setYear(event.target.value)} className={selectClass}>
+          <select
+            aria-label="연도"
+            value={year}
+            onChange={(event) => setYear(event.target.value)}
+            className={cn(selectClass, "min-w-0 max-sm:flex-1")}
+          >
             <option value="all">전체 연도</option>
             {years.map((value) => (
               <option key={value} value={value}>
@@ -484,34 +505,36 @@ export function FilesClient({
             aria-label="정렬"
             value={sort}
             onChange={(event) => setSort(event.target.value as FileSort)}
-            className={selectClass}
+            className={cn(selectClass, "min-w-0 max-sm:flex-1")}
           >
             <option value="name">파일명순</option>
             <option value="semester">최신순</option>
             <option value="chunks">AI 조각 많은순</option>
           </select>
+          {/* 제한 is an access filter, not a kind, so it sits with search and sort (운하
+              2026-12-15); on, it takes the page accent like the kind pills.
+              제한은 종류가 아니라 접근 거르기라 검색·정렬 옆에 둔다 (운하 2026-12-15).
+              켜면 종류 알약처럼 페이지 강조색. */}
+          {restrictedCount > 0 && (
+            <button
+              type="button"
+              aria-pressed={restrictedOnly}
+              aria-label={`제한 문서만 ${restrictedCount}`}
+              onClick={() => setRestrictedOnly((on) => !on)}
+              className={cn(
+                "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-body-sm whitespace-nowrap transition-colors",
+                restrictedOnly
+                  ? "border-primary bg-primary text-primary-foreground"
+                  : "border-hairline bg-canvas text-mocha hover:border-hairline-strong hover:text-ink",
+              )}
+            >
+              <Lock aria-hidden className="size-3.5" />
+              <span className="sm:hidden">제한</span>
+              <span className="hidden sm:inline">제한 문서만</span>{" "}
+              <span className={restrictedOnly ? "opacity-80" : "text-taupe"}>{restrictedCount}</span>
+            </button>
+          )}
         </div>
-        {/* 제한 is an access filter, not a kind, so it sits with search and sort (운하
-            2026-12-15); on, it takes the page accent like the kind pills.
-            제한은 종류가 아니라 접근 거르기라 검색·정렬 옆에 둔다 (운하 2026-12-15).
-            켜면 종류 알약처럼 페이지 강조색. */}
-        {restrictedCount > 0 && (
-          <button
-            type="button"
-            aria-pressed={restrictedOnly}
-            onClick={() => setRestrictedOnly((on) => !on)}
-            className={cn(
-              "inline-flex h-9 shrink-0 items-center gap-1.5 self-start rounded-lg border px-3 text-body-sm whitespace-nowrap transition-colors sm:self-auto",
-              restrictedOnly
-                ? "border-primary bg-primary text-primary-foreground"
-                : "border-hairline bg-canvas text-mocha hover:border-hairline-strong hover:text-ink",
-            )}
-          >
-            <Lock aria-hidden className="size-3.5" />
-            제한 문서만{" "}
-            <span className={restrictedOnly ? "opacity-80" : "text-taupe"}>{restrictedCount}</span>
-          </button>
-        )}
         {filtering && (
           <p className="text-caption text-taupe sm:ml-auto">{filteredFiles.length}개 보는 중</p>
         )}
@@ -536,7 +559,7 @@ export function FilesClient({
           {actions}
         </div>
       ) : (
-        <PageHeader icon={FileText} title="자료 목록" action={actions}>
+        <PageHeader icon={FileText} title="자료 목록" action={actions} count={files.length}>
           <p>{files.length}개 자료 · 다정 AI가 답할 때 찾아보는 동아리 자료</p>
         </PageHeader>
       )}

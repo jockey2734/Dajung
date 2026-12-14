@@ -70,9 +70,12 @@ export function DocumentUploadDialog({
 
   return (
     <>
-      <Button onClick={openDialog} className="shrink-0">
+      {/* Short label and size on phones (운하 2026-12-15); the name stays "자료 올리기".
+          휴대폰에서는 짧고 작게 (운하 2026-12-15). 이름은 "자료 올리기" 그대로. */}
+      <Button onClick={openDialog} aria-label="자료 올리기" className="h-8 shrink-0 px-3 sm:h-9 sm:px-4">
         <Upload className="size-4" />
-        자료 올리기
+        <span className="sm:hidden">올리기</span>
+        <span className="hidden sm:inline">자료 올리기</span>
       </Button>
       <Dialog open={open} onOpenChange={(next) => !busy && setOpen(next)}>
         <DialogContent className="sm:max-w-[425px]">
