@@ -44,7 +44,7 @@ describe("PantryShelf (2026-12-15)", () => {
     const tea = screen.getByRole("article", { name: "대홍포" });
     expect(tea).toHaveAttribute("data-tin", "tea");
     expect(within(tea).getByText("부족")).toBeInTheDocument();
-    expect(document.querySelectorAll("[data-shelf-ledge]")).toHaveLength(2);
+    expect(document.querySelectorAll("li:not([data-shelf-filler]) > [data-shelf-ledge]")).toHaveLength(2);
   });
 
   it("gives view-only members no edit buttons and no empty slot", () => {
