@@ -366,3 +366,51 @@ describe("MessageList 👎 reason box", () => {
     expect(screen.queryByRole("group", { name: "아쉬운 점" })).not.toBeInTheDocument();
   });
 });
+
+// 운하 2026-12-15: answers without a box, capped at 48rem, and one source chip per
+// cited file with its markers; the chip opens the same card as the inline [n].
+// 운하 2026-12-15: 상자 없는 답, 글 폭 48rem, 인용한 파일마다 번호를 단 출처 칩 하나.
+// 칩은 인라인 [n]과 같은 카드를 연다.
+describe("MessageList answer look and source chips (2026-12-15)", () => {
+  function doc(marker: number, source_file: string, snippet = "") {
+    return { kind: "doc" as const, marker, source_file, locator: "", category: "지식", semester: null, snippet };
+  }
+
+  it("renders the answer without a box, capped for reading", () => {
+    render(<MessageList messages={[doneAssistant()]} />);
+    const answer = document.querySelector("[data-answer]");
+    expect(answer).toHaveClass("max-w-3xl");
+    expect(answer).not.toHaveClass("border");
+  });
+
+  it("groups citations into one chip per file, markers in order", async () => {
+    const user = userEvent.setup();
+    render(
+      <MessageList
+        messages={[
+          doneAssistant({
+            content: "녹차는 70도.[1] 홍차는 95도.[2] 녹차는 2분.[3]",
+            citations: [doc(1, "녹차.md", "70도 물"), doc(2, "홍차.md"), doc(3, "녹차.md", "2분 우림")],
+          }),
+        ]}
+      />,
+    );
+    const chips = screen.getAllByRole("button", { name: /^출처 / });
+    expect(chips.map((chip) => chip.getAttribute("aria-label"))).toEqual(["출처 [1][3] 녹차.md", "출처 [2] 홍차.md"]);
+    await user.click(chips[0]);
+    expect(await screen.findByText("2분 우림")).toBeInTheDocument();
+    expect(screen.getByText("70도 물")).toBeInTheDocument();
+  });
+
+  it("shows no chips while streaming or without doc sources", () => {
+    render(
+      <MessageList
+        messages={[
+          doneAssistant({ id: "a", status: "streaming", citations: [doc(1, "녹차.md")] }),
+          doneAssistant({ id: "b", citations: [{ kind: "web", title: "웹", url: "https://example.com" }] as never }),
+        ]}
+      />,
+    );
+    expect(screen.queryByRole("button", { name: /^출처 / })).toBeNull();
+  });
+});

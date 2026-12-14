@@ -92,7 +92,9 @@ export function ChatComposer({
           ? // 45rem minus the px-6 padding = 42rem, the example list width (max-w-2xl).
             // 45rem에서 px-6 여백을 빼면 42rem — 예시 목록 너비(max-w-2xl)와 같다.
             "mx-auto w-full max-w-[45rem] px-4 sm:px-6"
-          : "border-t border-hairline-strong bg-canvas p-3 sm:p-4",
+          : // No divider strip: the input floats as a card (운하 2026-12-15).
+            // 구분 띠 없이 입력창이 떠 있는 카드 (운하 2026-12-15).
+            "px-3 pt-1 pb-3 sm:px-4 sm:pb-4",
       )}
     >
       {/* Same centred 1024px column as the messages (운하 2026-12-13).
@@ -127,7 +129,10 @@ export function ChatComposer({
           ))}
         </div>
       )}
-      <div className="flex items-end gap-2 rounded-md border border-card-border bg-canvas p-3">
+      <div
+        data-composer-card=""
+        className="flex items-end gap-2 rounded-[18px] border border-hairline bg-canvas p-3 shadow-[0_6px_24px_-8px_rgba(66,42,30,0.18)]"
+      >
         {canAttach && (
           <>
             <input

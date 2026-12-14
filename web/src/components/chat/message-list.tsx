@@ -8,6 +8,7 @@ import { RagProgress } from "@/components/chat/rag-progress";
 import { RoutePill } from "@/components/chat/route-pill";
 import { AnswerMarkdown } from "@/components/chat/answer-markdown";
 import { PaidBadge } from "@/components/chat/paid-badge";
+import { SourceChips } from "@/components/chat/source-chips";
 import { formatRelativeTime } from "@/lib/relative-time";
 import { cn } from "@/lib/utils";
 import {
@@ -219,15 +220,16 @@ export function MessageList({
 
         return (
           <div key={message.id} className="flex justify-start">
-            <div
-              className={cn(
-                "flex max-w-[92%] flex-col gap-2 rounded-lg border border-card-border bg-canvas p-3.5 sm:max-w-[75%] sm:p-4 text-body text-espresso",
-              )}
-            >
+            {/* No box: the answer sits on the page like a document (운하 2026-12-15),
+                its text capped at 48rem so lines stay readable in the 1024px column.
+                상자 없이 문서처럼 페이지 위에 (운하 2026-12-15). 1024px 기둥에서도 줄이
+                읽기 좋게 글 폭은 48rem까지. */}
+            <div data-answer="" className="flex w-full max-w-3xl flex-col gap-2.5 text-body text-espresso">
               {message.route && <RoutePill route={message.route} />}
               <div className="markdown-content">
                 <AnswerMarkdown content={message.content} citations={message.citations ?? []} />
               </div>
+              {message.status === "done" && <SourceChips citations={message.citations ?? []} />}
               {webCitations.length > 0 && <WebSourceList citations={webCitations} />}
               {onAcceptOffer && message.status === "done" && message.offer === "web_search" && (
                 <OfferButtons
