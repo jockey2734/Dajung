@@ -102,9 +102,12 @@ export function TimelineTrack({
 
 function Panel({ group }: { group: YearGroup }) {
   return (
-    // Top-aligned (운하 2026-12-15): every card starts on one line.
-    // 위쪽 정렬 (운하 2026-12-15): 모든 카드가 한 줄에서 시작한다.
-    <div className="flex h-full w-[min(70vw,28rem)] shrink-0 flex-col justify-start">
+    // Centred in the row (운하 2026-12-15, after trying top-aligned): short years
+    // sit in the middle, and busy years fold to their first events, so no card leaves
+    // a void under its neighbours.
+    // 줄 가운데 정렬 (운하 2026-12-15, 위쪽 정렬 뒤): 짧은 해는 가운데에 놓이고 바쁜
+    // 해는 처음 사건만 보이게 접혀, 이웃 아래에 빈 공간이 생기지 않는다.
+    <div className="flex h-full w-[min(70vw,28rem)] shrink-0 flex-col justify-center">
       <YearCard group={group} boxed />
     </div>
   );
