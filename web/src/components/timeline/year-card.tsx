@@ -37,21 +37,21 @@ export function YearCard({
     >
       <div
         className={cn(
-          "group relative overflow-hidden rounded-2xl border border-white/60 bg-canvas/65 p-5 shadow-[0_12px_40px_-12px_rgba(44,29,21,0.25)] backdrop-blur-md transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1 sm:p-6",
+          "group relative overflow-visible rounded-2xl border border-white/60 bg-canvas/65 p-5 shadow-[0_12px_40px_-12px_rgba(44,29,21,0.25)] backdrop-blur-md transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1 sm:p-6",
           boxed && "flex min-h-0 flex-col",
           // Card text sits above the watermark (positioned, later in the order).
           // 카드 글은 워터마크 위에 놓인다 (위치 지정, 뒤 순서).
           "[&>*:not([data-year-number])]:relative",
         )}
       >
-        {/* The year as an editorial watermark tucked into the top-right corner, clipped
-            by the card, faint and untouchable (운하 2026-12-15).
-            오른쪽 위 구석에 넣은 편집풍 워터마크 연도. 카드가 자르고, 옅고, 클릭을
-            통과시킨다 (운하 2026-12-15). */}
+        {/* The year as an editorial watermark in the top-right corner, faint and
+            untouchable; its top quarter peeks above the card edge (운하 2026-12-15).
+            오른쪽 위 구석의 편집풍 워터마크 연도. 옅고 클릭을 통과시키며, 위 1/4쯤이
+            카드 위로 살짝 나온다 (운하 2026-12-15). */}
         <span
           aria-hidden
           data-year-number=""
-          className="pointer-events-none absolute -top-2 right-4 font-heading text-[4.5rem] leading-none font-bold text-primary/10 select-none sm:text-[5.25rem]"
+          className="pointer-events-none absolute -top-[22px] right-5 font-heading text-[4.5rem] leading-none font-bold text-primary/10 select-none sm:text-[5.25rem]"
         >
           {group.year}
         </span>
