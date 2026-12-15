@@ -1,5 +1,15 @@
 export type PantryKind = "tea" | "coffee" | "other";
 export type PantryRemainingPct = 0 | 25 | 50 | 75 | 100;
+// Container skins (2026-12-15); null = the kind's default look (lib/pantry-skins.ts).
+// 용기 스킨 (2026-12-15). null = 종류별 기본 모양 (lib/pantry-skins.ts).
+export type PantrySkin =
+  | "dahongpao_red"
+  | "longjing_jade"
+  | "silver_needle_white"
+  | "puerh_cake"
+  | "kraft_pouch"
+  | "black_pouch"
+  | "cork_jar";
 export type SortField = "updated_at" | "name" | "remaining_pct";
 export type OrderField = "asc" | "desc";
 
@@ -19,6 +29,9 @@ export interface PantryItemOut {
   quantity: number;
   estimated_g: number | null;
   note: string | null;
+  // Missing on an API from before 0017; both mean the default look.
+  // 0017 이전 API에는 없다. 둘 다 기본 모양.
+  skin?: PantrySkin | null;
   updated_by: PantryUserOut;
   created_at: string;
   updated_at: string;
@@ -31,6 +44,7 @@ export interface NewPantryItem {
   capacity_g: number | null;
   quantity: number;
   note: string | null;
+  skin?: PantrySkin | null;
 }
 
 export const MAX_PANTRY_QUANTITY = 999;

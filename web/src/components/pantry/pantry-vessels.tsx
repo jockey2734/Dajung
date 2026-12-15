@@ -4,7 +4,8 @@ import type { ReactNode } from "react";
 
 import { KIND_LABELS, isLow } from "@/lib/pantry-view";
 import { cn } from "@/lib/utils";
-import type { PantryItemOut } from "@/types/pantry";
+import { resolveItemSkin } from "@/lib/pantry-skins";
+import type { PantryItemOut, PantryRemainingPct, PantrySkin } from "@/types/pantry";
 import { ItemMenu } from "./pantry-bits";
 
 // The vessels on the standing 찻장 (운하 2026-12-15): each kind has its own shape —
@@ -22,16 +23,9 @@ export function gramsLabel(grams: number | null): string | null {
   return grams >= 1000 ? `약 ${(grams / 1000).toFixed(1).replace(/\.0$/, "")}kg` : `약 ${grams}g`;
 }
 
-// Tea tins alternate green and crimson by name, the same tin every visit; red teas
-// (홍차, 대홍포 …) are always crimson.
-// 차 깡통은 이름으로 초록·진홍을 번갈아, 올 때마다 같은 색. 붉은 차(홍차, 대홍포 …)는
-// 늘 진홍.
-export function tinColour(name: string): "green" | "crimson" {
-  if (name.includes("홍")) return "crimson";
-  let hash = 0;
-  for (const char of name) hash = (hash * 31 + char.charCodeAt(0)) | 0;
-  return Math.abs(hash) % 2 === 0 ? "green" : "crimson";
-}
+// Kept here too: the shelf tests and older imports read it from this file.
+// 여기서도 내보낸다: 선반 테스트와 예전 import가 이 파일에서 읽는다.
+export { tinColour } from "@/lib/pantry-skins";
 
 type VesselProps = {
   item: PantryItemOut;
@@ -45,9 +39,11 @@ type VesselProps = {
 export function Vessel(props: VesselProps) {
   const { item, canEdit, onQuick } = props;
   const label = <PaperLabel {...props} />;
+  const skin = resolveItemSkin(item);
   return (
     <article
       data-tin={item.kind}
+      data-skin={skin}
       aria-label={item.name}
       className="group relative flex h-full flex-col items-center justify-end"
     >
@@ -76,13 +72,9 @@ export function Vessel(props: VesselProps) {
             "motion-safe:group-focus-within:-translate-y-1.5 motion-safe:group-focus-within:-rotate-1 motion-safe:group-hover:-translate-y-1.5 motion-safe:group-hover:-rotate-1",
         )}
       >
-        {item.kind === "tea" ? (
-          <TeaTin item={item}>{label}</TeaTin>
-        ) : item.kind === "coffee" ? (
-          <CoffeePouch item={item}>{label}</CoffeePouch>
-        ) : (
-          <GlassJar item={item}>{label}</GlassJar>
-        )}
+        <ContainerArtwork skin={skin} remainingPct={item.remaining_pct}>
+          {label}
+        </ContainerArtwork>
       </div>
     </article>
   );
@@ -91,80 +83,193 @@ export function Vessel(props: VesselProps) {
 // The open pack, rising from the bottom: a slim level window on tins and pouches, the
 // jar's own glass on jars. Amber at 25% or less.
 // 연 봉지가 아래부터 차오른다: 깡통·봉투는 가는 수위 창, 병은 유리 자체. 25% 이하는 호박색.
-function Fill({ item, className, tint }: { item: PantryItemOut; className: string; tint: string }) {
-  const amber = item.remaining_pct <= 25;
+function Fill({ pct, className, tint }: { pct: PantryRemainingPct; className: string; tint: string }) {
+  const amber = pct <= 25;
   return (
     <span
       role="img"
-      aria-label={`연 봉지 ${item.remaining_pct}% 남음`}
+      aria-label={`연 봉지 ${pct}% 남음`}
       data-tin-fill=""
       className={cn(
         "pointer-events-none absolute inset-x-0 bottom-0 motion-safe:transition-[height] motion-safe:duration-500",
-        item.remaining_pct > 0 && "border-t",
+        pct > 0 && "border-t",
         amber ? "border-[#B45309]/60 bg-[#D97706]/45" : tint,
         className,
       )}
-      style={{ height: `${item.remaining_pct}%` }}
+      style={{ height: `${pct}%` }}
     />
   );
 }
 
-function LevelWindow({ item, tint }: { item: PantryItemOut; tint: string }) {
+function LevelWindow({
+  pct,
+  tint,
+  track = "bg-black/25",
+}: {
+  pct: PantryRemainingPct;
+  tint: string;
+  track?: string;
+}) {
   return (
     <span
-      className="absolute top-7 right-[7%] bottom-7 w-1.5 overflow-hidden rounded-full bg-black/25 shadow-[inset_0_1px_2px_rgba(0,0,0,0.35)]"
+      className={cn(
+        "absolute top-7 right-[7%] bottom-7 w-1.5 overflow-hidden rounded-full shadow-[inset_0_1px_2px_rgba(0,0,0,0.35)]",
+        track,
+      )}
     >
-      <Fill item={item} className="rounded-full" tint={tint} />
+      <Fill pct={pct} className="rounded-full" tint={tint} />
     </span>
   );
 }
 
-// 차 — a Chinese tea tin: metallic sheen, gold trim, a stepped domed lid.
-// 차 — 중국 차 깡통: 금속 광택, 금색 테, 계단식 둥근 뚜껑.
-function TeaTin({ item, children }: { item: PantryItemOut; children: ReactNode }) {
-  const colour = tinColour(item.name) === "crimson" ? "bg-tin-crimson" : "bg-tin-green";
+type ArtProps = { remainingPct: PantryRemainingPct; children?: ReactNode };
+
+// One container skin, drawn around whatever sits on it (the shelf passes the paper
+// label; the picker passes nothing). The label is the same on every skin, so name,
+// ⋯ menu and readout keep their contrast and clicks (운하 brief, 2026-12-15).
+// 용기 스킨 하나. 위에 놓이는 것(선반은 종이 라벨, 고르기는 없음)을 감싸 그린다.
+// 라벨은 모든 스킨에서 같아서 이름·⋯ 메뉴·잔량의 대비와 누르기가 그대로다
+// (운하 브리프, 2026-12-15).
+export function ContainerArtwork({ skin, ...props }: ArtProps & { skin: PantrySkin }) {
+  switch (skin) {
+    case "dahongpao_red":
+      return <TeaTin {...props} tone="crimson" />;
+    case "longjing_jade":
+      return <TeaTin {...props} tone="jade" />;
+    case "silver_needle_white":
+      return <PorcelainTin {...props} />;
+    case "black_pouch":
+      return <CoffeePouch {...props} tone="black" />;
+    case "cork_jar":
+      return <GlassJar {...props} />;
+    // puerh_cake is drawn in the next PR; resolveItemSkin never hands it over yet.
+    // puerh_cake는 다음 PR에서 그린다. 아직 resolveItemSkin이 넘기지 않는다.
+    case "kraft_pouch":
+    case "puerh_cake":
+      return <CoffeePouch {...props} tone="kraft" />;
+  }
+}
+
+const TIN_TONES = {
+  crimson: { body: "bg-tin-crimson", trim: "bg-tin-gold/75", lid: "border-tin-gold/70" },
+  jade: { body: "bg-tin-green", trim: "bg-tin-brass/80", lid: "border-tin-brass/80" },
+} as const;
+
+// 차 — a Chinese tea tin: brushed metal, fine trim bands, a stepped domed lid. The
+// jade tin also carries a faint etched mountain-and-bamboo line under the label.
+// 차 — 중국 차 깡통: 결 있는 금속, 가는 테 두 줄, 계단식 둥근 뚜껑. 비취 깡통에는
+// 라벨 아래로 옅게 새긴 산·대나무 선이 있다.
+function TeaTin({ remainingPct, children, tone }: ArtProps & { tone: keyof typeof TIN_TONES }) {
+  const t = TIN_TONES[tone];
   return (
     <div data-vessel="tin" className="relative w-[76%]">
       <span aria-hidden data-tin-lid="" className="relative block">
-        <span className={cn("tin-metal absolute -top-2 left-1/2 h-2.5 w-[34%] -translate-x-1/2 rounded-t-full", colour)} />
+        <span className={cn("tin-metal absolute -top-2 left-1/2 h-2.5 w-[34%] -translate-x-1/2 rounded-t-full", t.body)} />
         <span
           className={cn(
-            "tin-metal relative -mx-[4%] block h-[18px] rounded-t-[7px] border-b border-tin-gold/70 shadow-[inset_0_1px_0_rgba(255,255,255,0.3),0_2px_3px_rgba(0,0,0,0.3)]",
-            colour,
+            "tin-metal relative -mx-[4%] block h-[18px] rounded-t-[7px] border-b shadow-[inset_0_1px_0_rgba(255,255,255,0.3),0_2px_3px_rgba(0,0,0,0.3)]",
+            t.body,
+            t.lid,
           )}
         />
       </span>
       <div
         className={cn(
-          "tin-metal relative flex h-[188px] flex-col justify-center rounded-b-[6px] shadow-[inset_0_-2px_4px_rgba(0,0,0,0.25)]",
-          colour,
+          "tin-metal tin-brushed relative flex h-[188px] flex-col justify-center rounded-b-[6px] shadow-[inset_0_-2px_4px_rgba(0,0,0,0.25)]",
+          t.body,
         )}
       >
-        <span aria-hidden className="absolute inset-x-0 top-2 h-px bg-tin-gold/75" />
-        <span aria-hidden className="absolute inset-x-0 bottom-2 h-px bg-tin-gold/75" />
+        <span aria-hidden className={cn("absolute inset-x-0 top-2 h-px", t.trim)} />
+        <span aria-hidden className={cn("absolute inset-x-0 top-3 h-px opacity-60", t.trim)} />
+        <span aria-hidden className={cn("absolute inset-x-0 bottom-3 h-px opacity-60", t.trim)} />
+        <span aria-hidden className={cn("absolute inset-x-0 bottom-2 h-px", t.trim)} />
+        {tone === "jade" && <EtchedHills />}
         {/* Specular highlight bar on the left.
             왼쪽의 반사광 줄. */}
         <span aria-hidden className="absolute top-1 bottom-1 left-[11%] w-[7%] rounded-full bg-white/20 blur-[1px]" />
-        <LevelWindow item={item} tint="border-tin-gold/80 bg-tin-gold/70" />
+        <LevelWindow pct={remainingPct} tint="border-tin-gold/80 bg-tin-gold/70" />
         <div className="relative px-[9%]">{children}</div>
       </div>
     </div>
   );
 }
 
-// 커피 — a standing kraft pouch: crimped heat-seal strip, slightly tapered sides.
-// 커피 — 서 있는 크라프트 봉투: 주름진 밀봉 띠, 살짝 좁아지는 옆면.
-function CoffeePouch({ item, children }: { item: PantryItemOut; children: ReactNode }) {
+// Faint etched hills, mist and two bamboo stems for the jade tin.
+// 비취 깡통에 옅게 새긴 산, 안개, 대나무 두 줄기.
+function EtchedHills() {
+  return (
+    <svg
+      aria-hidden
+      data-etching=""
+      viewBox="0 0 100 160"
+      preserveAspectRatio="none"
+      className="pointer-events-none absolute inset-x-0 top-4 bottom-4 h-[calc(100%-2rem)] w-full text-white/16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="0.8"
+      strokeLinecap="round"
+    >
+      <path d="M0 132 C14 118 22 112 32 122 S52 104 64 116 S84 100 100 112" />
+      <path d="M0 144 C18 134 30 138 44 130 S70 128 82 134 S94 132 100 136" opacity="0.7" />
+      <path d="M8 104 H34 M58 96 H92" strokeDasharray="2 3" opacity="0.6" />
+      <path d="M86 160 V18 M86 60 l-8 -6 M86 92 l7 -7 M80 160 V44 M80 70 l-6 -5" />
+      <path d="M86 40 h-2 M86 76 h-2 M80 104 h-2 M86 120 h-2" strokeWidth="1.4" />
+    </svg>
+  );
+}
+
+// 백호은침 — a matte porcelain tin: soft glaze sheen, a brushed silver lid rim and one
+// thin painted line.
+// 백호은침 — 무광 백자 깡통: 은은한 유약 광, 결 있는 은색 뚜껑 테, 가는 그림 선 하나.
+function PorcelainTin({ remainingPct, children }: ArtProps) {
+  return (
+    <div data-vessel="tin" className="relative w-[74%]">
+      <span aria-hidden data-tin-lid="" className="relative block">
+        <span className="absolute -top-2 left-1/2 h-2.5 w-[30%] -translate-x-1/2 rounded-t-full bg-porcelain shadow-[inset_0_1px_0_white,inset_0_-1px_1px_rgba(0,0,0,0.12)]" />
+        <span className="tin-metal relative -mx-[3%] block h-[16px] rounded-t-[8px] border-b border-black/15 bg-tin-silver shadow-[inset_0_1px_0_rgba(255,255,255,0.6),0_2px_3px_rgba(0,0,0,0.22)]" />
+      </span>
+      <div className="porcelain-glaze relative flex h-[190px] flex-col justify-center rounded-b-[14px] shadow-[inset_0_-3px_6px_rgba(90,80,60,0.18),inset_0_0_0_1px_rgba(120,110,90,0.16)]">
+        <span aria-hidden className="absolute inset-x-[6%] top-3 h-px bg-porcelain-line/55" />
+        <span aria-hidden className="absolute inset-x-[6%] bottom-4 h-px bg-porcelain-line/55" />
+        <span aria-hidden className="absolute top-2 bottom-3 left-[12%] w-[9%] rounded-full bg-white/55 blur-[2px]" />
+        <LevelWindow pct={remainingPct} tint="border-tin-silver bg-tin-silver/90" track="bg-black/15" />
+        <div className="relative px-[9%]">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+const POUCH_TONES = {
+  kraft: {
+    body: "bg-kraft bg-[linear-gradient(90deg,rgba(80,52,28,0.3),rgba(255,240,220,0.12)_22%,transparent_50%,rgba(80,52,28,0.12)_78%,rgba(80,52,28,0.32)),linear-gradient(180deg,transparent_80%,rgba(80,52,28,0.22))]",
+    seal: "bg-kraft border-roast/45 bg-[repeating-linear-gradient(90deg,rgba(80,52,28,0.22)_0_1px,transparent_1px_4px)]",
+    valve: "bg-roast/50 ring-roast/40",
+    track: "bg-black/25",
+  },
+  black: {
+    body: "bg-pouch-black bg-[linear-gradient(90deg,rgba(0,0,0,0.45),rgba(255,255,255,0.07)_22%,transparent_50%,rgba(0,0,0,0.12)_78%,rgba(0,0,0,0.5)),linear-gradient(180deg,transparent_80%,rgba(0,0,0,0.3))]",
+    seal: "bg-pouch-black border-black/50 bg-[repeating-linear-gradient(90deg,rgba(255,255,255,0.12)_0_1px,transparent_1px_4px)]",
+    valve: "bg-black/60 ring-white/25",
+    track: "bg-white/15",
+  },
+} as const;
+
+// 커피 — a standing bean pouch: crimped heat seal, tapered sides with gusset shadows,
+// and the one-way degassing valve.
+// 커피 — 서 있는 원두 봉투: 주름진 밀봉 띠, 옆 주름 그림자가 진 좁아지는 옆면, 가스 배출 밸브.
+function CoffeePouch({ remainingPct, children, tone }: ArtProps & { tone: keyof typeof POUCH_TONES }) {
+  const t = POUCH_TONES[tone];
   return (
     <div data-vessel="pouch" className="relative w-[84%]">
       <span
         aria-hidden
         data-tin-lid=""
-        className="relative mx-[3%] block h-5 rounded-t-[3px] border-b-2 border-roast/45 bg-kraft bg-[repeating-linear-gradient(90deg,rgba(80,52,28,0.22)_0_1px,transparent_1px_4px)] shadow-[inset_0_1px_0_rgba(255,255,255,0.35)]"
+        className={cn("relative mx-[3%] block h-5 rounded-t-[3px] border-b-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.35)]", t.seal)}
       />
       <div className="relative h-[186px] [clip-path:polygon(3%_0,97%_0,100%_100%,0_100%)]">
-        <div className="absolute inset-0 bg-kraft bg-[linear-gradient(90deg,rgba(80,52,28,0.3),rgba(255,240,220,0.12)_22%,transparent_50%,rgba(80,52,28,0.12)_78%,rgba(80,52,28,0.32)),linear-gradient(180deg,transparent_80%,rgba(80,52,28,0.22))]" />
-        <LevelWindow item={item} tint="border-roast/70 bg-roast/80" />
+        <div className={cn("absolute inset-0", t.body)} />
+        <span aria-hidden data-valve="" className={cn("absolute top-3 left-1/2 size-2.5 -translate-x-1/2 rounded-full ring-2", t.valve)} />
+        <LevelWindow pct={remainingPct} tint="border-roast/70 bg-roast/80" track={t.track} />
         <div className="relative flex h-full flex-col justify-center px-[10%]">{children}</div>
       </div>
     </div>
@@ -173,7 +278,7 @@ function CoffeePouch({ item, children }: { item: PantryItemOut; children: ReactN
 
 // 기타 — a glass jar with a cork stopper; what is left fills the glass from the bottom.
 // 기타 — 코르크 마개 유리병. 남은 양이 유리 아래부터 찬다.
-function GlassJar({ item, children }: { item: PantryItemOut; children: ReactNode }) {
+function GlassJar({ remainingPct, children }: ArtProps) {
   return (
     <div data-vessel="jar" className="relative w-[70%]">
       <span
@@ -183,7 +288,7 @@ function GlassJar({ item, children }: { item: PantryItemOut; children: ReactNode
       />
       <span aria-hidden className="mx-auto block h-2 w-[60%] border-x border-white/70 bg-white/35" />
       <div className="relative flex h-[176px] flex-col justify-center overflow-hidden rounded-[22px] rounded-t-[14px] border border-white/70 bg-white/45 shadow-[inset_0_0_12px_rgba(255,255,255,0.6),0_1px_2px_rgba(0,0,0,0.12)] backdrop-blur-[2px]">
-        <Fill item={item} className="" tint="border-sand/80 bg-[#D9B77E]/45" />
+        <Fill pct={remainingPct} className="" tint="border-sand/80 bg-[#D9B77E]/45" />
         {/* The glass reflection streak down the left edge.
             왼쪽 가장자리의 유리 반사 줄. */}
         <span aria-hidden className="absolute top-3 bottom-5 left-[9%] w-[6%] rounded-full bg-white/75" />
