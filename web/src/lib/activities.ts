@@ -20,6 +20,22 @@ export function dateLabel(start: string, end: string | null): string {
   return `${a.month}.${a.day}–${b.month}.${b.day}`;
 }
 
+// The journal's date column (운하 brief, 2026-12-16): "12.16" big, the weekday under it,
+// and "~12.18" when the activity ran over several days.
+// 일지의 날짜 단 (운하 브리프, 2026-12-16): 크게 "12.16", 아래에 요일, 여러 날이면
+// "~12.18".
+export function entryDate(start: string, end: string | null): { day: string; weekday: string; until: string | null } {
+  const a = parts(start);
+  const until = end && end !== start ? `~${shortDate(end)}` : null;
+  return { day: `${a.month}.${a.day}`, weekday: `${a.weekday}요일`, until };
+}
+
+// Whether a memo is long enough to fold under 더 보기 (about three lines of text).
+// 메모가 더 보기로 접을 만큼 긴지 (글 세 줄쯤).
+export function noteIsLong(note: string): boolean {
+  return note.length > 140 || note.split("\n").length > 3;
+}
+
 // Short date under each cup: "12.13".
 // 찻잔 아래 짧은 날짜: "12.13".
 export function shortDate(iso: string): string {

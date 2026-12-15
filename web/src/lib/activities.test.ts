@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 
-import { cupFamily, dateLabel, formProblem, kindsPresent, oldestFirst, placeLine, semesterLabel } from "@/lib/activities";
+import {
+  cupFamily,
+  dateLabel,
+  entryDate,
+  formProblem,
+  kindsPresent,
+  noteIsLong,
+  oldestFirst,
+  placeLine,
+  semesterLabel,
+} from "@/lib/activities";
 import { ACTIVITY_KINDS, type Activity, type ActivityIn } from "@/types/activities";
 
 const make = (over: Partial<Activity>): Activity => ({
@@ -70,5 +80,19 @@ describe("activity helpers (활동 기록, 2026-12-15)", () => {
     expect(formProblem(body({ end_date: "2026-12-12" }))).toBe("끝나는 날이 시작하는 날보다 빠릅니다.");
     expect(formProblem(body({ attendees: 301 }))).not.toBeNull();
     expect(formProblem(body({ teas: [{ pantry_item_id: null, name: " ", family: "기타" }] }))).not.toBeNull();
+  });
+});
+
+describe("journal date column and folding (2026-12-16)", () => {
+  it("shows the day big, the weekday, and ~end for several days", () => {
+    expect(entryDate("2026-12-16", null)).toEqual({ day: "12.16", weekday: "수요일", until: null });
+    expect(entryDate("2026-09-11", "2026-09-13")).toEqual({ day: "9.11", weekday: "금요일", until: "~9.13" });
+    expect(entryDate("2026-09-11", "2026-09-11").until).toBeNull();
+  });
+
+  it("folds only memos longer than about three lines", () => {
+    expect(noteIsLong("짧은 메모")).toBe(false);
+    expect(noteIsLong("가".repeat(141))).toBe(true);
+    expect(noteIsLong("1\n2\n3\n4")).toBe(true);
   });
 });

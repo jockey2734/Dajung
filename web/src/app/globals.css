@@ -328,18 +328,6 @@
   --ring: #2E6A62;
   --page-bg: #F1F2E6;
 }
-/* The semester tea tray (활동 기록, 2026-12-15): faint bamboo slats under the cups.
-   학기 찻판 (활동 기록, 2026-12-15): 찻잔 아래 옅은 대나무 살. */
-@layer components {
-  .tea-tray {
-    background-color: color-mix(in oklab, var(--primary-soft) 55%, white);
-    background-image: repeating-linear-gradient(
-      to bottom,
-      transparent 0 13px,
-      color-mix(in oklab, var(--primary) 9%, transparent) 13px 14px
-    );
-  }
-}
 [data-page="history"] {
   /* 보이차 aged amber (연혁, 2026-12-12) */
   --primary: #7A5418;
