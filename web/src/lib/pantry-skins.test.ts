@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { defaultSkin, PANTRY_SKINS, resolveItemSkin, tinColour } from "@/lib/pantry-skins";
+import { cakeStage, defaultSkin, PANTRY_SKINS, resolveItemSkin, tinColour } from "@/lib/pantry-skins";
 
 describe("pantry skins (운하 brief, 2026-12-15)", () => {
   it("keeps today's look when no skin was picked", () => {
@@ -16,11 +16,15 @@ describe("pantry skins (운하 brief, 2026-12-15)", () => {
     expect(resolveItemSkin({ kind: "coffee", name: "원두" })).toBe("kraft_pouch");
   });
 
-  it("uses a picked skin, but not one that is not drawn yet", () => {
+  it("maps the open cake's 25% steps to the puer cake's stages, 0 = wrapper only", () => {
+    expect([100, 75, 50, 25, 0].map(cakeStage)).toEqual(["wrapped", "peeled", "cut", "chunks", "empty"]);
+    expect(PANTRY_SKINS.every((s) => s.ready)).toBe(true);
+  });
+
+  it("uses a picked skin", () => {
     expect(resolveItemSkin({ kind: "coffee", name: "원두", skin: "black_pouch" })).toBe("black_pouch");
     expect(resolveItemSkin({ kind: "other", name: "꿀", skin: "silver_needle_white" })).toBe("silver_needle_white");
-    expect(PANTRY_SKINS.find((s) => s.id === "puerh_cake")?.ready).toBe(false);
-    expect(resolveItemSkin({ kind: "coffee", name: "원두", skin: "puerh_cake" })).toBe("kraft_pouch");
+    expect(resolveItemSkin({ kind: "tea", name: "보이 숙차", skin: "puerh_cake" })).toBe("puerh_cake");
   });
 
   it("names all seven skins in Korean", () => {

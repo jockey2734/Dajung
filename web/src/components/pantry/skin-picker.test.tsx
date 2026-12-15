@@ -32,11 +32,11 @@ describe("용기 스킨 (운하 brief, 2026-12-15)", () => {
 
     const group = within(screen.getByRole("group", { name: "용기 스킨" }));
     const radios = group.getAllByRole("radio");
-    // 자동 + 6 drawn skins; the puer cake comes with its own artwork later.
-    // 자동 + 그려진 스킨 6개. 보이차 병차는 그림과 함께 나중에 온다.
-    expect(radios).toHaveLength(7);
+    // 자동 + all seven skins: a full 4 × 2 grid.
+    // 자동 + 스킨 일곱 개: 4 × 2 격자가 꽉 찬다.
+    expect(radios).toHaveLength(8);
     expect(group.getByRole("radio", { name: "자동 (종류대로)" })).toBeChecked();
-    expect(group.queryByRole("radio", { name: "운남 보이차 병차" })).toBeNull();
+    expect(group.getByRole("radio", { name: "운남 보이차 병차" })).not.toBeChecked();
 
     await user.click(group.getByRole("radio", { name: "블랙 파우치" }));
     expect(group.getByRole("radio", { name: "블랙 파우치" })).toBeChecked();
@@ -52,6 +52,26 @@ describe("용기 스킨 (운하 brief, 2026-12-15)", () => {
     await user.click(screen.getByRole("radio", { name: "자동 (종류대로)" }));
     await user.click(screen.getByRole("button", { name: "저장" }));
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ skin: null }));
+  });
+
+  it("stands a puer cake on its stage for what is left, label hanging below", () => {
+    const stages = ([100, 75, 50, 25, 0] as const).map((pct) => {
+      cleanup();
+      render(
+        <PantryShelf
+          items={[{ ...ITEM, name: "보이 숙차", kind: "tea", skin: "puerh_cake", remaining_pct: pct }]}
+          canEdit={false}
+          onUpdate={vi.fn()}
+          onAdd={vi.fn()}
+          onDelete={vi.fn()}
+        />,
+      );
+      const cake = screen.getByRole("article", { name: "보이 숙차" });
+      expect(cake.querySelector("[data-tin-label]")).not.toBeNull();
+      expect(within(cake).getByRole("img", { name: new RegExp(`연 병차 ${pct}% 남음`) })).toBeInTheDocument();
+      return cake.querySelector("[data-cake-stage]")?.getAttribute("data-cake-stage");
+    });
+    expect(stages).toEqual(["wrapped", "peeled", "cut", "chunks", "empty"]);
   });
 
   it("draws the picked skin on the shelf behind the same label", () => {
