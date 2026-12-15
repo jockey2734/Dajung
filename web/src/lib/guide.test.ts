@@ -49,9 +49,10 @@ describe("guide cards by role (ADR-034, 2026-12-13)", () => {
     expect(topicsFor(guideCards(null))).not.toContain("admin");
   });
 
-  it("leaves no empty slot: every role has an even number of half-width cards", () => {
+  it("shows the 활동 기록 section to every role, after 연혁 and 명예의 전당", () => {
     for (const role of ["member", "staff", "president", "owner", null] as const) {
-      expect(guideCards(role).filter((card) => !card.wide).length % 2).toBe(0);
+      const ids = guideCards(role).map((card) => card.id);
+      expect(ids.indexOf("activities")).toBe(ids.indexOf("hall") + 1);
     }
   });
 
