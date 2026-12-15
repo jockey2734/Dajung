@@ -41,7 +41,10 @@ describe("PantryShelf (2026-12-15)", () => {
     );
     const coffee = screen.getByRole("article", { name: "원두" });
     expect(within(coffee).getByText("75%")).toBeInTheDocument();
-    expect(within(coffee).getByText("약 875g · 2개")).toBeInTheDocument();
+    // The grams join the one readout line when the label is wide enough.
+    // 라벨이 넉넉하면 그램이 잔량 한 줄에 붙는다.
+    expect(coffee.querySelector("[data-readout-grams]")).toHaveTextContent("약 875g ·");
+    expect(coffee.querySelector("[data-readout]")).toHaveTextContent("75%·약 875g · 2개");
     const tea = screen.getByRole("article", { name: "대홍포" });
     expect(tea).toHaveAttribute("data-tin", "tea");
     expect(within(tea).getByText("부족")).toBeInTheDocument();
@@ -66,7 +69,9 @@ describe("PantryShelf (2026-12-15)", () => {
     // The kind is in the vessel's shape and, for screen readers, on the label.
     // 종류는 용기 모양에 있고, 화면 읽기용으로 라벨에도 있다.
     expect(within(coffee).getByText("커피")).toHaveClass("sr-only");
-    expect(within(coffee).getByText("산미 있는 에티오피아")).toHaveClass("truncate");
+    // The memo is read out but not drawn on the shelf (운하 brief, 2026-12-16).
+    // 메모는 읽어 주되 선반에는 그리지 않는다 (운하 브리프, 2026-12-16).
+    expect(within(coffee).getByText("메모: 산미 있는 에티오피아")).toHaveClass("sr-only");
     // The tin fills from the bottom to its % in the lid's tint; amber when low
     // (운하 2026-12-15, was a progress bar).
     // 통이 % 높이만큼 아래부터 뚜껑 색으로 찬다. 부족하면 호박색 (운하 2026-12-15).
@@ -177,14 +182,46 @@ describe("PantryShelf standing cabinet (2026-12-15)", () => {
 // 크기와 다듬기 (운하 improve.md, 2026-12-15): 소품은 실물 크기로, 좁은 라벨에서는 잔량
 // 표시가 "·" 없이 두 줄로, 빈 자리는 평소에 조용하게.
 describe("PantryShelf scale and polish (2026-12-15)", () => {
-  it("stacks the readout in a narrow label and shows the dot only when it fits", () => {
-    render(<PantryShelf items={[item({})]} canEdit={false} onUpdate={vi.fn()} onAdd={vi.fn()} onDelete={vi.fn()} />);
+  it("keeps every label one readout line, 부족 inline, grams only when wide", () => {
+    render(
+      <PantryShelf
+        items={[item({}), item({ id: "2", name: "대홍포", kind: "tea", remaining_pct: 25, quantity: 1, estimated_g: 25 })]}
+        canEdit={false}
+        onUpdate={vi.fn()}
+        onAdd={vi.fn()}
+        onDelete={vi.fn()}
+      />,
+    );
     const label = document.querySelector("[data-tin-label]");
     expect(label).toHaveClass("@container");
-    const dot = label?.querySelector("[data-readout-dot]");
-    expect(dot).toHaveClass("hidden", "@[10rem]:inline");
-    expect(dot?.parentElement).toHaveClass("flex-col", "@[10rem]:flex-row");
+    const readout = label?.querySelector("[data-readout]");
+    expect(readout).toHaveClass("flex", "whitespace-nowrap");
+    expect(readout).not.toHaveClass("flex-col");
+    expect(label?.querySelector("[data-readout-grams]")).toHaveClass("hidden", "@[7rem]:inline");
+    // 부족 sits in the readout line, right after the %, not on a line of its own.
+    // 부족은 따로 한 줄이 아니라 잔량 줄 안, % 바로 뒤에 있다.
+    const tea = screen.getByRole("article", { name: "대홍포" });
+    const low = tea.querySelector("[data-low]");
+    expect(low).toHaveTextContent("부족");
+    // A narrow label shows only the amber dot; the word stays for screen readers.
+    // 좁은 라벨은 호박색 점만, 낱말은 화면 읽기용으로 남는다.
+    expect(low?.querySelector(".sr-only")).toHaveClass("@[6.5rem]:not-sr-only");
+    expect(tea.querySelector("[data-readout-grams]")).toHaveClass("@[8.5rem]:inline");
+    expect(low?.parentElement).toHaveAttribute("data-readout");
+    expect(low?.previousElementSibling).toHaveTextContent("25%");
   });
+
+  it("anchors the label low in each container, clear of the level window", () => {
+    render(<PantryShelf items={[item({}), item({ id: "2", name: "대홍포", kind: "tea" })]} canEdit={false} onUpdate={vi.fn()} onAdd={vi.fn()} onDelete={vi.fn()} />);
+    for (const label of document.querySelectorAll("[data-tin-label]")) {
+      const slot = label.parentElement as HTMLElement;
+      expect(slot.className).toMatch(/pr-\[1[23]%\]/);
+      const body = slot.closest(".flex-col") as HTMLElement;
+      expect(body).toHaveClass("justify-end");
+      expect(body.className).not.toMatch(/justify-center/);
+    }
+  });
+
 
   it("keeps the add slot at half opacity until hover or focus", () => {
     render(<PantryShelf items={[]} canEdit onUpdate={vi.fn()} onAdd={vi.fn()} onDelete={vi.fn()} />);
