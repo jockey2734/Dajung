@@ -454,6 +454,9 @@ class PantryItem(Base):
     # 이 품목의 봉지·통 수. remaining_pct는 연 한 개의 잔량이다 (운하, 2026-12-05).
     quantity: Mapped[int] = mapped_column(Integer(), default=1, server_default="1")
     note: Mapped[str | None] = mapped_column(Text)
+    # Chosen container skin (2026-12-15); null = the kind's default look.
+    # 고른 용기 스킨 (2026-12-15). null = 종류별 기본 모양.
+    skin: Mapped[str | None] = mapped_column(String(30))
     updated_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(

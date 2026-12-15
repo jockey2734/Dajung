@@ -15,12 +15,14 @@ from api.app.core.deps import CurrentUser, PantryEditor, SessionDep
 from api.app.core.errors import ApiError
 from api.app.db.models import PantryItem, User
 from api.app.schemas.pantry import (
+    PANTRY_SKINS,
     CoffeeAlertOut,
     PantryItemCreate,
     PantryItemOut,
     PantryItemResponse,
     PantryItemUpdate,
     PantryListResponse,
+    PantrySkin,
     PantryUserOut,
 )
 
@@ -55,6 +57,9 @@ def _build_item_out(item: PantryItem, user: User) -> PantryItemOut:
         quantity=item.quantity,
         estimated_g=estimated_grams(item),
         note=item.note,
+        # A skin no longer offered reads back as the default look.
+        # 더는 없는 스킨은 기본 모양으로 읽힌다.
+        skin=cast(PantrySkin, item.skin) if item.skin in PANTRY_SKINS else None,
         updated_by=PantryUserOut(id=user.id, name=user.name),
         created_at=item.created_at,
         updated_at=item.updated_at,
@@ -110,6 +115,7 @@ async def create_pantry_item(
         capacity_g=req.capacity_g,
         quantity=req.quantity,
         note=req.note,
+        skin=req.skin,
         updated_by=current_user.id,
     )
     session.add(new_item)
@@ -152,6 +158,8 @@ async def update_pantry_item(
         item.quantity = req.quantity
     if "note" in req.model_fields_set:
         item.note = req.note
+    if "skin" in req.model_fields_set:
+        item.skin = req.skin
 
     item.updated_by = current_user.id
     await session.commit()

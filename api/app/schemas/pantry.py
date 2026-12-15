@@ -7,9 +7,24 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
-from typing import Literal
+from typing import Literal, get_args
 
 from pydantic import BaseModel, ConfigDict, Field
+
+# Container skins on the standing 찻장 (2026-12-15). null = the kind's default look.
+# Not a DB CHECK: a new skin needs only this line, and a retired one reads back as null.
+# 서 있는 찻장의 용기 스킨 (2026-12-15). null = 종류별 기본 모양.
+# DB CHECK가 아니라서 새 스킨은 이 줄만 고치면 되고, 뺀 스킨은 null로 읽힌다.
+PantrySkin = Literal[
+    "dahongpao_red",
+    "longjing_jade",
+    "silver_needle_white",
+    "puerh_cake",
+    "kraft_pouch",
+    "black_pouch",
+    "cork_jar",
+]
+PANTRY_SKINS: tuple[str, ...] = get_args(PantrySkin)
 
 
 class PantryUserOut(BaseModel):
@@ -26,6 +41,7 @@ class PantryItemCreate(BaseModel):
     # 봉지·통 수. remaining_pct는 연 한 개의 잔량. 0 = 남은 것 없음.
     quantity: int = Field(1, ge=0, le=999)
     note: str | None = None
+    skin: PantrySkin | None = None
 
 
 class PantryItemUpdate(BaseModel):
@@ -35,6 +51,9 @@ class PantryItemUpdate(BaseModel):
     capacity_g: int | None = None
     quantity: int | None = Field(None, ge=0, le=999)
     note: str | None = None
+    # Sent as null = back to the kind's default look; left out = unchanged.
+    # null로 보내면 종류별 기본 모양으로, 빼면 그대로.
+    skin: PantrySkin | None = None
 
 
 class PantryItemOut(BaseModel):
@@ -48,6 +67,7 @@ class PantryItemOut(BaseModel):
     quantity: int
     estimated_g: int | None
     note: str | None
+    skin: PantrySkin | None
     updated_by: PantryUserOut
     created_at: datetime
     updated_at: datetime
