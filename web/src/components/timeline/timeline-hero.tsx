@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronDown, Trophy } from "lucide-react";
+import { ChevronDown, NotebookPen, Trophy } from "lucide-react";
 import { motion } from "motion/react";
 
 // Smooth "ease out expo"-like curve shared by the page's entrances.
@@ -44,13 +44,22 @@ export function TimelineHero({ founded, still }: { founded: number | null; still
       <motion.p {...rise(0.65)} className="relative mt-3 text-body-sm text-mocha">
         우리가 걸어온 길
       </motion.p>
-      <motion.div {...rise(0.8)} className="relative mt-8">
+      <motion.div {...rise(0.8)} className="relative mt-8 flex flex-wrap justify-center gap-3">
         <Link
           href="/history/hall-of-fame"
           className="inline-flex items-center gap-2 rounded-full bg-[#2C1D15] px-5 py-2.5 text-body-sm font-medium text-[#F1CD86] shadow-[0_8px_24px_-10px_rgba(44,29,21,0.8)] transition-transform hover:-translate-y-0.5"
         >
           <Trophy aria-hidden className="size-4" />
           명예의 전당
+        </Link>
+        {/* 활동 기록 beside it (2026-12-15): the same pill, quieter, in the page amber.
+            옆에 활동 기록 (2026-12-15): 같은 알약을 연혁 호박색으로 조용하게. */}
+        <Link
+          href="/history/activities"
+          className="inline-flex items-center gap-2 rounded-full border border-primary/40 bg-canvas/70 px-5 py-2.5 text-body-sm font-medium text-primary transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          <NotebookPen aria-hidden className="size-4" />
+          활동 기록
         </Link>
       </motion.div>
       <motion.div
