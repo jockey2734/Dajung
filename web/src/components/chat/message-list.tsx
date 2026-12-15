@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { Globe, ThumbsDown, ThumbsUp } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Check, Copy, Globe, ThumbsDown, ThumbsUp } from "lucide-react";
 import { FeedbackReasonBox } from "@/components/chat/feedback-reason-box";
 import { Button } from "@/components/ui/button";
 import { RagProgress } from "@/components/chat/rag-progress";
@@ -115,6 +115,57 @@ function FeedbackButtons({
         <ThumbsDown className="size-3.5" />
       </Button>
     </div>
+  );
+}
+
+// The answer as plain text for the clipboard: the [n] markers (and the space before
+// them) are dropped, since the source chips don't come along (운하 2026-12-15).
+// 클립보드용 답 글: [n] 마커와 그 앞 공백은 뺀다. 출처 칩은 같이 복사되지 않으니까
+// (운하 2026-12-15).
+export function copyableAnswer(content: string): string {
+  return content
+    .replace(/[ \t]*(?:\[\d+\][ \t]*)+(?=[.,!?;:)。、])/g, "")
+    .replace(/[ \t]*\[\d+\]/g, "")
+    .trim();
+}
+
+// Copy next to 👍 👎: the icon turns into a check with "복사됨" for 1.5s; a failed
+// copy says so instead of pretending.
+// 👍 👎 옆 복사: 1.5초 동안 아이콘이 체크로 바뀌고 "복사됨"이 뜬다. 복사에 실패하면
+// 된 척하지 않고 그렇게 말한다.
+function CopyButton({ content }: { content: string }) {
+  const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (timer.current) clearTimeout(timer.current);
+  }, []);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(copyableAnswer(content));
+      setState("copied");
+    } catch {
+      setState("failed");
+    }
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => setState("idle"), 1500);
+  };
+  return (
+    <span className="flex items-center gap-1">
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-xs"
+        aria-label="답 복사"
+        title="답 복사"
+        className={cn("opacity-60 hover:opacity-100", state === "copied" && "text-primary opacity-100")}
+        onClick={() => void copy()}
+      >
+        {state === "copied" ? <Check aria-hidden className="size-3.5" /> : <Copy aria-hidden className="size-3.5" />}
+      </Button>
+      <span aria-live="polite" className="text-micro text-muted-foreground">
+        {state === "copied" ? "복사됨" : state === "failed" ? "복사하지 못했습니다" : ""}
+      </span>
+    </span>
   );
 }
 
@@ -252,10 +303,11 @@ export function MessageList({
                   icon-xs size-6): done 시점엔 id가 아직 턴 로컬이라 버튼은
                   refreshMessages가 실제 id로 바꾼 뒤 오른쪽에 덧붙기만 한다 —
                   가로·세로 밀림 없음 (webapp-spec S29). */}
-              {message.status === "done" && (showFeedback || message.createdAt || message.paidUntil) && (
+              {message.status === "done" && (showFeedback || message.createdAt || message.paidUntil || message.content) && (
                 <div className="flex min-h-6 items-center gap-2">
                   <MessageTime createdAt={message.createdAt} />
                   <PaidBadge paidUntil={message.paidUntil} />
+                  {message.content && <CopyButton content={message.content} />}
                   {showFeedback && onFeedback && (
                     <FeedbackButtons
                       rating={message.myFeedback}

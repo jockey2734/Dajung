@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MessageList } from "./message-list";
+import { MessageList, copyableAnswer } from "./message-list";
 import type { ChatMessage } from "@/lib/chat-types";
 
 afterEach(() => {
@@ -412,5 +412,41 @@ describe("MessageList answer look and source chips (2026-12-15)", () => {
       />,
     );
     expect(screen.queryByRole("button", { name: /^출처 / })).toBeNull();
+  });
+});
+
+// 2026-12-15 chat micro-polish: copy next to 👍 👎, and no gap between a citation
+// badge and the punctuation after it.
+// 2026-12-15 채팅 다듬기: 👍 👎 옆 복사, 인용 배지와 뒤따르는 문장 부호 사이 빈칸 없음.
+describe("MessageList copy and citation spacing (2026-12-15)", () => {
+  function doc(marker: number) {
+    return { kind: "doc" as const, marker, source_file: "회칙.md", locator: "", category: "지식", semester: null, snippet: "" };
+  }
+
+  it("copies the answer without [n] markers and says 복사됨", async () => {
+    const user = userEvent.setup();
+    const writeText = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue();
+    render(<MessageList messages={[doneAssistant({ content: "회비는 2만 원입니다 [2]. 끝[3][4]", citations: [doc(2)] })]} />);
+    await user.click(screen.getByRole("button", { name: "답 복사" }));
+    expect(writeText).toHaveBeenCalledWith("회비는 2만 원입니다. 끝");
+    expect(await screen.findByText("복사됨")).toBeInTheDocument();
+  });
+
+  it("leaves no space before the punctuation when a marker had one", () => {
+    expect(copyableAnswer("가집니다 [2] . 따릅니다 [3] , 끝 [2][3] .")).toBe("가집니다. 따릅니다, 끝.");
+  });
+
+  it("says so when the copy fails", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(new Error("denied"));
+    render(<MessageList messages={[doneAssistant()]} />);
+    await user.click(screen.getByRole("button", { name: "답 복사" }));
+    expect(await screen.findByText("복사하지 못했습니다")).toBeInTheDocument();
+  });
+
+  it("puts the period right after the badge", () => {
+    const { container } = render(<MessageList messages={[doneAssistant({ content: "가집니다 [2] .", citations: [doc(2)] })]} />);
+    const paragraph = container.querySelector(".markdown-content p");
+    expect(paragraph?.textContent).toBe("가집니다 [2].");
   });
 });
