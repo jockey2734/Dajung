@@ -12,10 +12,10 @@ const THEMES: { prefix: string; theme: PageTheme }[] = [
   { prefix: "/pantry", theme: "pantry" },
   { prefix: "/files", theme: "files" },
   { prefix: "/info", theme: "info" },
+  { prefix: "/activities", theme: "activities" },
   // Before /history: the first matching prefix wins.
   // /history보다 앞에 — 먼저 맞는 접두어가 이긴다.
   { prefix: "/history/hall-of-fame", theme: "hall" },
-  { prefix: "/history/activities", theme: "activities" },
   { prefix: "/history", theme: "history" },
 ];
 

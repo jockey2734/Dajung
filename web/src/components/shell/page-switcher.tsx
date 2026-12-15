@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ClipboardList, Coffee, FileText, Landmark, MessageSquare } from "lucide-react";
+import { ClipboardList, Coffee, FileText, Landmark, MessageSquare, NotebookPen } from "lucide-react";
 import { pageThemeFor } from "@/components/shell/page-theme";
 import { showsPage } from "@/lib/roles";
 import { cn } from "@/lib/utils";
@@ -13,6 +13,9 @@ export const PAGES = [
   { href: "/pantry", label: "찻장", icon: Coffee },
   { href: "/files", label: "자료", icon: FileText },
   { href: "/info", label: "정보", icon: ClipboardList },
+  // 활동 기록, its own tab since 2026-12-15 (운하: not inside 연혁).
+  // 활동 기록. 2026-12-15부터 자기 탭 (운하: 연혁 안에 두지 않음).
+  { href: "/activities", label: "활동", icon: NotebookPen },
   { href: "/history", label: "연혁", icon: Landmark },
 ] as const;
 
@@ -36,7 +39,7 @@ export function PageSwitcher({ role }: { role: Role | null }) {
             // 버튼마다 제 페이지 테마를 달아, 채팅 중에도 찻장에 올리면 초록이 미리 보인다.
             data-page={pageThemeFor(href) ?? "chat"}
             className={cn(
-              "flex items-center gap-1.5 rounded-md px-3 py-1.5 text-body-sm-medium transition-colors",
+              "flex items-center gap-1 rounded-md px-2 py-1.5 text-body-sm-medium whitespace-nowrap transition-colors md:gap-1.5 md:px-3",
               // The selected page wears its own colour (page-theme.tsx sets the
               // primary family per page; chat stays espresso).
               // 선택된 페이지는 제 색을 입는다 (page-theme.tsx가 페이지마다 primary를

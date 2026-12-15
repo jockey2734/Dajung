@@ -80,7 +80,6 @@ describe("ActivitiesClient (활동 기록, 2026-12-15)", () => {
     renderAs("member");
 
     expect(screen.getByRole("heading", { name: "활동 기록", level: 1 })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "연혁" })).toHaveAttribute("href", "/history");
     expect(screen.getByText("활동 2개")).toBeInTheDocument();
     // Cups run oldest first, the first one empty (no tea), the second 보이차.
     // 찻잔은 오래된 것부터: 첫 잔은 비었고(차 없음) 둘째는 보이차.

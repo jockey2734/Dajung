@@ -1,8 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
-import { ArrowLeft, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 
 import { ActivityCard } from "@/components/activities/activity-card";
 import { ActivitySheet } from "@/components/activities/activity-sheet";
@@ -69,14 +68,7 @@ export function ActivitiesClient() {
 
   return (
     <div className="mx-auto w-full max-w-3xl flex-1 px-4 pb-20 sm:px-6">
-      <Link
-        href="/history"
-        className="mt-4 inline-flex items-center gap-1 text-caption text-mocha hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-      >
-        <ArrowLeft aria-hidden="true" className="size-3.5" />
-        연혁
-      </Link>
-      <header className="mt-4 flex flex-wrap items-end justify-between gap-3">
+      <header className="mt-8 flex flex-wrap items-end justify-between gap-3">
         <h1 className="font-heading text-4xl font-bold text-ink">활동 기록</h1>
         {canWrite && (
           <Button onClick={() => openSheet(null)}>

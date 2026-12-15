@@ -20,7 +20,9 @@ export function TopBar({ userName, role }: { userName: string; role: Role | null
           <Image src="/icons/mascot-192.png" alt="다정 마스코트" width={20} height={20} unoptimized />
           {/* Phones show the mascot only; the name would crowd the icons.
               휴대폰은 마스코트만 — 이름까지 두면 아이콘과 부딪힌다. */}
-          <span className="hidden whitespace-nowrap sm:inline">다정 AI</span>
+          {/* Wordmark from md up: six page pills need the room at 640–767px (2026-12-15).
+              md부터 글자 로고: 640–767px에서는 페이지 버튼 6개가 자리를 쓴다 (2026-12-15). */}
+          <span className="hidden whitespace-nowrap md:inline">다정 AI</span>
         </Link>
         <PageSwitcher role={role} />
       </div>
