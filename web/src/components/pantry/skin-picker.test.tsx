@@ -74,6 +74,40 @@ describe("용기 스킨 (운하 brief, 2026-12-15)", () => {
     expect(stages).toEqual(["wrapped", "peeled", "cut", "chunks", "empty"]);
   });
 
+  it("draws pressed-leaf fibres, never a tiled pattern, and a truly empty gap at 50%", () => {
+    const at = (pct: 75 | 50 | 25 | 0) => {
+      cleanup();
+      render(
+        <PantryShelf
+          items={[{ ...ITEM, name: "보이 숙차", kind: "tea", skin: "puerh_cake", remaining_pct: pct }]}
+          canEdit={false}
+          onUpdate={vi.fn()}
+          onAdd={vi.fn()}
+          onDelete={vi.fn()}
+        />,
+      );
+      return screen.getByRole("article", { name: "보이 숙차" });
+    };
+    let cake = at(50);
+    expect(cake.querySelector("pattern")).toBeNull();
+    expect(cake.querySelectorAll("[data-cake-leaf] path").length).toBeGreaterThan(40);
+    // Nothing round is painted over the cut: the sheen follows the cut outline.
+    // 잘린 곳 위에 둥근 것을 칠하지 않는다: 광은 잘린 윤곽을 따른다.
+    expect(cake.querySelector("svg > circle")).toBeNull();
+    expect(cake.querySelector("[data-cake-break]")).not.toBeNull();
+    cake = at(75);
+    expect(cake.querySelector("[data-cake-leaf]")).not.toBeNull();
+    // 25%: chunks on a flat wrapper; 0%: the bare stand and a small wrapper, no pegs.
+    // 25%: 납작한 포장지 위 조각, 0%: 빈 받침과 작은 포장지, 못 없음.
+    cake = at(25);
+    expect(cake.querySelector("[data-cake-wrapper]")).not.toBeNull();
+    expect(cake.querySelector("[data-cake-leaf]")).not.toBeNull();
+    cake = at(0);
+    expect(cake.querySelector("[data-cake-wrapper]")).not.toBeNull();
+    expect(cake.querySelector("[data-cake-leaf]")).toBeNull();
+    expect(cake.querySelectorAll("rect.fill-oak-deep")).toHaveLength(0);
+  });
+
   it("draws the picked skin on the shelf behind the same label", () => {
     render(
       <PantryShelf

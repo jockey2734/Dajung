@@ -175,7 +175,7 @@ function TeaTin({ remainingPct, children, tone }: ArtProps & { tone: keyof typeo
       </span>
       <div
         className={cn(
-          "tin-metal tin-brushed relative flex h-[188px] flex-col justify-center rounded-b-[6px] shadow-[inset_0_-2px_4px_rgba(0,0,0,0.25)]",
+          "tin-metal tin-brushed relative flex h-[188px] flex-col justify-end pb-3.5 rounded-b-[6px] shadow-[inset_0_-2px_4px_rgba(0,0,0,0.25)]",
           t.body,
         )}
       >
@@ -188,7 +188,7 @@ function TeaTin({ remainingPct, children, tone }: ArtProps & { tone: keyof typeo
             왼쪽의 반사광 줄. */}
         <span aria-hidden className="absolute top-1 bottom-1 left-[11%] w-[7%] rounded-full bg-white/20 blur-[1px]" />
         <LevelWindow pct={remainingPct} tint="border-tin-gold/80 bg-tin-gold/70" />
-        <div className="relative px-[9%]">{children}</div>
+        <div className="relative pr-[12%] pl-[6%]">{children}</div>
       </div>
     </div>
   );
@@ -228,12 +228,12 @@ function PorcelainTin({ remainingPct, children }: ArtProps) {
         <span className="absolute -top-2 left-1/2 h-2.5 w-[30%] -translate-x-1/2 rounded-t-full bg-porcelain shadow-[inset_0_1px_0_white,inset_0_-1px_1px_rgba(0,0,0,0.12)]" />
         <span className="tin-metal relative -mx-[3%] block h-[16px] rounded-t-[8px] border-b border-black/15 bg-tin-silver shadow-[inset_0_1px_0_rgba(255,255,255,0.6),0_2px_3px_rgba(0,0,0,0.22)]" />
       </span>
-      <div className="porcelain-glaze relative flex h-[190px] flex-col justify-center rounded-b-[14px] shadow-[inset_0_-3px_6px_rgba(90,80,60,0.18),inset_0_0_0_1px_rgba(120,110,90,0.16)]">
+      <div className="porcelain-glaze relative flex h-[190px] flex-col justify-end pb-4.5 rounded-b-[14px] shadow-[inset_0_-3px_6px_rgba(90,80,60,0.18),inset_0_0_0_1px_rgba(120,110,90,0.16)]">
         <span aria-hidden className="absolute inset-x-[6%] top-3 h-px bg-porcelain-line/55" />
         <span aria-hidden className="absolute inset-x-[6%] bottom-4 h-px bg-porcelain-line/55" />
         <span aria-hidden className="absolute top-2 bottom-3 left-[12%] w-[9%] rounded-full bg-white/55 blur-[2px]" />
         <LevelWindow pct={remainingPct} tint="border-tin-silver bg-tin-silver/90" track="bg-black/15" />
-        <div className="relative px-[9%]">{children}</div>
+        <div className="relative pr-[12%] pl-[6%]">{children}</div>
       </div>
     </div>
   );
@@ -270,7 +270,7 @@ function CoffeePouch({ remainingPct, children, tone }: ArtProps & { tone: keyof 
         <div className={cn("absolute inset-0", t.body)} />
         <span aria-hidden data-valve="" className={cn("absolute top-3 left-1/2 size-2.5 -translate-x-1/2 rounded-full ring-2", t.valve)} />
         <LevelWindow pct={remainingPct} tint="border-roast/70 bg-roast/80" track={t.track} />
-        <div className="relative flex h-full flex-col justify-center px-[10%]">{children}</div>
+        <div className="relative flex h-full flex-col justify-end pr-[13%] pb-3.5 pl-[7%]">{children}</div>
       </div>
     </div>
   );
@@ -287,12 +287,12 @@ function GlassJar({ remainingPct, children }: ArtProps) {
         className="relative mx-auto block h-5 w-[50%] rounded-t-[6px] rounded-b-[3px] bg-cork bg-[radial-gradient(circle_at_30%_40%,rgba(90,60,30,0.35)_0_1px,transparent_1.5px),radial-gradient(circle_at_70%_65%,rgba(90,60,30,0.3)_0_1px,transparent_1.5px)] bg-size-[7px_7px,9px_9px] shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_2px_2px_rgba(0,0,0,0.2)]"
       />
       <span aria-hidden className="mx-auto block h-2 w-[60%] border-x border-white/70 bg-white/35" />
-      <div className="relative flex h-[176px] flex-col justify-center overflow-hidden rounded-[22px] rounded-t-[14px] border border-white/70 bg-white/45 shadow-[inset_0_0_12px_rgba(255,255,255,0.6),0_1px_2px_rgba(0,0,0,0.12)] backdrop-blur-[2px]">
+      <div className="relative flex h-[176px] flex-col justify-end pb-3.5 overflow-hidden rounded-[22px] rounded-t-[14px] border border-white/70 bg-white/45 shadow-[inset_0_0_12px_rgba(255,255,255,0.6),0_1px_2px_rgba(0,0,0,0.12)] backdrop-blur-[2px]">
         <Fill pct={remainingPct} className="" tint="border-sand/80 bg-[#D9B77E]/45" />
         {/* The glass reflection streak down the left edge.
             왼쪽 가장자리의 유리 반사 줄. */}
         <span aria-hidden className="absolute top-3 bottom-5 left-[9%] w-[6%] rounded-full bg-white/75" />
-        <div className="relative px-[11%]">{children}</div>
+        <div className="relative px-[7%]">{children}</div>
       </div>
     </div>
   );
@@ -308,7 +308,7 @@ function PaperLabel({ item, canEdit, onEdit, onFinish, onDelete }: VesselProps) 
     <div
       data-tin-label=""
       className={cn(
-        "@container relative rounded-[3px] bg-label-paper px-2 pt-1.5 pb-2 text-left shadow-[0_1px_2px_rgba(44,29,21,0.3),inset_0_0_0_1px_rgba(120,92,62,0.12)]",
+        "@container relative rounded-[3px] bg-label-paper px-2 pt-1 pb-1.5 text-left shadow-[0_1px_2px_rgba(44,29,21,0.3),inset_0_0_0_1px_rgba(120,92,62,0.12)]",
         // With reduced motion the lift is off, so the label rings on hover instead.
         // 동작 줄이기에서는 들림이 없어서 대신 라벨에 테두리가 생긴다.
         canEdit && "motion-reduce:group-hover:ring-2 motion-reduce:group-hover:ring-oak-deep",
@@ -316,7 +316,7 @@ function PaperLabel({ item, canEdit, onEdit, onFinish, onDelete }: VesselProps) 
     >
       <span className="sr-only">{KIND_LABELS[item.kind]}</span>
       <div className="flex items-start gap-0.5">
-        <p className="line-clamp-2 min-w-0 flex-1 font-heading text-[16px] leading-snug font-semibold tracking-tight wrap-break-word break-keep text-ink sm:text-[17px]">
+        <p className="line-clamp-2 min-w-0 flex-1 font-heading text-[13px] leading-tight font-semibold tracking-tight wrap-break-word break-keep text-ink @[6rem]:text-[14px] @[7rem]:text-[16px] @[8rem]:text-[17px]">
           {item.name}
         </p>
         {canEdit && (
@@ -329,26 +329,41 @@ function PaperLabel({ item, canEdit, onEdit, onFinish, onDelete }: VesselProps) 
           />
         )}
       </div>
-      {low && (
-        <span className="mt-0.5 inline-flex items-center gap-1 text-micro font-semibold text-[#9A5B13]">
-          <span aria-hidden className="size-1.5 rounded-full bg-[#D97706]" />
-          부족
-        </span>
-      )}
-      {item.note && <p className="truncate text-micro text-mocha">{item.note}</p>}
-      {/* The readout sits on one line when the label is wide enough, else the
-          percentage and the amount stack, so no line ends on a lone "·" (운하 improve.md,
-          2026-12-15). The label is the container, so this follows the cell, not the screen.
-          라벨이 넉넉하면 잔량 표시가 한 줄, 좁으면 퍼센트와 양이 두 줄로 쌓여 "·"가 줄
-          끝에 홀로 남지 않는다 (운하 improve.md, 2026-12-15). 라벨 자체가 기준이라 화면이
-          아니라 칸 너비를 따른다. */}
-      <p className="mt-1 flex flex-col text-caption whitespace-nowrap tabular-nums @[10rem]:flex-row @[10rem]:items-baseline @[10rem]:gap-x-1">
+      {/* The memo stays for screen readers and in 목록 view; on the shelf it would add a
+          line and push the label over the art (운하 brief, 2026-12-16).
+          메모는 화면 읽기와 목록 보기에 남는다. 선반에서는 줄이 늘어 라벨이 그림을 덮는다
+          (운하 브리프, 2026-12-16). */}
+      {item.note && <span className="sr-only">메모: {item.note}</span>}
+      {/* One readout line for every label, 부족 inline after the %, so a low label is never
+          taller than the others. The grams join only when the label is wide enough
+          (운하 brief, 2026-12-16; they stay in 목록 view and the edit sheet).
+          라벨마다 잔량 한 줄, 부족은 % 바로 뒤에 붙어 부족한 라벨도 더 커지지 않는다.
+          그램은 라벨이 넉넉할 때만 붙는다 (운하 브리프, 2026-12-16. 목록 보기와 수정
+          창에는 늘 있다). */}
+      <p
+        data-readout=""
+        className="mt-0.5 flex items-center gap-x-1 overflow-hidden text-caption whitespace-nowrap tabular-nums"
+      >
         <span className={cn("font-semibold", amber ? "text-[#9A5B13]" : "text-ink")}>{item.remaining_pct}%</span>
-        <span aria-hidden data-readout-dot="" className="hidden text-taupe @[10rem]:inline">
+        {low && (
+          <span data-low="" title="부족" className="inline-flex items-center gap-0.5 text-micro font-semibold text-[#9A5B13]">
+            <span aria-hidden className="size-1.5 rounded-full bg-[#D97706]" />
+            {/* A narrow label keeps the amber dot and reads the word out loud.
+                좁은 라벨은 호박색 점만 두고 낱말은 읽어 준다. */}
+            <span className="sr-only @[6.5rem]:not-sr-only">부족</span>
+          </span>
+        )}
+        {/* In a narrow low label the amber dot already parts % from the count.
+            좁은 부족 라벨에서는 호박색 점이 이미 %와 개수를 나눈다. */}
+        <span aria-hidden className={cn("text-taupe", low && "hidden @[6.5rem]:inline")}>
           ·
         </span>
-        <span className="text-mocha">
-          {grams ? `${grams} · ` : ""}
+        <span className="truncate text-mocha">
+          {grams && (
+            <span data-readout-grams="" className={cn("hidden", low ? "@[8.5rem]:inline" : "@[7rem]:inline")}>
+              {grams} ·{" "}
+            </span>
+          )}
           {item.quantity}개
         </span>
       </p>

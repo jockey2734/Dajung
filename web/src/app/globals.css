@@ -97,6 +97,10 @@
   --color-cake-paper-shade: #D6C8A8;
   --color-cake-tea: #4A2E1C;
   --color-cake-tea-light: #7A5233;
+  /* Pressed-leaf fibres (2026-12-16): the deep umber of the folds and the golden tips.
+     눌린 찻잎 결 (2026-12-16): 접힌 잎의 짙은 암갈색과 금빛 싹. */
+  --color-cake-tea-deep: #2B190F;
+  --color-cake-tea-tip: #A87A47;
   --color-cake-seal: #B8322A;
   --color-kraft: #C4A484;
   --color-roast: #7C5A40;
