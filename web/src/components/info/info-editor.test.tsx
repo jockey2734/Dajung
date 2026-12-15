@@ -97,8 +97,38 @@ describe("InfoEditor", () => {
     serve({ "GET /api/info": () => Response.json(SAVED) });
     render(<InfoEditor />);
     const fee = await screen.findByRole("textbox", { name: "회비" });
-    expect(fee).toHaveClass("border-transparent", "hover:border-primary/25", "focus-visible:border-primary");
+    expect(fee).toHaveClass(
+      "border-transparent",
+      "hover:shadow-[inset_0_-1px_0_var(--color-hairline-strong)]",
+      "focus-visible:shadow-[inset_0_-2px_0_var(--primary)]",
+      "focus-visible:ring-0",
+    );
     expect(fee).not.toHaveClass("border-input");
+  });
+
+  // Property rows, quiet guidance and preview code chips (운하 improve.md, 2026-12-15).
+  // 속성 줄, 조용한 안내, 미리보기 코드 칩 (운하 improve.md, 2026-12-15).
+  it("tints a property row on hover and focus, and keeps the guidance quiet", async () => {
+    serve({ "GET /api/info": () => Response.json(SAVED) });
+    render(<InfoEditor />);
+    const fee = await screen.findByRole("textbox", { name: "회비" });
+    expect(fee.closest("[data-property-row]")).toHaveClass("hover:bg-ink/[0.025]", "focus-within:bg-primary-soft/25", "rounded-md");
+    const note = screen.getByRole("note");
+    expect(note).toHaveTextContent("연락처·계좌번호 같은 개인정보는 적지 마세요.");
+    expect(note).toHaveClass("text-caption");
+    expect(note.querySelector("[data-caution-icon]")).toHaveClass("text-[var(--info-caution)]");
+  });
+
+  it("marks the preview so inline code gets the chip style", async () => {
+    const user = userEvent.setup();
+    serve({ "GET /api/info": () => Response.json(SAVED) });
+    render(<InfoEditor />);
+    await screen.findByDisplayValue("Teams");
+    await user.click(screen.getByRole("button", { name: "편집" }));
+    await user.type(screen.getByRole("textbox", { name: "추가 정보" }), "예산안 `파일.xlsx`");
+    await user.click(screen.getByRole("button", { name: "미리보기" }));
+    const shown = screen.getByRole("region", { name: "추가 정보 미리보기" });
+    expect(within(shown).getByText("파일.xlsx").closest(".info-preview")).not.toBeNull();
   });
 
   it("says when there are unsaved changes, next to 저장", async () => {
