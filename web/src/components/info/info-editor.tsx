@@ -31,11 +31,13 @@ const FIELD_EXAMPLES: Record<string, string> = {
 };
 
 // Answer boxes read like Notion properties: no line at rest, a faint 홍차 wash and line
-// on hover, the page colour on focus (운하 improve.md, 2026-12-15).
+// on hover, the page colour on focus (운하 improve.md, 2026-12-15). Touch screens have
+// no hover, so there a faint line stays at rest to show where to type.
 // 답 칸은 Notion 속성처럼: 평소엔 선 없음, hover에 옅은 홍차 빛과 선, focus에 페이지 색
-// (운하 improve.md, 2026-12-15).
+// (운하 improve.md, 2026-12-15). 터치 화면은 hover가 없어서 평소에도 옅은 선을 둬
+// 어디에 쓰는지 보이게 한다.
 const PROPERTY_INPUT =
-  "border-transparent bg-transparent hover:border-primary/25 hover:bg-primary-soft/35 focus-visible:border-primary focus-visible:bg-canvas focus-visible:ring-primary/15";
+  "border-transparent bg-transparent pointer-coarse:border-hairline-strong/70 hover:border-primary/25 hover:bg-primary-soft/35 focus-visible:border-primary focus-visible:bg-canvas focus-visible:ring-primary/15";
 
 const STATUS_TEXT: Record<IndexStatus, string> = {
   pending: "답변 반영 중…",
