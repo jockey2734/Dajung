@@ -27,7 +27,7 @@ describe("MemorySection (plan I-3)", () => {
     // 그려진 미리보기로 연다 (운하 2026-12-13). 편집을 누르면 칸이 나온다.
     const shown = screen.getByRole("region", { name: "메모리 미리보기" });
     expect(within(shown).getByRole("listitem")).toHaveTextContent("인수인계 문서를 자주 확인함");
-    expect(screen.getByText("● 답변에 반영 중")).toBeInTheDocument();
+    expect(screen.getByText("답변에 반영 중")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "편집" }));
     expect(screen.getByLabelText("메모리 내용")).toHaveValue("- 인수인계 문서를 자주 확인함");
     expect(screen.getByText("17 / 1000")).toBeInTheDocument();
@@ -51,7 +51,7 @@ describe("MemorySection (plan I-3)", () => {
     );
     expect(await screen.findByText("답변에 메모리를 쓰지 않습니다.")).toBeInTheDocument();
     expect(screen.getByRole("switch", { name: "답변에 메모리 사용" })).not.toBeChecked();
-    expect(screen.getByText("○ 일시 중지됨")).toBeInTheDocument();
+    expect(screen.getByText("일시 중지됨")).toBeInTheDocument();
     // The layout re-reads /auth/me so the chat footer follows.
     // 레이아웃이 /auth/me를 다시 읽어 채팅 아래 표시가 따라온다.
     expect(refresh).toHaveBeenCalled();
@@ -126,9 +126,36 @@ describe("MemorySection (plan I-3)", () => {
     expect(document.querySelector("[data-memory-warning]")).toBeNull();
     await user.click(screen.getByRole("button", { name: "편집" }));
     await user.type(screen.getByLabelText("메모리 내용"), "나");
-    expect(screen.getByText("900 / 1000")).toHaveClass("text-[#9A5B13]");
+    expect(screen.getByText("900 / 1000")).toHaveClass("text-amber-ink");
     expect(document.querySelector("[data-memory-warning]")).toHaveTextContent(
       "매주 갱신 때 다정 AI가 다시 줄여 정리하며, 1000자를 넘는 끝부분은 잘립니다.",
     );
+  });
+  // One sheet with the header row (운하 improve.md, 2026-12-15).
+  // 머리 줄이 있는 시트 한 장 (운하 improve.md, 2026-12-15).
+  it("puts the title, status pill and switch in the header, with the real last update", () => {
+    const twoDaysAgo = new Date(Date.now() - 2 * 86_400_000 - 60_000).toISOString();
+    render(<MemorySection initial={{ ...memory, updated_at: twoDaysAgo }} />);
+    expect(screen.getByRole("heading", { name: "메모리" })).toBeInTheDocument();
+    const pill = document.querySelector("[data-memory-state]");
+    expect(pill).toHaveTextContent("답변에 반영 중 · 마지막 갱신 2일 전");
+    expect(screen.getByRole("switch", { name: "답변에 메모리 사용" })).toBeInTheDocument();
+  });
+
+  it("hides the last update when there is none, and says paused when off", () => {
+    render(<MemorySection initial={{ content: "", updated_at: null, enabled: false }} />);
+    const pill = document.querySelector("[data-memory-state]");
+    expect(pill).toHaveTextContent("일시 중지됨");
+    expect(pill).not.toHaveTextContent("마지막 갱신");
+    expect(document.querySelector("[data-memory-updated]")).toBeNull();
+  });
+
+  it("shows the near-limit notice as an amber callout above the count and buttons", () => {
+    render(<MemorySection initial={{ ...memory, content: "가".repeat(1000) }} />);
+    const warning = document.querySelector("[data-memory-warning]");
+    expect(warning).toHaveAttribute("role", "note");
+    expect(warning).toHaveClass("bg-amber-soft", "text-amber-ink");
+    expect(screen.getByText("1000 / 1000")).toHaveClass("text-amber-ink");
+    expect(screen.getByRole("button", { name: "비우기" })).toBeEnabled();
   });
 });

@@ -88,4 +88,20 @@ describe("ProfileForm (plan I-2)", () => {
     await user.clear(screen.getByLabelText("별명"));
     expect(screen.getByRole("button", { name: "별명 저장" })).toBeDisabled();
   });
+  // 별명 on one row with its button and one helper line (운하 improve.md, 2026-12-15).
+  // 별명 칸과 버튼을 한 줄에, 안내 한 줄 (운하 improve.md, 2026-12-15).
+  it("keeps 별명 and its button on one row, with the helper line tied to the box", () => {
+    render(<ProfileForm me={me} />);
+    const box = screen.getByLabelText("별명");
+    const button = screen.getByRole("button", { name: "별명 저장" });
+    expect(box.parentElement).toBe(button.parentElement);
+    const help = document.getElementById(box.getAttribute("aria-describedby") ?? "");
+    expect(help).toHaveTextContent("화면 표시 이름: 가상 실명 · 실명 오타는 관리자에게 말해 주세요.");
+  });
+
+  it("leaves out the 직책 pill when there is no title", () => {
+    render(<ProfileForm me={{ ...me, title: null }} />);
+    expect(screen.getByText("역할")).toBeInTheDocument();
+    expect(screen.queryByText("직책")).toBeNull();
+  });
 });

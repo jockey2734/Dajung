@@ -15,7 +15,7 @@ const SAVE_FAILED = "별명을 저장하지 못했습니다. 다시 시도해 �
 
 function Pill({ label, value }: { label: string; value: string }) {
   return (
-    <span className="inline-flex items-center gap-1 rounded-full border border-hairline bg-canvas px-2.5 py-0.5 text-caption text-mocha">
+    <span className="inline-flex items-center gap-1 rounded-full border border-hairline bg-surface-soft px-2.5 py-0.5 text-caption whitespace-nowrap text-mocha">
       <span className="text-taupe">{label}</span>
       <span className="font-medium text-ink">{value}</span>
     </span>
@@ -75,33 +75,49 @@ export function ProfileForm({ me }: { me: Me }) {
           <span className="pointer-events-none absolute inset-[5px] rounded-full ring-1 ring-[#E0B25B]/25 ring-inset" />
           {Array.from(shown)[0] ?? ""}
         </span>
-        <div className="flex min-w-0 flex-col gap-1.5">
-          <p className="truncate text-body-md font-semibold text-ink">{me.name}</p>
+        <div className="flex min-w-0 flex-col gap-1">
+          <p className="truncate text-heading-4 font-semibold text-ink">{me.name}</p>
           <p className="truncate text-caption text-taupe">{me.email}</p>
-          <div className="flex flex-wrap gap-1.5">
+          <div className="mt-0.5 flex flex-wrap gap-1.5">
             <Pill label="역할" value={ROLE_LABELS[me.role]} />
             {me.title && <Pill label="직책" value={me.title} />}
           </div>
         </div>
       </div>
-      <p className="text-caption text-taupe">실명 오타는 관리자에게 말해 주세요.</p>
-      <form onSubmit={handleSubmit} className="flex flex-col gap-2">
-        <Label htmlFor="nickname">별명</Label>
-        <div className="flex gap-2">
+      {/* 별명 on one row with its button, and one quiet helper line under it
+          (운하 improve.md, 2026-12-15).
+          별명 칸과 버튼을 한 줄에, 그 아래 조용한 안내 한 줄 (운하 improve.md, 2026-12-15). */}
+      <form onSubmit={handleSubmit} className="flex flex-col gap-1.5">
+        <div className="flex items-center gap-2 sm:gap-3">
+          <Label htmlFor="nickname" className="shrink-0 text-body-sm-medium text-mocha">
+            별명
+          </Label>
           <Input
             id="nickname"
             type="text"
+            name="nickname"
+            autoComplete="off"
             maxLength={NICKNAME_MAX}
             placeholder="비워 두면 실명이 보입니다"
+            aria-describedby="nickname-help"
             value={nickname}
             onChange={(event) => setNickname(event.target.value)}
+            className="min-w-0 flex-1"
           />
-          <Button type="submit" variant={changed ? "default" : "outline"} disabled={isPending || !changed}>
-            {isPending ? "저장 중..." : "별명 저장"}
+          <Button
+            type="submit"
+            variant={changed ? "default" : "outline"}
+            disabled={isPending || !changed}
+            className="shrink-0"
+          >
+            {isPending ? "저장 중…" : "별명 저장"}
           </Button>
         </div>
-        <p className="text-caption text-taupe" aria-live="polite">
-          화면 표시 이름: <span className="font-medium text-mocha">{preview}</span>
+        <p id="nickname-help" className="text-caption text-taupe">
+          <span aria-live="polite">
+            화면 표시 이름: <span className="font-medium text-mocha">{preview}</span>
+          </span>
+          {" · "}실명 오타는 관리자에게 말해 주세요.
         </p>
         {error && (
           <p role="alert" className="text-body-sm text-semantic-error">

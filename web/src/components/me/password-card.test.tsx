@@ -25,4 +25,16 @@ describe("PasswordCard (운하 2026-12-13)", () => {
     expect(panel).not.toHaveAttribute("inert");
     expect(panel?.querySelectorAll("input[type=password]")).toHaveLength(3);
   });
+  // A footer row of the 내 정보 sheet (운하 improve.md, 2026-12-15).
+  // 내 정보 시트의 아래 줄 (운하 improve.md, 2026-12-15).
+  it("is a plain sheet row whose open form keeps a balanced width", async () => {
+    const user = userEvent.setup();
+    render(<PasswordCard />);
+    const section = screen.getByRole("region", { name: "비밀번호" });
+    expect(section).not.toHaveClass("border");
+    await user.click(screen.getByRole("button", { name: "비밀번호 변경", expanded: false }));
+    const panel = document.querySelector("[data-password-panel]");
+    expect(panel?.firstElementChild).toHaveClass("max-w-md");
+    expect(screen.getByLabelText("현재 비밀번호")).toBeInTheDocument();
+  });
 });
