@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import {
-  ArrowRight,
+  ArrowUpRight,
   BookOpen,
   FolderOpen,
   CircleAlert,
@@ -55,10 +55,10 @@ const TOPIC_ICONS: Record<GuideTopic, LucideIcon> = {
   admin: ShieldCheck,
 };
 
-// Where each section's 바로 가기 leads and whose colours its icon badge wears: the badge
+// Where each section's tile leads and whose colours its icon badge wears: the badge
 // sits inside that page's data-page theme, so the tint is the page's own token
 // (운하 2026-12-15). The hall badge paints its own dark room with gold.
-// 섹션마다 바로 가기 대상과 아이콘 배지 색. 배지를 그 페이지의 data-page 테마 안에 두어
+// 섹션마다 타일이 여는 곳과 아이콘 배지 색. 배지를 그 페이지의 data-page 테마 안에 두어
 // 색이 페이지 자기 토큰이 된다 (운하 2026-12-15). 명예의 전당은 어두운 방에 금빛.
 const CARD_PAGES: Record<string, { href: string; theme?: string; gate: string }> = {
   ask: { href: "/chat", theme: "chat", gate: "/chat" },
@@ -134,11 +134,18 @@ export function GuideContent({
           2026-12-15. 예전엔 한 장의 종이에 붙은 폴더 탭, 2026-12-13). 휴대폰은 검색창이
           탭 위로 간다. */}
       <div className="flex flex-col gap-4">
-        <div className="flex flex-col-reverse gap-3 md:flex-row md:items-end md:justify-between md:gap-4">
+        {/* One full-width 1px hairline under the tabs and the search; the active tab's
+            underline sits on it (운하 improve.md, 2026-12-15).
+            탭과 검색창 아래 전체 폭 1px 선 하나. 선택된 탭의 밑줄이 그 위에 얹힌다
+            (운하 improve.md, 2026-12-15). */}
+        <div
+          data-guide-toolbar=""
+          className="flex flex-col-reverse gap-3 border-b border-hairline md:flex-row md:items-end md:justify-between md:gap-4"
+        >
           <div
             role="group"
             aria-label="주제"
-            className="flex gap-1 overflow-x-auto shadow-[inset_0_-1px_0_var(--color-hairline)] [scrollbar-width:none] md:flex-1"
+            className="-mb-px flex gap-1 overflow-x-auto [scrollbar-width:none] md:flex-1"
           >
             {topicsFor(cards).map((value) => {
               const on = value === topic;
@@ -206,7 +213,7 @@ export function GuideContent({
         aria-labelledby="guide-support"
         className="flex flex-col gap-3 rounded-2xl border border-hairline-soft bg-canvas/70 p-6"
       >
-        <h2 id="guide-support" className="flex items-center gap-2 text-body-md font-semibold text-ink">
+        <h2 id="guide-support" className="flex items-center gap-2 text-heading-4 font-semibold text-ink">
           <LifeBuoy aria-hidden className="size-4 text-primary" />
           문의
         </h2>
@@ -219,7 +226,7 @@ export function GuideContent({
 function RoleComparison({ role }: { role: Role | null }) {
   return (
     <section aria-labelledby="guide-roles" className="flex flex-col gap-3">
-      <h2 id="guide-roles" className="text-body-md font-semibold text-ink">
+      <h2 id="guide-roles" className="text-heading-4 font-semibold text-ink">
         역할별 할 수 있는 일
       </h2>
       <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
@@ -260,23 +267,32 @@ function RoleComparison({ role }: { role: Role | null }) {
   );
 }
 
-// One topic as its own bento card; 질문하기 and 관리 span both columns (wide).
-// 주제 하나를 자기 벤토 카드로. 질문하기와 관리는 두 칸을 다 쓴다 (wide).
+// One topic as its own bento card; 질문하기 and 관리 span both columns (wide). A card
+// whose page this reader can open is one clickable tile: the title link stretches over
+// the whole card, an ↗ sits top-right, and it lifts a little on hover (motion-safe only).
+// A card the role cannot open stays a plain card with no link (운하 improve.md, 2026-12-15).
+// 주제 하나를 자기 벤토 카드로. 질문하기와 관리는 두 칸을 다 쓴다 (wide). 이 사람이 열 수
+// 있는 페이지의 카드는 통째로 누르는 타일: 제목 링크가 카드 전체를 덮고, 오른쪽 위에 ↗,
+// hover 때 살짝 들린다 (움직임 허용 시만). 역할상 못 여는 카드는 링크 없는 그냥 카드
+// (운하 improve.md, 2026-12-15).
 function GuideSection({ card, role }: { card: GuideCard; role: Role | null }) {
   const Icon = CARD_ICONS[card.id] ?? TOPIC_ICONS[card.topic];
   const page = CARD_PAGES[card.id];
   const link = page && card.id !== "ask" && canOpen(role, page.gate) ? page.href : null;
-  const side = card.demo !== undefined || (card.wide === true && card.callouts.length > 0);
+  const ask = card.id === "ask";
   return (
     <section
       aria-labelledby={`guide-${card.id}`}
+      data-guide-tile={link ? "" : undefined}
       className={cn(
-        "flex flex-col gap-3 rounded-2xl border border-hairline bg-canvas p-6 text-pretty shadow-[0_1px_2px_rgba(66,42,30,0.05),0_10px_28px_-18px_rgba(66,42,30,0.3)] sm:p-7",
+        "relative flex flex-col gap-3 rounded-2xl border border-hairline bg-canvas p-5 text-pretty shadow-[0_1px_2px_rgba(66,42,30,0.04)] sm:p-6",
         card.wide && "md:col-span-2",
+        link &&
+          "group transition-[translate,box-shadow,border-color] duration-200 ease-out hover:border-hairline-strong hover:shadow-[0_1px_2px_rgba(66,42,30,0.05),0_12px_28px_-20px_rgba(66,42,30,0.35)] has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-primary has-[a:focus-visible]:ring-offset-2 has-[a:focus-visible]:ring-offset-page motion-safe:hover:-translate-y-0.5",
       )}
     >
       <div className="flex items-center justify-between gap-3">
-        <h2 id={`guide-${card.id}`} className="flex items-center gap-2.5 text-body-md font-semibold text-ink">
+        <h2 id={`guide-${card.id}`} className="flex items-center gap-2.5 text-heading-4 font-semibold text-ink">
           <span
             aria-hidden
             data-page={page?.theme}
@@ -288,45 +304,124 @@ function GuideSection({ card, role }: { card: GuideCard; role: Role | null }) {
           >
             <Icon className="size-4" />
           </span>
-          {card.title}
+          {link ? (
+            // The ::after covers the card, so the whole tile is the link; its name stays the title.
+            // ::after가 카드 전체를 덮어 타일 전체가 링크가 된다. 링크 이름은 제목 그대로.
+            <Link
+              href={link}
+              className="outline-none after:absolute after:inset-0 after:rounded-2xl after:content-['']"
+            >
+              {card.title}
+            </Link>
+          ) : (
+            card.title
+          )}
         </h2>
         {link && (
-          <Link
-            href={link}
-            className="inline-flex shrink-0 items-center gap-1 text-caption text-taupe transition-colors hover:text-ink"
-          >
-            바로 가기
-            <ArrowRight aria-hidden className="size-3.5" />
-          </Link>
+          <ArrowUpRight
+            aria-hidden
+            data-guide-arrow=""
+            className="size-4 shrink-0 text-taupe transition-colors group-hover:text-ink"
+          />
         )}
       </div>
       {card.lead && <p className="text-body-sm text-taupe">{card.lead}</p>}
-      <div className={cn("flex flex-col gap-3", side && "md:grid md:grid-cols-2 md:items-start md:gap-7")}>
+      {ask ? (
+        <AskBody card={card} role={role} />
+      ) : (
+        <>
+          {card.points.length > 0 && (
+            // Size and colour stay out of cn(): tailwind-merge reads text-body-sm as a colour
+            // and would drop it next to text-mocha.
+            // 크기와 색은 cn() 밖에 둔다. tailwind-merge가 text-body-sm을 색으로 보고
+            // text-mocha 옆에서 지워 버린다.
+            <ul
+              className={`flex flex-col gap-2 text-body-sm text-mocha ${
+                card.wide ? "md:block md:columns-2 md:gap-7 md:[&>li]:mb-2 md:[&>li]:break-inside-avoid" : ""
+              }`}
+            >
+              {card.points.map((point) => (
+                <li key={point}>
+                  <PointText text={point} />
+                </li>
+              ))}
+            </ul>
+          )}
+          {card.callouts.map((callout) => (
+            <Callout key={callout.text} callout={callout} />
+          ))}
+        </>
+      )}
+    </section>
+  );
+}
+
+// 질문하기: labelled tips on the left, the [1] demo and the example chips in one tinted
+// playground on the right, and the notes as one 2-column strip below (운하 improve.md,
+// 2026-12-15). Phones stack all three.
+// 질문하기: 왼쪽에 소제목 붙은 팁, 오른쪽에 [1] 체험과 예시 질문을 담은 옅은 놀이 패널
+// 하나, 아래에 안내를 2칸 띠 하나로 (운하 improve.md, 2026-12-15). 휴대폰은 셋을 쌓는다.
+function AskBody({ card, role }: { card: GuideCard; role: Role | null }) {
+  return (
+    <>
+      <div className="flex flex-col gap-5 md:grid md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] md:items-start md:gap-7">
         {card.points.length > 0 && (
-          <ul
-            className={cn(
-              "flex list-disc flex-col gap-1.5 pl-5 text-body-sm text-ink marker:text-hairline-strong",
-              card.wide && !side && "md:block md:columns-2 md:gap-7 md:[&>li]:mb-1.5 md:[&>li]:break-inside-avoid",
-            )}
-          >
+          <ul data-guide-tips="" className="flex flex-col gap-3.5">
             {card.points.map((point) => (
-              <li key={point}>
-                <PointText text={point} />
+              <li key={point} className="flex flex-col gap-0.5">
+                {card.labels?.[point] && (
+                  <strong className="text-body-sm font-semibold text-ink">{card.labels[point]}</strong>
+                )}
+                <span className="text-body-sm text-mocha">{point}</span>
               </li>
             ))}
           </ul>
         )}
-        {(card.demo || card.callouts.length > 0) && (
-          <div className="flex flex-col gap-2.5">
-            {card.demo === "citation" && <CitationDemo />}
-            {card.id === "ask" && <TryQuestions member={role !== null && !isExecutive(role)} />}
-            {card.callouts.map((callout) => (
-              <Callout key={callout.text} callout={callout} />
-            ))}
-          </div>
-        )}
+        <div
+          data-guide-playground=""
+          className="flex flex-col gap-4 rounded-xl border border-hairline bg-playground p-4 sm:p-5"
+        >
+          {card.demo === "citation" && <CitationDemo />}
+          <TryQuestions member={role !== null && !isExecutive(role)} />
+        </div>
       </div>
-    </section>
+      {card.callouts.length > 0 && <CalloutStrip callouts={card.callouts} />}
+    </>
+  );
+}
+
+// Two quiet notes side by side under a hairline, split by a 1px rule; small icons, no boxes
+// (운하 improve.md, 2026-12-15). The caution note keeps its alert icon and colour.
+// 옅은 선 아래 두 안내를 나란히, 사이는 1px 선. 작은 아이콘, 상자 없음 (운하 improve.md,
+// 2026-12-15). 주의 안내는 경고 아이콘과 색을 유지한다.
+function CalloutStrip({ callouts }: { callouts: GuideCallout[] }) {
+  return (
+    <div
+      data-guide-strip=""
+      className={cn(
+        "mt-1 grid grid-cols-1 divide-y divide-hairline border-t border-hairline",
+        callouts.length > 1 && "md:grid-cols-2 md:divide-x md:divide-y-0",
+      )}
+    >
+      {callouts.map((callout) => {
+        const caution = callout.tone === "caution";
+        const Icon = caution ? CircleAlert : Info;
+        return (
+          <p
+            key={callout.text}
+            data-tone={callout.tone}
+            className={cn(
+              "flex gap-2 py-3 md:first:pl-0 md:last:pr-0",
+              callouts.length > 1 && "md:px-5 md:pt-4 md:pb-0",
+              caution ? "text-[#6B4513]" : "text-mocha",
+            )}
+          >
+            <Icon aria-hidden className={cn("mt-px size-3.5 shrink-0", caution ? "text-[#B7701B]" : "text-taupe")} />
+            <span className="text-caption">{callout.text}</span>
+          </p>
+        );
+      })}
+    </div>
   );
 }
 
@@ -355,7 +450,7 @@ function TryQuestions({ member }: { member: boolean }) {
           <Link
             key={question}
             href={`/chat?ask=${encodeURIComponent(question)}`}
-            className="rounded-full border border-hairline bg-canvas px-3 py-1 text-body-sm text-mocha transition-colors hover:border-hairline-strong hover:text-ink"
+            className="rounded-full border border-hairline bg-canvas px-3 py-1 text-body-sm text-mocha transition-colors hover:border-hairline-strong hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
           >
             {question}
           </Link>
@@ -375,16 +470,16 @@ function Callout({ callout }: { callout: GuideCallout }) {
       data-tone={callout.tone}
       className={cn(
         "flex gap-2 rounded-lg border-l-2 px-3.5 py-2.5",
-        caution
-          ? "border-[#C98A2E]/70 bg-[#FBF1DF] text-body-sm text-[#6B4513]"
-          : "border-primary/40 bg-surface/70 text-caption text-mocha",
+        caution ? "border-[#C98A2E]/70 bg-[#FBF1DF] text-[#6B4513]" : "border-primary/40 bg-surface/70 text-mocha",
       )}
     >
       <Icon
         aria-hidden
         className={cn("shrink-0", caution ? "mt-0.5 size-4 text-[#B7701B]" : "mt-px size-3.5 text-taupe")}
       />
-      <span>{callout.text}</span>
+      {/* The size sits on the span: in cn() above, tailwind-merge would drop it as a colour.
+          크기는 span에 둔다. 위 cn() 안에서는 tailwind-merge가 색으로 보고 지운다. */}
+      <span className={caution ? "text-body-sm" : "text-caption"}>{callout.text}</span>
     </p>
   );
 }
