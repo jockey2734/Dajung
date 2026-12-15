@@ -61,7 +61,44 @@ describe("InfoEditor", () => {
     expect(screen.getByText(/마지막 저장: .* · 총무/)).toBeInTheDocument();
     expect(screen.getByText(/답변에 반영됨/)).toBeInTheDocument();
     expect(screen.getByRole("note")).toHaveTextContent("연락처·계좌번호 같은 개인정보는 적지 마세요.");
-    expect(screen.getByRole("banner")).not.toHaveTextContent(/개인정보|마지막 저장/);
+  });
+
+  // One sheet, no title box (운하 improve.md, 2026-12-15).
+  // 제목 상자 없이 시트 한 장 (운하 improve.md, 2026-12-15).
+  it("drops the title box but keeps the page title for screen readers", async () => {
+    serve({ "GET /api/info": () => Response.json(SAVED) });
+    render(<InfoEditor />);
+    await screen.findByDisplayValue("Teams");
+    expect(screen.queryByRole("banner")).not.toBeInTheDocument();
+    const title = screen.getByRole("heading", { level: 1, name: "현재 정보" });
+    expect(title).toHaveClass("sr-only");
+    expect(screen.getByText(/회비·쓰는 플랫폼처럼 지금 기준의 동아리 정보입니다/)).toBeInTheDocument();
+  });
+
+  it("keeps the privacy line, both parts, the footer and the history on one sheet", async () => {
+    serve({ "GET /api/info": () => Response.json(SAVED) });
+    const { container } = render(<InfoEditor />);
+    await screen.findByDisplayValue("Teams");
+    const sheets = container.querySelectorAll("[data-info-sheet]");
+    expect(sheets).toHaveLength(1);
+    const sheet = sheets[0] as HTMLElement;
+    const note = within(sheet).getByRole("note");
+    expect(note).toHaveTextContent("연락처·계좌번호 같은 개인정보는 적지 마세요.");
+    expect(note.querySelector("svg")).not.toBeNull();
+    expect(within(sheet).getByRole("region", { name: "기본 정보" })).toBeInTheDocument();
+    expect(within(sheet).getByRole("region", { name: "추가 정보" })).toBeInTheDocument();
+    const footer = sheet.querySelector("[data-info-footer]") as HTMLElement;
+    expect(within(footer).getByText(/마지막 저장: .* · 총무/)).toBeInTheDocument();
+    expect(within(footer).getByRole("button", { name: "저장" })).toBeDisabled();
+    expect(within(sheet).getByRole("button", { name: "수정 기록 보기" })).toBeInTheDocument();
+  });
+
+  it("gives the answer boxes no line at rest and the page colour on focus", async () => {
+    serve({ "GET /api/info": () => Response.json(SAVED) });
+    render(<InfoEditor />);
+    const fee = await screen.findByRole("textbox", { name: "회비" });
+    expect(fee).toHaveClass("border-transparent", "hover:border-primary/25", "focus-visible:border-primary");
+    expect(fee).not.toHaveClass("border-input");
   });
 
   it("says when there are unsaved changes, next to 저장", async () => {

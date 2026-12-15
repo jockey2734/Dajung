@@ -72,21 +72,24 @@ export function InfoHistory({ canRestore, listVersions, getVersion, onRestore }:
   }
 
   return (
-    // A full-width card that folds out into a timeline (운하 2026-12-13).
-    // 펼치면 타임라인이 되는 전체 폭 카드 (운하 2026-12-13).
-    <section aria-label="수정 기록" className="flex flex-col rounded-lg border border-card-border bg-canvas">
+    // A full-width row that folds out into a timeline (운하 2026-12-13); it is the last
+    // part of the 정보 sheet, so the sheet gives it its line and corners (운하 improve.md,
+    // 2026-12-15).
+    // 펼치면 타임라인이 되는 전체 폭 줄 (운하 2026-12-13). 정보 시트의 마지막 칸이라 선과
+    // 모서리는 시트가 준다 (운하 improve.md, 2026-12-15).
+    <section aria-label="수정 기록" className="flex flex-col">
       <button
         type="button"
         aria-expanded={open}
         onClick={() => void toggle()}
-        className="flex w-full items-center gap-2 rounded-lg px-4 py-3 text-left text-body-sm-medium text-mocha transition-colors hover:bg-primary-soft/40"
+        className="flex w-full items-center gap-2 px-4 py-3 text-left text-body-sm-medium text-mocha transition-colors outline-none hover:bg-primary-soft/40 focus-visible:bg-primary-soft/40 focus-visible:ring-3 focus-visible:ring-primary/20 focus-visible:ring-inset sm:px-6"
       >
         <History aria-hidden className="size-4 text-taupe" />
         <span className="flex-1">수정 기록 보기</span>
         <ChevronDown aria-hidden className={cn("size-4 text-taupe transition-transform", open && "rotate-180")} />
       </button>
       {message && (
-        <p role="alert" className="px-4 pb-3 text-body-sm text-semantic-error">
+        <p role="alert" className="px-4 pb-3 text-body-sm sm:px-6 text-semantic-error">
           {message}
         </p>
       )}
@@ -96,7 +99,7 @@ export function InfoHistory({ canRestore, listVersions, getVersion, onRestore }:
         </div>
       )}
       {open && versions.length > 0 && (
-        <ol className="flex flex-col border-t border-hairline-soft px-4 py-3">
+        <ol className="flex flex-col border-t border-hairline-soft px-4 py-3 sm:px-6">
           {versions.map((v, i) => (
             <li key={v.version_id} className="relative flex gap-3 pb-4 last:pb-0">
               {/* Timeline rail and dot; the newest version gets the filled dot.
@@ -151,7 +154,7 @@ export function InfoHistory({ canRestore, listVersions, getVersion, onRestore }:
         <div
           role="region"
           aria-label={`판 ${viewing.seq} 내용`}
-          className="mx-4 mb-4 flex flex-col gap-3 rounded-md border border-hairline-soft bg-surface-soft p-4"
+          className="mx-4 mb-4 flex flex-col gap-3 sm:mx-6 rounded-md border border-hairline-soft bg-surface-soft p-4"
         >
           {/* A section left empty in that version has nothing to show.
               그 판에서 비어 있던 섹션은 보여 줄 게 없다. */}
