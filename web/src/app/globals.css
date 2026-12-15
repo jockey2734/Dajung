@@ -102,6 +102,19 @@
   --color-amber-soft: #FBF1DF;
   --color-amber-line: #E8C48A;
   --color-amber-ink: #9A5B13;
+  /* 활동 기록 tea liquor colours, one per tea family (2026-12-15): cups and tea chips.
+     Graphics only, always inside a mocha rim or beside the name, so no text sits on them.
+     활동 기록 찻물 색, 차 계열마다 하나 (2026-12-15): 찻잔과 차 칩. 늘 모카 테두리 안이나
+     이름 옆에 쓰는 그림이라 위에 글자가 올라가지 않는다. */
+  --color-liquor-green: #8FA548;
+  --color-liquor-white: #E3D3A0;
+  --color-liquor-yellow: #D9B23E;
+  --color-liquor-oolong: #C98A2E;
+  --color-liquor-black: #9C3B26;
+  --color-liquor-puer: #5A2E1A;
+  --color-liquor-herb: #A8669A;
+  --color-liquor-coffee: #4A3328;
+  --color-liquor-other: #B3A18E;
   --color-muted-token: #C9BBA9;
   --color-route-knowledge: #F4E9D4;
   --color-route-knowledge-ink: #7A5220;
@@ -289,6 +302,27 @@
   --primary-pressed: #5C3F12;
   --ring: #E0B25B;
   --page-bg: #2C1D15;
+}
+[data-page="activities"] {
+  /* 우롱 jade teal (활동 기록, 2026-12-15): 5.5:1 on the page background.
+     우롱 옥빛 청록 (활동 기록, 2026-12-15): 바탕 위 대비 5.5:1. */
+  --primary: #2E6A62;
+  --primary-soft: #DCEBE5;
+  --primary-pressed: #214E48;
+  --ring: #2E6A62;
+  --page-bg: #F1F2E6;
+}
+/* The semester tea tray (활동 기록, 2026-12-15): faint bamboo slats under the cups.
+   학기 찻판 (활동 기록, 2026-12-15): 찻잔 아래 옅은 대나무 살. */
+@layer components {
+  .tea-tray {
+    background-color: color-mix(in oklab, var(--primary-soft) 55%, white);
+    background-image: repeating-linear-gradient(
+      to bottom,
+      transparent 0 13px,
+      color-mix(in oklab, var(--primary) 9%, transparent) 13px 14px
+    );
+  }
 }
 [data-page="history"] {
   /* 보이차 aged amber (연혁, 2026-12-12) */

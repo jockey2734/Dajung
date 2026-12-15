@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 // Page colour themes (globals.css [data-page]). Chat and every other page keep
 // the default logo espresso.
 // 페이지 색 테마 (globals.css [data-page]). 채팅과 나머지 페이지는 기본 로고 에스프레소.
-export type PageTheme = "pantry" | "files" | "info" | "history" | "hall";
+export type PageTheme = "pantry" | "files" | "info" | "history" | "hall" | "activities";
 
 const THEMES: { prefix: string; theme: PageTheme }[] = [
   { prefix: "/pantry", theme: "pantry" },
@@ -15,6 +15,7 @@ const THEMES: { prefix: string; theme: PageTheme }[] = [
   // Before /history: the first matching prefix wins.
   // /history보다 앞에 — 먼저 맞는 접두어가 이긴다.
   { prefix: "/history/hall-of-fame", theme: "hall" },
+  { prefix: "/history/activities", theme: "activities" },
   { prefix: "/history", theme: "history" },
 ];
 

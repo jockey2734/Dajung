@@ -78,6 +78,9 @@ describe("TimelineClient (연혁, 2026-12-12)", () => {
       "href",
       "/history/hall-of-fame",
     );
+    // 활동 기록 sits beside it (2026-12-15).
+    // 옆에 활동 기록 (2026-12-15).
+    expect(screen.getByRole("link", { name: "활동 기록" })).toHaveAttribute("href", "/history/activities");
     expect(card(2015)).not.toBeNull();
     expect(card(2020)).not.toBeNull();
     const year2020 = within(card(2020) as HTMLElement);
