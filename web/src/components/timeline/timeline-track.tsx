@@ -67,14 +67,20 @@ export function TimelineTrack({
               (2015, the newest) can reach the centre and become the current year
               (운하 2026-12-15: 12vw stopped at 2017 and the year before the last).
               남은 폭의 절반을 양옆 여백으로 둬, 첫 해(2015)와 마지막 해도 가운데에 와서
-              현재 해가 된다 (운하 2026-12-15: 12vw는 2017과 마지막 앞 해에서 멈췄다). */}
+              현재 해가 된다 (운하 2026-12-15: 12vw는 2017과 마지막 앞 해에서 멈췄다).
+              Year numbers alternate top / bottom (운하 improve.md, 2026-12-15), so the
+              bottom gets the same 32px room as the top and a full-height card's bottom
+              peek stays clear of the progress bar row.
+              연도 숫자가 위·아래로 번갈아 나오므로 (운하 improve.md, 2026-12-15) 아래에도
+              위와 같은 32px을 둬, 화면 높이를 다 쓴 카드의 아래 숫자가 진행 막대 줄과
+              겹치지 않게 한다. */}
           <motion.div
             ref={trackRef}
             style={{ x }}
-            className="relative flex h-full w-max gap-10 px-[calc((100vw-min(70vw,28rem))/2)] pt-8 pb-4"
+            className="relative flex h-full w-max gap-10 px-[calc((100vw-min(70vw,28rem))/2)] pt-8 pb-8"
           >
-            {groups.map((group) => (
-              <Panel key={group.year} group={group} />
+            {groups.map((group, index) => (
+              <Panel key={group.year} group={group} peek={index % 2 === 0 ? "top" : "bottom"} />
             ))}
           </motion.div>
         </div>
@@ -109,7 +115,7 @@ export function TimelineTrack({
   );
 }
 
-function Panel({ group }: { group: YearGroup }) {
+function Panel({ group, peek }: { group: YearGroup; peek: "top" | "bottom" }) {
   return (
     // Centred in the row (운하 2026-12-15, after trying top-aligned): short years
     // sit in the middle, and busy years fold to their first events, so no card leaves
@@ -117,7 +123,7 @@ function Panel({ group }: { group: YearGroup }) {
     // 줄 가운데 정렬 (운하 2026-12-15, 위쪽 정렬 뒤): 짧은 해는 가운데에 놓이고 바쁜
     // 해는 처음 사건만 보이게 접혀, 이웃 아래에 빈 공간이 생기지 않는다.
     <div className="flex h-full w-[min(70vw,28rem)] shrink-0 flex-col justify-center">
-      <YearCard group={group} boxed />
+      <YearCard group={group} boxed peek={peek} />
     </div>
   );
 }

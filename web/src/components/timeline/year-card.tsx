@@ -15,17 +15,23 @@ import type { YearGroup } from "@/lib/timeline";
 const FIRST_EVENTS = 3;
 
 // One year of club history (2026-12-12): a glass card listing that year's presidents
-// and events, its year as a faint serif watermark in the top-right corner
+// and events, its year as a faint serif watermark peeking out of the right edge
 // (운하 2026-12-15; it used to float above the card and drift).
 // 동아리 연혁의 한 해 (2026-12-12): 그해 회장과 사건을 적은 유리 카드. 연도는 오른쪽
-// 위 구석의 옅은 명조 워터마크 (운하 2026-12-15. 예전엔 카드 위에 떠서 흘렀다).
+// 모서리 밖으로 살짝 나온 옅은 명조 워터마크 (운하 2026-12-15. 예전엔 카드 위에 떠서 흘렀다).
 export function YearCard({
   group,
   className,
   boxed = false,
+  peek = "top",
 }: {
   group: YearGroup;
   className?: string;
+  // Where the year watermark peeks out: the wide track alternates top and bottom
+  // card by card for a zigzag rhythm (운하 improve.md, 2026-12-15); phones keep top.
+  // 연도 워터마크가 나오는 쪽: 넓은 트랙은 카드마다 위·아래를 번갈아 지그재그 리듬을
+  // 만든다 (운하 improve.md, 2026-12-15). 휴대폰은 위 그대로.
+  peek?: "top" | "bottom";
   // Pinned track: the card fits the screen and its event list scrolls inside, with
   // the year and presidents held on top (운하 2026-12-13: busy years were cut off).
   // 고정 트랙: 카드가 화면에 맞고 사건 목록은 안에서 스크롤, 연도·회장 줄은 위에
@@ -72,21 +78,34 @@ export function YearCard({
     >
       <div
         className={cn(
-          "group relative overflow-visible rounded-2xl border border-white/60 bg-canvas/65 p-5 shadow-[0_12px_40px_-12px_rgba(44,29,21,0.25)] backdrop-blur-md transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1 sm:p-6",
+          // The card's hover lift moves only when motion is allowed (web-design-guidelines review).
+          // 카드가 떠오르는 호버는 움직임이 허용될 때만 (web-design-guidelines 검토).
+          "group relative overflow-visible rounded-2xl border border-white/60 bg-canvas/65 p-5 shadow-[0_12px_40px_-12px_rgba(44,29,21,0.25)] backdrop-blur-md motion-safe:transition-transform motion-safe:duration-500 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:hover:-translate-y-1 sm:p-6",
           boxed && "flex min-h-0 flex-col",
+          // A bottom watermark reaches 56px into the card, so the card keeps 64px of
+          // room under its last event or the fold toggle.
+          // 아래 워터마크는 카드 안으로 56px 들어오므로, 마지막 사건이나 접기 토글 아래에
+          // 64px을 비워 둔다.
+          peek === "bottom" && "pb-16 sm:pb-16",
           // Card text sits above the watermark (positioned, later in the order).
           // 카드 글은 워터마크 위에 놓인다 (위치 지정, 뒤 순서).
           "[&>*:not([data-year-number])]:relative",
         )}
       >
-        {/* The year as an editorial watermark in the top-right corner, faint and
-            untouchable; its top quarter peeks above the card edge (운하 2026-12-15).
-            오른쪽 위 구석의 편집풍 워터마크 연도. 옅고 클릭을 통과시키며, 위 1/4쯤이
-            카드 위로 살짝 나온다 (운하 2026-12-15). */}
+        {/* The year as an editorial watermark at the right edge, faint and untouchable:
+            26px above the top or 28px below the bottom. Every card rests at the same
+            0.11 opacity; hovering the card brightens its year to 0.22 and lifts it 3px
+            (운하 improve.md, 2026-12-15). Reduced motion: no lift, no fade.
+            오른쪽 모서리의 편집풍 워터마크 연도. 옅고 클릭을 통과시키며, 위로 26px 또는
+            아래로 28px 나온다. 모든 카드가 같은 0.11 불투명도로 쉬고, 카드에 올리면 0.22로
+            밝아지며 3px 떠오른다 (운하 improve.md, 2026-12-15). 움직임 줄이기: 이동·전환 없음. */}
         <span
           aria-hidden
-          data-year-number=""
-          className="pointer-events-none absolute -top-[22px] right-5 font-heading text-[4.5rem] leading-none font-bold text-primary/10 select-none sm:text-[5.25rem]"
+          data-year-number={peek}
+          className={cn(
+            "pointer-events-none absolute right-[18px] font-heading text-[4.5rem] leading-none font-bold text-primary opacity-[0.11] select-none group-hover:opacity-[0.22] motion-safe:transition-[opacity,translate] motion-safe:[transition-duration:300ms,400ms] motion-safe:[transition-timing-function:ease,ease-out] motion-safe:group-hover:-translate-y-[3px] sm:text-[5.25rem]",
+            peek === "bottom" ? "-bottom-[28px]" : "-top-[26px]",
+          )}
         >
           {group.year}
         </span>

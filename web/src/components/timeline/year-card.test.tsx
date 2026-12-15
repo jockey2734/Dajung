@@ -58,3 +58,42 @@ describe("YearCard folding (2026-12-15)", () => {
     expect(screen.getByRole("button", { name: "접기" })).toHaveAttribute("aria-expanded", "true");
   });
 });
+
+// The year watermark alternates top / bottom on the wide track, rests at 0.11 opacity
+// and brightens to 0.22 with a 3px lift on card hover, motion only when allowed
+// (운하 improve.md, 2026-12-15).
+// 연도 워터마크는 넓은 트랙에서 위·아래로 번갈아 나오고, 0.11로 쉬다가 카드에 올리면
+// 0.22로 밝아지며 3px 떠오른다. 움직임은 허용될 때만 (운하 improve.md, 2026-12-15).
+describe("YearCard year watermark (2026-12-15)", () => {
+  const mark = (container: HTMLElement) => container.querySelector("[data-year-number]") as HTMLElement;
+
+  it("peeks above the top-right corner by default", () => {
+    const { container } = render(<YearCard group={busy} boxed />);
+    expect(mark(container)).toHaveAttribute("data-year-number", "top");
+    expect(mark(container)).toHaveClass("-top-[26px]", "right-[18px]", "pointer-events-none");
+    expect(mark(container)).not.toHaveClass("-bottom-[28px]");
+    expect(mark(container).parentElement).not.toHaveClass("pb-16");
+  });
+
+  it("peeks below the bottom-right corner and makes room under the toggle", () => {
+    const { container } = render(<YearCard group={busy} boxed peek="bottom" />);
+    expect(mark(container)).toHaveAttribute("data-year-number", "bottom");
+    expect(mark(container)).toHaveClass("-bottom-[28px]", "right-[18px]");
+    expect(mark(container)).not.toHaveClass("-top-[26px]");
+    expect(mark(container).parentElement).toHaveClass("pb-16", "overflow-visible", "group");
+  });
+
+  it("rests faint and brightens on hover, moving only without reduced motion", () => {
+    const { container } = render(<YearCard group={busy} boxed />);
+    expect(mark(container)).toHaveClass(
+      "text-primary",
+      "opacity-[0.11]",
+      "group-hover:opacity-[0.22]",
+      "motion-safe:group-hover:-translate-y-[3px]",
+      "motion-safe:transition-[opacity,translate]",
+    );
+    expect(mark(container)).not.toHaveClass("group-hover:-translate-y-[3px]", "text-primary/10");
+    expect(mark(container).parentElement).toHaveClass("motion-safe:hover:-translate-y-1");
+    expect(mark(container).parentElement).not.toHaveClass("hover:-translate-y-1");
+  });
+});

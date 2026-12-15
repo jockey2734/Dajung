@@ -87,15 +87,18 @@ describe("TimelineClient (연혁, 2026-12-12)", () => {
     expect(within(card(2015) as HTMLElement).getByText("회장 · 회장 A")).toBeInTheDocument();
   });
 
-  // The year is a faint watermark inside the card's top-right corner, clipped by the
-  // card, behind its text (운하 2026-12-15).
-  // 연도는 카드 오른쪽 위 구석의 옅은 워터마크. 카드가 자르고 글 뒤에 있다 (운하 2026-12-15).
+  // The year is a faint watermark peeking 26px above the card's top-right corner,
+  // behind its text; the phone stack keeps every year on top (운하 improve.md, 2026-12-15).
+  // 연도는 카드 오른쪽 위로 26px 나온 옅은 워터마크로 글 뒤에 있다. 휴대폰 목록은 모든
+  // 해가 위 그대로 (운하 improve.md, 2026-12-15).
   it("puts each year as a watermark inside its card", async () => {
     render(<TimelineClient />);
     await screen.findByText("2015 — PRESENT");
     const mark = (card(2015) as HTMLElement).querySelector("[data-year-number]") as HTMLElement;
     expect(mark.parentElement).toHaveClass("overflow-visible", "rounded-2xl");
-    expect(mark).toHaveClass("absolute", "-top-[22px]", "right-5", "pointer-events-none", "select-none");
+    expect(mark).toHaveClass("absolute", "-top-[26px]", "right-[18px]", "pointer-events-none", "select-none");
+    const marks = Array.from(document.querySelectorAll("[data-year-number]"));
+    expect(marks.map((node) => node.getAttribute("data-year-number"))).not.toContain("bottom");
   });
 
   it("previews a node on hover and jumps to its year card on click", async () => {
