@@ -89,6 +89,12 @@
   --color-clay: #8A4B32;
   --color-book-sage: #8FA58C;
   --color-book-terracotta: #B8684A;
+  /* 자료 mist mesh (운하 improve.md, 2026-12-15): misty slate-blue, cool pearl, and a
+     whisper of sage and cream near the top corners. */
+  --color-mist-slate: #D3DFE8;
+  --color-mist-pearl: #F1F4F6;
+  --color-mist-sage: #DFE8DA;
+  --color-mist-cream: #F4EEDF;
   --color-muted-token: #C9BBA9;
   --color-route-knowledge: #F4E9D4;
   --color-route-knowledge-ink: #7A5220;
@@ -703,5 +709,21 @@
   }
   .tin-metal {
     background-image: linear-gradient(90deg, rgba(0, 0, 0, 0.3) 0%, rgba(255, 255, 255, 0.16) 12%, rgba(255, 255, 255, 0.04) 30%, rgba(0, 0, 0, 0.04) 62%, rgba(0, 0, 0, 0.32) 100%);
+  }
+}
+
+/* 자료 page background (운하 improve.md, 2026-12-15): a very soft, low-saturation mesh
+   of radial glows over pearl, instead of one flat cold grey. It sits on the scroll
+   container, so it stays put while the list scrolls.
+   자료 페이지 바탕: 차가운 회색 한 장 대신 진주색 위의 아주 옅은 방사형 빛 메시. 스크롤
+   상자에 붙어 있어 목록이 움직여도 제자리에 있다. */
+@layer components {
+  .mesh-files {
+    background-color: var(--color-mist-pearl);
+    background-image:
+      radial-gradient(60% 45% at 0% 0%, color-mix(in oklab, var(--color-mist-slate) 85%, transparent), transparent 70%),
+      radial-gradient(45% 35% at 100% 0%, color-mix(in oklab, var(--color-mist-sage) 80%, transparent), transparent 70%),
+      radial-gradient(40% 30% at 85% 8%, color-mix(in oklab, var(--color-mist-cream) 70%, transparent), transparent 70%),
+      radial-gradient(70% 50% at 50% 100%, color-mix(in oklab, var(--color-mist-slate) 45%, transparent), transparent 75%);
   }
 }

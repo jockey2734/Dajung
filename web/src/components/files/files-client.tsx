@@ -2,12 +2,11 @@
 
 import Link from "next/link";
 import { useMemo, useState, type ReactNode } from "react";
-import { CircleHelp, FileText, Lock, NotebookPen, RefreshCw, Search, Trash2 } from "lucide-react";
+import { CircleHelp, Lock, NotebookPen, RefreshCw, Search, Trash2 } from "lucide-react";
 
 import { NewNoteDialog } from "@/components/notes/new-note-dialog";
 
 import { EmptyState } from "@/components/shell/empty-state";
-import { PageHeader } from "@/components/shell/page-header";
 import { DocumentUploadDialog } from "@/components/files/document-upload-dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -129,7 +128,7 @@ export function splitPath(path: string): [string, string] {
 
 function FilesEmpty({ hasSearch }: { hasSearch: boolean }) {
   return (
-    <div className="rounded-xl border border-hairline bg-canvas">
+    <div className={SHEET}>
       {hasSearch ? (
         <EmptyState title="맞는 자료가 없습니다" hint="종류·연도를 전체로 바꾸거나 파일명의 일부만 넣어 보세요." />
       ) : (
@@ -196,6 +195,15 @@ function RowCheck({ file, selection }: { file: FileEntry; selection: Selection }
   );
 }
 
+// The list's sheet: translucent white with a soft blur, a bright 1px top edge and a
+// diffused shadow, so the page's mesh breathes behind it. No blur on phones: a big
+// blurred sheet over a scrolling list costs frames there for no visible gain.
+// 목록 시트: 옅게 흐린 반투명 흰색, 위쪽 1px 밝은 테두리, 퍼진 그림자. 페이지 메시가
+// 뒤에서 은은히 비친다. 휴대폰은 흐림 없음: 스크롤되는 긴 목록 위 큰 흐림은 보이는
+// 차이 없이 프레임만 먹는다.
+const SHEET =
+  "rounded-xl border border-white/70 bg-white/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_1px_2px_rgba(44,67,82,0.06),0_12px_32px_-12px_rgba(44,67,82,0.18)] sm:backdrop-blur-md";
+
 function FilesTable({
   files,
   onDeleteRequest,
@@ -210,10 +218,12 @@ function FilesTable({
   selection?: Selection;
 }) {
   return (
-    <div className="hidden w-full overflow-x-auto rounded-xl border border-primary-soft bg-canvas md:block">
+    // A frosted sheet floating over the mesh (운하 improve.md, 2026-12-15).
+    // 메시 위에 뜬 반투명 시트 (운하 improve.md, 2026-12-15).
+    <div className={cn("hidden w-full overflow-x-auto md:block", SHEET)}>
       <table className="w-full border-collapse text-left">
         <thead>
-          <tr className="border-b border-primary-soft bg-primary-soft text-caption-bold text-primary">
+          <tr className="border-b border-primary-soft/70 bg-primary-soft/45 text-caption-bold text-primary">
             {selection && (
               <th className="w-10 py-3 pr-0 pl-4">
                 <Checkbox
@@ -245,7 +255,10 @@ function FilesTable({
               key={file.doc_id}
               onClick={() => onOpen(file)}
               className={cn(
-                "group cursor-pointer border-b border-primary-soft/70 transition-colors last:border-b-0 hover:bg-primary-soft/60",
+                // Hover: a soft tint and a thin accent line on the left edge.
+                // hover: 옅은 색과 왼쪽 가장자리의 가는 강조선.
+                "group/row cursor-pointer border-b border-primary-soft/60 transition-colors last:border-b-0 hover:bg-primary-soft/40",
+                "[&>td:first-child]:shadow-[inset_2px_0_0_transparent] [&>td:first-child]:transition-shadow hover:[&>td:first-child]:shadow-[inset_2px_0_0_var(--primary)]",
                 selection?.has(file) && "bg-primary-soft/30",
               )}
             >
@@ -293,7 +306,7 @@ function FilesCardList({
     // badges. The chunk count is an indexing detail and stays in the wide table.
     // 휴대폰: 파일마다 짧은 행 하나 — 이름, 폴더, 종류·시기와 배지. 청크 수는 색인
     // 세부라 넓은 화면 표에만 둔다.
-    <ul className="flex flex-col overflow-hidden rounded-xl border border-primary-soft bg-canvas md:hidden">
+    <ul className={cn("flex flex-col overflow-hidden md:hidden", SHEET)}>
       {files.map((file) => {
         const [folder, name] = splitPath(file.source_file);
         return (
@@ -436,53 +449,55 @@ export function FilesClient({
   const selectClass =
     "h-9 rounded-lg border border-hairline bg-canvas px-2.5 text-body-sm text-ink focus-visible:border-primary focus-visible:outline-none";
 
-  const filters = (
-    <div className="flex flex-col gap-3">
-      {/* Phones: one swipeable row with a fade at the right edge instead of four
-          wrapped rows (운하 2026-12-15); wider screens still wrap.
-          휴대폰: 네 줄로 감기는 대신 밀어 넘기는 한 줄, 오른쪽 끝은 흐리게 (운하
-          2026-12-15). 넓은 화면은 그대로 감긴다. */}
-      <div className="relative max-sm:-mx-4">
-      <div
-        role="group"
-        aria-label="종류"
-        className="flex gap-1.5 max-sm:overflow-x-auto max-sm:px-4 max-sm:[scrollbar-width:none] sm:flex-wrap max-sm:[&::-webkit-scrollbar]:hidden"
-      >
-        {[{ type: "all", count: files.length }, ...types].map((entry) => {
-          const on = entry.type === type;
-          return (
-            <button
-              key={entry.type}
-              type="button"
-              aria-pressed={on}
-              onClick={() => setType(entry.type)}
-              className={cn(
-                "shrink-0 rounded-full border px-3 py-1 text-body-sm whitespace-nowrap transition-colors",
-                on
-                  ? "border-primary bg-primary text-primary-foreground"
-                  : "border-hairline bg-canvas text-mocha hover:border-hairline-strong hover:text-ink",
-              )}
-            >
-              {entry.type === "all" ? "전체" : docTypeLabel(entry.type)}{" "}
-              <span className={on ? "opacity-80" : "text-taupe"}>{entry.count}</span>
-            </button>
-          );
-        })}
-      </div>
-      <span
-        aria-hidden
-        className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-[var(--page-bg)] to-transparent sm:hidden"
-      />
-      </div>
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-        <div className="relative w-full sm:w-72">
+  // One row of kinds at every width, swiped or scrolled sideways; the right edge
+  // fades out with a mask (not a painted gradient), so it works over the mesh
+  // background (운하 improve.md, 2026-12-15).
+  // 종류 알약은 어느 너비에서나 한 줄, 옆으로 밀어 넘긴다. 오른쪽 끝은 칠한 그러데이션이
+  // 아니라 마스크로 흐려서 메시 바탕 위에서도 맞는다 (운하 improve.md, 2026-12-15).
+  const kindBar = (
+    <div
+      role="group"
+      aria-label="종류"
+      data-kind-bar=""
+      className="flex gap-1.5 overflow-x-auto pr-10 [mask-image:linear-gradient(to_right,black_calc(100%-3rem),transparent)] [scrollbar-width:none] max-sm:-mx-4 max-sm:px-4 max-sm:pr-10 [&::-webkit-scrollbar]:hidden"
+    >
+      {[{ type: "all", count: files.length }, ...types].map((entry) => {
+        const on = entry.type === type;
+        return (
+          <button
+            key={entry.type}
+            type="button"
+            aria-pressed={on}
+            onClick={() => setType(entry.type)}
+            className={cn(
+              "shrink-0 rounded-full border px-3 py-1 text-body-sm whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+              on
+                ? "border-primary bg-primary text-primary-foreground"
+                : "border-hairline bg-canvas/80 text-mocha hover:border-hairline-strong hover:text-ink",
+            )}
+          >
+            {entry.type === "all" ? "전체" : docTypeLabel(entry.type)}{" "}
+            <span className={on ? "opacity-80" : "text-taupe"}>{entry.count}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+
+  // Search, year, sort and 제한 — the controls that narrow the list.
+  // 검색·연도·정렬·제한 — 목록을 좁히는 조절 장치.
+  const controls = (
+    <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <div className="relative w-full sm:w-64 lg:w-56 xl:w-64">
           <Search className="pointer-events-none absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2 text-taupe" />
           <Input
             aria-label="파일명 검색"
+            name="q"
+            autoComplete="off"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="파일명 검색"
-            className="bg-canvas pl-8"
+            placeholder="파일명 검색…"
+            className="h-9 bg-canvas/90 pl-8"
           />
         </div>
         {/* Year, sort and 제한 share one row on phones too (운하 2026-12-15).
@@ -535,11 +550,18 @@ export function FilesClient({
             </button>
           )}
         </div>
-        {filtering && (
-          <p className="text-caption text-taupe sm:ml-auto">{filteredFiles.length}개 보는 중</p>
-        )}
-      </div>
     </div>
+  );
+
+  // The page's one toolbar (운하 improve.md, 2026-12-15): count, the controls, and
+  // the page actions on the right. The admin tab keeps its own compact row.
+  // 페이지의 도구 막대 하나 (운하 improve.md, 2026-12-15): 개수, 조절 장치, 오른쪽에
+  // 페이지 동작. 관리 탭은 제 간단한 줄을 그대로 쓴다.
+  const countLabel = (
+    <p className="shrink-0 text-body-sm text-mocha tabular-nums">
+      <span className="font-semibold text-ink">{files.length}개 자료</span>
+      {filtering && <span className="text-taupe"> · {filteredFiles.length}개 보는 중</span>}
+    </p>
   );
 
   return (
@@ -547,25 +569,36 @@ export function FilesClient({
       className={
         embedded
           ? "flex w-full flex-col gap-4"
-          : "mx-auto flex w-full max-w-5xl flex-col gap-4 p-4 pb-20 sm:p-6"
+          : "mx-auto flex w-full max-w-5xl flex-col gap-4 p-4 pb-20 sm:p-6 sm:pt-7"
       }
     >
-      {/* The standalone page gets the themed title band with search as its action;
-          the admin tab embeds a compact row instead.
-          단독 페이지는 검색을 동작으로 둔 테마 제목 띠, 관리 탭 안에서는 간단한 줄. */}
+      {/* No title box: the top nav already says 자료 (운하 improve.md, 2026-12-15).
+          The h1 stays for screen readers.
+          제목 상자 없음: 위 탭이 이미 자료라고 말한다 (운하 improve.md, 2026-12-15). h1은
+          화면 읽기용으로 남긴다. */}
       {embedded ? (
-        <div className="flex items-center justify-between gap-3">
-          <p className="text-body-sm font-semibold text-ink">{files.length}개 자료</p>
-          {actions}
-        </div>
+        <>
+          <div className="flex items-center justify-between gap-3">
+            {countLabel}
+            {actions}
+          </div>
+          {files.length > 0 && controls}
+        </>
       ) : (
-        <PageHeader icon={FileText} title="자료 목록" action={actions} count={files.length}>
-          <p>{files.length}개 자료 · 다정 AI가 답할 때 찾아보는 동아리 자료</p>
-        </PageHeader>
+        <>
+          <h1 className="sr-only">자료 목록</h1>
+          <div data-files-toolbar="" className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:gap-3">
+            <div className="flex items-center justify-between gap-3 lg:contents">
+              {countLabel}
+              <div className="lg:order-last lg:ml-auto">{actions}</div>
+            </div>
+            {files.length > 0 && controls}
+          </div>
+        </>
       )}
 
       {notice}
-      {files.length > 0 && filters}
+      {files.length > 0 && kindBar}
 
       {error && (
         <div

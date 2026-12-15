@@ -218,3 +218,36 @@ describe("FilesClient toolbar and table polish (2026-12-15)", () => {
     expect(ext).toHaveClass("text-taupe");
   });
 });
+
+// improve.md step 2 (운하 2026-12-15): no title box, one toolbar, one row of kinds,
+// and the list on a frosted sheet.
+// improve.md 2단계 (운하 2026-12-15): 제목 상자 없이 도구 막대 하나, 종류는 한 줄,
+// 목록은 반투명 시트 위.
+describe("FilesClient archive layout (2026-12-15)", () => {
+  it("drops the title box but keeps an h1 and the count in the toolbar", () => {
+    mockUseFiles.mockReturnValue({ files: FILES, loading: false, error: null, refetch: () => {} });
+    render(<FilesClient />);
+    expect(screen.getByRole("heading", { level: 1, name: "자료 목록" })).toHaveClass("sr-only");
+    const toolbar = document.querySelector("[data-files-toolbar]") as HTMLElement;
+    expect(within(toolbar).getByText(`${FILES.length}개 자료`)).toBeInTheDocument();
+    expect(within(toolbar).getByRole("textbox", { name: "파일명 검색" })).toBeInTheDocument();
+    expect(within(toolbar).getByRole("button", { name: "제한 문서만 1" })).toBeInTheDocument();
+  });
+
+  it("keeps the kinds on one scrolling row with a faded edge", () => {
+    mockUseFiles.mockReturnValue({ files: FILES, loading: false, error: null, refetch: () => {} });
+    render(<FilesClient />);
+    const kinds = screen.getByRole("group", { name: "종류" });
+    expect(kinds).toHaveClass("overflow-x-auto");
+    expect(kinds.className).not.toContain("flex-wrap");
+    expect(kinds.className).toContain("mask-image");
+  });
+
+  it("shows how many match next to the count while filtering", async () => {
+    const user = userEvent.setup();
+    mockUseFiles.mockReturnValue({ files: FILES, loading: false, error: null, refetch: () => {} });
+    render(<FilesClient />);
+    await user.click(screen.getByRole("button", { name: "제한 문서만 1" }));
+    expect(screen.getByText(/1개 보는 중/)).toBeInTheDocument();
+  });
+});
