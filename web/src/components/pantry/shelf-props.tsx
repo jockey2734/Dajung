@@ -2,11 +2,14 @@ import { useId } from "react";
 
 // Quiet props for the empty shelf spaces (운하 2026-12-15): a small stack of old
 // tea and coffee books with one leaning, and a clay teapot (자사호) with two cups.
-// Decoration only — hidden from screen readers, never clickable — and kept small and
-// soft so the real tins stay the heroes.
+// Decoration only — hidden from screen readers, never clickable — and soft so the real
+// tins stay the heroes. Sized like real things next to the tins: the books reach about
+// 55% of the cell height, the teapot set matches (운하 improve.md, 2026-12-15); both
+// shrink with a narrow cell.
 // 빈 선반 자리의 조용한 소품 (운하 2026-12-15): 한 권이 기댄 차·커피 책 몇 권, 자사호와
 // 찻잔 두 개. 장식일 뿐이라 화면 읽기에서 숨기고 누를 수 없으며, 실제 통이 주인공으로
-// 남도록 작고 옅게 둔다.
+// 남도록 옅게 둔다. 크기는 통 옆의 실물처럼: 책은 칸 높이의 55% 남짓, 자사호도 그에
+// 맞춘다 (운하 improve.md, 2026-12-15). 칸이 좁으면 함께 줄어든다.
 
 function ContactShadow({ width }: { width: string }) {
   return (
@@ -20,7 +23,7 @@ function ContactShadow({ width }: { width: string }) {
 
 export function BookStack() {
   return (
-    <span aria-hidden data-shelf-prop="books" className="pointer-events-none relative block w-[92px] opacity-90">
+    <span aria-hidden data-shelf-prop="books" className="pointer-events-none relative mx-auto block w-[min(10.25rem,80%)] opacity-90">
       <svg viewBox="0 0 92 84" className="relative block h-auto w-full" focusable="false">
         {/* Three books standing. 선 책 세 권. */}
         <rect x="4" y="18" width="15" height="66" rx="1.5" fill="var(--color-book-sage)" />
@@ -45,7 +48,7 @@ export function BookStack() {
 export function TeapotSet() {
   const sheen = useId();
   return (
-    <span aria-hidden data-shelf-prop="teapot" className="pointer-events-none relative block w-[112px] opacity-90">
+    <span aria-hidden data-shelf-prop="teapot" className="pointer-events-none relative mx-auto block w-[min(12.5rem,94%)] opacity-90">
       <svg viewBox="0 0 112 60" className="relative block h-auto w-full" focusable="false">
         {/* 자사호: squat clay body, flat lid with a knob, a short spout and a loop handle.
             자사호: 낮은 흙 몸통, 꼭지 달린 납작한 뚜껑, 짧은 부리, 고리 손잡이. */}
