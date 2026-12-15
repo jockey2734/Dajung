@@ -27,6 +27,9 @@ class NoteOut(BaseModel):
     saved_at: datetime | None
     saved_by_name: str | None
     index_status: IndexStatus | None
+    # False for research notes (tea, coffee, equipment) unless the viewer is the owner.
+    # 연구 노트(차·커피·다구)는 owner가 아니면 False.
+    can_edit: bool
     can_restore: bool
     can_hide: bool
     can_see_hidden: bool

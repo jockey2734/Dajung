@@ -9,9 +9,9 @@ from api.app.core.config import settings
 
 @pytest.fixture(autouse=True)
 def notes_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """A temp data/knowledge with two folders; settings point every path there.
+    """A temp data/knowledge with three folders; settings point every path there.
 
-    폴더 두 개가 있는 임시 data/knowledge. settings가 모든 경로를 여기로 가리킨다.
+    폴더 세 개가 있는 임시 data/knowledge. settings가 모든 경로를 여기로 가리킨다.
     """
     data = tmp_path / "data"
     monkeypatch.setattr(settings, "data_dir", data)
@@ -19,6 +19,11 @@ def notes_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     root = data / "knowledge"
     (root / "tea").mkdir(parents=True)
     (root / "rules").mkdir()
+    (root / "handover").mkdir()
+    (root / "handover" / "인계.md").write_text(
+        "---\ndoc_type: handover\nrole: general\nsensitivity: low\n---\n\n# 인계\n열쇠.\n",
+        encoding="utf-8",
+    )
     (root / "tea" / "녹차.md").write_text(
         "---\ndoc_type: tea_knowledge\nrole: general\nsensitivity: low\n---\n\n# 녹차\n70도.\n",
         encoding="utf-8",

@@ -49,12 +49,15 @@ def _folders_for(user: User) -> set[str]:
 
     이 계정이 쓸 수 있는 업로드 폴더.
     Staff may add library files but not curated notes — those go through the
-    notes editor with version history (ADR-034, ADR-036).
+    notes editor with version history (ADR-034, ADR-036). Only the owner uploads
+    into the curated folder, so no upload can add a note that competes with the
+    research notes (ADR-036 amendment 2026-12-16).
     집행부는 자료를 올릴 수 있지만 큐레이션 노트는 안 된다 — 노트는 판 기록이
-    남는 노트 편집기로만 바꾼다 (ADR-034, ADR-036).
+    남는 노트 편집기로만 바꾼다 (ADR-034, ADR-036). 큐레이션 폴더 업로드는 owner만
+    해서, 업로드로 연구 노트와 겨루는 노트가 생기지 않게 한다 (ADR-036 개정 2026-12-16).
     """
     folders = available_document_folders()
-    if user.role in {"owner", "president"}:
+    if user.role == "owner":
         return folders
     return folders - {curated_dir().name}
 

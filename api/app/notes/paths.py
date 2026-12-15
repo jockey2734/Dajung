@@ -9,6 +9,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+from api.app.core.config import settings
 from api.app.ingest.metadata import CURRENT_INFO_FILENAME, curated_dir, doc_id_for
 
 # Old versions sit in a dot folder, which ingest never reads, so they stay out of answers.
@@ -114,6 +115,14 @@ def new_note_path(folder: str, name: str) -> Path:
     if not is_editable(path):
         raise NoteNameError("그 이름은 쓸 수 없습니다.")
     return path
+
+
+def is_locked_folder(folder: str) -> bool:
+    """Research-note folders only the owner may change (ADR-036 amendment 2026-12-16).
+
+    owner만 바꿀 수 있는 연구 노트 폴더 (ADR-036 개정 2026-12-16).
+    """
+    return folder.split("/", 1)[0] in settings.notes_locked_folders
 
 
 def is_restricted(frontmatter: dict[str, Any]) -> bool:
