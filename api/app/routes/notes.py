@@ -5,8 +5,12 @@
 Every 집행부 account edits and creates normal notes. Owner and president edit
 restricted notes, restore old versions and hide them; only the owner sees and
 un-hides hidden versions. 현재_정보.md is not here: the 정보 page owns it.
+Research notes (tea, coffee, equipment folders) are read-only for everyone but the
+owner: no save, create, restore or hide (운하 2026-12-16, ADR-036 amendment).
 집행부 누구나 일반 노트를 고치고 만든다. owner·회장은 제한 노트 편집, 옛 판 되돌리기·
 숨기기. 숨긴 판을 보고 되살리는 것은 owner만. 현재_정보.md는 정보 페이지 몫이다.
+연구 노트(차·커피·다구 폴더)는 owner가 아니면 읽기만 한다: 저장·생성·되돌리기·숨기기
+없음 (운하 2026-12-16, ADR-036 개정).
 """
 
 from __future__ import annotations
@@ -22,7 +26,7 @@ from api.app.core.roles import OWNER, PRESIDENT
 from api.app.db.models import User
 from api.app.ingest.metadata import parse_frontmatter
 from api.app.notes.indexing import reindex_note
-from api.app.notes.paths import NoteNameError, find_note, note_folders
+from api.app.notes.paths import NoteNameError, find_note, is_locked_folder, note_folders
 from api.app.notes.service import (
     CONFLICT_MESSAGE,
     Note,
@@ -49,9 +53,24 @@ from api.app.schemas.notes import (
 
 router = APIRouter(prefix="/notes", tags=["notes"])
 
+LOCKED_MESSAGE = "차·커피·다구 연구 노트는 운하만 고칠 수 있습니다."
+
 
 def _is_admin(user: User) -> bool:
     return user.role in (OWNER, PRESIDENT)
+
+
+def _can_write(folder: str, user: User) -> bool:
+    return user.role == OWNER or not is_locked_folder(folder)
+
+
+def _require_write(folder: str, user: User) -> None:
+    """Refuse any change to a research-note folder from anyone but the owner.
+
+    owner가 아니면 연구 노트 폴더의 어떤 변경도 거절한다.
+    """
+    if not _can_write(folder, user):
+        raise ApiError(403, "note_locked", LOCKED_MESSAGE)
 
 
 def _name(user: User) -> str | None:
@@ -72,8 +91,9 @@ def _out(note: Note, viewer: User) -> NoteOut:
         saved_at=saved.saved_at if saved else None,
         saved_by_name=saved.by_name if saved else None,
         index_status=current.index_status if current is not None and saved is current else None,
-        can_restore=_is_admin(viewer),
-        can_hide=_is_admin(viewer),
+        can_edit=_can_write(note.folder, viewer),
+        can_restore=_is_admin(viewer) and _can_write(note.folder, viewer),
+        can_hide=_is_admin(viewer) and _can_write(note.folder, viewer),
         can_see_hidden=viewer.role == OWNER,
     )
 
@@ -100,13 +120,18 @@ def _version_error(exc: NoteVersionError) -> ApiError:
 
 @router.get("/folders")
 async def get_folders(current: StaffUser) -> list[str]:
-    return note_folders()
+    """Folders this account may create notes in.
+
+    이 계정이 새 노트를 만들 수 있는 폴더.
+    """
+    return [folder for folder in note_folders() if _can_write(folder, current)]
 
 
 @router.post("", status_code=201)
 async def post_note(
     body: NoteCreate, background_tasks: BackgroundTasks, current: StaffUser
 ) -> NoteOut:
+    _require_write(body.folder, current)
     try:
         path, version = await run_in_threadpool(
             lambda: create_note(
@@ -136,6 +161,7 @@ async def put_note(
     doc_id: str, body: NoteUpdate, background_tasks: BackgroundTasks, current: StaffUser
 ) -> NoteOut:
     note = _open(doc_id, current)
+    _require_write(note.folder, current)
     try:
         version = await run_in_threadpool(
             lambda: save_note(
@@ -197,6 +223,7 @@ async def post_restore(
     doc_id: str, version_id: str, background_tasks: BackgroundTasks, current: AdminUser
 ) -> NoteOut:
     note = _open(doc_id, current)
+    _require_write(note.folder, current)
     try:
         version = await run_in_threadpool(
             lambda: restore_note(
@@ -217,6 +244,7 @@ async def _toggle(
     doc_id: str, version_id: str, current: User, *, hide: bool
 ) -> list[NoteVersionSummary]:
     note = _open(doc_id, current)
+    _require_write(note.folder, current)
     path: Path = note.path
     action = hide_version if hide else unhide_version
     try:

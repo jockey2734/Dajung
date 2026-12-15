@@ -315,17 +315,21 @@ async def _role_headers(factory: async_sessionmaker[AsyncSession], role: str) ->
     return {"Authorization": f"Bearer {create_access_token(user.id, user.email, user.role)}"}
 
 
+@pytest.mark.parametrize("role", ["staff", "president"])
 async def test_staff_uploads_library_files_but_not_curated_notes(
     api_harness: ApiHarness,
     document_paths: tuple[Path, Path],
     monkeypatch: pytest.MonkeyPatch,
+    role: str,
 ) -> None:
+    # Only the owner uploads into the curated folder (ADR-036 amendment 2026-12-16).
+    # 큐레이션 폴더 업로드는 owner만 (ADR-036 개정 2026-12-16).
     client, factory, _ = api_harness
     (document_paths[0] / "세미나").mkdir()
     monkeypatch.setattr(
         documents, "run_ingest_file", lambda path: IngestReport(scanned=1, upserted_chunks=1)
     )
-    headers = await _role_headers(factory, "staff")
+    headers = await _role_headers(factory, role)
 
     folders = await client.get("/admin/docs/folders", headers=headers)
     library = await client.post(

@@ -126,6 +126,11 @@ class Settings(BaseSettings):
     # 서로 다른 학번이나 전화번호가 이만큼 이상인 문서는 명단으로 보고 회장만 본다
     # (core/pii.py, 2026-12-15).
     pii_roster_threshold: int = 5
+    # Research notes (tea, coffee, teaware brewing) are read-only for everyone but the
+    # owner in the notes editor and uploads (운하 2026-12-16, ADR-036 amendment).
+    # 연구 노트(차·커피·다구 우리기)는 노트 편집기·업로드에서 owner만 고친다
+    # (운하 2026-12-16, ADR-036 개정).
+    notes_locked_folders: tuple[str, ...] = ("tea", "coffee", "equipment")
 
     # --- ollama ---
     ollama_base_url: str = "http://localhost:11434"

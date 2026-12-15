@@ -54,6 +54,14 @@ def _ids(root: Path) -> tuple[str, str]:
     return note_id(root / "tea" / "녹차.md"), note_id(root / "rules" / "비밀.md")
 
 
+def _open_id(root: Path) -> str:
+    """A staff-editable note (handover is not a research folder).
+
+    집행부가 고칠 수 있는 노트 (handover는 연구 폴더가 아니다).
+    """
+    return note_id(root / "handover" / "인계.md")
+
+
 async def _save(
     client: AsyncClient, headers: dict[str, str], doc_id: str, body: str
 ) -> dict[str, Any]:
@@ -79,22 +87,24 @@ async def test_staff_read_save_and_reindex(
 ) -> None:
     client, factory, _ = api_harness
     staff = await _seed(factory, "staff")
-    tea, _ = _ids(notes_root)
-    got = (await client.get(f"/notes/{tea}", headers=staff)).json()
-    assert got["folder"] == "tea" and got["name"] == "녹차" and got["body"].startswith("# 녹차")
+    note = _open_id(notes_root)
+    got = (await client.get(f"/notes/{note}", headers=staff)).json()
+    assert got["folder"] == "handover" and got["name"] == "인계"
+    assert got["body"].startswith("# 인계")
+    assert got["can_edit"] is True
     assert got["can_restore"] is False and got["can_hide"] is False
-    saved = await _save(client, staff, tea, "# 녹차\n75도.")
+    saved = await _save(client, staff, note, "# 인계\n열쇠는 경비실.")
     assert saved["saved_by_name"] == "staff 계정"
-    assert _fake_ingest == [notes_root / "tea" / "녹차.md"]
-    again = (await client.get(f"/notes/{tea}", headers=staff)).json()
+    assert _fake_ingest == [notes_root / "handover" / "인계.md"]
+    again = (await client.get(f"/notes/{note}", headers=staff)).json()
     assert again["index_status"] == "done"
 
 
 async def test_stale_hash_is_409(api_harness: ApiHarness, notes_root: Path) -> None:
     client, factory, _ = api_harness
     staff = await _seed(factory, "staff")
-    tea, _ = _ids(notes_root)
-    res = await client.put(f"/notes/{tea}", headers=staff, json={"base_hash": "old", "body": "x"})
+    note = _open_id(notes_root)
+    res = await client.put(f"/notes/{note}", headers=staff, json={"base_hash": "old", "body": "x"})
     assert res.status_code == 409
     assert res.json()["error"]["code"] == "note_conflict"
 
@@ -122,10 +132,10 @@ async def test_create_validates_and_refuses_duplicates(
 ) -> None:
     client, factory, _ = api_harness
     staff = await _seed(factory, "staff")
-    assert (await client.get("/notes/folders", headers=staff)).json() == ["rules", "tea"]
-    new = {"folder": "tea", "name": "백차 가이드", "body": "# 백차"}
+    assert (await client.get("/notes/folders", headers=staff)).json() == ["handover", "rules"]
+    new = {"folder": "handover", "name": "총무 가이드", "body": "# 총무"}
     res = await client.post("/notes", headers=staff, json=new)
-    assert res.status_code == 201 and res.json()["name"] == "백차_가이드"
+    assert res.status_code == 201 and res.json()["name"] == "총무_가이드"
     assert (await client.post("/notes", headers=staff, json=new)).status_code == 409
     bad = await client.post("/notes", headers=staff, json={**new, "name": "../x"})
     assert bad.status_code == 422
@@ -138,7 +148,7 @@ async def test_versions_restore_hide_and_owner_only_unhide(
     staff = await _seed(factory, "staff")
     president = await _seed(factory, "president")
     owner = await _seed(factory, "owner")
-    tea, _ = _ids(notes_root)
+    tea = _open_id(notes_root)
     await _save(client, staff, tea, "첫 판")
     await _save(client, staff, tea, "둘째 판")
     versions = (await client.get(f"/notes/{tea}/versions", headers=staff)).json()
@@ -180,3 +190,51 @@ async def test_versions_restore_hide_and_owner_only_unhide(
     restored = await client.post(f"/notes/{tea}/versions/{first}/restore", headers=president)
     assert restored.status_code == 200
     assert restored.json()["body"].strip() == "첫 판"
+
+
+async def test_research_notes_are_read_only_below_owner(
+    api_harness: ApiHarness, notes_root: Path, _fake_ingest: list[Path]
+) -> None:
+    # 운하 2026-12-16: tea, coffee and equipment notes change only through the owner.
+    # 운하 2026-12-16: 차·커피·다구 노트는 owner만 바꾼다.
+    client, factory, _ = api_harness
+    staff = await _seed(factory, "staff")
+    president = await _seed(factory, "president")
+    owner = await _seed(factory, "owner")
+    tea, _ = _ids(notes_root)
+
+    await _save(client, owner, tea, "# 녹차\n첫 판")
+    saved = await _save(client, owner, tea, "# 녹차\n둘째 판")
+    assert saved["can_edit"] is True and saved["can_restore"] is True
+    first = (await client.get(f"/notes/{tea}/versions", headers=owner)).json()[1]["version_id"]
+
+    for headers in (staff, president):
+        got = (await client.get(f"/notes/{tea}", headers=headers)).json()
+        assert got["body"].strip().endswith("둘째 판")
+        assert got["can_edit"] is False
+        assert got["can_restore"] is False and got["can_hide"] is False
+        res = await client.put(
+            f"/notes/{tea}", headers=headers, json={"base_hash": got["content_hash"], "body": "x"}
+        )
+        assert res.status_code == 403 and res.json()["error"]["code"] == "note_locked"
+        new = {"folder": "tea", "name": "새 차", "body": "# 새 차"}
+        res = await client.post("/notes", headers=headers, json=new)
+        assert res.status_code == 403 and res.json()["error"]["code"] == "note_locked"
+        assert "tea" not in (await client.get("/notes/folders", headers=headers)).json()
+        assert (await client.get(f"/notes/{tea}/versions", headers=headers)).status_code == 200
+
+    for path in ("restore", "hide"):
+        res = await client.post(f"/notes/{tea}/versions/{first}/{path}", headers=president)
+        assert res.status_code == 403 and res.json()["error"]["code"] == "note_locked"
+
+    assert "tea" in (await client.get("/notes/folders", headers=owner)).json()
+    made = await client.post(
+        "/notes", headers=owner, json={"folder": "tea", "name": "백차", "body": "# 백차"}
+    )
+    assert made.status_code == 201 and made.json()["can_edit"] is True
+    restored = await client.post(f"/notes/{tea}/versions/{first}/restore", headers=owner)
+    assert restored.status_code == 200 and restored.json()["body"].strip().endswith("첫 판")
+    # Nothing staff or the president tried was saved or re-indexed.
+    # 집행부·회장이 시도한 것은 저장도 재색인도 되지 않았다.
+    assert all(p.name in {"녹차.md", "백차.md"} for p in _fake_ingest)
+    assert len(_fake_ingest) == 4
