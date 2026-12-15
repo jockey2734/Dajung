@@ -2,6 +2,7 @@
 
 import { useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { TriangleAlert } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import { Button } from "@/components/ui/button";
 import {
@@ -115,45 +116,74 @@ export function MemorySection({ initial }: { initial: MyMemory }) {
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      {/* A switch that saves at once, with a pill saying what it does now (운하 2026-12-13).
-          바로 저장되는 스위치와, 지금 상태를 말하는 알약 (운하 2026-12-13). */}
-      <div className="flex flex-col gap-1">
-        <div className="flex flex-wrap items-center gap-3">
-          <button
-            type="button"
-            role="switch"
-            id="memory-enabled"
-            aria-checked={enabled}
-            aria-label="답변에 메모리 사용"
-            disabled={isPending}
-            onClick={() => toggle(!enabled)}
-            className={cn(
-              "relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors disabled:opacity-60",
-              enabled ? "border-primary bg-primary" : "border-hairline-strong bg-hairline",
-            )}
-          >
+    <section aria-labelledby="me-memory" className="flex flex-col gap-4 px-4 py-5 sm:px-6">
+      {/* Header row: title and status pill on the left, the switch on the right; the pill
+          also says when the memory last changed, only when it really has a time
+          (운하 improve.md, 2026-12-15).
+          머리 줄: 왼쪽에 제목과 상태 알약, 오른쪽에 스위치. 알약은 실제 시각이 있을 때만
+          마지막 갱신도 말한다 (운하 improve.md, 2026-12-15). */}
+      <div className="flex flex-col gap-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <h2 id="me-memory" className="text-heading-4 font-semibold text-ink">
+              메모리
+            </h2>
             <span
-              aria-hidden
+              data-memory-state
               className={cn(
-                "inline-block size-[18px] rounded-full bg-canvas shadow transition-transform",
-                enabled ? "translate-x-[21px]" : "translate-x-[2px]",
+                "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-caption whitespace-nowrap",
+                enabled ? "bg-tea-green-soft text-tea-green" : "bg-hairline-soft text-taupe",
               )}
-            />
-          </button>
-          <label htmlFor="memory-enabled" className="text-body-sm-medium text-ink">
-            답변에 메모리 사용
-          </label>
-          <span
-            data-memory-state
-            className={cn(
-              "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-caption",
-              enabled ? "bg-tea-green-soft text-tea-green" : "bg-hairline-soft text-taupe",
-            )}
-          >
-            {enabled ? "● 답변에 반영 중" : "○ 일시 중지됨"}
-          </span>
+            >
+              <span
+                aria-hidden
+                className={cn(
+                  "size-1.5 shrink-0 rounded-full",
+                  enabled ? "bg-tea-green" : "border border-taupe",
+                )}
+              />
+              {enabled ? "답변에 반영 중" : "일시 중지됨"}
+              {updatedAt && (
+                // The leading space keeps the read-aloud text apart; CSS drops it visually.
+                // 앞 공백은 읽어 줄 때 낱말을 띄운다. 화면에서는 CSS가 지운다.
+                <span data-memory-updated className="opacity-80">
+                  {` · 마지막 갱신 ${formatRelativeTime(updatedAt)}`}
+                </span>
+              )}
+            </span>
+          </div>
+          {/* A switch that saves at once (운하 2026-12-13).
+              바로 저장되는 스위치 (운하 2026-12-13). */}
+          <div className="flex items-center gap-2.5">
+            <label htmlFor="memory-enabled" className="text-body-sm-medium text-mocha">
+              답변에 메모리 사용
+            </label>
+            <button
+              type="button"
+              role="switch"
+              id="memory-enabled"
+              aria-checked={enabled}
+              aria-label="답변에 메모리 사용"
+              disabled={isPending}
+              onClick={() => toggle(!enabled)}
+              className={cn(
+                "relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors outline-none focus-visible:ring-3 focus-visible:ring-primary/25 disabled:opacity-60",
+                enabled ? "border-primary bg-primary" : "border-hairline-strong bg-hairline",
+              )}
+            >
+              <span
+                aria-hidden
+                className={cn(
+                  "inline-block size-[18px] rounded-full bg-canvas shadow transition-transform motion-reduce:transition-none",
+                  enabled ? "translate-x-[21px]" : "translate-x-[2px]",
+                )}
+              />
+            </button>
+          </div>
         </div>
+        <p className="text-body-sm text-taupe">
+          다정 AI가 내 대화에서 기억해 두는 요약입니다. 답변할 때 참고합니다.
+        </p>
         <p className="text-caption text-taupe">
           꺼도 매주 갱신은 계속됩니다. 답변에만 쓰지 않습니다.
         </p>
@@ -163,38 +193,37 @@ export function MemorySection({ initial }: { initial: MyMemory }) {
         onSubmit={save}
         className={cn("flex flex-col gap-2 transition-opacity", !enabled && "opacity-60")}
       >
+        {/* 편집 | 미리보기 sits at the top right of the memory box.
+            편집 | 미리보기는 메모리 칸의 오른쪽 위에. */}
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <Label htmlFor="memory-content">메모리 내용</Label>
-          <div className="flex items-center gap-2">
-            <span className="text-caption text-taupe">
-              {updatedAt ? `마지막 갱신 ${formatRelativeTime(updatedAt)}` : "아직 없음"}
-            </span>
-            <div role="group" aria-label="보기 방식" className="flex rounded-md border border-hairline p-0.5">
-              {[
-                { on: !preview, label: "편집", next: false },
-                { on: preview, label: "미리보기", next: true },
-              ].map((option) => (
-                <button
-                  key={option.label}
-                  type="button"
-                  aria-pressed={option.on}
-                  onClick={() => setPreview(option.next)}
-                  className={cn(
-                    "h-6 rounded-[5px] px-2.5 text-[0.8rem] transition-colors",
-                    option.on ? "bg-primary text-primary-foreground" : "text-taupe hover:text-ink",
-                  )}
-                >
-                  {option.label}
-                </button>
-              ))}
-            </div>
+          <Label htmlFor="memory-content" className="text-body-sm-medium text-mocha">
+            메모리 내용
+          </Label>
+          <div role="group" aria-label="보기 방식" className="flex rounded-md border border-hairline p-0.5">
+            {[
+              { on: !preview, label: "편집", next: false },
+              { on: preview, label: "미리보기", next: true },
+            ].map((option) => (
+              <button
+                key={option.label}
+                type="button"
+                aria-pressed={option.on}
+                onClick={() => setPreview(option.next)}
+                className={cn(
+                  "h-6 rounded-[5px] px-2.5 text-[0.8rem] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary/30",
+                  option.on ? "bg-primary text-primary-foreground" : "text-taupe hover:text-ink",
+                )}
+              >
+                {option.label}
+              </button>
+            ))}
           </div>
         </div>
         {preview ? (
           <div
             role="region"
             aria-label="메모리 미리보기"
-            className="min-h-[12.5rem] rounded-md border border-hairline-soft bg-canvas px-4 py-3"
+            className="min-h-[12.5rem] rounded-md border border-hairline-soft bg-surface-soft/60 px-4 py-3"
           >
             {content.trim() ? (
               <div className="markdown-content text-body-sm text-ink">
@@ -209,29 +238,40 @@ export function MemorySection({ initial }: { initial: MyMemory }) {
         ) : (
           <textarea
             id="memory-content"
+            name="memory"
+            autoComplete="off"
             rows={8}
             maxLength={MEMORY_MAX}
             placeholder="아직 메모리가 없습니다. 매주 대화를 바탕으로 자동으로 정리됩니다."
             value={content}
             onChange={(event) => setContent(event.target.value)}
-            className="w-full resize-y rounded-md border border-hairline bg-surface px-3 py-2 text-body-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="w-full resize-y rounded-md border border-hairline-soft bg-canvas/70 px-3 py-2 text-body-sm text-ink transition-colors outline-none placeholder:text-taupe/70 hover:border-primary/30 focus-visible:border-primary focus-visible:bg-canvas focus-visible:ring-3 focus-visible:ring-primary/15"
           />
         )}
         {nearFull && (
           // True to the weekly job: it rewrites old memory + recent chats and cuts at the cap.
+          // A warm amber line inside the sheet (운하 improve.md, 2026-12-15).
           // 주간 잡 그대로: 기존 메모리 + 최근 대화로 다시 쓰고 상한에서 자른다.
+          // 시트 안의 따뜻한 호박색 한 줄 (운하 improve.md, 2026-12-15).
           <p
             data-memory-warning
-            className="rounded-md border border-[#E8C48A] bg-[#FBF1DF] px-3 py-2 text-caption text-[#9A5B13]"
+            role="note"
+            className="flex items-start gap-2 rounded-md border border-amber-line/70 bg-amber-soft px-3 py-2 text-caption text-amber-ink"
           >
-            메모리가 한도에 가까워졌습니다. 매주 갱신 때 다정 AI가 다시 줄여 정리하며,{" "}
-            {MEMORY_MAX}자를 넘는 끝부분은 잘립니다.
+            <TriangleAlert aria-hidden className="mt-px size-3.5 shrink-0" />
+            <span>
+              메모리가 한도에 가까워졌습니다. 매주 갱신 때 다정 AI가 다시 줄여 정리하며,{" "}
+              {MEMORY_MAX}자를 넘는 끝부분은 잘립니다.
+            </span>
           </p>
         )}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span
             data-memory-count
-            className={cn("text-caption", nearFull ? "font-semibold text-[#9A5B13]" : "text-taupe")}
+            className={cn(
+              "text-caption tabular-nums",
+              nearFull ? "font-semibold text-amber-ink" : "text-taupe",
+            )}
           >
             {content.length} / {MEMORY_MAX}
           </span>
@@ -285,6 +325,6 @@ export function MemorySection({ initial }: { initial: MyMemory }) {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </section>
   );
 }

@@ -96,6 +96,12 @@
   --color-mist-sage: #DFE8DA;
   --color-mist-cream: #F4EEDF;
   --color-playground: #FAF6EE;
+  /* 내 정보 near-limit callout (운하 improve.md, 2026-12-15): a warm amber wash, its line
+     and its text (the amber the admin tabs already use).
+     내 정보 한도 안내: 따뜻한 호박색 바탕·선·글자 (관리자 탭이 이미 쓰는 호박색). */
+  --color-amber-soft: #FBF1DF;
+  --color-amber-line: #E8C48A;
+  --color-amber-ink: #9A5B13;
   --color-muted-token: #C9BBA9;
   --color-route-knowledge: #F4E9D4;
   --color-route-knowledge-ink: #7A5220;
