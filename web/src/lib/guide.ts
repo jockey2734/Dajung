@@ -23,6 +23,11 @@ export interface GuideCard {
   title: string;
   lead?: string;
   points: string[];
+  // Short bold sub-labels shown above a point, keyed by the point's text, so search
+  // can drop points without losing the pairing (운하 improve.md, 2026-12-15).
+  // 줄 위에 보이는 짧은 굵은 소제목. 줄 문구를 키로 두어 검색이 줄을 걸러도 짝이
+  // 유지된다 (운하 improve.md, 2026-12-15).
+  labels?: Record<string, string>;
   callouts: GuideCallout[];
   // The live [1] example inside the 질문하기 card.
   // 질문하기 카드 안의 [1] 예시.
@@ -105,21 +110,32 @@ export function guideCards(role: Role | null): GuideCard[] {
     tone: "info",
     text: "오늘 남은 질문 수는 입력창 아래에 보입니다. 한국 시간 자정에 다시 채워지고, 실패한 답은 세지 않습니다.",
   };
+  const attach = member
+    ? "사진 버튼으로 차 봉지·병 라벨 같은 사진(JPG·PNG, 한 번에 3장)을 올리면, 사진 속 글자(한자 포함)를 읽어 함께 답합니다. 사진을 읽는 데 몇 초 걸립니다."
+    : "파일을 끌어다 놓거나 클립 버튼으로 첨부하면, 그 대화의 질문에 함께 참고합니다.";
+  // [label, tip]: each 질문하기 tip under a short bold sub-label (운하 improve.md, 2026-12-15).
+  // [소제목, 팁]: 질문하기 팁마다 짧은 굵은 소제목 (운하 improve.md, 2026-12-15).
+  const tips: [string, string][] = [
+    ["구체적으로 질문하기", "질문은 한 번에 하나씩, 구체적으로 쓸수록 답이 정확해집니다."],
+    [
+      "근거 [1] 확인",
+      "답 속 [1] 같은 번호는 근거 자료입니다. 마우스를 올리거나 누르면 어느 자료의 어느 부분인지 보입니다.",
+    ],
+    // Live backend is local: no web-search offer; it says nothing was found.
+    // 라이브는 로컬 백엔드라 웹 검색 제안이 없고, 못 찾았다고 답한다.
+    ["답이 없을 때", "자료에서 답을 찾지 못하면 그렇다고 알려 줍니다. 질문을 바꿔 다시 물어봐 주세요."],
+    [member ? "사진 첨부" : "파일 첨부", attach],
+    [
+      "지난 대화 관리",
+      "왼쪽 목록(휴대폰은 ≡ 버튼)에서 지난 대화를 다시 열거나, 이름을 바꾸거나, 지울 수 있습니다.",
+    ],
+  ];
   cards.push({
     id: "ask",
     topic: "ask",
     title: "질문하기",
-    points: [
-      "질문은 한 번에 하나씩, 구체적으로 쓸수록 답이 정확해집니다.",
-      "답 속 [1] 같은 번호는 근거 자료입니다. 마우스를 올리거나 누르면 어느 자료의 어느 부분인지 보입니다.",
-      // Live backend is local: no web-search offer; it says nothing was found.
-      // 라이브는 로컬 백엔드라 웹 검색 제안이 없고, 못 찾았다고 답한다.
-      "자료에서 답을 찾지 못하면 그렇다고 알려 줍니다. 질문을 바꿔 다시 물어봐 주세요.",
-      member
-        ? "사진 버튼으로 차 봉지·병 라벨 같은 사진(JPG·PNG, 한 번에 3장)을 올리면, 사진 속 글자(한자 포함)를 읽어 함께 답합니다. 사진을 읽는 데 몇 초 걸립니다."
-        : "파일을 끌어다 놓거나 클립 버튼으로 첨부하면, 그 대화의 질문에 함께 참고합니다.",
-      "왼쪽 목록(휴대폰은 ≡ 버튼)에서 지난 대화를 다시 열거나, 이름을 바꾸거나, 지울 수 있습니다.",
-    ],
+    points: tips.map(([, tip]) => tip),
+    labels: Object.fromEntries(tips.map(([label, tip]) => [tip, label])),
     callouts: member
       ? [
           {
@@ -278,7 +294,9 @@ export function searchCards(cards: GuideCard[], query: string): GuideCard[] {
   const hit = (text: string) => normalise(text).includes(q);
   return cards.flatMap((card) => {
     if (hit(card.title)) return [card];
-    const points = card.points.filter(hit);
+    // A sub-label match keeps its point too.
+    // 소제목이 맞아도 그 줄을 남긴다.
+    const points = card.points.filter((point) => hit(point) || hit(card.labels?.[point] ?? ""));
     const callouts = card.callouts.filter((callout) => hit(callout.text));
     const lead = card.lead && hit(card.lead) ? card.lead : undefined;
     if (points.length === 0 && callouts.length === 0 && !lead) return [];

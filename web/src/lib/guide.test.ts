@@ -66,6 +66,22 @@ describe("guide cards by role (ADR-034, 2026-12-13)", () => {
   });
 });
 
+describe("질문하기 sub-labels (improve.md, 2026-12-15)", () => {
+  it("labels every 질문하기 tip, with 사진 첨부 for members", () => {
+    for (const role of ["member", "staff", "owner", null] as const) {
+      const ask = guideCards(role).find((card) => card.id === "ask");
+      expect(ask?.points.every((point) => ask.labels?.[point])).toBe(true);
+    }
+    const member = guideCards("member").find((card) => card.id === "ask");
+    expect(Object.values(member?.labels ?? {})).toContain("사진 첨부");
+  });
+
+  it("finds a tip by its sub-label", () => {
+    const [ask] = searchCards(guideCards("staff"), "지난 대화 관리");
+    expect(ask.points).toEqual([expect.stringMatching(/지난 대화를 다시 열거나/)]);
+  });
+});
+
 describe("searchCards", () => {
   const cards = guideCards("staff");
 
