@@ -14,7 +14,9 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { parseQuantity } from "@/types/pantry";
-import type { NewPantryItem, PantryItemOut, PantryKind, PantryRemainingPct } from "@/types/pantry";
+import type { NewPantryItem, PantryItemOut, PantryKind, PantryRemainingPct, PantrySkin } from "@/types/pantry";
+
+import { SkinPicker } from "./skin-picker";
 
 // The full add / edit form for one 찻장 item, shared by the phone cards and the shelf
 // (2026-12-15: pulled out of pantry-card-list so the shelf can add and edit too).
@@ -37,7 +39,7 @@ export function PantryItemDialog({
 }) {
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
-      <DialogContent className="sm:max-w-[425px]">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto overscroll-contain sm:max-w-[425px]">
         {/* Keyed so each open starts from the item's saved values.
             열 때마다 항목의 저장된 값에서 시작하도록 key를 준다. */}
         {open && <ItemForm key={item?.id ?? "new"} item={item} onClose={onClose} onSave={onSave} onDeleteRequest={onDeleteRequest} />}
@@ -63,6 +65,7 @@ function ItemForm({
   const [formCapacity, setFormCapacity] = useState(item?.capacity_g?.toString() ?? "");
   const [formQuantity, setFormQuantity] = useState(item ? item.quantity.toString() : "1");
   const [formNote, setFormNote] = useState(item?.note ?? "");
+  const [formSkin, setFormSkin] = useState<PantrySkin | null>(item?.skin ?? null);
 
   const handleSave = async () => {
     if (!formName.trim()) return;
@@ -77,6 +80,7 @@ function ItemForm({
       capacity_g,
       quantity,
       note: formNote || null,
+      skin: formSkin,
     });
     onClose();
   };
@@ -145,6 +149,7 @@ function ItemForm({
           <label className="text-right text-sm font-medium">메모</label>
           <Input value={formNote} onChange={(e) => setFormNote(e.target.value)} className="col-span-3" />
         </div>
+        <SkinPicker value={formSkin} onChange={setFormSkin} kind={formKind} name={formName} />
       </div>
       <DialogFooter className="flex items-center justify-between sm:justify-between">
         {item && onDeleteRequest ? (

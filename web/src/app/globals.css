@@ -82,6 +82,14 @@
   --color-tin-green: #2D5240;
   --color-tin-crimson: #8B322C;
   --color-tin-gold: #C9A85C;
+  /* 찻장 container skins (운하 brief, 2026-12-15): brass trim for the jade tin, the
+     porcelain tin's ivory, line and silver rim, and the matte black bean pouch.
+     찻장 용기 스킨: 비취 깡통의 황동 테, 백자 깡통의 상아색·그림 선·은색 테, 무광 검정 봉투. */
+  --color-tin-brass: #B8964F;
+  --color-tin-silver: #B9BDC2;
+  --color-porcelain: #F3EEE3;
+  --color-porcelain-line: #7E93A1;
+  --color-pouch-black: #2E2925;
   --color-kraft: #C4A484;
   --color-roast: #7C5A40;
   --color-cork: #C69C6D;
@@ -786,6 +794,21 @@
   }
   .tin-metal {
     background-image: linear-gradient(90deg, rgba(0, 0, 0, 0.3) 0%, rgba(255, 255, 255, 0.16) 12%, rgba(255, 255, 255, 0.04) 30%, rgba(0, 0, 0, 0.04) 62%, rgba(0, 0, 0, 0.32) 100%);
+  }
+  /* Fine vertical brushing over the tin's sheen (skins, 2026-12-15).
+     깡통 광택 위의 가는 세로 결 (스킨, 2026-12-15). */
+  .tin-brushed {
+    background-image:
+      repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.035) 0 1px, transparent 1px 3px),
+      linear-gradient(90deg, rgba(0, 0, 0, 0.3) 0%, rgba(255, 255, 255, 0.16) 12%, rgba(255, 255, 255, 0.04) 30%, rgba(0, 0, 0, 0.04) 62%, rgba(0, 0, 0, 0.32) 100%);
+  }
+  /* Porcelain: ivory with a soft glaze glow on the left and a cooler right edge.
+     백자: 상아색에 왼쪽은 은은한 유약 광, 오른쪽 끝은 조금 차갑게. */
+  .porcelain-glaze {
+    background-color: var(--color-porcelain);
+    background-image:
+      radial-gradient(120% 60% at 25% 20%, rgba(255, 255, 255, 0.75), transparent 60%),
+      linear-gradient(90deg, rgba(120, 110, 90, 0.16), transparent 18%, transparent 70%, rgba(110, 120, 130, 0.2));
   }
 }
 
