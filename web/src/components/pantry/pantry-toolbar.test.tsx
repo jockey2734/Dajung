@@ -10,8 +10,8 @@ describe("PantryToolbar (2026-12-13)", () => {
     const { rerender } = render(
       <PantryToolbar counts={{ total: 4, low: 1 }} kind="all" onKind={vi.fn()} query="" onQuery={vi.fn()} lowOnly={false} onLowOnly={vi.fn()} />,
     );
-    expect(screen.getByText("전체 4개")).toBeInTheDocument();
-    expect(screen.getByText("부족 1개")).toBeInTheDocument();
+    expect(screen.getByText("전체 4")).toBeInTheDocument();
+    expect(screen.getByText("부족 1")).toBeInTheDocument();
     rerender(<PantryToolbar counts={{ total: 4, low: 0 }} kind="all" onKind={vi.fn()} query="" onQuery={vi.fn()} lowOnly={false} onLowOnly={vi.fn()} />);
     expect(screen.queryByText(/부족/)).not.toBeInTheDocument();
   });
@@ -38,7 +38,7 @@ describe("PantryToolbar low filter (2026-12-15)", () => {
     render(
       <PantryToolbar counts={{ total: 4, low: 1 }} kind="all" onKind={vi.fn()} query="" onQuery={vi.fn()} lowOnly={false} onLowOnly={onLowOnly} />,
     );
-    const low = screen.getByRole("button", { name: "부족 1개" });
+    const low = screen.getByRole("button", { name: "부족 1" });
     expect(low).toHaveAttribute("aria-pressed", "false");
     await user.click(low);
     expect(onLowOnly).toHaveBeenCalledWith(true);

@@ -80,7 +80,7 @@ describe("PantryClient header add and low filter (2026-12-15)", () => {
     const user = userEvent.setup();
     render(<PantryClient canEdit={false} />);
     expect(screen.getAllByRole("article")).toHaveLength(2);
-    await user.click(screen.getByRole("button", { name: "부족 1개" }));
+    await user.click(screen.getByRole("button", { name: "부족 1" }));
     expect(screen.getAllByRole("article").map((tin) => tin.getAttribute("aria-label"))).toEqual(["대홍포"]);
   });
 });

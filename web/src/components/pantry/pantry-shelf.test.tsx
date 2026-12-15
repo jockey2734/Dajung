@@ -51,7 +51,7 @@ describe("PantryShelf (2026-12-15)", () => {
   // under the name, and the level bar in the lid's colour unless the pack runs low.
   // 통 라벨 (운하 2026-12-15): 글자 알약 대신 종류 아이콘, 이름 바로 아래 메모, 잔량
   // 막대는 곧 떨어질 때 말고는 뚜껑 색.
-  it("labels each tin with a kind icon, a memo line and a lid-coloured bar", () => {
+  it("labels each tin with a kind icon, a memo line and a lid-coloured fill", () => {
     render(
       <PantryShelf
         items={[item({ note: "산미 있는 에티오피아" }), item({ id: "2", name: "대홍포", kind: "tea", remaining_pct: 25, quantity: 1, estimated_g: 25 })]}
@@ -64,10 +64,15 @@ describe("PantryShelf (2026-12-15)", () => {
     const coffee = screen.getByRole("article", { name: "원두" });
     expect(within(coffee).getByRole("img", { name: "커피" })).toHaveAttribute("title", "커피");
     expect(within(coffee).getByText("원두").nextElementSibling).toHaveTextContent("산미 있는 에티오피아");
-    const fill = (tin: HTMLElement) => within(tin).getByRole("img", { name: /남음/ }).firstElementChild;
-    expect(fill(coffee)).toHaveClass("bg-mocha");
+    // The tin fills from the bottom to its % in the lid's tint; amber when low
+    // (운하 2026-12-15, was a progress bar).
+    // 통이 % 높이만큼 아래부터 뚜껑 색으로 찬다. 부족하면 호박색 (운하 2026-12-15).
+    const fill = (tin: HTMLElement) => within(tin).getByRole("img", { name: /남음/ });
+    expect(fill(coffee)).toHaveClass("bg-mocha/12");
+    expect(fill(coffee).style.height).toContain("0.75");
     expect(coffee.querySelector("[data-tin-lid]")).toHaveClass("bg-mocha");
-    expect(fill(screen.getByRole("article", { name: "대홍포" }))).toHaveClass("bg-[#D97706]");
+    expect(fill(screen.getByRole("article", { name: "대홍포" }))).toHaveClass("bg-[#D97706]/14");
+    expect(document.querySelector("[data-cabinet]")).toContainElement(coffee);
   });
 
   it("gives view-only members no edit buttons and no empty slot", () => {

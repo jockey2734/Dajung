@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { Search, X } from "lucide-react";
 
 import { KIND_LABELS, type KindFilter } from "@/lib/pantry-view";
@@ -7,8 +8,11 @@ import { cn } from "@/lib/utils";
 
 const KIND_FILTERS: KindFilter[] = ["all", "tea", "coffee", "other"];
 
-// Counts on the left; kind pills and a name search on the right (2026-12-13).
-// 왼쪽 개수, 오른쪽 종류 알약과 이름 검색 (2026-12-13).
+// The page's one toolbar row (운하 2026-12-15, the header box is gone): counts and
+// kind pills on the left; the name search and the page actions (보기 toggle,
+// 항목 추가) on the right. Wraps to two rows below lg.
+// 페이지의 도구 막대 한 줄 (운하 2026-12-15, 머리 상자는 뺐다): 왼쪽은 개수와 종류
+// 알약, 오른쪽은 이름 검색과 페이지 동작(보기 토글·항목 추가). lg 미만은 두 줄.
 export function PantryToolbar({
   counts,
   kind,
@@ -17,6 +21,7 @@ export function PantryToolbar({
   onQuery,
   lowOnly,
   onLowOnly,
+  actions,
 }: {
   counts: { total: number; low: number };
   kind: KindFilter;
@@ -25,12 +30,13 @@ export function PantryToolbar({
   onQuery: (query: string) => void;
   lowOnly: boolean;
   onLowOnly: (on: boolean) => void;
+  actions?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-      <div className="flex items-center gap-1.5">
+    <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+      <div className="flex flex-wrap items-center gap-1.5">
         <span className="rounded-full border border-hairline bg-canvas px-2.5 py-1 text-caption text-mocha">
-          전체 {counts.total}개
+          전체 {counts.total}
         </span>
         {/* 부족 N개 filters to the low items; clicking again shows all (운하 2026-12-15).
             부족 N개를 누르면 부족한 것만, 다시 누르면 전체 (운하 2026-12-15). */}
@@ -46,11 +52,10 @@ export function PantryToolbar({
                 : "border-transparent bg-[#FBF1DF] text-[#9A5B13] hover:border-[#E8C48A]",
             )}
           >
-            부족 {counts.low}개
+            부족 {counts.low}
           </button>
         )}
-      </div>
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <span aria-hidden className="mx-1 hidden h-4 w-px bg-hairline-strong md:block" />
         <div role="group" aria-label="종류" className="flex gap-1">
           {KIND_FILTERS.map((value) => {
             const on = value === kind;
@@ -72,7 +77,9 @@ export function PantryToolbar({
             );
           })}
         </div>
-        <label className="relative block sm:w-56">
+      </div>
+      <div className="flex items-center gap-2">
+        <label className="relative block min-w-0 flex-1 lg:w-56 lg:flex-none">
           <span className="sr-only">찻장 검색</span>
           <Search
             aria-hidden
@@ -96,6 +103,7 @@ export function PantryToolbar({
             </button>
           )}
         </label>
+        {actions}
       </div>
     </div>
   );

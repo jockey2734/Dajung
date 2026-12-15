@@ -72,6 +72,10 @@
   --color-mocha: #6B5445;
   --color-taupe: #8A7362;
   --color-sand: #B3A18E;
+  /* 찻장 cabinet (운하 2026-12-15): light-oak frame and planks, a deeper warm back wall. */
+  --color-oak: #D6C4AE;
+  --color-oak-deep: #C4AE93;
+  --color-cabinet-wall: #F0E9DD;
   --color-muted-token: #C9BBA9;
   --color-route-knowledge: #F4E9D4;
   --color-route-knowledge-ink: #7A5220;

@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Coffee, LayoutGrid, List, Plus } from "lucide-react";
-import { PageHeader } from "@/components/shell/page-header";
+import { LayoutGrid, List, Plus } from "lucide-react";
 import { EmptyState } from "@/components/shell/empty-state";
 import { usePantry } from "@/lib/use-pantry";
 import { CoffeeAlertBanner } from "./coffee-alert-banner";
@@ -70,31 +69,25 @@ export function PantryClient({ canEdit }: { canEdit: boolean }) {
     }
   };
 
+  const addButton = canEdit && (
+    <Button size="sm" aria-label="항목 추가" onClick={() => setAdding(true)} className="h-8 shrink-0">
+      <Plus className="size-4" />
+      <span className="hidden sm:inline">항목 추가</span>
+    </Button>
+  );
+
   if (loading && items.length === 0) {
     return <div className="p-8 text-center text-taupe">로딩 중...</div>;
   }
 
   return (
     <div className="flex flex-col gap-4 w-full max-w-5xl mx-auto p-4 sm:p-6 pb-20">
-      <PageHeader
-        icon={Coffee}
-        title="다정 찻장"
-        action={
-          (canEdit || items.length > 0) && (
-            <div className="flex items-center gap-2">
-              {items.length > 0 && <ViewToggle view={view} onView={pickView} />}
-              {canEdit && (
-                <Button size="sm" aria-label="항목 추가" onClick={() => setAdding(true)} className="h-9">
-                  <Plus className="size-4" />
-                  <span className="hidden sm:inline">항목 추가</span>
-                </Button>
-              )}
-            </div>
-          )
-        }
-      >
-        <p>동아리방 차·커피 재고</p>
-      </PageHeader>
+      {/* No header box (운하 2026-12-15): the top nav and the phone tab bar already
+          mark 찻장, so the title stays for screen readers only and the actions live
+          in the toolbar row.
+          머리 상자 없음 (운하 2026-12-15): 위 메뉴와 휴대폰 탭바가 이미 찻장을 표시해,
+          제목은 화면 읽기용으로만 남고 동작은 도구 막대 줄에 있다. */}
+      <h1 className="sr-only">다정 찻장</h1>
 
       <CoffeeAlertBanner alert={alert} />
 
@@ -104,12 +97,14 @@ export function PantryClient({ canEdit }: { canEdit: boolean }) {
         </div>
       )}
 
+      {!error && items.length === 0 && addButton && <div className="flex justify-end">{addButton}</div>}
+
       {!error && items.length === 0 && (
         <EmptyState
           title="찻장이 비어 있습니다"
           hint={
             canEdit
-              ? "오른쪽 위 '항목 추가'로 동아리방의 차·커피를 넣어 보세요."
+              ? "위의 '항목 추가'로 동아리방의 차·커피를 넣어 보세요."
               : "집행부가 동아리방의 차·커피를 넣으면 여기에 보입니다."
           }
           className="rounded-lg border border-card-border bg-canvas"
@@ -125,6 +120,12 @@ export function PantryClient({ canEdit }: { canEdit: boolean }) {
           onQuery={setQuery}
           lowOnly={lowOnly}
           onLowOnly={setLowOnly}
+          actions={
+            <>
+              <ViewToggle view={view} onView={pickView} />
+              {addButton}
+            </>
+          }
         />
       )}
 
@@ -182,7 +183,7 @@ function ViewToggle({ view, onView }: { view: PantryView; onView: (view: PantryV
     { value: "list" as const, label: "목록 보기", icon: List },
   ];
   return (
-    <div role="group" aria-label="보기 방식" className="flex rounded-lg border border-hairline bg-canvas p-0.5">
+    <div role="group" aria-label="보기 방식" className="flex shrink-0 rounded-lg border border-hairline bg-canvas p-0.5">
       {options.map(({ value, label, icon: Icon }) => (
         <button
           key={value}
@@ -191,12 +192,12 @@ function ViewToggle({ view, onView }: { view: PantryView; onView: (view: PantryV
           aria-label={label}
           onClick={() => onView(value)}
           className={cn(
-            "inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-body-sm whitespace-nowrap transition-colors",
+            "inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-body-sm whitespace-nowrap transition-colors",
             view === value ? "bg-primary text-primary-foreground" : "text-mocha hover:text-ink",
           )}
         >
           <Icon aria-hidden className="size-4" />
-          <span className="hidden sm:inline">{label}</span>
+          <span className="hidden sm:inline">{label.replace(" 보기", "")}</span>
         </button>
       ))}
     </div>

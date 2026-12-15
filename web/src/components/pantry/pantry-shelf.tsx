@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { KIND_LABELS, finishOpenPack, isLow } from "@/lib/pantry-view";
 import { cn } from "@/lib/utils";
 import type { NewPantryItem, PantryItemOut, PantryKind, PantryRemainingPct } from "@/types/pantry";
-import { ItemMenu, LowTag, kindTint } from "./pantry-bits";
+import { ItemMenu, kindTint } from "./pantry-bits";
 import { DeleteItemDialog, PantryItemDialog } from "./pantry-item-dialog";
 
 // 찻장 보기 (운하 2026-12-15): tins standing on shelf rows, the default view. Each tin
@@ -30,6 +30,18 @@ const KIND_COLOURS: Record<PantryKind, string> = {
   coffee: "bg-mocha",
   other: "bg-sand",
 };
+
+// What is left fills the tin from the bottom in its kind's tint, with a thin level
+// line on top; amber when the open pack is at 25% or less (운하 2026-12-15, it was a
+// progress bar).
+// 남은 양이 종류 색으로 통 아래부터 차오르고, 위에 얇은 수위선이 있다. 연 봉지가
+// 25% 이하면 호박색 (운하 2026-12-15, 전에는 진행 막대).
+const FILL_TINTS: Record<PantryKind, string> = {
+  tea: "bg-tea-green/12 border-tea-green/35",
+  coffee: "bg-mocha/12 border-mocha/35",
+  other: "bg-sand/15 border-sand/50",
+};
+const LOW_FILL = "bg-[#D97706]/14 border-[#D97706]/45";
 
 // A line icon in a soft kind-tinted circle instead of a repeated text pill.
 // 반복되는 글자 알약 대신 옅은 종류 색 원 안의 선 아이콘.
@@ -82,11 +94,19 @@ export function PantryShelf({
 
   return (
     <>
-      {/* px-2 holds the ledge ends that reach half a gap past the outer tins.
-          px-2는 바깥 통에서 간격 반만큼 나간 선반 끝을 담는다. */}
-      <ul aria-label="찻장" className="grid grid-cols-2 gap-x-4 gap-y-7 px-2 sm:grid-cols-3 lg:grid-cols-4">
+      {/* A wooden cabinet (운하 2026-12-15): a light-oak frame round a deeper back
+          wall with inner depth. The planks run wall to wall: each tin's plank reaches
+          half a gap past it, and the list's side padding is exactly that half gap.
+          나무 찻장 (운하 2026-12-15): 옅은 참나무 틀 안에 안쪽 깊이가 있는 조금 더 짙은
+          뒷벽. 판자는 벽에서 벽까지: 통마다 판자가 간격 반만큼 나가고, 목록 양옆 여백이
+          딱 그 반 간격이다. */}
+      <div
+        data-cabinet=""
+        className="rounded-2xl border-[10px] border-oak bg-cabinet-wall pt-6 shadow-[inset_0_10px_24px_rgba(70,52,34,0.08),0_14px_30px_-16px_rgba(70,52,34,0.45)] sm:pt-7"
+      >
+      <ul aria-label="찻장" className="grid grid-cols-2 gap-x-5 gap-y-8 px-2.5 sm:grid-cols-3 lg:grid-cols-4">
         {items.map((item) => (
-          <li key={item.id} className="relative flex flex-col pb-2">
+          <li key={item.id} className="relative flex flex-col pb-3">
             <Tin
               item={item}
               canEdit={canEdit}
@@ -99,11 +119,11 @@ export function PantryShelf({
           </li>
         ))}
         {canEdit && (
-          <li className="relative flex flex-col pb-2">
+          <li className="relative flex flex-col pb-3">
             <button
               type="button"
               onClick={() => setAdding(true)}
-              className="flex min-h-40 flex-1 flex-col items-center justify-center gap-1.5 rounded-[16px] border border-dashed border-hairline-strong text-body-sm text-taupe transition-colors hover:border-primary hover:text-primary focus-visible:outline-2 focus-visible:outline-ring"
+              className="flex min-h-44 flex-1 flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed border-oak/70 text-body-sm text-taupe/70 transition-colors hover:border-oak-deep hover:bg-canvas/40 hover:text-mocha focus-visible:outline-2 focus-visible:outline-ring"
             >
               <Plus aria-hidden className="size-5" />새 차·커피 놓기
             </button>
@@ -112,6 +132,7 @@ export function PantryShelf({
         )}
         <ShelfFillers cells={items.length + (canEdit ? 1 : 0)} />
       </ul>
+      </div>
 
       <QuickEditDialog
         item={quick}
@@ -145,7 +166,7 @@ export function PantryShelf({
 
 // A thin shelf ledge under each tin; neighbours' ledges meet across the gap, so a row
 // reads as one shelf without measuring how many tins fit. Tins sit right on it, and
-// it casts a soft shadow below (운하 2026-12-15).
+// it casts a soft shadow onto the back wall below (운하 2026-12-15).
 // 통마다 아래 얇은 선반. 이웃 선반이 간격에서 만나 한 줄이 한 선반으로 보인다 — 한 줄에
 // 몇 개 들어가는지 재지 않아도 된다. 통이 바로 위에 앉고, 아래로 옅은 그림자가
 // 진다 (운하 2026-12-15).
@@ -154,7 +175,7 @@ function Ledge() {
     <span
       aria-hidden
       data-shelf-ledge=""
-      className="absolute inset-x-[-0.5rem] bottom-0 h-2 bg-hairline-strong shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_8px_14px_-6px_rgba(66,42,30,0.4),0_2px_3px_-1px_rgba(66,42,30,0.25)]"
+      className="absolute inset-x-[-0.625rem] bottom-0 h-3 bg-oak shadow-[inset_0_1px_0_rgba(255,255,255,0.55),inset_0_-1px_0_rgba(120,92,62,0.18),0_10px_14px_-8px_rgba(70,52,34,0.45)]"
     />
   );
 }
@@ -177,7 +198,7 @@ function ShelfFillers({ cells }: { cells: number }) {
   return (
     <>
       {[0, 1, 2].map((index) => (
-        <li key={index} aria-hidden data-shelf-filler="" className={cn("relative pb-2", FILLER_CLASSES(index, cells))}>
+        <li key={index} aria-hidden data-shelf-filler="" className={cn("relative pb-3", FILLER_CLASSES(index, cells))}>
           <Ledge />
         </li>
       ))}
@@ -208,11 +229,28 @@ function Tin({
       data-tin={item.kind}
       aria-label={item.name}
       className={cn(
-        "relative flex flex-1 flex-col overflow-hidden rounded-[16px] border border-hairline bg-canvas shadow-[0_1px_2px_rgba(66,42,30,0.06),0_3px_3px_-2px_rgba(66,42,30,0.22)]",
+        "relative flex min-h-44 flex-1 flex-col overflow-hidden rounded-lg border border-hairline bg-canvas shadow-[0_1px_2px_rgba(66,42,30,0.06),0_3px_3px_-2px_rgba(66,42,30,0.22)]",
         canEdit && "transition-[border-color,transform] hover:-translate-y-0.5 hover:border-hairline-strong",
       )}
     >
-      <span aria-hidden data-tin-lid="" className={cn("h-2.5 shrink-0", KIND_COLOURS[item.kind])} />
+      {/* The lid, with a thin seam under it.
+          뚜껑, 그 아래 얇은 이음선. */}
+      <span
+        aria-hidden
+        data-tin-lid=""
+        className={cn("h-2.5 shrink-0 shadow-[0_1px_0_rgba(44,29,21,0.18)]", KIND_COLOURS[item.kind])}
+      />
+      <span
+        role="img"
+        aria-label={`연 봉지 ${item.remaining_pct}% 남음`}
+        data-tin-fill=""
+        className={cn(
+          "pointer-events-none absolute inset-x-0 bottom-0 border-t transition-[height] duration-500",
+          item.remaining_pct === 0 && "border-t-0",
+          amber ? LOW_FILL : FILL_TINTS[item.kind],
+        )}
+        style={{ height: `calc((100% - 0.625rem) * ${item.remaining_pct / 100})` }}
+      />
       {/* The whole tin is the quick-edit button; the ⋯ menu sits above it.
           통 전체가 빠른 수정 버튼이고 ⋯ 메뉴는 그 위에 있다. */}
       {canEdit && (
@@ -220,13 +258,18 @@ function Tin({
           type="button"
           aria-label={`${item.name} 빠르게 수정`}
           onClick={onQuick}
-          className="absolute inset-0 z-0 rounded-[16px] focus-visible:outline-2 focus-visible:outline-ring"
+          className="absolute inset-0 z-0 rounded-lg focus-visible:outline-2 focus-visible:outline-ring"
         />
       )}
       <div className="pointer-events-none relative flex flex-1 flex-col gap-2.5 p-3.5">
         <div className="flex min-h-8 items-center gap-1.5">
           <KindIcon kind={item.kind} />
-          {low && <LowTag />}
+          {low && (
+            <span className="inline-flex items-center gap-1 text-micro font-semibold text-[#9A5B13]">
+              <span aria-hidden className="size-1.5 rounded-full bg-[#D97706]" />
+              부족
+            </span>
+          )}
           {canEdit && (
             <ItemMenu
               name={item.name}
@@ -246,16 +289,6 @@ function Tin({
           {item.note && <p className="truncate text-caption text-taupe">{item.note}</p>}
         </div>
         <div className="mt-auto flex flex-col gap-1.5">
-          <span
-            role="img"
-            aria-label={`연 봉지 ${item.remaining_pct}% 남음`}
-            className="h-1.5 w-full overflow-hidden rounded-full bg-muted-token/60"
-          >
-            <span
-              className={cn("block h-full rounded-full", amber ? "bg-[#D97706]" : KIND_COLOURS[item.kind])}
-              style={{ width: `${item.remaining_pct}%` }}
-            />
-          </span>
           <div className="flex items-baseline justify-between gap-2 text-caption">
             <span className={cn("font-semibold tabular-nums", amber ? "text-[#9A5B13]" : "text-ink")}>
               {item.remaining_pct}%
