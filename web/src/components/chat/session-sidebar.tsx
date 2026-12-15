@@ -196,7 +196,7 @@ export function SessionSidebar({
           책장: 대화는 날짜 선반에 놓인다 (session-shelves.ts). 선반 이름은 진한
           "선반" 선 위에, 대화마다 얇은 선으로 나뉜 책 한 권, 열린 대화는 한 단계
           진하게 꺼내 둔다. */}
-      <div className="flex-1 overflow-y-auto pb-3">
+      <div className="scrollbar-quiet flex-1 overflow-y-auto pb-3">
         {sessions.length === 0 && (
           <EmptyState size="sm" title="아직 대화가 없습니다" hint="첫 질문을 하면 여기 책장에 꽂힙니다." />
         )}
@@ -216,7 +216,12 @@ export function SessionSidebar({
                 key={session.id}
                 className={cn(
                   "group mx-2 flex min-h-11 items-center gap-1 rounded-md px-2 py-1 text-body text-ink",
-                  "sm:mx-0 sm:min-h-0 sm:rounded-none sm:border-b sm:border-hairline sm:px-3.5 sm:py-2.5 sm:text-body-sm",
+                  // Wide screens: an inset rounded highlight (운하 2026-12-15) over the thin
+                  // book line, drawn as an inset ::after so the rounded box doesn't bend it.
+                  // 넓은 화면: 안쪽으로 들어간 둥근 강조 (운하 2026-12-15). 책 선은 ::after로
+                  // 안쪽에 그려서 둥근 상자에 휘지 않는다.
+                  "sm:relative sm:min-h-0 sm:rounded-lg sm:px-2.5 sm:py-2.5 sm:text-body-sm",
+                  "sm:after:pointer-events-none sm:after:absolute sm:after:inset-x-1 sm:after:-bottom-px sm:after:h-px sm:after:bg-hairline",
                   session.id === activeSessionId
                     ? "bg-shelf-active font-semibold"
                     : "hover:bg-hairline-soft",

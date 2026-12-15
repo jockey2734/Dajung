@@ -20,7 +20,14 @@ import type { Citation, DocCitation } from "@/lib/chat-types";
 function withCitationLinks(content: string): string {
   // "[1] [2]" → "[1][2]" first, so neighbouring badges form one tight group.
   // 먼저 "[1] [2]"를 "[1][2]"로 — 이웃한 배지가 한 묶음으로 붙는다.
-  return content.replace(/(\[\d+\])[ \t]+(?=\[\d+\])/g, "$1").replace(/\[(\d+)\]/g, "[$1](#cite-$1)");
+  // Then "[2] ." → "[2].": no gap between a badge and the punctuation after it
+  // (운하 2026-12-15).
+  // 그다음 "[2] ."를 "[2]."로 — 배지와 뒤따르는 문장 부호 사이 빈칸을 없앤다
+  // (운하 2026-12-15).
+  return content
+    .replace(/(\[\d+\])[ \t]+(?=\[\d+\])/g, "$1")
+    .replace(/(\[\d+\])[ \t]+(?=[.,!?;:)。、])/g, "$1")
+    .replace(/\[(\d+)\]/g, "[$1](#cite-$1)");
 }
 
 function docCitationFor(citations: Citation[], marker: number): DocCitation | undefined {
