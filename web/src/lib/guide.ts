@@ -58,7 +58,8 @@ export const ROLE_COLUMNS: RoleColumn[] = [
       "차·커피·도구와 동아리 기본 정보 질문",
       "사진 첨부 (라벨·봉지 글자 읽기)",
       "찻장 보기 (허락받으면 편집)",
-      "연혁·명예의 전당·활동 기록",
+      "연혁·명예의 전당",
+      "활동 기록 보기",
       "내 정보·메모리 관리",
     ],
   },
@@ -71,6 +72,7 @@ export const ROLE_COLUMNS: RoleColumn[] = [
       "파일 첨부",
       "자료 보기·올리기",
       "정보 수정, 찻장 편집",
+      "활동 기록 쓰기",
     ],
   },
   {
@@ -87,7 +89,7 @@ export const ROLE_COLUMNS: RoleColumn[] = [
 export const TOPIC_LABELS: Record<GuideTopic, string> = {
   ask: "질문하기",
   pantry: "찻장·자료·정보",
-  history: "연혁·명예의 전당·활동 기록",
+  history: "연혁·활동",
   account: "내 정보",
   admin: "관리",
 };
@@ -209,7 +211,6 @@ export function guideCards(role: Role | null): GuideCard[] {
       title: "연혁",
       points: [
         "2015년 창립부터 지금까지 다정이 걸어온 길을 봅니다. 위 그래프의 막대(회장 임기)나 점(주요 사건)을 누르면 그해 카드로 이동합니다.",
-        "연혁 첫 화면의 '활동 기록'에서 학기별 동아리 활동과 그날 나온 차를 봅니다. 활동 기록은 집행부가 남기고, 모두 볼 수 있습니다.",
       ],
       callouts: executive
         ? [
@@ -229,6 +230,17 @@ export function guideCards(role: Role | null): GuideCard[] {
         "본인 동의를 받은 사람만 올라갑니다.",
       ],
       callouts: [],
+    },
+    {
+      id: "activities",
+      topic: "history",
+      title: "활동 기록",
+      points: [
+        "'활동' 탭에서 학기별 동아리 활동과 그날 나온 차, 맛·향, 메모를 봅니다.",
+        "활동 기록은 집행부가 남기고, 모두 볼 수 있습니다.",
+      ],
+      callouts: [],
+      wide: true,
     },
   );
 

@@ -19,7 +19,7 @@ describe("pageThemeFor", () => {
     // The hall sits under /history but has its own dark theme.
     // 명예의 전당은 /history 아래지만 자기 어두운 테마가 있다.
     ["/history/hall-of-fame", "hall"],
-    ["/history/activities", "activities"],
+    ["/activities", "activities"],
     ["/chat", undefined],
     ["/admin", undefined],
     // A look-alike prefix is not the page.

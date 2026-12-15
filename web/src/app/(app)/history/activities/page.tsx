@@ -1,7 +1,7 @@
-import { ActivitiesClient } from "@/components/activities/activities-client";
+import { redirect } from "next/navigation";
 
-// 활동 기록 (2026-12-15, ADR-039): every role reads, 집행부 write; reached from 연혁.
-// 활동 기록 (2026-12-15, ADR-039): 모든 역할이 읽고 집행부가 쓴다. 연혁에서 들어온다.
-export default function ActivitiesPage() {
-  return <ActivitiesClient />;
+// 활동 기록 moved to its own tab (운하 2026-12-15); keep the first address working.
+// 활동 기록은 자기 탭으로 옮겼다 (운하 2026-12-15). 처음 주소도 계속 열리게 둔다.
+export default function OldActivitiesPage() {
+  redirect("/activities");
 }

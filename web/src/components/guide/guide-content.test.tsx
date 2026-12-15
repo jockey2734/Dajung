@@ -32,7 +32,7 @@ describe("GuideContent (2026-12-13)", () => {
     // Everyone sees all three columns.
     // 모두 세 칸을 다 본다.
     expect(screen.getByText("회장·운영자")).toBeInTheDocument();
-    expect(topics()).toEqual(["전체 보기", "질문하기", "찻장·자료·정보", "연혁·명예의 전당·활동 기록", "내 정보"]);
+    expect(topics()).toEqual(["전체 보기", "질문하기", "찻장·자료·정보", "연혁·활동", "내 정보"]);
     expect(heading("관리")).not.toBeInTheDocument();
     expect(heading("자료")).not.toBeInTheDocument();
   });
