@@ -13,7 +13,7 @@ export default async function FilesPage({ searchParams }: { searchParams: Promis
   const { q } = await searchParams;
   const initialQuery = (Array.isArray(q) ? q[0] : q)?.slice(0, 200) ?? "";
   return (
-    <main className="flex flex-1 flex-col overflow-y-auto bg-page">
+    <main className="mesh-files flex flex-1 flex-col overflow-y-auto">
       <FilesClient initialQuery={initialQuery} />
     </main>
   );
