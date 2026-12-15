@@ -90,21 +90,46 @@ describe("ActivitiesClient (활동 기록, 2026-12-15)", () => {
     expect(screen.queryByRole("button", { name: /활동 기록/ })).toBeNull();
   });
 
-  it("opens a card in place with ordered teas, taste words and the note", async () => {
-    const user = userEvent.setup();
+  it("shows each activity as a journal row: date column, teas, 맛·향 and the memo", () => {
     state([TEA_PARTY]);
     renderAs("member");
+    const row = screen.getByRole("article", { name: "기말 티파티" });
+    const date = row.querySelector("[data-entry-date]") as HTMLElement;
+    expect(date).toHaveTextContent("12.12토요일");
+    expect(within(date).getByText("12.12")).toHaveAttribute("dateTime", "2026-12-12");
 
     // A tea still in 찻장 links there; one that left keeps only its name.
     // 찻장에 있는 차는 링크, 빠진 차는 이름만.
-    expect(screen.getByRole("link", { name: /숙차/ })).toHaveAttribute("href", "/pantry");
-    expect(screen.queryByRole("link", { name: /鐵觀音/ })).toBeNull();
+    expect(within(row).getByRole("link", { name: /숙차/ })).toHaveAttribute("href", "/pantry");
+    expect(within(row).queryByRole("link", { name: /鐵觀音/ })).toBeNull();
+    expect(within(row).getByRole("list", { name: "나온 차" })).toHaveTextContent(/1.*숙차.*2.*鐵觀音/);
+    expect(row.querySelector("[data-entry-tastes]")).toHaveTextContent("맛·향흙향 · 부드러움");
+    // A short memo shows in full as markdown, with nothing to unfold.
+    // 짧은 메모는 마크다운으로 다 보이고 펼칠 것이 없다.
+    expect(within(row).getByText("보이차", { selector: "strong" })).toBeInTheDocument();
+    expect(within(row).queryByRole("button", { name: /더 보기/ })).toBeNull();
+    expect(within(row).queryByRole("button", { name: /수정/ })).toBeNull();
+  });
 
-    await user.click(screen.getByRole("button", { name: /기말 티파티/, expanded: false }));
-    expect(screen.getByRole("button", { name: /기말 티파티/, expanded: true })).toBeInTheDocument();
-    expect(screen.getByText("부드러움")).toBeInTheDocument();
-    expect(screen.getByText("보이차", { selector: "strong" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "수정" })).toBeNull();
+  it("folds a long memo under 더 보기 and opens it", async () => {
+    const user = userEvent.setup();
+    state([{ ...TEA_PARTY, note: "긴 메모 ".repeat(40) }]);
+    renderAs("member");
+    const more = screen.getByRole("button", { name: /더 보기/, expanded: false });
+    const note = document.getElementById(more.getAttribute("aria-controls") ?? "");
+    expect(note).toHaveClass("max-h-[4.75rem]");
+    await user.click(more);
+    expect(screen.getByRole("button", { name: /접기/, expanded: true })).toBeInTheDocument();
+    expect(note).not.toHaveClass("max-h-[4.75rem]");
+  });
+
+  it("drops the striped tray: one paper sheet with rows split by hairlines", () => {
+    state([TEA_PARTY, CAFE]);
+    renderAs("member");
+    expect(document.querySelector(".tea-tray")).toBeNull();
+    expect(document.querySelector("[data-activities-paper]")).toHaveClass("rounded-2xl", "border", "bg-canvas");
+    expect(screen.getByRole("list", { name: "기록 목록" })).toHaveClass("divide-y", "divide-hairline");
+    expect(screen.getByRole("heading", { level: 1, name: "활동 기록" })).toHaveClass("sr-only");
   });
 
   it("filters by kind and shows the empty and error states", async () => {
@@ -119,7 +144,18 @@ describe("ActivitiesClient (활동 기록, 2026-12-15)", () => {
     state([]);
     renderAs("staff");
     expect(screen.getByText("이 학기에는 아직 기록이 없습니다.")).toBeInTheDocument();
-    expect(screen.getByText(/첫 기록을 남겨 보세요/)).toBeInTheDocument();
+    expect(screen.getByText(/학기별로 남겨 보세요/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "첫 활동 기록 남기기" }));
+    expect(within(screen.getByRole("dialog")).getByText("새 활동 기록")).toBeInTheDocument();
+    cleanup();
+
+    // Readers get the empty line only: no invitation to write.
+    // 읽기만 하는 사람은 빈 안내 한 줄만: 쓰라는 권유는 없다.
+    state([]);
+    renderAs("member");
+    expect(screen.getByText("이 학기에는 아직 기록이 없습니다.")).toBeInTheDocument();
+    expect(screen.queryByText(/남겨 보세요/)).toBeNull();
+    expect(screen.queryByRole("button", { name: /첫 활동 기록/ })).toBeNull();
     cleanup();
 
     state(null, "활동 기록을 불러오지 못했습니다.");
@@ -132,9 +168,12 @@ describe("ActivitiesClient (활동 기록, 2026-12-15)", () => {
     state([TEA_PARTY]);
     renderAs("staff");
 
-    await user.click(screen.getByRole("button", { name: /기말 티파티/, expanded: false }));
-    expect(screen.getByRole("button", { name: "수정" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "삭제" })).toBeInTheDocument();
+    // Quiet row actions, named with the activity, shown on hover or focus with a mouse.
+    // 활동 이름이 붙은 조용한 줄 동작. 마우스에서는 올리거나 초점이 있을 때 보인다.
+    const edit = screen.getByRole("button", { name: "기말 티파티 수정" });
+    expect(screen.getByRole("button", { name: "기말 티파티 삭제" })).toBeInTheDocument();
+    expect(edit.className).toMatch(/\[@media\(hover:hover\)\]:opacity-0/);
+    expect(edit.className).toMatch(/group-focus-within\/entry:opacity-100/);
 
     await user.click(screen.getByRole("button", { name: "활동 기록" }));
     const sheet = within(screen.getByRole("dialog"));

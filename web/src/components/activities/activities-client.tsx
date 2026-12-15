@@ -5,7 +5,7 @@ import { Plus } from "lucide-react";
 
 import { ActivityCard } from "@/components/activities/activity-card";
 import { ActivitySheet } from "@/components/activities/activity-sheet";
-import { CupRow } from "@/components/activities/cup-row";
+import { CupRow, TeaCup } from "@/components/activities/cup-row";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { kindsPresent, semesterLabel } from "@/lib/activities";
@@ -46,7 +46,7 @@ export function ActivitiesClient() {
     requestAnimationFrame(() => {
       const card = document.getElementById(`activity-${activity.id}`);
       card?.scrollIntoView?.({ behavior: still ? "auto" : "smooth", block: "start" });
-      card?.querySelector<HTMLButtonElement>("button[aria-expanded]")?.focus({ preventScroll: true });
+      card?.focus({ preventScroll: true });
     });
   };
 
@@ -68,19 +68,17 @@ export function ActivitiesClient() {
 
   return (
     <div className="mx-auto w-full max-w-3xl flex-1 px-4 pb-20 sm:px-6">
-      <header className="mt-8 flex flex-wrap items-end justify-between gap-3">
-        <h1 className="font-heading text-4xl font-bold text-ink">활동 기록</h1>
-        {canWrite && (
-          <Button onClick={() => openSheet(null)}>
-            <Plus aria-hidden="true" />
-            활동 기록
-          </Button>
-        )}
-      </header>
+      {/* The page name stays for screen readers and the outline; on screen the 활동 tab
+          already says it (운하 brief, 2026-12-16).
+          페이지 이름은 화면 읽기와 문서 개요용으로 남긴다. 화면에서는 활동 탭이 이미
+          말해 준다 (운하 브리프, 2026-12-16). */}
+      <h1 className="sr-only">활동 기록</h1>
 
-      <section aria-label="학기" className="tea-tray mt-6 rounded-2xl border border-hairline px-4 pt-4 pb-3 sm:px-5">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <label className="flex items-center gap-2">
+      {/* One utility row: semester and count on the left, the write button on the right.
+          도구 줄 하나: 왼쪽에 학기와 개수, 오른쪽에 쓰기 버튼. */}
+      <div data-activities-bar="" className="mt-8 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <label>
             <span className="sr-only">학기</span>
             <select
               value={semester ?? ""}
@@ -90,7 +88,7 @@ export function ActivitiesClient() {
                 setKind(ALL);
                 setOpenId(null);
               }}
-              className="h-8 rounded-md border border-hairline-strong bg-canvas/80 px-2 font-heading text-body font-bold text-ink"
+              className="h-9 rounded-lg border border-hairline-strong bg-canvas px-2.5 font-heading text-body font-bold text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               {(semesters?.semesters ?? (semester ? [semester] : [])).map((s) => (
                 <option key={s} value={s}>
@@ -101,65 +99,95 @@ export function ActivitiesClient() {
           </label>
           {activities && <span className="text-body-sm text-mocha">활동 {activities.length}개</span>}
         </div>
-        <div className="mt-3">
-          {loading && <p className="py-6 text-body-sm text-mocha">불러오는 중…</p>}
-          {error && (
-            <p role="alert" className="py-6 text-body-sm text-semantic-error">
-              {error}
-            </p>
-          )}
-          {activities && list.length === 0 && (
-            <div className="py-6">
-              <p className="text-body text-ink">이 학기에는 아직 기록이 없습니다.</p>
-              {canWrite && (
-                <p className="mt-1 text-body-sm text-mocha">오른쪽 위 ‘활동 기록’ 버튼으로 첫 기록을 남겨 보세요.</p>
-              )}
-            </div>
-          )}
-          {list.length > 0 && <CupRow activities={list} onPick={pick} />}
-        </div>
+        {canWrite && (
+          <Button onClick={() => openSheet(null)}>
+            <Plus aria-hidden="true" />
+            활동 기록
+          </Button>
+        )}
+      </div>
+
+      {/* One warm-white paper sheet: the semester cups, the kind filter, then the journal
+          rows split by 1px hairlines (운하 brief, 2026-12-16; was a striped tray and boxes).
+          따뜻한 흰 종이 한 장: 학기 찻잔 줄, 종류 거르기, 그리고 1px 선으로 나눈 일지 줄
+          (운하 브리프, 2026-12-16. 예전엔 줄무늬 찻판과 상자). */}
+      <section
+        aria-label="학기 기록"
+        data-activities-paper=""
+        className="mt-4 rounded-2xl border border-hairline bg-canvas shadow-xs"
+      >
+        {loading && <p className="px-5 py-12 text-center text-body-sm text-mocha sm:px-7">불러오는 중…</p>}
+        {error && (
+          <p role="alert" className="px-5 py-12 text-center text-body-sm text-semantic-error sm:px-7">
+            {error}
+          </p>
+        )}
+        {activities && list.length === 0 && (
+          <div data-activities-empty="" className="flex flex-col items-center px-6 py-14 text-center">
+            <span aria-hidden="true" className="grid size-12 place-items-center rounded-full bg-primary-soft">
+              <TeaCup family={null} className="[&_path]:stroke-primary" />
+            </span>
+            <p className="mt-4 text-body font-medium text-ink">이 학기에는 아직 기록이 없습니다.</p>
+            {canWrite && (
+              <>
+                <p className="mt-1 text-body-sm text-mocha">
+                  그날 나눈 차, 맛·향, 동아리 활동 메모를 학기별로 남겨 보세요.
+                </p>
+                <Button className="mt-5" onClick={() => openSheet(null)}>
+                  <Plus aria-hidden="true" />첫 활동 기록 남기기
+                </Button>
+              </>
+            )}
+          </div>
+        )}
+
+        {list.length > 0 && (
+          <div className="border-b border-hairline px-5 pt-4 pb-2 sm:px-7">
+            <CupRow activities={list} onPick={pick} />
+          </div>
+        )}
+
+        {kinds.length > 1 && (
+          <div role="group" aria-label="종류" className="flex flex-wrap gap-1.5 px-5 pt-5 sm:px-7">
+            {[ALL, ...kinds].map((k) => (
+              <button
+                key={k}
+                type="button"
+                aria-pressed={kind === k}
+                onClick={() => setKind(k)}
+                className={cn(
+                  "rounded-full border px-3 py-1 text-body-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                  kind === k
+                    ? "border-primary bg-primary text-on-primary"
+                    : "border-hairline-strong bg-canvas text-ink hover:border-primary hover:text-primary",
+                )}
+              >
+                {k}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {shown.length > 0 && (
+          <ul aria-label="기록 목록" className="divide-y divide-hairline px-5 sm:px-7">
+            {shown.map((activity) => (
+              <li key={activity.id}>
+                <ActivityCard
+                  activity={activity}
+                  open={openId === activity.id}
+                  onToggle={() => setOpenId((prev) => (prev === activity.id ? null : activity.id))}
+                  canWrite={canWrite}
+                  onEdit={() => openSheet(activity)}
+                  onDelete={() => {
+                    setDeleteError(null);
+                    setDeleting(activity);
+                  }}
+                />
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
-
-      {kinds.length > 1 && (
-        <div role="group" aria-label="종류" className="mt-6 flex flex-wrap gap-1.5">
-          {[ALL, ...kinds].map((k) => (
-            <button
-              key={k}
-              type="button"
-              aria-pressed={kind === k}
-              onClick={() => setKind(k)}
-              className={cn(
-                "rounded-full border px-3 py-1 text-body-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-                kind === k
-                  ? "border-primary bg-primary text-on-primary"
-                  : "border-hairline-strong bg-canvas text-ink hover:border-primary hover:text-primary",
-              )}
-            >
-              {k}
-            </button>
-          ))}
-        </div>
-      )}
-
-      {shown.length > 0 && (
-        <ul aria-label="기록 목록" className="mt-4 space-y-3">
-          {shown.map((activity) => (
-            <li key={activity.id}>
-              <ActivityCard
-                activity={activity}
-                open={openId === activity.id}
-                onToggle={() => setOpenId((prev) => (prev === activity.id ? null : activity.id))}
-                canWrite={canWrite}
-                onEdit={() => openSheet(activity)}
-                onDelete={() => {
-                  setDeleteError(null);
-                  setDeleting(activity);
-                }}
-              />
-            </li>
-          ))}
-        </ul>
-      )}
 
       {canWrite && (
         <ActivitySheet
