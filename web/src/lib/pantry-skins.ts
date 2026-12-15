@@ -16,7 +16,7 @@ export const PANTRY_SKINS: readonly SkinInfo[] = [
   { id: "dahongpao_red", labelKo: "대홍포 적색 틴", categoryHint: "tea", ready: true },
   { id: "longjing_jade", labelKo: "서호용정 비취 틴", categoryHint: "tea", ready: true },
   { id: "silver_needle_white", labelKo: "백호은침 백자 틴", categoryHint: "tea", ready: true },
-  { id: "puerh_cake", labelKo: "운남 보이차 병차", categoryHint: "tea", ready: false },
+  { id: "puerh_cake", labelKo: "운남 보이차 병차", categoryHint: "tea", ready: true },
   { id: "kraft_pouch", labelKo: "크라프트 파우치", categoryHint: "coffee", ready: true },
   { id: "black_pouch", labelKo: "블랙 파우치", categoryHint: "coffee", ready: true },
   { id: "cork_jar", labelKo: "코르크 유리병", categoryHint: "other", ready: true },
@@ -52,4 +52,18 @@ export function defaultSkin(kind: PantryKind, name: string): PantrySkin {
 export function resolveItemSkin(item: Pick<PantryItemOut, "kind" | "name" | "skin">): PantrySkin {
   const chosen = item.skin ? skinInfo(item.skin) : undefined;
   return chosen?.ready ? chosen.id : defaultSkin(item.kind, item.name);
+}
+
+// The puer cake's look for what is left of the open cake (운하 2026-12-15): remaining
+// only moves in 25% steps, so each step is one stage, and 0 shows just the wrapper.
+// 연 병차의 남은 양에 따른 모습 (운하 2026-12-15): 잔량은 25% 단위라 단계마다 한 모습,
+// 0은 포장지만.
+export type CakeStage = "wrapped" | "peeled" | "cut" | "chunks" | "empty";
+
+export function cakeStage(pct: number): CakeStage {
+  if (pct > 75) return "wrapped";
+  if (pct > 50) return "peeled";
+  if (pct > 25) return "cut";
+  if (pct > 0) return "chunks";
+  return "empty";
 }

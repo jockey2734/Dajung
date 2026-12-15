@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { resolveItemSkin } from "@/lib/pantry-skins";
 import type { PantryItemOut, PantryRemainingPct, PantrySkin } from "@/types/pantry";
 import { ItemMenu } from "./pantry-bits";
+import { PuerhCake } from "./puerh-cake";
 
 // The vessels on the standing 찻장 (운하 2026-12-15): each kind has its own shape —
 // a metal tea tin, a kraft coffee pouch, a cork-stoppered glass jar — instead of one
@@ -142,10 +143,9 @@ export function ContainerArtwork({ skin, ...props }: ArtProps & { skin: PantrySk
       return <CoffeePouch {...props} tone="black" />;
     case "cork_jar":
       return <GlassJar {...props} />;
-    // puerh_cake is drawn in the next PR; resolveItemSkin never hands it over yet.
-    // puerh_cake는 다음 PR에서 그린다. 아직 resolveItemSkin이 넘기지 않는다.
-    case "kraft_pouch":
     case "puerh_cake":
+      return <PuerhCake {...props} />;
+    case "kraft_pouch":
       return <CoffeePouch {...props} tone="kraft" />;
   }
 }

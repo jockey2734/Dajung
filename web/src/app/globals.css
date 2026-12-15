@@ -90,6 +90,14 @@
   --color-porcelain: #F3EEE3;
   --color-porcelain-line: #7E93A1;
   --color-pouch-black: #2E2925;
+  /* 보이차 병차 (2026-12-15): cotton wrapper, its fold shade, pressed leaf, leaf edges,
+     and the vermilion seal.
+     보이차 병차: 면지, 면지 주름 그늘, 눌린 찻잎, 찻잎 결, 붉은 인장. */
+  --color-cake-paper: #F1E9D6;
+  --color-cake-paper-shade: #D6C8A8;
+  --color-cake-tea: #4A2E1C;
+  --color-cake-tea-light: #7A5233;
+  --color-cake-seal: #B8322A;
   --color-kraft: #C4A484;
   --color-roast: #7C5A40;
   --color-cork: #C69C6D;
