@@ -1,78 +1,32 @@
 "use client";
 
-import { useState } from "react";
-import { Coffee, Leaf, Minus, Package, Plus, type LucideIcon } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { Minus, Plus } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { KIND_LABELS, finishOpenPack, isLow } from "@/lib/pantry-view";
+import { KIND_LABELS, finishOpenPack } from "@/lib/pantry-view";
 import { cn } from "@/lib/utils";
-import type { NewPantryItem, PantryItemOut, PantryKind, PantryRemainingPct } from "@/types/pantry";
-import { ItemMenu, kindTint } from "./pantry-bits";
+import type { NewPantryItem, PantryItemOut, PantryRemainingPct } from "@/types/pantry";
 import { DeleteItemDialog, PantryItemDialog } from "./pantry-item-dialog";
+import { Vessel, gramsLabel } from "./pantry-vessels";
+import { BookStack, TeapotSet } from "./shelf-props";
 
-// 찻장 보기 (운하 2026-12-15): tins standing on shelf rows, the default view. Each tin
-// has a lid tinted by kind, its name like a paper label, how full the open pack is,
-// about how many grams are left and how many packs. Editors tap a tin for a quick
-// edit (25–100%, 수량, 메모); 0% stays with ⋯ 다 마심, the rest with ⋯ 수정.
-// 찻장 보기 (운하 2026-12-15): 선반 줄에 선 통들, 기본 보기. 통마다 종류 색 뚜껑, 종이
-// 라벨 같은 이름, 연 봉지가 얼마나 찼는지, 대략 남은 그램과 봉지 수. 편집할 수 있으면
-// 통을 눌러 빠른 수정(25–100%·수량·메모). 0%는 ⋯ 다 마심, 나머지는 ⋯ 수정.
+export { gramsLabel };
 
-// Lid and level bar share one colour per kind, so each tin reads as one piece
-// (운하 2026-12-15): sage for 차, roasted brown for 커피, sand for 기타. Amber is kept
-// for a pack running low.
-// 뚜껑과 잔량 막대가 종류마다 같은 색이라 통 하나로 읽힌다 (운하 2026-12-15): 차는
-// 세이지, 커피는 볶은 갈색, 기타는 모래색. 호박색은 곧 떨어질 봉지에만.
-const KIND_COLOURS: Record<PantryKind, string> = {
-  tea: "bg-tea-green",
-  coffee: "bg-mocha",
-  other: "bg-sand",
-};
+// 찻장 보기 (운하 2026-12-15): a standing light-oak tea cabinet, the default view. A
+// crown on top, at least three shelves, a plinth on a floor shadow; each kind stands
+// in its own vessel (pantry-vessels.tsx) with a paper label. Editors tap a vessel for a
+// quick edit (25–100%, 수량, 메모); 0% stays with ⋯ 다 마심, the rest with ⋯ 수정.
+// 찻장 보기 (운하 2026-12-15): 서 있는 옅은 참나무 찻장, 기본 보기. 위에 처마, 선반은
+// 적어도 세 칸, 바닥 그림자 위의 받침. 종류마다 제 용기(pantry-vessels.tsx)에 종이
+// 라벨. 편집할 수 있으면 용기를 눌러 빠른 수정(25–100%·수량·메모). 0%는 ⋯ 다 마심,
+// 나머지는 ⋯ 수정.
 
-// What is left fills the tin from the bottom in its kind's tint, with a thin level
-// line on top; amber when the open pack is at 25% or less (운하 2026-12-15, it was a
-// progress bar).
-// 남은 양이 종류 색으로 통 아래부터 차오르고, 위에 얇은 수위선이 있다. 연 봉지가
-// 25% 이하면 호박색 (운하 2026-12-15, 전에는 진행 막대).
-const FILL_TINTS: Record<PantryKind, string> = {
-  tea: "bg-tea-green/12 border-tea-green/35",
-  coffee: "bg-mocha/12 border-mocha/35",
-  other: "bg-sand/15 border-sand/50",
-};
-const LOW_FILL = "bg-[#D97706]/14 border-[#D97706]/45";
-
-// A line icon in a soft kind-tinted circle instead of a repeated text pill.
-// 반복되는 글자 알약 대신 옅은 종류 색 원 안의 선 아이콘.
-const KIND_ICONS: Record<PantryKind, LucideIcon> = {
-  tea: Leaf,
-  coffee: Coffee,
-  other: Package,
-};
-
-function KindIcon({ kind }: { kind: PantryKind }) {
-  const Icon = KIND_ICONS[kind];
-  return (
-    <span
-      role="img"
-      aria-label={KIND_LABELS[kind]}
-      title={KIND_LABELS[kind]}
-      className={cn("pointer-events-auto inline-flex size-7 shrink-0 items-center justify-center rounded-full", kindTint(kind))}
-    >
-      <Icon aria-hidden className="size-3.5" strokeWidth={1.75} />
-    </span>
-  );
-}
+const MIN_SHELVES = 3;
 
 const QUICK_PCTS = [25, 50, 75, 100] as const;
-
-// "약 875g": the open pack is only known in 25% steps, so the grams are a guess.
-// "약 875g": 연 봉지는 25% 단위로만 알아서 그램은 짐작이다.
-export function gramsLabel(grams: number | null): string | null {
-  if (grams === null) return null;
-  return grams >= 1000 ? `약 ${(grams / 1000).toFixed(1).replace(/\.0$/, "")}kg` : `약 ${grams}g`;
-}
 
 export function PantryShelf({
   items,
@@ -94,44 +48,61 @@ export function PantryShelf({
 
   return (
     <>
-      {/* A wooden cabinet (운하 2026-12-15): a light-oak frame round a deeper back
-          wall with inner depth. The planks run wall to wall: each tin's plank reaches
-          half a gap past it, and the list's side padding is exactly that half gap.
-          나무 찻장 (운하 2026-12-15): 옅은 참나무 틀 안에 안쪽 깊이가 있는 조금 더 짙은
-          뒷벽. 판자는 벽에서 벽까지: 통마다 판자가 간격 반만큼 나가고, 목록 양옆 여백이
-          딱 그 반 간격이다. */}
-      <div
-        data-cabinet=""
-        className="rounded-2xl border-[10px] border-oak bg-cabinet-wall pt-6 shadow-[inset_0_10px_24px_rgba(70,52,34,0.08),0_14px_30px_-16px_rgba(70,52,34,0.45)] sm:pt-7"
-      >
-      <ul aria-label="찻장" className="grid grid-cols-2 gap-x-5 gap-y-8 px-2.5 sm:grid-cols-3 lg:grid-cols-4">
-        {items.map((item) => (
-          <li key={item.id} className="relative flex flex-col pb-3">
-            <Tin
-              item={item}
-              canEdit={canEdit}
-              onQuick={() => setQuick(item)}
-              onEdit={() => setEditing(item)}
-              onFinish={() => void onUpdate(item.id, finishOpenPack(item))}
-              onDelete={() => setDeleteId(item.id)}
-            />
-            <Ledge />
-          </li>
-        ))}
-        {canEdit && (
-          <li className="relative flex flex-col pb-3">
-            <button
-              type="button"
-              onClick={() => setAdding(true)}
-              className="flex min-h-44 flex-1 flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed border-oak/70 text-body-sm text-taupe/70 transition-colors hover:border-oak-deep hover:bg-canvas/40 hover:text-mocha focus-visible:outline-2 focus-visible:outline-ring"
-            >
-              <Plus aria-hidden className="size-5" />새 차·커피 놓기
-            </button>
-            <Ledge />
-          </li>
-        )}
-        <ShelfFillers cells={items.length + (canEdit ? 1 : 0)} />
-      </ul>
+      {/* The standing cabinet: crown → oak sides round a recessed back wall → plinth
+          → floor shadow. The shelf rows live in the list; planks run wall to wall
+          because each cell's plank reaches half a gap past it and the list's side
+          padding is exactly that half gap.
+          서 있는 찻장: 처마 → 들어간 뒷벽을 감싼 참나무 옆판 → 받침 → 바닥 그림자. 선반
+          줄은 목록 안에 있고, 칸마다 판자가 간격 반만큼 나가고 목록 양옆 여백이 딱 그
+          반 간격이라 판자가 벽에서 벽까지 닿는다. */}
+      <div data-cabinet="" className="relative w-full px-1 pb-5 sm:px-2">
+        <div
+          aria-hidden
+          data-cabinet-crown=""
+          className="wood-oak-light relative z-[3] -mx-2.5 h-4 rounded-t-[5px] shadow-[inset_0_1px_0_rgba(255,255,255,0.6),inset_0_-2px_0_rgba(120,86,48,0.25),0_6px_10px_-4px_rgba(70,52,34,0.45)] sm:-mx-3"
+        />
+        <div aria-hidden className="wood-oak relative z-[2] -mx-1 h-2 shadow-[inset_0_-1px_0_rgba(120,86,48,0.3)]" />
+        <div className="wood-oak px-2.5 shadow-[0_18px_34px_-18px_rgba(70,52,34,0.55)] sm:px-3">
+          <div className="cabinet-back relative shadow-[inset_0_10px_18px_-6px_rgba(70,52,34,0.28),inset_8px_0_12px_-8px_rgba(70,52,34,0.2),inset_-8px_0_12px_-8px_rgba(70,52,34,0.2)]">
+            <ul aria-label="찻장" className="grid grid-cols-2 gap-x-4 px-2 sm:grid-cols-3 sm:gap-x-5 sm:px-2.5 lg:grid-cols-4">
+              {items.map((item) => (
+                <Compartment key={item.id}>
+                  <Vessel
+                    item={item}
+                    canEdit={canEdit}
+                    onQuick={() => setQuick(item)}
+                    onEdit={() => setEditing(item)}
+                    onFinish={() => void onUpdate(item.id, finishOpenPack(item))}
+                    onDelete={() => setDeleteId(item.id)}
+                  />
+                </Compartment>
+              ))}
+              {canEdit && (
+                <Compartment>
+                  {/* A quiet tin-shaped outline that wakes on hover.
+                      마우스를 올리면 깨어나는 조용한 통 모양 윤곽. */}
+                  <button
+                    type="button"
+                    onClick={() => setAdding(true)}
+                    className="mx-auto flex h-[206px] w-[74%] flex-col items-center justify-center gap-1.5 rounded-t-[10px] rounded-b-[6px] border border-dashed border-oak-deep/45 text-caption text-mocha transition-colors hover:border-oak-deep hover:bg-label-paper/40 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  >
+                    <Plus aria-hidden className="size-5" />새 차·커피 놓기
+                  </button>
+                </Compartment>
+              )}
+              <ShelfFillers cells={items.length + (canEdit ? 1 : 0)} />
+            </ul>
+          </div>
+        </div>
+        <div
+          aria-hidden
+          data-cabinet-plinth=""
+          className="wood-oak-deep relative z-[2] -mx-1 h-7 rounded-b-[4px] shadow-[inset_0_1px_0_rgba(255,255,255,0.35),inset_0_3px_0_rgba(70,48,26,0.18)]"
+        />
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-x-[2%] bottom-1 h-5 rounded-[50%] bg-[radial-gradient(closest-side,rgba(52,34,18,0.35),transparent)]"
+        />
       </div>
 
       <QuickEditDialog
@@ -164,147 +135,106 @@ export function PantryShelf({
   );
 }
 
-// A thin shelf ledge under each tin; neighbours' ledges meet across the gap, so a row
-// reads as one shelf without measuring how many tins fit. Tins sit right on it, and
-// it casts a soft shadow onto the back wall below (운하 2026-12-15).
-// 통마다 아래 얇은 선반. 이웃 선반이 간격에서 만나 한 줄이 한 선반으로 보인다 — 한 줄에
-// 몇 개 들어가는지 재지 않아도 된다. 통이 바로 위에 앉고, 아래로 옅은 그림자가
-// 진다 (운하 2026-12-15).
-function Ledge() {
+// One shelf cell: warm light from above, the vessel standing on the plank.
+// 선반 한 칸: 위에서 내리는 따뜻한 빛, 판자 위에 선 용기.
+function Compartment({ children, className }: { children?: ReactNode; className?: string }) {
   return (
-    <span
-      aria-hidden
-      data-shelf-ledge=""
-      className="absolute inset-x-[-0.625rem] bottom-0 h-3 bg-oak shadow-[inset_0_1px_0_rgba(255,255,255,0.55),inset_0_-1px_0_rgba(120,92,62,0.18),0_10px_14px_-8px_rgba(70,52,34,0.45)]"
-    />
+    <li
+      className={cn(
+        "relative flex h-[17.5rem] flex-col justify-end bg-[radial-gradient(ellipse_75%_45%_at_50%_0%,rgba(255,249,238,0.7),transparent)] pt-5 pb-[15px]",
+        className,
+      )}
+    >
+      {children}
+      <Plank />
+    </li>
   );
 }
 
-// Empty cells that carry the ledge to the end of the last row. The row is 2, 3 or 4
-// tins wide by screen, so each filler shows only at the widths where it is needed.
-// 마지막 줄 끝까지 선반을 잇는 빈 칸. 한 줄은 화면에 따라 2·3·4칸이라, 빈 칸마다
-// 필요한 너비에서만 보인다.
-const FILLER_CLASSES = (index: number, cells: number) => {
-  const need = (columns: number) => (columns - (cells % columns)) % columns;
-  return cn(
-    index < need(2) ? "flex" : "hidden",
-    index < need(3) ? "sm:flex" : "sm:hidden",
-    index < need(4) ? "lg:flex" : "lg:hidden",
-  );
-};
-
-function ShelfFillers({ cells }: { cells: number }) {
-  if (cells === 0) return null;
+// A plank in three layers: the light top surface the vessels stand on, the darker
+// front lip with a bevel, and the shadow it casts onto the compartment below.
+// 세 겹 판자: 용기가 서는 밝은 윗면, 경사 하이라이트가 있는 더 짙은 앞 턱, 아래 칸에
+// 지는 그림자.
+function Plank() {
   return (
     <>
-      {[0, 1, 2].map((index) => (
-        <li key={index} aria-hidden data-shelf-filler="" className={cn("relative pb-3", FILLER_CLASSES(index, cells))}>
-          <Ledge />
-        </li>
-      ))}
+      <span
+        aria-hidden
+        className="wood-oak-light absolute inset-x-[-0.5rem] bottom-3 h-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.4)] sm:inset-x-[-0.625rem]"
+      />
+      <span
+        aria-hidden
+        data-shelf-ledge=""
+        className="wood-oak absolute inset-x-[-0.5rem] bottom-0 z-[2] h-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.55),inset_0_-1px_0_rgba(90,62,34,0.25)] sm:inset-x-[-0.625rem]"
+      />
+      <span
+        aria-hidden
+        className="pointer-events-none absolute inset-x-[-0.5rem] top-full z-[2] h-4 bg-[linear-gradient(180deg,rgba(70,52,34,0.28),transparent)] sm:inset-x-[-0.625rem]"
+      />
     </>
   );
 }
 
-function Tin({
-  item,
-  canEdit,
-  onQuick,
-  onEdit,
-  onFinish,
-  onDelete,
-}: {
-  item: PantryItemOut;
-  canEdit: boolean;
-  onQuick: () => void;
-  onEdit: () => void;
-  onFinish: () => void;
-  onDelete: () => void;
-}) {
-  const low = isLow(item);
-  const amber = item.remaining_pct <= 25;
-  const grams = gramsLabel(item.estimated_g);
+// Empty cells that finish the last row and keep at least three shelves, so the cabinet
+// always stands whole. A row is 2, 3 or 4 cells by screen, so each filler shows only
+// at the widths that need it; the props take their places the same way.
+// 마지막 줄을 채우고 선반을 적어도 세 칸 두는 빈 칸. 그래서 찻장이 늘 온전히 선다. 한
+// 줄은 화면에 따라 2·3·4칸이라 빈 칸마다 필요한 너비에서만 보이고, 소품도 같은
+// 방식으로 자리를 잡는다.
+const COLUMNS = [2, 3, 4] as const;
+type Columns = (typeof COLUMNS)[number];
+type Prop = { columns: Columns; prop: "teapot" | "books" };
+const AT_WIDTH: Record<Columns, { show: string; hide: string; only: string }> = {
+  2: { show: "flex", hide: "hidden", only: "block sm:hidden" },
+  3: { show: "sm:flex", hide: "sm:hidden", only: "hidden sm:block lg:hidden" },
+  4: { show: "lg:flex", hide: "lg:hidden", only: "hidden lg:block" },
+};
+
+export function fillersNeeded(cells: number, columns: number): number {
+  const rows = Math.max(MIN_SHELVES, Math.ceil(cells / columns));
+  return rows * columns - cells;
+}
+
+function ShelfFillers({ cells }: { cells: number }) {
+  const most = Math.max(...COLUMNS.map((columns) => fillersNeeded(cells, columns)));
   return (
-    <article
-      data-tin={item.kind}
-      aria-label={item.name}
-      className={cn(
-        "relative flex min-h-44 flex-1 flex-col overflow-hidden rounded-lg border border-hairline bg-canvas shadow-[0_1px_2px_rgba(66,42,30,0.06),0_3px_3px_-2px_rgba(66,42,30,0.22)]",
-        canEdit && "transition-[border-color,transform] hover:-translate-y-0.5 hover:border-hairline-strong",
-      )}
-    >
-      {/* The lid, with a thin seam under it.
-          뚜껑, 그 아래 얇은 이음선. */}
-      <span
-        aria-hidden
-        data-tin-lid=""
-        className={cn("h-2.5 shrink-0 shadow-[0_1px_0_rgba(44,29,21,0.18)]", KIND_COLOURS[item.kind])}
-      />
-      <span
-        role="img"
-        aria-label={`연 봉지 ${item.remaining_pct}% 남음`}
-        data-tin-fill=""
-        className={cn(
-          "pointer-events-none absolute inset-x-0 bottom-0 border-t transition-[height] duration-500",
-          item.remaining_pct === 0 && "border-t-0",
-          amber ? LOW_FILL : FILL_TINTS[item.kind],
-        )}
-        style={{ height: `calc((100% - 0.625rem) * ${item.remaining_pct / 100})` }}
-      />
-      {/* The whole tin is the quick-edit button; the ⋯ menu sits above it.
-          통 전체가 빠른 수정 버튼이고 ⋯ 메뉴는 그 위에 있다. */}
-      {canEdit && (
-        <button
-          type="button"
-          aria-label={`${item.name} 빠르게 수정`}
-          onClick={onQuick}
-          className="absolute inset-0 z-0 rounded-lg focus-visible:outline-2 focus-visible:outline-ring"
-        />
-      )}
-      <div className="pointer-events-none relative flex flex-1 flex-col gap-2.5 p-3.5">
-        <div className="flex min-h-8 items-center gap-1.5">
-          <KindIcon kind={item.kind} />
-          {low && (
-            <span className="inline-flex items-center gap-1 text-micro font-semibold text-[#9A5B13]">
-              <span aria-hidden className="size-1.5 rounded-full bg-[#D97706]" />
-              부족
-            </span>
-          )}
-          {canEdit && (
-            <ItemMenu
-              name={item.name}
-              onEdit={onEdit}
-              onFinish={onFinish}
-              onDelete={onDelete}
-              className="pointer-events-auto relative z-10 -mr-1.5 ml-auto"
-            />
-          )}
-        </div>
-        {/* The name is the label's hero; a memo sits under it like a tasting note.
-            이름이 라벨의 주인공이고, 메모는 그 아래 시음 노트처럼 한 줄. */}
-        <div className="flex min-w-0 flex-col gap-0.5">
-          <p className="line-clamp-2 font-heading text-[19px] leading-snug font-semibold tracking-tight break-keep text-ink">
-            {item.name}
-          </p>
-          {item.note && <p className="truncate text-caption text-taupe">{item.note}</p>}
-        </div>
-        <div className="mt-auto flex flex-col gap-1.5">
-          <div className="flex items-baseline justify-between gap-2 text-caption">
-            <span className={cn("font-semibold tabular-nums", amber ? "text-[#9A5B13]" : "text-ink")}>
-              {item.remaining_pct}%
-            </span>
-            <span className="truncate text-taupe tabular-nums">
-              {grams ? `${grams} · ` : ""}
-              {item.quantity}개
-            </span>
-          </div>
-        </div>
-      </div>
-    </article>
+    <>
+      {Array.from({ length: most }, (_, index) => {
+        const props = COLUMNS.flatMap((columns): Prop[] => {
+          const need = fillersNeeded(cells, columns);
+          // The teapot on the far right of the bottom row; the books at the start of
+          // the bottom row when it is empty, else just before the teapot.
+          // 자사호는 맨 아래 줄 오른쪽 끝. 책은 맨 아래 줄이 비었으면 그 줄 처음, 아니면
+          // 자사호 바로 앞.
+          const books = need >= columns ? need - columns : need - 2;
+          if (index === need - 1) return [{ columns, prop: "teapot" }];
+          if (need >= 2 && index === books) return [{ columns, prop: "books" }];
+          return [];
+        });
+        return (
+          <li
+            key={index}
+            aria-hidden
+            data-shelf-filler=""
+            className={cn(
+              "relative h-[17.5rem] flex-col items-center justify-end bg-[radial-gradient(ellipse_75%_45%_at_50%_0%,rgba(255,249,238,0.7),transparent)] pt-5 pb-[15px]",
+              COLUMNS.map((columns) => (index < fillersNeeded(cells, columns) ? AT_WIDTH[columns].show : AT_WIDTH[columns].hide)),
+            )}
+          >
+            {props.map(({ columns, prop }) => (
+              <span key={columns} className={AT_WIDTH[columns].only}>
+                {prop === "teapot" ? <TeapotSet /> : <BookStack />}
+              </span>
+            ))}
+            <Plank />
+          </li>
+        );
+      })}
+    </>
   );
 }
 
-// Quick edit from a tin: the open pack in 25% steps, packs, and the memo.
+// Quick edit from a vessel: the open pack in 25% steps, packs, and the memo.
 // 통에서 빠른 수정: 연 봉지 25% 단위, 봉지 수, 메모.
 function QuickEditDialog({
   item,

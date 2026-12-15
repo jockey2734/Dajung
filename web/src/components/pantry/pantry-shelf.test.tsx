@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { PantryShelf, gramsLabel } from "./pantry-shelf";
+import { PantryShelf, fillersNeeded, gramsLabel } from "./pantry-shelf";
+import { tinColour } from "./pantry-vessels";
 import type { PantryItemOut } from "@/types/pantry";
 
 afterEach(cleanup);
@@ -51,7 +52,7 @@ describe("PantryShelf (2026-12-15)", () => {
   // under the name, and the level bar in the lid's colour unless the pack runs low.
   // 통 라벨 (운하 2026-12-15): 글자 알약 대신 종류 아이콘, 이름 바로 아래 메모, 잔량
   // 막대는 곧 떨어질 때 말고는 뚜껑 색.
-  it("labels each tin with a kind icon, a memo line and a lid-coloured fill", () => {
+  it("labels each tin with a kind icon, a memo line and a level fill", () => {
     render(
       <PantryShelf
         items={[item({ note: "산미 있는 에티오피아" }), item({ id: "2", name: "대홍포", kind: "tea", remaining_pct: 25, quantity: 1, estimated_g: 25 })]}
@@ -62,16 +63,17 @@ describe("PantryShelf (2026-12-15)", () => {
       />,
     );
     const coffee = screen.getByRole("article", { name: "원두" });
-    expect(within(coffee).getByRole("img", { name: "커피" })).toHaveAttribute("title", "커피");
-    expect(within(coffee).getByText("원두").nextElementSibling).toHaveTextContent("산미 있는 에티오피아");
+    // The kind is in the vessel's shape and, for screen readers, on the label.
+    // 종류는 용기 모양에 있고, 화면 읽기용으로 라벨에도 있다.
+    expect(within(coffee).getByText("커피")).toHaveClass("sr-only");
+    expect(within(coffee).getByText("산미 있는 에티오피아")).toHaveClass("truncate");
     // The tin fills from the bottom to its % in the lid's tint; amber when low
     // (운하 2026-12-15, was a progress bar).
     // 통이 % 높이만큼 아래부터 뚜껑 색으로 찬다. 부족하면 호박색 (운하 2026-12-15).
     const fill = (tin: HTMLElement) => within(tin).getByRole("img", { name: /남음/ });
-    expect(fill(coffee)).toHaveClass("bg-mocha/12");
-    expect(fill(coffee).style.height).toContain("0.75");
-    expect(coffee.querySelector("[data-tin-lid]")).toHaveClass("bg-mocha");
-    expect(fill(screen.getByRole("article", { name: "대홍포" }))).toHaveClass("bg-[#D97706]/14");
+    expect(fill(coffee).style.height).toBe("75%");
+    expect(fill(coffee)).toHaveClass("bg-roast/80");
+    expect(fill(screen.getByRole("article", { name: "대홍포" }))).toHaveClass("bg-[#D97706]/45");
     expect(document.querySelector("[data-cabinet]")).toContainElement(coffee);
   });
 
@@ -117,13 +119,55 @@ describe("PantryShelf (2026-12-15)", () => {
   });
 });
 
-describe("PantryShelf ledge fillers (2026-12-15)", () => {
-  it("fills the last row's ledge for 2, 3 and 4 columns", () => {
-    // 3 cells (2 tins + the slot): 2 cols need 1, 3 cols need 0, 4 cols need 1.
-    // 3칸(통 2 + 빈 자리): 2열은 1칸, 3열은 0칸, 4열은 1칸이 더 필요하다.
+// The standing cabinet keeps at least three shelves (운하 2026-12-15): empty cells fill
+// the rows at each width, and the bottom row gets the teapot and the books.
+// 서 있는 찻장은 선반을 적어도 세 칸 둔다 (운하 2026-12-15): 너비마다 빈 칸이 줄을 채우고,
+// 맨 아래 줄에 자사호와 책이 놓인다.
+describe("PantryShelf standing cabinet (2026-12-15)", () => {
+  it("counts the fillers for three shelves at 2, 3 and 4 columns", () => {
+    expect(fillersNeeded(3, 2)).toBe(3);
+    expect(fillersNeeded(3, 3)).toBe(6);
+    expect(fillersNeeded(3, 4)).toBe(9);
+    expect(fillersNeeded(13, 4)).toBe(3);
+  });
+
+  it("shows each filler only at the widths that need it, with quiet props", () => {
+    // 3 cells (2 tins + the slot).
+    // 3칸 (통 2 + 빈 자리).
     render(<PantryShelf items={[item({}), item({ id: "2" })]} canEdit onUpdate={vi.fn()} onAdd={vi.fn()} onDelete={vi.fn()} />);
     const fillers = [...document.querySelectorAll("[data-shelf-filler]")];
-    expect(fillers[0]).toHaveClass("flex", "sm:hidden", "lg:flex");
-    expect(fillers[1]).toHaveClass("hidden", "sm:hidden", "lg:hidden");
+    expect(fillers).toHaveLength(9);
+    expect(fillers[0]).toHaveClass("flex", "sm:flex", "lg:flex");
+    expect(fillers[3]).toHaveClass("hidden", "sm:flex", "lg:flex");
+    expect(fillers[8]).toHaveClass("hidden", "sm:hidden", "lg:flex");
+    const props = document.querySelectorAll("[data-shelf-prop]");
+    expect(props.length).toBeGreaterThan(0);
+    props.forEach((prop) => expect(prop.closest("[aria-hidden]")).not.toBeNull());
+    expect(document.querySelector("[data-cabinet-crown]")).not.toBeNull();
+    expect(document.querySelector("[data-cabinet-plinth]")).not.toBeNull();
+  });
+
+  it("stands each kind in its own vessel, tea tins coloured by name", () => {
+    render(
+      <PantryShelf
+        items={[
+          item({}),
+          item({ id: "2", name: "대홍포", kind: "tea" }),
+          item({ id: "3", name: "꿀", kind: "other", remaining_pct: 50 }),
+        ]}
+        canEdit={false}
+        onUpdate={vi.fn()}
+        onAdd={vi.fn()}
+        onDelete={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole("article", { name: "원두" }).querySelector("[data-vessel]")).toHaveAttribute("data-vessel", "pouch");
+    const tea = screen.getByRole("article", { name: "대홍포" });
+    expect(tea.querySelector("[data-vessel]")).toHaveAttribute("data-vessel", "tin");
+    expect(tea.querySelector("[data-tin-lid] span")).toHaveClass("bg-tin-crimson");
+    expect(tinColour("대홍포")).toBe("crimson");
+    const jar = screen.getByRole("article", { name: "꿀" });
+    expect(jar.querySelector("[data-vessel]")).toHaveAttribute("data-vessel", "jar");
+    expect(within(jar).getByRole("img", { name: "연 봉지 50% 남음" }).style.height).toBe("50%");
   });
 });
