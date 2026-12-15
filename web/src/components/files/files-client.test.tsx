@@ -89,13 +89,33 @@ describe("FilesClient", () => {
     );
 
     expect(screen.getAllByText("정리").length).toBe(6);
-    expect(screen.getAllByLabelText("녹차.md 편집")[0]).toHaveAttribute("href", "/files/notes/n1");
+    // Research notes open read-only for staff (ADR-036, 2026-12-16).
+    // 연구 노트는 집행부에게 읽기로 열린다 (ADR-036, 2026-12-16).
+    expect(screen.getAllByLabelText("녹차.md 보기")[0]).toHaveAttribute("href", "/files/notes/n1");
+    expect(screen.queryByLabelText("녹차.md 편집")).toBeNull();
     expect(screen.getAllByLabelText("현재_정보.md 편집")[0]).toHaveAttribute("href", "/info");
     // Restricted notes are for owner and president; raw files never get an edit link.
     // 제한 노트는 owner·회장 몫. 원자료에는 편집 링크가 없다.
     expect(screen.queryByLabelText("비밀.md 편집")).toBeNull();
     expect(screen.queryByLabelText("예산안.xlsx 편집")).toBeNull();
     expect(screen.getByRole("button", { name: "새 노트" })).toBeInTheDocument();
+  });
+
+  it("offers the owner 편집 on research notes", () => {
+    const notes: FileEntry[] = [
+      { doc_id: "n1", source_file: "녹차.md", doc_type: "tea_knowledge", semester: null, restricted: false, chunk_count: 2, curated: true },
+      { doc_id: "n4", source_file: "핸드드립.md", doc_type: "coffee_knowledge", semester: null, restricted: false, chunk_count: 2, curated: true },
+    ];
+    mockUseFiles.mockReturnValue({ files: notes, loading: false, error: null, refetch: () => {} });
+
+    render(
+      <RoleProvider role="owner">
+        <FilesClient />
+      </RoleProvider>,
+    );
+
+    expect(screen.getAllByLabelText("녹차.md 편집")[0]).toHaveAttribute("href", "/files/notes/n1");
+    expect(screen.getAllByLabelText("핸드드립.md 편집")[0]).toHaveAttribute("href", "/files/notes/n4");
   });
 
   it("lets the president edit restricted notes and hides 새 노트 in the admin tab", () => {

@@ -14,6 +14,9 @@ export interface NoteOut {
   saved_at: string | null;
   saved_by_name: string | null;
   index_status: NoteIndexStatus | null;
+  // False on research notes (tea, coffee, equipment) unless the viewer is the owner.
+  // 연구 노트(차·커피·다구)는 owner가 아니면 false.
+  can_edit: boolean;
   can_restore: boolean;
   can_hide: boolean;
   can_see_hidden: boolean;
