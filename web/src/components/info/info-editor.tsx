@@ -36,8 +36,18 @@ const FIELD_EXAMPLES: Record<string, string> = {
 // 답 칸은 Notion 속성처럼: 평소엔 선 없음, hover에 옅은 홍차 빛과 선, focus에 페이지 색
 // (운하 improve.md, 2026-12-15). 터치 화면은 hover가 없어서 평소에도 옅은 선을 둬
 // 어디에 쓰는지 보이게 한다.
+// Notion-style property inputs (운하 improve.md, 2026-12-15): no box at rest, a faint
+// underline on hover and a page-colour underline on focus. Touch screens keep a faint
+// resting border because they have no hover.
+// 노션식 속성 칸 (운하 improve.md, 2026-12-15): 평소엔 상자 없이, 마우스를 올리면 옅은
+// 밑줄, 초점이 오면 페이지 색 밑줄. 터치 화면은 올리기가 없어 옅은 테두리를 둔다.
 const PROPERTY_INPUT =
-  "border-transparent bg-transparent pointer-coarse:border-hairline-strong/70 hover:border-primary/25 hover:bg-primary-soft/35 focus-visible:border-primary focus-visible:bg-canvas focus-visible:ring-primary/15";
+  "border-transparent bg-transparent pointer-coarse:border-hairline-strong/70 hover:shadow-[inset_0_-1px_0_var(--color-hairline-strong)] focus-visible:rounded-b-none focus-visible:border-transparent focus-visible:bg-canvas/80 focus-visible:shadow-[inset_0_-2px_0_var(--primary)] focus-visible:ring-0";
+
+// The whole property row tints on hover and while one of its inputs has focus.
+// 속성 줄 전체가 마우스를 올리거나 칸에 초점이 있을 때 옅게 물든다.
+const PROPERTY_ROW =
+  "-mx-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded-md px-1.5 transition-colors hover:bg-ink/[0.025] focus-within:bg-primary-soft/25 sm:flex-nowrap";
 
 const STATUS_TEXT: Record<IndexStatus, string> = {
   pending: "답변 반영 중…",
@@ -199,15 +209,19 @@ export function InfoEditor() {
         data-info-sheet
         className="flex flex-col divide-y divide-hairline-soft overflow-hidden rounded-2xl border border-white/80 bg-white/85 shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_1px_2px_rgba(94,44,43,0.05),0_16px_40px_-16px_rgba(94,44,43,0.22)] sm:backdrop-blur-md"
       >
-        <div className="flex flex-col gap-2.5 px-4 py-4 sm:px-6 sm:py-5">
-          <p className="text-body-sm text-mocha">
+        {/* The guidance reads quieter than the sections below it, so the editable parts
+            lead (운하 improve.md, 2026-12-15).
+            안내는 아래 칸보다 조용하게 읽혀서 고치는 부분이 앞에 선다 (운하 improve.md,
+            2026-12-15). */}
+        <div className="flex flex-col gap-2 px-4 py-4 sm:px-6 sm:py-5">
+          <p className="text-caption text-mocha">
             회비·쓰는 플랫폼처럼 지금 기준의 동아리 정보입니다. 짧은 답은 한 줄로, 그 밖의
             내용은 아래 추가 정보 칸에 적어 주세요. 저장하면 잠시 뒤 다정 AI의 답에 반영됩니다.
           </p>
           {/* A quiet line inside the sheet, not a loud yellow box (운하 improve.md, 2026-12-15).
               요란한 노란 상자 대신 시트 안의 조용한 한 줄 (운하 improve.md, 2026-12-15). */}
-          <p role="note" className="flex items-start gap-2 text-body-sm text-mocha">
-            <ShieldAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-primary" />
+          <p role="note" className="flex items-start gap-2 text-caption text-mocha">
+            <ShieldAlert aria-hidden data-caution-icon="" className="mt-px size-4 shrink-0 text-[var(--info-caution)]" />
             연락처·계좌번호 같은 개인정보는 적지 마세요.
           </p>
         </div>
@@ -217,7 +231,7 @@ export function InfoEditor() {
           {form.fields.map((field, i) => (
             // Phones put the label on its own line so the answer box gets the full width.
             // 휴대폰은 이름을 한 줄에 따로 두어 내용 칸이 폭을 다 쓰게 한다.
-            <div key={field.key} className="flex flex-wrap items-center gap-x-2 gap-y-0.5 sm:flex-nowrap">
+            <div key={field.key} data-property-row="" className={PROPERTY_ROW}>
               {field.fixed ? (
                 // Same box as an added field's name input, so every name lines up.
                 // 더한 항목의 이름 칸과 같은 상자라 모든 이름이 나란히 선다.
@@ -332,7 +346,7 @@ export function InfoEditor() {
               className="min-h-[12.5rem] rounded-md border border-hairline-soft bg-surface-soft/60 px-4 py-3"
             >
               {form.extra.trim() ? (
-                <div className="markdown-content text-body-sm text-ink">
+                <div className="markdown-content info-preview text-body-sm text-ink">
                   <ReactMarkdown>{form.extra}</ReactMarkdown>
                 </div>
               ) : (

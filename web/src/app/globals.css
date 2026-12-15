@@ -255,6 +255,9 @@
   --info-mesh-rose: #F0D6D1;
   --info-mesh-peach: #F7DFCB;
   --info-mesh-cream: #FBF2E0;
+  /* Warm amber-rose for the privacy note's icon (운하 improve.md, 2026-12-15).
+     개인정보 안내 아이콘의 따뜻한 호박·장미빛. */
+  --info-caution: #B5562F;
 }
 
 /* 정보 page background (운하 improve.md, 2026-12-15): a soft, low-saturation mesh of
@@ -377,6 +380,17 @@
 .markdown-content pre code {
   background-color: transparent;
   padding: 0;
+}
+/* 정보 preview: inline code reads as a crisp chip on the warm preview box
+   (운하 improve.md, 2026-12-15). Only there; chat answers keep the default.
+   정보 미리보기: 따뜻한 미리보기 상자 위에서 인라인 코드가 또렷한 칩으로 보인다
+   (운하 improve.md, 2026-12-15). 여기만 그렇고 채팅 답은 기본 그대로. */
+.info-preview :not(pre) > code {
+  background-color: rgb(255 255 255 / 0.85);
+  border: 1px solid color-mix(in oklab, var(--color-hairline-strong) 80%, transparent);
+  border-radius: 0.25rem;
+  padding: 0.125rem 0.375rem;
+  font-size: 12.5px;
 }
 .markdown-content blockquote {
   border-left: 2px solid var(--color-hairline-strong);
