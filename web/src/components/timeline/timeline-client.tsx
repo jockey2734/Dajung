@@ -96,7 +96,7 @@ export function TimelineClient() {
         // Inside a boxed card, scroll only its list (not the window) to the event.
         // 상자 카드 안에서는 창이 아니라 목록만 그 사건으로 스크롤한다.
         const list = item?.closest<HTMLElement>("[data-event-list]");
-        if (item && list) list.scrollTo({ top: Math.max(0, item.offsetTop - 8), behavior });
+        if (item && list) list.scrollTo?.({ top: Math.max(0, item.offsetTop - 8), behavior });
       } else {
         (item ?? card).scrollIntoView({ behavior, block: "center" });
       }

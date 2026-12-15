@@ -248,6 +248,28 @@
   --primary-pressed: #5E2C2B;
   --ring: #7D3C3A;
   --page-bg: #F6E9E6;
+  /* 정보 mesh (운하 improve.md, 2026-12-15): dusty rose, warm peach and cream ivory.
+     정보 메시: 옅은 장미·따뜻한 복숭아·크림 아이보리. */
+  --info-mesh-base: #FBF5F1;
+  --info-mesh-rose: #F0D6D1;
+  --info-mesh-peach: #F7DFCB;
+  --info-mesh-cream: #FBF2E0;
+}
+
+/* 정보 page background (운하 improve.md, 2026-12-15): a soft, low-saturation mesh of
+   rose, peach and cream glows near the top corners instead of one flat pink-beige.
+   It sits on the scroll container, so it stays put while the sheet scrolls.
+   정보 페이지 바탕: 납작한 분홍 베이지 한 장 대신 위쪽 모서리의 옅은 장미·복숭아·크림 빛
+   메시. 스크롤 상자에 붙어 있어 시트가 움직여도 제자리에 있다. */
+@layer components {
+  .mesh-info {
+    background-color: var(--info-mesh-base);
+    background-image:
+      radial-gradient(60% 45% at 0% 0%, color-mix(in oklab, var(--info-mesh-rose) 85%, transparent), transparent 70%),
+      radial-gradient(50% 40% at 100% 0%, color-mix(in oklab, var(--info-mesh-peach) 85%, transparent), transparent 70%),
+      radial-gradient(40% 30% at 60% 6%, color-mix(in oklab, var(--info-mesh-cream) 80%, transparent), transparent 70%),
+      radial-gradient(70% 50% at 50% 100%, color-mix(in oklab, var(--info-mesh-rose) 40%, transparent), transparent 75%);
+  }
 }
 [data-page="hall"] {
   /* 명예의 전당 (2026-12-12): the 연혁 amber for the selected page pill; the page

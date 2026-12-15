@@ -9,7 +9,7 @@ export default async function InfoPage() {
   const gate = resolveDocsGate(await getMe());
   if (gate) redirect(gate);
   return (
-    <main className="flex flex-1 flex-col overflow-y-auto bg-page">
+    <main className="mesh-info flex flex-1 flex-col overflow-y-auto">
       <InfoEditor />
     </main>
   );
