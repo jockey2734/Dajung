@@ -27,6 +27,7 @@ import {
 import { cn } from "@/lib/utils";
 import { FormatIcon, RestrictedBadge, TypePill } from "./file-bits";
 import { FilePreviewPanel } from "./file-preview";
+import { KindStrip } from "./kind-strip";
 import type { FileEntry } from "@/types/files";
 
 // The 정보 page owns this curated file (ADR-035); its edit link goes there.
@@ -449,19 +450,14 @@ export function FilesClient({
   const selectClass =
     "h-9 rounded-lg border border-hairline bg-canvas px-2.5 text-body-sm text-ink focus-visible:border-primary focus-visible:outline-none";
 
-  // One row of kinds at every width, swiped or scrolled sideways; the right edge
-  // fades out with a mask (not a painted gradient), so it works over the mesh
-  // background (운하 improve.md, 2026-12-15).
-  // 종류 알약은 어느 너비에서나 한 줄, 옆으로 밀어 넘긴다. 오른쪽 끝은 칠한 그러데이션이
-  // 아니라 마스크로 흐려서 메시 바탕 위에서도 맞는다 (운하 improve.md, 2026-12-15).
+  // One row of kinds at every width; KindStrip adds the edge fades and, for mouse
+  // users, the scroll arrows (운하 improve.md, 2026-12-15).
+  // 종류 알약은 어느 너비에서나 한 줄. 가장자리 흐림과 마우스용 스크롤 화살표는
+  // KindStrip이 맡는다 (운하 improve.md, 2026-12-15).
+  const kindEntries = [{ type: "all", count: files.length }, ...types];
   const kindBar = (
-    <div
-      role="group"
-      aria-label="종류"
-      data-kind-bar=""
-      className="flex gap-1.5 overflow-x-auto pr-10 [mask-image:linear-gradient(to_right,black_calc(100%-3rem),transparent)] [scrollbar-width:none] max-sm:-mx-4 max-sm:px-4 max-sm:pr-10 [&::-webkit-scrollbar]:hidden"
-    >
-      {[{ type: "all", count: files.length }, ...types].map((entry) => {
+    <KindStrip contentKey={kindEntries.map((entry) => `${entry.type}:${entry.count}`).join("|")}>
+      {kindEntries.map((entry) => {
         const on = entry.type === type;
         return (
           <button
@@ -481,7 +477,7 @@ export function FilesClient({
           </button>
         );
       })}
-    </div>
+    </KindStrip>
   );
 
   // Search, year, sort and 제한 — the controls that narrow the list.
