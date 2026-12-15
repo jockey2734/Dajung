@@ -2,9 +2,11 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-/* Class-based only (no media-query auto dark) — dark mode not implemented yet,
-   DESIGN.md Known Gaps. Keeping the variant inert until a .dark toggle exists. */
-@custom-variant dark (&:is(.dark *));
+/* Class-based dark mode (운하 brief, 2026-12-16): <html class="dark">, set before
+   first paint by the boot script in layout.tsx and by the header toggle.
+   클래스 기반 다크 모드 (운하 브리프, 2026-12-16): <html class="dark">. layout.tsx의
+   부팅 스크립트가 첫 화면 전에, 머리글 토글이 그 뒤에 단다. */
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
   /* shadcn semantic slots ← DESIGN.md tokens (see DESIGN.md "Tailwind/shadcn 매핑 메모") */
@@ -41,13 +43,83 @@
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
 
-  /* DESIGN.md raw palette — direct utilities (bg-espresso, text-taupe, etc.) */
-  --color-logo-cream: #FFF5DA;
-  --color-logo-brown: #422A1E;
   /* Page-themed: read through :root / [data-page] variables (page-theme.tsx). */
   --color-primary-pressed: var(--primary-pressed);
   --color-primary-soft: var(--primary-soft);
   --color-page: var(--page-bg);
+
+  /* Fonts — IBM Plex Sans KR body, Gowun Batang headings (next/font, layout.tsx).
+     Hanja fall through to Noto KR (Korean-style), then Noto SC (simplified, rare). */
+  --font-sans: var(--font-sans), var(--font-hanja-sans-kr), var(--font-hanja-sans-sc),
+    'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  --font-serif: var(--font-serif), var(--font-hanja-serif-kr), var(--font-hanja-serif-sc),
+    'Nanum Myeongjo', serif;
+  --font-mono: var(--font-mono), 'JetBrains Mono', monospace;
+  /* The full list again, not var(--font-serif): @theme inline copies that reference
+     as written, so headings got only next/font's Gowun Batang and none of the
+     fallbacks above (empty boxes for hanja, found 2026-12-12). */
+  --font-heading: var(--font-serif), var(--font-hanja-serif-kr), var(--font-hanja-serif-sc),
+    'Nanum Myeongjo', serif;
+
+  /* Radius — DESIGN.md `rounded` scale (rounded.full uses Tailwind's built-in) */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-2xl: 20px;
+  --radius-xxl: 20px;
+
+  /* Typography — DESIGN.md `typography` scale (size + line-height + tracking).
+     Weight is applied separately via font-normal/medium/semibold utilities. */
+  --text-display: 36px;
+  --text-display--line-height: 1.15;
+  --text-display--letter-spacing: -0.6px;
+  --text-heading-1: 28px;
+  --text-heading-1--line-height: 1.20;
+  --text-heading-1--letter-spacing: -0.4px;
+  --text-heading-2: 22px;
+  --text-heading-2--line-height: 1.25;
+  --text-heading-2--letter-spacing: -0.2px;
+  --text-heading-3: 18px;
+  --text-heading-3--line-height: 1.35;
+  --text-heading-4: 16px;
+  --text-heading-4--line-height: 1.40;
+  --text-body-lg: 16px;
+  --text-body-lg--line-height: 1.55;
+  --text-body: 15px;
+  --text-body--line-height: 1.60;
+  --text-body-medium: 15px;
+  --text-body-medium--line-height: 1.60;
+  --text-body-sm: 14px;
+  --text-body-sm--line-height: 1.50;
+  --text-body-sm-medium: 14px;
+  --text-body-sm-medium--line-height: 1.50;
+  --text-caption: 13px;
+  --text-caption--line-height: 1.45;
+  --text-caption-bold: 13px;
+  --text-caption-bold--line-height: 1.45;
+  --text-micro: 12px;
+  --text-micro--line-height: 1.40;
+  --text-micro-uppercase: 11px;
+  --text-micro-uppercase--line-height: 1.40;
+  --text-micro-uppercase--letter-spacing: 0.8px;
+  --text-button: 14px;
+  --text-button--line-height: 1.30;
+  --text-mono: 13px;
+  --text-mono--line-height: 1.55;
+}
+
+/* The palette as real CSS variables, not inlined values, so the dark theme below can
+   swap them (운하 brief, 2026-12-16). `static` keeps every one in the output, also
+   the ones only read through var() in this file. Light values are unchanged.
+   팔레트를 값 복사가 아닌 진짜 CSS 변수로 둔다. 그래야 아래 다크 테마가 바꿀 수 있다
+   (운하 브리프, 2026-12-16). `static`은 이 파일에서 var()로만 읽는 것까지 모두 남긴다.
+   밝은 값은 그대로다. */
+@theme static {
+  /* DESIGN.md raw palette — direct utilities (bg-espresso, text-taupe, etc.) */
+  --color-logo-cream: #FFF5DA;
+  --color-logo-brown: #422A1E;
   --color-on-primary: #FFF5DA;
   --color-tea-green: #3f6b54;
   --color-tea-green-soft: #dce8e0;
@@ -148,67 +220,6 @@
   --color-semantic-warning: #dd5b00;
   --color-semantic-error: #e03131;
   --color-semantic-error-soft: #fbe4e4;
-
-  /* Fonts — IBM Plex Sans KR body, Gowun Batang headings (next/font, layout.tsx).
-     Hanja fall through to Noto KR (Korean-style), then Noto SC (simplified, rare). */
-  --font-sans: var(--font-sans), var(--font-hanja-sans-kr), var(--font-hanja-sans-sc),
-    'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
-  --font-serif: var(--font-serif), var(--font-hanja-serif-kr), var(--font-hanja-serif-sc),
-    'Nanum Myeongjo', serif;
-  --font-mono: var(--font-mono), 'JetBrains Mono', monospace;
-  /* The full list again, not var(--font-serif): @theme inline copies that reference
-     as written, so headings got only next/font's Gowun Batang and none of the
-     fallbacks above (empty boxes for hanja, found 2026-12-12). */
-  --font-heading: var(--font-serif), var(--font-hanja-serif-kr), var(--font-hanja-serif-sc),
-    'Nanum Myeongjo', serif;
-
-  /* Radius — DESIGN.md `rounded` scale (rounded.full uses Tailwind's built-in) */
-  --radius-xs: 4px;
-  --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
-  --radius-xl: 16px;
-  --radius-2xl: 20px;
-  --radius-xxl: 20px;
-
-  /* Typography — DESIGN.md `typography` scale (size + line-height + tracking).
-     Weight is applied separately via font-normal/medium/semibold utilities. */
-  --text-display: 36px;
-  --text-display--line-height: 1.15;
-  --text-display--letter-spacing: -0.6px;
-  --text-heading-1: 28px;
-  --text-heading-1--line-height: 1.20;
-  --text-heading-1--letter-spacing: -0.4px;
-  --text-heading-2: 22px;
-  --text-heading-2--line-height: 1.25;
-  --text-heading-2--letter-spacing: -0.2px;
-  --text-heading-3: 18px;
-  --text-heading-3--line-height: 1.35;
-  --text-heading-4: 16px;
-  --text-heading-4--line-height: 1.40;
-  --text-body-lg: 16px;
-  --text-body-lg--line-height: 1.55;
-  --text-body: 15px;
-  --text-body--line-height: 1.60;
-  --text-body-medium: 15px;
-  --text-body-medium--line-height: 1.60;
-  --text-body-sm: 14px;
-  --text-body-sm--line-height: 1.50;
-  --text-body-sm-medium: 14px;
-  --text-body-sm-medium--line-height: 1.50;
-  --text-caption: 13px;
-  --text-caption--line-height: 1.45;
-  --text-caption-bold: 13px;
-  --text-caption-bold--line-height: 1.45;
-  --text-micro: 12px;
-  --text-micro--line-height: 1.40;
-  --text-micro-uppercase: 11px;
-  --text-micro-uppercase--line-height: 1.40;
-  --text-micro-uppercase--letter-spacing: 0.8px;
-  --text-button: 14px;
-  --text-button--line-height: 1.30;
-  --text-mono: 13px;
-  --text-mono--line-height: 1.55;
 }
 
 :root {
@@ -339,6 +350,146 @@
   --primary-pressed: #5C3F12;
   --ring: #7A5418;
   --page-bg: #F8F0DF;
+}
+
+/* Evening tea house (운하 brief, 2026-12-16): the dark theme. Warm walnut and espresso,
+   never pure black; ivory text, never pure white; 1px warm hairlines. Inks and papers
+   swap roles: espresso, the dark ink, turns light, and cream, the light paper, turns
+   dark, so every "dark on light" pair keeps reading. Page-specific art (찻장 cabinet
+   and skins, 자료·정보 meshes, 명예의 전당 room) is themed by each page's own block.
+   저녁 찻집 (운하 브리프, 2026-12-16): 다크 테마. 순수 검정 없이 따뜻한 호두·에스프레소,
+   순수 흰색 없이 상아색 글자, 1px 따뜻한 가는 선. 잉크와 종이가 자리를 바꾼다: 짙은
+   잉크 에스프레소는 밝아지고 밝은 종이 크림은 어두워져 "밝은 바탕 위 짙은 글자" 짝이 그대로
+   읽힌다. 페이지 고유 그림(찻장 선반·스킨, 자료·정보 메시, 명예의 전당 방)은 각 페이지
+   블록이 맡는다. */
+.dark {
+  color-scheme: dark;
+  /* Papers: page backdrop, paper surface, inset.
+     종이: 페이지 바탕, 종이 면, 안쪽 면. */
+  --color-canvas: #211D19;
+  --color-surface: #2A2520;
+  --color-surface-soft: #25211C;
+  --color-cream: #2A2520;
+  --color-playground: #1C1814;
+  --color-shelf-active: #3A322A;
+  --color-hairline: rgba(255, 244, 230, 0.09);
+  --color-hairline-soft: rgba(255, 244, 230, 0.06);
+  --color-hairline-strong: rgba(255, 244, 230, 0.16);
+  --color-card-border: rgba(255, 244, 230, 0.18);
+  /* Inks: ivory, then warm stones.
+     잉크: 상아색, 그다음 따뜻한 돌색. */
+  --color-ink: #ECE6DE;
+  --color-espresso: #E3D6C6;
+  --color-mocha: #C4B9AC;
+  --color-taupe: #A69D93;
+  --color-sand: #7D746B;
+  --color-muted-token: #5E564E;
+  --color-on-primary: #1A1511;
+  /* Notes, routes and states, lifted for a dark ground.
+     안내·경로·상태 색을 어두운 바탕에 맞게 밝힌다. */
+  --color-tea-green: #8FBBA0;
+  --color-tea-green-soft: #22302A;
+  --color-amber-soft: #33271A;
+  --color-amber-line: #7A5A2E;
+  --color-amber-ink: #E2AC5E;
+  --color-route-knowledge: #3A2D1C;
+  --color-route-knowledge-ink: #E2B872;
+  --color-route-handover: #22302A;
+  --color-route-handover-ink: #96C3A7;
+  --color-route-unclear: #2E2924;
+  --color-route-unclear-ink: #BFB3A6;
+  --color-link: #86B7EE;
+  --color-link-pressed: #ABCDF4;
+  --color-semantic-success: #5BC879;
+  --color-semantic-warning: #F0954A;
+  --color-semantic-error: #F27A72;
+  --color-semantic-error-soft: #3B2220;
+
+  --background: #161310;
+  --foreground: #ECE6DE;
+  --card: #211D19;
+  --card-foreground: #ECE6DE;
+  --popover: #211D19;
+  --popover-foreground: #ECE6DE;
+  --primary-foreground: #1A1511;
+  --secondary: #2A2520;
+  --secondary-foreground: #ECE6DE;
+  --muted: #2A2520;
+  --muted-foreground: #A69D93;
+  --accent: #2A2520;
+  --accent-foreground: #ECE6DE;
+  --destructive: #E5655B;
+  --destructive-foreground: #1A1511;
+  --border: rgba(255, 244, 230, 0.09);
+  --input: rgba(255, 244, 230, 0.18);
+  --chart-1: #ECE6DE;
+  --chart-2: #D9A55B;
+  --chart-3: #C4B9AC;
+  --chart-4: #A69D93;
+  --chart-5: #7D746B;
+  --sidebar: #1C1814;
+  --sidebar-foreground: #C4B9AC;
+  --sidebar-primary: #D9A55B;
+  --sidebar-primary-foreground: #1A1511;
+  --sidebar-accent: #2A2520;
+  --sidebar-accent-foreground: #ECE6DE;
+  --sidebar-border: rgba(255, 244, 230, 0.09);
+  --sidebar-ring: #D9A55B;
+}
+/* Page accents after dark, a little desaturated so none looks neon; light accents
+   carry dark ink on them (on-primary). 채팅·연혁·안내 amber-ochre, 찻장·활동 sage,
+   자료 mist slate, 정보 dusty rose.
+   어둠 속 페이지 색. 형광처럼 보이지 않게 채도를 조금 낮췄고, 밝은 강조색 위에는 짙은
+   글자(on-primary). 채팅·연혁·안내 호박 황토, 찻장·활동 세이지, 자료 안개 청회색, 정보
+   먼지 낀 장미색. */
+.dark,
+.dark [data-page="chat"] {
+  --primary: #D9A55B;
+  --primary-soft: #3A2D1C;
+  --primary-pressed: #E8BE7C;
+  --ring: #D9A55B;
+  --page-bg: #161310;
+}
+.dark [data-page="history"] {
+  --primary: #D6A35C;
+  --primary-soft: #3A2D1C;
+  --primary-pressed: #E6BC7C;
+  --ring: #D6A35C;
+  --page-bg: #17130F;
+}
+.dark [data-page="hall"] {
+  --primary: #D6A35C;
+  --primary-soft: #3A2D1C;
+  --primary-pressed: #E6BC7C;
+  --ring: #E0B25B;
+}
+.dark [data-page="pantry"] {
+  --primary: #93B99E;
+  --primary-soft: #22302A;
+  --primary-pressed: #AECDB7;
+  --ring: #93B99E;
+  --page-bg: #141A16;
+}
+.dark [data-page="activities"] {
+  --primary: #8DBAAE;
+  --primary-soft: #1F2F2C;
+  --primary-pressed: #AACDC3;
+  --ring: #8DBAAE;
+  --page-bg: #151916;
+}
+.dark [data-page="files"] {
+  --primary: #93AEC4;
+  --primary-soft: #1F2A34;
+  --primary-pressed: #B0C6D8;
+  --ring: #93AEC4;
+  --page-bg: #13171B;
+}
+.dark [data-page="info"] {
+  --primary: #D49C94;
+  --primary-soft: #3A2524;
+  --primary-pressed: #E3B6AF;
+  --ring: #D49C94;
+  --page-bg: #1A1414;
 }
 
 @layer base {

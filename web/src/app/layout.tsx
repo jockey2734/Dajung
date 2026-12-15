@@ -9,6 +9,7 @@ import {
   Noto_Serif_SC,
 } from "next/font/google";
 import { ServiceWorkerRegister } from "@/components/pwa/service-worker-register";
+import { DARK_MODE_ENABLED, THEME_BOOT_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
 // Body and UI text: one Korean + Latin face on every device, with the weights the UI
@@ -110,8 +111,13 @@ export default function RootLayout({
     // 폰트 변수는 <html>에 둔다. globals.css가 페이지 글꼴을 거기서 정하기 때문이다.
     // <body>에 두면 한 단계 낮아 <html>이 테마의 자기 참조 --font-sans를 읽어 선언이
     // 무효가 되고 글자가 브라우저 기본 글꼴로 나왔다.
+    // suppressHydrationWarning: the boot script adds "dark" to <html> before React
+    // hydrates, which is intended.
+    // suppressHydrationWarning: 부팅 스크립트가 React보다 먼저 <html>에 "dark"를 단다.
+    // 의도한 것이다.
     <html
       lang="ko"
+      suppressHydrationWarning
       className={[
         plexSansKr,
         gowunBatang,
@@ -124,6 +130,13 @@ export default function RootLayout({
         .map((font) => font.variable)
         .join(" ")}
     >
+      <head>
+        {/* Theme before first paint, so a dark page never flashes white (운하 brief,
+            2026-12-16).
+            첫 화면 전에 테마를 정한다. 어두운 페이지가 하얗게 번쩍이지 않게 (운하 브리프,
+            2026-12-16). */}
+        {DARK_MODE_ENABLED && <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />}
+      </head>
       <body className="antialiased">
         <ServiceWorkerRegister />
         {children}
