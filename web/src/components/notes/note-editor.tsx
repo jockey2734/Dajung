@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ArrowLeft, Heading2, List, NotebookPen } from "lucide-react";
+import { ArrowLeft, Heading2, List, Lock, NotebookPen } from "lucide-react";
 import { NoteHistory } from "@/components/notes/note-history";
 import { NotePreview } from "@/components/notes/note-preview";
 import { PageHeader } from "@/components/shell/page-header";
@@ -148,14 +148,30 @@ export function NoteEditor({ docId }: { docId: string }) {
     </Button>
   );
 
+  // Research notes (tea, coffee, equipment) are read-only below the owner (ADR-036, 2026-12-16).
+  // 연구 노트(차·커피·다구)는 owner가 아니면 읽기만 (ADR-036, 2026-12-16).
+  const readOnly = !note.can_edit;
+
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-4 p-6">
       <PageHeader icon={NotebookPen} title={note.name.replaceAll("_", " ")} action={back} keepDetails>
-        <p>
-          정리 자료 · {folderLabel(note.folder)}
-          {note.restricted ? " · 제한 노트" : ""} — 저장하면 잠시 뒤 다정 AI의 답에 반영됩니다.
-        </p>
-        <p>연락처·계좌번호 같은 개인정보는 적지 마세요.</p>
+        {readOnly ? (
+          <p className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1 rounded-full border border-hairline bg-canvas px-2.5 py-1 text-caption-bold text-mocha">
+              <Lock aria-hidden className="size-3.5" />
+              연구 노트 · 읽기 전용
+            </span>
+            <span>정리 자료 · {folderLabel(note.folder)} — 운하가 조사·검증한 노트라 운하만 고칠 수 있습니다.</span>
+          </p>
+        ) : (
+          <>
+            <p>
+              정리 자료 · {folderLabel(note.folder)}
+              {note.restricted ? " · 제한 노트" : ""} — 저장하면 잠시 뒤 다정 AI의 답에 반영됩니다.
+            </p>
+            <p>연락처·계좌번호 같은 개인정보는 적지 마세요.</p>
+          </>
+        )}
         <p className="text-ink">
           {note.saved_at
             ? `마지막 저장: ${formatSaved(note.saved_at)} · ${note.saved_by_name ?? "알 수 없음"}`
@@ -164,90 +180,99 @@ export function NoteEditor({ docId }: { docId: string }) {
         </p>
       </PageHeader>
 
-      <section className="flex flex-col gap-3 rounded-lg border border-card-border bg-canvas p-4">
-        <div className="flex flex-wrap items-center gap-2">
-          <label htmlFor="note-semester" className="text-body-sm-medium text-mocha">
-            학기
-          </label>
-          <Input
-            id="note-semester"
-            value={draft.semester}
-            maxLength={7}
-            placeholder="예: 2026-1"
-            className="w-32"
-            onChange={(e) => setDraft((d) => ({ ...d, semester: e.target.value }))}
-          />
-          <span className="text-caption text-taupe">비워 두면 학기 없음</span>
-          <div className="ml-auto flex flex-wrap items-center gap-1">
-            {/* Editing helpers only while editing, as on 정보 (운하 2026-12-15).
-                편집 도구는 편집할 때만, 정보와 같이 (운하 2026-12-15). */}
-            {!preview && (
-              <>
-                <Button variant="ghost" size="sm" aria-label="소제목 넣기" onClick={() => mark(NOTE_HEADING_MARK)}>
-                  <Heading2 aria-hidden />
-                  소제목
+      {readOnly ? (
+        <section className="flex flex-col gap-3 rounded-lg border border-card-border bg-canvas p-4">
+          {note.semester && <p className="text-caption text-taupe">학기 {note.semester}</p>}
+          <NotePreview body={note.body} label="노트 본문" />
+        </section>
+      ) : (
+        <>
+          <section className="flex flex-col gap-3 rounded-lg border border-card-border bg-canvas p-4">
+            <div className="flex flex-wrap items-center gap-2">
+              <label htmlFor="note-semester" className="text-body-sm-medium text-mocha">
+                학기
+              </label>
+              <Input
+                id="note-semester"
+                value={draft.semester}
+                maxLength={7}
+                placeholder="예: 2026-1"
+                className="w-32"
+                onChange={(e) => setDraft((d) => ({ ...d, semester: e.target.value }))}
+              />
+              <span className="text-caption text-taupe">비워 두면 학기 없음</span>
+              <div className="ml-auto flex flex-wrap items-center gap-1">
+                {/* Editing helpers only while editing, as on 정보 (운하 2026-12-15).
+                    편집 도구는 편집할 때만, 정보와 같이 (운하 2026-12-15). */}
+                {!preview && (
+                  <>
+                    <Button variant="ghost" size="sm" aria-label="소제목 넣기" onClick={() => mark(NOTE_HEADING_MARK)}>
+                      <Heading2 aria-hidden />
+                      소제목
+                    </Button>
+                    <Button variant="ghost" size="sm" aria-label="목록 넣기" onClick={() => mark(LIST_MARK)}>
+                      <List aria-hidden />
+                      목록
+                    </Button>
+                  </>
+                )}
+              <div className="flex gap-1" role="group" aria-label="보기 방식">
+                <Button
+                  variant={preview ? "ghost" : "secondary"}
+                  size="sm"
+                  aria-pressed={!preview}
+                  onClick={() => setPreview(false)}
+                >
+                  편집
                 </Button>
-                <Button variant="ghost" size="sm" aria-label="목록 넣기" onClick={() => mark(LIST_MARK)}>
-                  <List aria-hidden />
-                  목록
+                <Button
+                  variant={preview ? "secondary" : "ghost"}
+                  size="sm"
+                  aria-pressed={preview}
+                  onClick={() => setPreview(true)}
+                >
+                  미리보기
                 </Button>
-              </>
+              </div>
+              </div>
+            </div>
+            {preview ? (
+              <NotePreview body={draft.body} label="미리보기" />
+            ) : (
+              <textarea
+                ref={bodyRef}
+                aria-label="노트 본문"
+                value={draft.body}
+                maxLength={MAX_NOTE_CHARS}
+                spellCheck={false}
+                className="max-h-[70vh] min-h-80 w-full resize-none overflow-y-auto rounded-md border border-hairline bg-canvas px-3 py-2 text-body-sm leading-relaxed text-ink"
+                onChange={(e) => setDraft((d) => ({ ...d, body: e.target.value }))}
+              />
             )}
-          <div className="flex gap-1" role="group" aria-label="보기 방식">
-            <Button
-              variant={preview ? "ghost" : "secondary"}
-              size="sm"
-              aria-pressed={!preview}
-              onClick={() => setPreview(false)}
-            >
-              편집
-            </Button>
-            <Button
-              variant={preview ? "secondary" : "ghost"}
-              size="sm"
-              aria-pressed={preview}
-              onClick={() => setPreview(true)}
-            >
-              미리보기
-            </Button>
-          </div>
-          </div>
-        </div>
-        {preview ? (
-          <NotePreview body={draft.body} label="미리보기" />
-        ) : (
-          <textarea
-            ref={bodyRef}
-            aria-label="노트 본문"
-            value={draft.body}
-            maxLength={MAX_NOTE_CHARS}
-            spellCheck={false}
-            className="max-h-[70vh] min-h-80 w-full resize-none overflow-y-auto rounded-md border border-hairline bg-canvas px-3 py-2 text-body-sm leading-relaxed text-ink"
-            onChange={(e) => setDraft((d) => ({ ...d, body: e.target.value }))}
-          />
-        )}
-        <p className="self-end text-caption text-taupe">
-          {draft.body.length.toLocaleString()} / {MAX_NOTE_CHARS.toLocaleString()}자
-        </p>
-      </section>
+            <p className="self-end text-caption text-taupe">
+              {draft.body.length.toLocaleString()} / {MAX_NOTE_CHARS.toLocaleString()}자
+            </p>
+          </section>
 
-      <div className="flex items-center gap-2">
-        <Button disabled={!dirty || saving || !draft.body.trim()} onClick={() => void handleSave()}>
-          {saving ? "저장 중…" : "저장"}
-        </Button>
-        {/* Unsaved edits get the 정보 page's amber dot (운하 2026-12-15).
-            저장 안 된 고침은 정보 페이지의 주황 점으로 (운하 2026-12-15). */}
-        {dirty && (
-          <span className="flex items-center gap-1.5 text-caption text-espresso">
-            <span aria-hidden className="size-2 shrink-0 rounded-full bg-[#D08A2E]" />
-            저장하지 않은 고침이 있습니다
-          </span>
-        )}
-      </div>
-      {message && (
-        <p role="alert" className="text-body-sm text-semantic-error">
-          {message}
-        </p>
+          <div className="flex items-center gap-2">
+            <Button disabled={!dirty || saving || !draft.body.trim()} onClick={() => void handleSave()}>
+              {saving ? "저장 중…" : "저장"}
+            </Button>
+            {/* Unsaved edits get the 정보 page's amber dot (운하 2026-12-15).
+                저장 안 된 고침은 정보 페이지의 주황 점으로 (운하 2026-12-15). */}
+            {dirty && (
+              <span className="flex items-center gap-1.5 text-caption text-espresso">
+                <span aria-hidden className="size-2 shrink-0 rounded-full bg-[#D08A2E]" />
+                저장하지 않은 고침이 있습니다
+              </span>
+            )}
+          </div>
+          {message && (
+            <p role="alert" className="text-body-sm text-semantic-error">
+              {message}
+            </p>
+          )}
+        </>
       )}
 
       <NoteHistory

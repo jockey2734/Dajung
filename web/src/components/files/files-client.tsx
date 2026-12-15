@@ -56,10 +56,16 @@ function editHref(file: FileEntry, canEditRestricted: boolean): string | null {
   return `/files/notes/${encodeURIComponent(file.doc_id)}`;
 }
 
+// Research notes (tea, coffee, equipment) open read-only below the owner (ADR-036, 2026-12-16).
+// 연구 노트(차·커피·다구)는 owner가 아니면 읽기로 열린다 (ADR-036, 2026-12-16).
+const RESEARCH_DOC_TYPES = new Set(["tea_knowledge", "coffee_knowledge", "equipment"]);
+
 // 정리 · 제한 badges and the edit link, shared by the table and the phone rows.
 // 정리·제한 배지와 편집 링크 — 표와 휴대폰 행이 같이 쓴다.
 function FileBadges({ file, canEditRestricted }: { file: FileEntry; canEditRestricted: boolean }) {
+  const role = useRole();
   const href = editHref(file, canEditRestricted);
+  const viewOnly = role !== null && role !== "owner" && RESEARCH_DOC_TYPES.has(file.doc_type);
   return (
     <>
       {file.curated && <CuratedBadge />}
@@ -68,11 +74,11 @@ function FileBadges({ file, canEditRestricted }: { file: FileEntry; canEditRestr
         <Link
           href={href}
           onClick={(event) => event.stopPropagation()}
-          aria-label={`${file.source_file} 편집`}
+          aria-label={`${file.source_file} ${viewOnly ? "보기" : "편집"}`}
           className="inline-flex h-6 items-center gap-1 rounded-full border border-primary/30 px-2 text-caption-bold text-primary hover:bg-primary-soft"
         >
           <NotebookPen className="h-3 w-3" aria-hidden="true" />
-          {href === "/info" ? "정보에서 편집" : "편집"}
+          {href === "/info" ? "정보에서 편집" : viewOnly ? "보기" : "편집"}
         </Link>
       )}
     </>

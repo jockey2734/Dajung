@@ -19,6 +19,7 @@ const NOTE: NoteOut = {
   saved_at: null,
   saved_by_name: null,
   index_status: null,
+  can_edit: true,
   can_restore: false,
   can_hide: false,
   can_see_hidden: false,
@@ -63,6 +64,21 @@ afterEach(() => {
 });
 
 describe("NoteEditor", () => {
+  it("shows research notes read-only when the viewer may not edit them", async () => {
+    // Tea, coffee and equipment notes change only through the owner (ADR-036, 2026-12-16).
+    // 차·커피·다구 노트는 owner만 고친다 (ADR-036, 2026-12-16).
+    serve({ [`GET ${URL}`]: () => Response.json({ ...NOTE, can_edit: false }) });
+    render(<NoteEditor docId="d1" />);
+    expect(await screen.findByText("연구 노트 · 읽기 전용")).toBeInTheDocument();
+    expect(screen.getByText(/운하만 고칠 수 있습니다/)).toBeInTheDocument();
+    expect(screen.getByText("70도에서 우린다.")).toBeInTheDocument();
+    expect(screen.getByText("학기 2026-1")).toBeInTheDocument();
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "저장" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "편집" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/개인정보는 적지 마세요/)).not.toBeInTheDocument();
+  });
+
   it("shows the note body, folder and a server-original status", async () => {
     serve({ [`GET ${URL}`]: () => Response.json(NOTE) });
     render(<NoteEditor docId="d1" />);
