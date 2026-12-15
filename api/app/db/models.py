@@ -9,7 +9,7 @@ Schema source of truth: webapp-plan.md §5.
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 
@@ -17,6 +17,7 @@ from sqlalchemy import (
     JSON,
     Boolean,
     CheckConstraint,
+    Date,
     DateTime,
     ForeignKey,
     Index,
@@ -33,6 +34,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
+from api.app.activities.vocab import ACTIVITY_KINDS, TEA_FAMILIES
 from api.app.db.base import Base
 
 # Portable JSON: JSONB on Postgres, plain JSON elsewhere (SQLite in tests).
@@ -457,6 +459,77 @@ class PantryItem(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
+
+
+def _sql_in(values: tuple[str, ...]) -> str:
+    # Quote a fixed word list for a CHECK constraint (our own constants, never user input).
+    # CHECK 제약용으로 고정 단어 목록을 따옴표로 감싼다 (사용자 입력이 아니라 우리 상수).
+    return ", ".join(f"'{v}'" for v in values)
+
+
+class Activity(Base):
+    """One club activity on the 활동 기록 page (ADR-039). No people's names are stored.
+
+    활동 기록 페이지의 동아리 활동 하나 (ADR-039). 사람 이름은 저장하지 않는다.
+    """
+
+    __tablename__ = "activities"
+    __table_args__ = (
+        CheckConstraint(f"kind IN ({_sql_in(ACTIVITY_KINDS)})", name="ck_activities_kind"),
+        CheckConstraint("end_date IS NULL OR end_date >= start_date", name="ck_activities_dates"),
+        CheckConstraint(
+            "attendees IS NULL OR (attendees >= 0 AND attendees <= 300)",
+            name="ck_activities_attendees",
+        ),
+        Index("ix_activities_start_date", "start_date"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True, default=uuid.uuid4)
+    start_date: Mapped[date] = mapped_column(Date())
+    # Only for activities over several days (동방투어 and the like).
+    # 여러 날에 걸친 활동(동방투어 등)에만.
+    end_date: Mapped[date | None] = mapped_column(Date())
+    kind: Mapped[str] = mapped_column(String(20))
+    title: Mapped[str] = mapped_column(Text)
+    place: Mapped[str | None] = mapped_column(Text)
+    attendees: Mapped[int | None] = mapped_column(Integer())
+    note: Mapped[str | None] = mapped_column(Text)
+    # Taste words from vocab.TASTES, checked in the schema (a JSON list).
+    # vocab.TASTES의 맛·향 단어. 스키마에서 검사한다 (JSON 목록).
+    tastes: Mapped[list[str]] = mapped_column(PortableJSON, default=list)
+    # Kept for the record, never shown on the page (no names, ADR-039).
+    # 기록용으로만 둔다. 화면에는 보이지 않는다 (이름 없음, ADR-039).
+    updated_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
+class ActivityTea(Base):
+    """A tea or coffee served at an activity, in serving order (ADR-039).
+
+    활동에서 나온 차·커피 하나, 나온 순서대로 (ADR-039).
+    The pantry link is read-only: stock never changes from here. The name is copied so the
+    record survives when the pantry item is deleted.
+    찻장 연결은 읽기 전용이라 여기서 재고가 바뀌지 않는다. 이름을 복사해 두어 찻장 품목이
+    지워져도 기록이 남는다.
+    """
+
+    __tablename__ = "activity_teas"
+    __table_args__ = (
+        CheckConstraint(f"family IN ({_sql_in(TEA_FAMILIES)})", name="ck_activity_teas_family"),
+    )
+
+    activity_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("activities.id", ondelete="CASCADE"), primary_key=True
+    )
+    position: Mapped[int] = mapped_column(SmallInteger(), primary_key=True)
+    pantry_item_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("pantry_items.id", ondelete="SET NULL")
+    )
+    name: Mapped[str] = mapped_column(Text)
+    family: Mapped[str] = mapped_column(String(10))
 
 
 class BackupRun(Base):

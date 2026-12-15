@@ -30,6 +30,7 @@ from api.app.info.indexing import fail_unfinished_index
 from api.app.jobs.answer_turn import cancel_turns, fail_unfinished_answers
 from api.app.jobs.memory import create_memory_scheduler
 from api.app.routes import (
+    activities,
     admin,
     admin_accounts,
     admin_chats,
@@ -161,6 +162,7 @@ def create_app() -> FastAPI:
     app.include_router(privacy.router)
     app.include_router(pantry.router)
     app.include_router(timeline.router)
+    app.include_router(activities.router)
     app.include_router(hall_of_fame.router)
     app.include_router(uploads.router)
 
