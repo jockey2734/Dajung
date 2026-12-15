@@ -203,7 +203,7 @@ function PaperLabel({ item, canEdit, onEdit, onFinish, onDelete }: VesselProps) 
     <div
       data-tin-label=""
       className={cn(
-        "relative rounded-[3px] bg-label-paper px-2 pt-1.5 pb-2 text-left shadow-[0_1px_2px_rgba(44,29,21,0.3),inset_0_0_0_1px_rgba(120,92,62,0.12)]",
+        "@container relative rounded-[3px] bg-label-paper px-2 pt-1.5 pb-2 text-left shadow-[0_1px_2px_rgba(44,29,21,0.3),inset_0_0_0_1px_rgba(120,92,62,0.12)]",
         // With reduced motion the lift is off, so the label rings on hover instead.
         // 동작 줄이기에서는 들림이 없어서 대신 라벨에 테두리가 생긴다.
         canEdit && "motion-reduce:group-hover:ring-2 motion-reduce:group-hover:ring-oak-deep",
@@ -231,9 +231,15 @@ function PaperLabel({ item, canEdit, onEdit, onFinish, onDelete }: VesselProps) 
         </span>
       )}
       {item.note && <p className="truncate text-micro text-mocha">{item.note}</p>}
-      <p className="mt-1 flex flex-wrap items-baseline gap-x-1 text-caption tabular-nums">
+      {/* The readout sits on one line when the label is wide enough, else the
+          percentage and the amount stack, so no line ends on a lone "·" (운하 improve.md,
+          2026-12-15). The label is the container, so this follows the cell, not the screen.
+          라벨이 넉넉하면 잔량 표시가 한 줄, 좁으면 퍼센트와 양이 두 줄로 쌓여 "·"가 줄
+          끝에 홀로 남지 않는다 (운하 improve.md, 2026-12-15). 라벨 자체가 기준이라 화면이
+          아니라 칸 너비를 따른다. */}
+      <p className="mt-1 flex flex-col text-caption whitespace-nowrap tabular-nums @[10rem]:flex-row @[10rem]:items-baseline @[10rem]:gap-x-1">
         <span className={cn("font-semibold", amber ? "text-[#9A5B13]" : "text-ink")}>{item.remaining_pct}%</span>
-        <span aria-hidden className="text-taupe">
+        <span aria-hidden data-readout-dot="" className="hidden text-taupe @[10rem]:inline">
           ·
         </span>
         <span className="text-mocha">

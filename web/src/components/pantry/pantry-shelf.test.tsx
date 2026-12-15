@@ -171,3 +171,33 @@ describe("PantryShelf standing cabinet (2026-12-15)", () => {
     expect(within(jar).getByRole("img", { name: "연 봉지 50% 남음" }).style.height).toBe("50%");
   });
 });
+
+// Scale and polish (운하 improve.md, 2026-12-15): props sized like real things, the
+// readout stacks in a narrow label with no lone "·", and the add slot is quiet at rest.
+// 크기와 다듬기 (운하 improve.md, 2026-12-15): 소품은 실물 크기로, 좁은 라벨에서는 잔량
+// 표시가 "·" 없이 두 줄로, 빈 자리는 평소에 조용하게.
+describe("PantryShelf scale and polish (2026-12-15)", () => {
+  it("stacks the readout in a narrow label and shows the dot only when it fits", () => {
+    render(<PantryShelf items={[item({})]} canEdit={false} onUpdate={vi.fn()} onAdd={vi.fn()} onDelete={vi.fn()} />);
+    const label = document.querySelector("[data-tin-label]");
+    expect(label).toHaveClass("@container");
+    const dot = label?.querySelector("[data-readout-dot]");
+    expect(dot).toHaveClass("hidden", "@[10rem]:inline");
+    expect(dot?.parentElement).toHaveClass("flex-col", "@[10rem]:flex-row");
+  });
+
+  it("keeps the add slot at half opacity until hover or focus", () => {
+    render(<PantryShelf items={[]} canEdit onUpdate={vi.fn()} onAdd={vi.fn()} onDelete={vi.fn()} />);
+    expect(screen.getByRole("button", { name: /새 차·커피 놓기/ })).toHaveClass(
+      "opacity-50",
+      "hover:opacity-100",
+      "focus-visible:opacity-100",
+    );
+  });
+
+  it("sizes the props to the cell, capped near real size", () => {
+    render(<PantryShelf items={[]} canEdit={false} onUpdate={vi.fn()} onAdd={vi.fn()} onDelete={vi.fn()} />);
+    expect(document.querySelector('[data-shelf-prop="books"]')).toHaveClass("w-[min(10.25rem,80%)]");
+    expect(document.querySelector('[data-shelf-prop="teapot"]')).toHaveClass("w-[min(12.5rem,94%)]");
+  });
+});

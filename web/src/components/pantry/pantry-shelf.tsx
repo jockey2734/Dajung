@@ -84,7 +84,7 @@ export function PantryShelf({
                   <button
                     type="button"
                     onClick={() => setAdding(true)}
-                    className="mx-auto flex h-[206px] w-[74%] flex-col items-center justify-center gap-1.5 rounded-t-[10px] rounded-b-[6px] border border-dashed border-oak-deep/45 text-caption text-mocha transition-colors hover:border-oak-deep hover:bg-label-paper/40 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    className="mx-auto flex h-[206px] w-[74%] flex-col items-center justify-center gap-1.5 rounded-t-[10px] rounded-b-[6px] border border-dashed border-oak-deep/45 text-caption text-mocha opacity-50 transition-[color,background-color,border-color,opacity] hover:border-oak-deep hover:opacity-100 focus-visible:opacity-100 hover:bg-label-paper/40 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                   >
                     <Plus aria-hidden className="size-5" />새 차·커피 놓기
                   </button>
@@ -222,7 +222,7 @@ function ShelfFillers({ cells }: { cells: number }) {
             )}
           >
             {props.map(({ columns, prop }) => (
-              <span key={columns} className={AT_WIDTH[columns].only}>
+              <span key={columns} className={cn("w-full", AT_WIDTH[columns].only)}>
                 {prop === "teapot" ? <TeapotSet /> : <BookStack />}
               </span>
             ))}
