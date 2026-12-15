@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { ArrowDown, ArrowUp, Plus, Search, X } from "lucide-react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { ArrowDown, ArrowUp, Check, Plus, Search, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -74,8 +74,13 @@ function guessFamily(kind: string): TeaFamily {
   return kind === "coffee" ? "커피" : "기타";
 }
 
+// One part of the sheet. Parts are parted by a 1px hairline (운하 brief, 2026-12-16).
+// 시트의 한 부분. 부분 사이는 1px 가는 선으로 나눈다 (운하 브리프, 2026-12-16).
 function Part({ step, title, children }: { step: number; title: string; children: ReactNode }) {
   return (
+    // The line sits on a wrapper: a fieldset's own border would run through its legend.
+    // 선은 감싸는 상자에 둔다: fieldset 자체 테두리는 legend를 가로지른다.
+    <section data-sheet-part="" className="border-t border-hairline pt-6 first:border-t-0 first:pt-0">
     <fieldset className="space-y-3">
       <legend className="flex items-baseline gap-2 font-heading text-lg font-bold text-ink">
         <span className="text-caption font-sans font-medium tabular-nums text-primary">{step}</span>
@@ -83,6 +88,7 @@ function Part({ step, title, children }: { step: number; title: string; children
       </legend>
       {children}
     </fieldset>
+    </section>
   );
 }
 
@@ -108,10 +114,26 @@ export function ActivitySheet({
   const [saving, setSaving] = useState(false);
   const [pantry, setPantry] = useState<PantryPick[]>([]);
   const [query, setQuery] = useState("");
+  // 끝나는 날 stays folded away until asked for, or when the record already spans days.
+  // 끝나는 날은 부를 때까지, 또는 기록이 이미 여러 날일 때가 아니면 접어 둔다.
+  const [multiDay, setMultiDay] = useState(false);
+  // Where focus goes after the toggle swaps, so it never drops to the page.
+  // 토글이 바뀐 뒤 초점이 갈 곳. 페이지로 떨어지지 않게.
+  const endRef = useRef<HTMLInputElement>(null);
+  const endId = useId();
+  const multiRef = useRef<HTMLButtonElement>(null);
+  const focusAfterToggle = useRef<"end" | "multi" | null>(null);
+  useEffect(() => {
+    const target = focusAfterToggle.current;
+    focusAfterToggle.current = null;
+    if (target === "end") endRef.current?.focus();
+    if (target === "multi") multiRef.current?.focus();
+  }, [multiDay]);
 
   useEffect(() => {
     if (!open) return;
     setForm(activity ? fromActivity(activity) : blank());
+    setMultiDay(Boolean(activity?.end_date));
     setError(null);
     setQuery("");
     let ignore = false;
@@ -194,7 +216,7 @@ export function ActivitySheet({
     <Dialog open={open} onOpenChange={(next) => !next && !saving && onClose()}>
       <DialogContent
         showCloseButton={false}
-        className="max-h-[90dvh] scroll-pt-28 gap-0 overflow-y-auto overscroll-contain p-0 sm:max-w-xl max-sm:top-auto max-sm:bottom-0 max-sm:max-w-full max-sm:translate-y-0 max-sm:rounded-b-none">
+        className="max-h-[90dvh] scroll-pt-28 scroll-pb-20 gap-0 overflow-y-auto overscroll-contain p-0 sm:max-w-xl max-sm:top-auto max-sm:bottom-0 max-sm:max-w-full max-sm:translate-y-0 max-sm:rounded-b-none">
         <DialogHeader className="sticky top-0 z-10 border-b border-hairline bg-popover px-5 pt-5 pr-12 pb-3">
           <DialogTitle className="font-heading text-xl">{activity ? "활동 기록 고치기" : "새 활동 기록"}</DialogTitle>
           <DialogDescription className="text-mocha">저장하면 모두에게 바로 보입니다. 이름은 적지 않습니다.</DialogDescription>
@@ -212,10 +234,12 @@ export function ActivitySheet({
             event.preventDefault();
             void submit();
           }}
-          className="space-y-7 px-5 pt-5 pb-5"
+          className="space-y-6 px-5 pt-5"
         >
           <Part step={1} title="언제·무엇">
-            <div className="grid grid-cols-2 gap-3">
+            {/* One date by default; 여러 날 opens 끝나는 날 beside it (운하 brief, 2026-12-16).
+                기본은 날짜 하나. 여러 날을 누르면 옆에 끝나는 날이 열린다 (운하 브리프, 2026-12-16). */}
+            <div className="grid grid-cols-2 items-end gap-3">
               <label className="space-y-1">
                 <span className={LABEL}>날짜</span>
                 <input
@@ -226,29 +250,81 @@ export function ActivitySheet({
                   className={FIELD}
                 />
               </label>
-              <label className="space-y-1">
-                <span className={LABEL}>끝나는 날 (여러 날일 때)</span>
-                <input
-                  type="date"
-                  value={form.end_date ?? ""}
-                  min={form.start_date || undefined}
-                  onChange={(e) => set("end_date", e.target.value || null)}
-                  className={FIELD}
-                />
-              </label>
+              {multiDay ? (
+                // Not one <label>: a button inside would steal the label from the date field.
+                // <label> 하나로 감싸지 않는다: 안의 버튼이 날짜 칸의 이름을 가져간다.
+                <div className="space-y-1">
+                  <span className="flex items-baseline justify-between gap-2">
+                    <label htmlFor={endId} className={LABEL}>
+                      끝나는 날
+                    </label>
+                    {/* Folding it away also clears it, so nothing hidden is saved.
+                        접으면 값도 비운다. 숨은 값이 저장되지 않게. */}
+                    <button
+                      type="button"
+                      aria-expanded={true}
+                      onClick={() => {
+                        focusAfterToggle.current = "multi";
+                        setMultiDay(false);
+                        set("end_date", null);
+                      }}
+                      className="rounded-sm text-caption text-mocha underline-offset-2 hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    >
+                      하루만
+                    </button>
+                  </span>
+                  <input
+                    ref={endRef}
+                    id={endId}
+                    type="date"
+                    value={form.end_date ?? ""}
+                    min={form.start_date || undefined}
+                    onChange={(e) => set("end_date", e.target.value || null)}
+                    className={FIELD}
+                  />
+                </div>
+              ) : (
+                <div className="flex h-9 items-center">
+                  <button
+                    type="button"
+                    ref={multiRef}
+                    aria-expanded={false}
+                    onClick={() => {
+                      focusAfterToggle.current = "end";
+                      setMultiDay(true);
+                    }}
+                    className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-body-sm text-primary hover:bg-primary-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  >
+                    <Plus aria-hidden="true" className="size-3.5" />
+                    여러 날
+                  </button>
+                </div>
+              )}
             </div>
-            <label className="block space-y-1">
-              <span className={LABEL}>종류</span>
-              <select
-                value={form.kind}
-                onChange={(e) => set("kind", e.target.value as ActivityKind)}
-                className={FIELD}
-              >
+            {/* 종류 as one-tap chips over real radios, so arrow keys and readers still work.
+                종류는 한 번에 고르는 칩. 속은 진짜 라디오라 화살표 키와 화면 읽기가 그대로 된다. */}
+            <div role="radiogroup" aria-label="종류" className="space-y-1.5">
+              <span aria-hidden="true" className={LABEL}>
+                종류
+              </span>
+              <div className="flex flex-wrap gap-1.5">
                 {ACTIVITY_KINDS.map((kind) => (
-                  <option key={kind}>{kind}</option>
+                  <label key={kind} data-kind-chip="" className="relative">
+                    <input
+                      type="radio"
+                      name="activity-kind"
+                      value={kind}
+                      checked={form.kind === kind}
+                      onChange={() => set("kind", kind as ActivityKind)}
+                      className="peer sr-only"
+                    />
+                    <span className="block cursor-pointer rounded-full border border-hairline-strong bg-canvas px-3 py-1 text-body-sm text-ink transition-colors select-none hover:border-primary peer-checked:border-primary peer-checked:bg-primary peer-checked:text-on-primary peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring motion-reduce:transition-none">
+                      {kind}
+                    </span>
+                  </label>
                 ))}
-              </select>
-            </label>
+              </div>
+            </div>
             <label className="block space-y-1">
               <span className={LABEL}>제목</span>
               <Input
@@ -394,13 +470,18 @@ export function ActivitySheet({
                       aria-pressed={on}
                       disabled={!on && tastesFull}
                       onClick={() => toggleTaste(word)}
+                      // A picked note: soft fill, deeper border and text, and a check so it
+                      // never rests on colour alone (운하 brief, 2026-12-16).
+                      // 고른 맛·향: 옅은 채움, 짙은 테두리와 글자, 색만으로 알리지 않게 체크 표시
+                      // (운하 브리프, 2026-12-16).
                       className={cn(
-                        "rounded-full border px-2.5 py-0.5 text-body-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-45",
+                        "inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-body-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-45 motion-reduce:transition-none",
                         on
-                          ? "border-primary bg-primary text-on-primary"
+                          ? "border-primary bg-primary/20 font-medium text-primary-pressed"
                           : "border-hairline-strong bg-canvas text-ink hover:border-primary",
                       )}
                     >
+                      {on && <Check aria-hidden="true" className="-ml-0.5 size-3.5" />}
                       {word}
                     </button>
                   );
@@ -424,7 +505,12 @@ export function ActivitySheet({
               {error}
             </p>
           )}
-          <div className="flex justify-end gap-2">
+          {/* 취소·저장 stay pinned to the bottom of the sheet with a thin top line.
+              취소·저장은 가는 윗선과 함께 시트 아래에 붙어 있다. */}
+          <div
+            data-sheet-footer=""
+            className="sticky bottom-0 -mx-5 flex justify-end gap-2 border-t border-hairline bg-popover px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+          >
             <Button type="button" variant="ghost" disabled={saving} onClick={onClose}>
               취소
             </Button>
