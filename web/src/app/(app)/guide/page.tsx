@@ -10,7 +10,11 @@ import { getSupportContact } from "@/lib/support";
 export default async function GuidePage() {
   const me = await getMe();
   return (
-    <main className="flex flex-1 flex-col items-center overflow-y-auto bg-page px-4 py-8">
+    // No overflow box here: the document scrolls, so the contents column can stick
+    // (운하 brief, 2026-12-16).
+    // 여기에 overflow 상자를 두지 않는다: 문서가 스크롤되어야 목차 단이 붙어 있다
+    // (운하 브리프, 2026-12-16).
+    <main className="flex flex-1 flex-col items-center bg-page px-4 py-8">
       <GuideContent role={me?.role ?? null} contact={getSupportContact()} />
     </main>
   );

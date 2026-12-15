@@ -18,10 +18,10 @@ const contact: SupportContact = {
 };
 
 const heading = (name: string) => screen.queryByRole("heading", { name });
-const topics = () =>
-  within(screen.getByRole("group", { name: "주제" }))
-    .getAllByRole("button")
-    .map((b) => b.textContent);
+const contents = () =>
+  within(screen.getByRole("navigation", { name: "안내 목차" }))
+    .getAllByRole("link")
+    .map((link) => link.textContent);
 
 describe("GuideContent (2026-12-13)", () => {
   it("shows the member's role badge, marks their column and hides admin", () => {
@@ -32,7 +32,7 @@ describe("GuideContent (2026-12-13)", () => {
     // Everyone sees all three columns.
     // 모두 세 칸을 다 본다.
     expect(screen.getByText("회장·운영자")).toBeInTheDocument();
-    expect(topics()).toEqual(["전체 보기", "질문하기", "찻장·자료·정보", "연혁·활동", "내 정보"]);
+    expect(contents()).toEqual(["역할별 할 수 있는 일", "질문하기", "찻장·자료·정보", "연혁·활동", "내 정보", "문의"]);
     expect(heading("관리")).not.toBeInTheDocument();
     expect(heading("자료")).not.toBeInTheDocument();
   });
@@ -50,12 +50,18 @@ describe("GuideContent (2026-12-13)", () => {
     );
   });
 
-  it("filters cards by topic tab", async () => {
+  it("jumps to a section from the contents and marks it, without hiding the others", async () => {
     const user = userEvent.setup();
     render(<GuideContent role="president" contact={contact} />);
-    await user.click(screen.getByRole("button", { name: "관리" }));
+    const nav = screen.getByRole("navigation", { name: "안내 목차" });
+    const admin = within(nav).getByRole("link", { name: "관리" });
+    expect(admin).toHaveAttribute("href", "#guide-sec-admin");
+    await user.click(admin);
+    expect(admin).toHaveAttribute("aria-current", "location");
+    expect(document.activeElement).toBe(document.getElementById("guide-sec-admin"));
+    expect(window.location.hash).toBe("#guide-sec-admin");
     expect(heading("관리")).toBeInTheDocument();
-    expect(heading("질문하기")).not.toBeInTheDocument();
+    expect(heading("질문하기")).toBeInTheDocument();
     expect(screen.getByText(/통과번호:/)).toBeInTheDocument();
     expect(screen.queryByText(/시스템:/)).not.toBeInTheDocument();
   });
@@ -63,11 +69,10 @@ describe("GuideContent (2026-12-13)", () => {
   it("searches across every topic, keeps matching lines, and clears", async () => {
     const user = userEvent.setup();
     render(<GuideContent role="owner" contact={contact} />);
-    await user.click(screen.getByRole("button", { name: "관리" }));
     await user.type(screen.getByRole("searchbox", { name: "안내 검색" }), "메모리");
-    // Tabs stay (they are the sheet's top edge) with 전체 보기 selected.
-    // 탭은 남는다(종이의 윗변) — 전체 보기가 선택된 채로.
-    expect(screen.getByRole("button", { name: "전체 보기" })).toHaveAttribute("aria-pressed", "true");
+    // The contents follow the results: only the topics that still have a match.
+    // 목차는 결과를 따른다: 맞는 것이 남은 주제만.
+    expect(contents()).toEqual(["역할별 할 수 있는 일", "내 정보", "문의"]);
     expect(heading("내 정보")).toBeInTheDocument();
     expect(screen.queryByText(/별명과 비밀번호/)).not.toBeInTheDocument();
     expect(heading("관리")).not.toBeInTheDocument();
@@ -162,21 +167,62 @@ describe("GuideContent actions (2026-12-15)", () => {
   });
 });
 
-// Bento hub (운하 2026-12-15): every section is its own rounded card in a grid,
-// 질문하기 and 관리 span both columns, and the tabs stand apart above it.
-// 벤토 허브 (운하 2026-12-15): 섹션마다 둥근 카드 하나, 질문하기와 관리는 두 칸,
-// 탭은 격자 위에 따로.
-describe("GuideContent bento (2026-12-15)", () => {
-  it("renders each section as its own card, ask and admin full width", () => {
+// One-column handbook (운하 brief, 2026-12-16): no cards, every section a full-width row
+// under a 1px rule, the header a plain heading, the contents a sticky sidebar.
+// 한 단 안내서 (운하 브리프, 2026-12-16): 카드 없이 섹션마다 1px 선 아래 전체 폭 줄,
+// 머리는 그냥 제목, 목차는 고정 옆단.
+describe("GuideContent handbook (2026-12-16)", () => {
+  it("draws every section as a borderless full-width row under a hairline", () => {
     render(<GuideContent role="owner" contact={contact} />);
-    const grid = document.querySelector("[data-guide-grid]");
-    const sections = [...(grid?.querySelectorAll(":scope > section") ?? [])];
-    expect(sections.length).toBeGreaterThan(4);
-    for (const section of sections) expect(section).toHaveClass("rounded-2xl", "border");
-    const span = (id: string) => document.querySelector(`[aria-labelledby="guide-${id}"]`);
-    expect(span("ask")).toHaveClass("md:col-span-2");
-    expect(span("admin")).toHaveClass("md:col-span-2");
-    expect(span("pantry")).not.toHaveClass("md:col-span-2");
+    const rows = [...document.querySelectorAll("[data-guide-row]")];
+    expect(rows.map((row) => row.getAttribute("data-guide-row"))).toEqual([
+      "ask",
+      "pantry",
+      "info",
+      "files",
+      "history",
+      "hall",
+      "activities",
+      "account",
+      "admin",
+    ]);
+    for (const row of rows) {
+      expect(row).toHaveClass("border-t", "border-hairline");
+      expect(row.className).not.toMatch(/rounded-2xl|col-span|shadow/);
+    }
+    expect(document.querySelector("[data-guide-grid]")).toBeNull();
+  });
+
+  it("uses a plain h1 with the role pill, no banner box", () => {
+    render(<GuideContent role="owner" contact={contact} />);
+    const header = document.querySelector("[data-guide-header]") as HTMLElement;
+    expect(within(header).getByRole("heading", { level: 1, name: "이용 안내" })).toBeInTheDocument();
+    expect(within(header).getByText("내 역할 · 운영자")).toBeInTheDocument();
+    expect(header.className).not.toMatch(/bg-primary-soft|rounded/);
+  });
+
+  it("splits the role columns with 1px rules and marks mine with a top accent", () => {
+    render(<GuideContent role="president" contact={contact} />);
+    expect(document.querySelector("[data-guide-roles]")).toHaveClass("md:divide-x", "divide-hairline");
+    const mine = document.querySelector("[data-mine]") as HTMLElement;
+    expect(mine).toHaveTextContent(/^회장·운영자나/);
+    expect(mine.className).toMatch(/inset_0_2px_0_var\(--primary\)/);
+    expect(mine.className).not.toMatch(/rounded|border-transparent/);
+  });
+
+  it("links 활동 기록 to its own tab with the teal badge", () => {
+    render(<GuideContent role="member" contact={contact} />);
+    const row = document.querySelector('[data-guide-row="activities"]') as HTMLElement;
+    expect(within(row).getByRole("link", { name: "활동 기록" })).toHaveAttribute("href", "/activities");
+    expect(row.querySelector("[data-guide-badge]")).toHaveAttribute("data-page", "activities");
+  });
+
+  it("keeps the search box and the contents in one sticky sidebar", () => {
+    render(<GuideContent role="staff" contact={contact} />);
+    const sidebar = document.querySelector("[data-guide-sidebar]") as HTMLElement;
+    expect(sidebar).toHaveClass("sticky", "lg:top-8", "lg:self-start");
+    expect(sidebar).toContainElement(screen.getByRole("searchbox", { name: "안내 검색" }));
+    expect(sidebar).toContainElement(screen.getByRole("navigation", { name: "안내 목차" }));
   });
 });
 
@@ -191,10 +237,10 @@ describe("GuideContent tiles (improve.md, 2026-12-15)", () => {
     expect(within(pantry as HTMLElement).getByRole("link", { name: "찻장" })).toHaveAttribute("href", "/pantry");
     expect(pantry?.querySelector("[data-guide-arrow]")).not.toBeNull();
     expect(tileHrefs()).toContain("/admin");
-    // The hover lift only runs when motion is allowed.
-    // hover 때 들림은 움직임이 허용될 때만.
-    expect(pantry?.className).toMatch(/motion-safe:hover:-translate-y/);
-    expect(pantry?.className).not.toMatch(/(^|\s)hover:-translate-y/);
+    // Hover tints the row; nothing lifts.
+    // hover 때 줄이 옅게 물들고, 들리지 않는다.
+    expect(pantry?.className).toMatch(/hover:bg-canvas/);
+    expect(pantry?.className).not.toMatch(/translate-y/);
     // 질문하기 is not a tile.
     // 질문하기는 타일이 아니다.
     expect(document.querySelector('[aria-labelledby="guide-ask"]')).not.toHaveAttribute("data-guide-tile");
@@ -227,12 +273,5 @@ describe("GuideContent tiles (improve.md, 2026-12-15)", () => {
     expect(notes).toHaveLength(2);
     expect(notes[0]).toHaveTextContent(/자정에 다시 채워지고/);
     expect(notes[1]).toHaveTextContent(/로컬 모델이 연달아 실패하면/);
-  });
-
-  it("draws one hairline under the whole tab and search row", () => {
-    render(<GuideContent role="staff" contact={contact} />);
-    const bar = document.querySelector("[data-guide-toolbar]");
-    expect(bar).toHaveClass("border-b", "border-hairline");
-    expect(bar).toContainElement(screen.getByRole("searchbox", { name: "안내 검색" }));
   });
 });

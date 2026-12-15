@@ -2,12 +2,12 @@ import { canAccessAdmin } from "@/lib/admin-access";
 import { isExecutive } from "@/lib/roles";
 import type { Role } from "@/types/admin";
 
-// What the 이용 안내 page says, per role (ADR-034; card layout 2026-12-13). Pure
-// data so the search box and the tabs can filter it and tests can read it.
+// What the 이용 안내 page says, per role (ADR-034; one-column handbook 2026-12-16).
+// Pure data so the search box can filter it, the contents list it, and tests read it.
 // Limits are never written as numbers — they live in api config and would go
 // stale; the composer shows them.
-// 이용 안내 페이지 내용, 역할별 (ADR-034, 카드 배치 2026-12-13). 검색창·탭이 거르고
-// 테스트가 읽도록 순수 데이터로 둔다. 한도 숫자는 쓰지 않는다 — api 설정에 있어
+// 이용 안내 페이지 내용, 역할별 (ADR-034, 한 단 안내서 2026-12-16). 검색창이 거르고
+// 목차가 나열하고 테스트가 읽도록 순수 데이터로 둔다. 한도 숫자는 쓰지 않는다 — api 설정에 있어
 // 바뀌면 낡는다. 남은 횟수는 입력창 아래에 보인다.
 
 export type GuideTopic = "ask" | "pantry" | "history" | "account" | "admin";
@@ -32,7 +32,6 @@ export interface GuideCard {
   // The live [1] example inside the 질문하기 card.
   // 질문하기 카드 안의 [1] 예시.
   demo?: "citation";
-  wide?: boolean;
 }
 
 export interface RoleColumn {
@@ -154,7 +153,6 @@ export function guideCards(role: Role | null): GuideCard[] {
           },
         ],
     demo: "citation",
-    wide: true,
   });
 
   if (executive) {
@@ -240,7 +238,6 @@ export function guideCards(role: Role | null): GuideCard[] {
         "활동 기록은 집행부가 남기고, 모두 볼 수 있습니다.",
       ],
       callouts: [],
-      wide: true,
     },
   );
 
@@ -278,7 +275,6 @@ export function guideCards(role: Role | null): GuideCard[] {
       lead: "오른쪽 위 방패 버튼의 관리자 페이지에서 합니다.",
       points,
       callouts: [],
-      wide: true,
     });
   }
   return cards;
