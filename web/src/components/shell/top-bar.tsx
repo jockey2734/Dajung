@@ -2,8 +2,10 @@ import Image from "next/image";
 import Link from "next/link";
 import { BookOpen, Shield } from "lucide-react";
 import { PageSwitcher } from "@/components/shell/page-switcher";
+import { ThemeToggle } from "@/components/shell/theme-toggle";
 import { UserMenu } from "@/components/shell/user-menu";
 import { canAccessAdmin } from "@/lib/admin-access";
+import { DARK_MODE_ENABLED } from "@/lib/theme";
 import type { Role } from "@/types/admin";
 
 export function TopBar({ userName, role }: { userName: string; role: Role | null }) {
@@ -37,6 +39,7 @@ export function TopBar({ userName, role }: { userName: string; role: Role | null
         >
           <BookOpen className="size-4" />
         </Link>
+        {DARK_MODE_ENABLED && <ThemeToggle />}
         {/* role comes from the layout's live /auth/me fetch, never the
             session claim (webapp-spec S20) — see server-me.ts. */}
         {/* role은 레이아웃의 /auth/me 실시간 조회값 — 세션 claim이 아니다
