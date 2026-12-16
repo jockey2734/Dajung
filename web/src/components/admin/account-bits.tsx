@@ -15,10 +15,12 @@ import type { AdminUserOut, Role } from "@/types/admin";
 
 // Same-height role pills in warm tones (2026-12-13).
 // 같은 높이의 따뜻한 역할 알약 (2026-12-13).
+// The owner pill stays an espresso chip with gold ink after dark, not an ivory slab (운하 brief, 2026-12-16).
+// 관리자 알약은 어둠 속에서도 상아색 덩어리가 아니라 금빛 글자의 에스프레소 칩 (운하 브리프, 2026-12-16).
 export function RoleBadge({ role }: { role: Role }) {
   const style =
     role === "owner"
-      ? "bg-espresso text-cream border-espresso"
+      ? "bg-role-owner text-role-owner-ink border-role-owner"
       : role === "president"
         ? "bg-primary text-on-primary border-primary"
         : role === "staff"

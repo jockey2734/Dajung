@@ -398,7 +398,7 @@ function Usage({ user }: { user: QuotaUserOut }) {
           <span
             className={cn(
               "block h-full rounded-full transition-all",
-              level === "full" ? "bg-semantic-error" : level === "warn" ? "bg-[#D97706]" : "bg-primary/70",
+              level === "full" ? "bg-semantic-error" : level === "warn" ? "bg-amber-meter" : "bg-primary/70",
             )}
             style={{ width: `${share}%` }}
           />
@@ -412,7 +412,7 @@ function LimitTag({ user }: { user: QuotaUserOut }) {
   const label = limitLabel(user);
   if (user.source === "custom") {
     return (
-      <span className="inline-flex h-6 items-center rounded-full border border-[#E8C48A] bg-[#FBF1DF] px-2.5 text-caption-bold text-[#9A5B13]">
+      <span className="inline-flex h-6 items-center rounded-full border border-amber-line bg-amber-soft px-2.5 text-caption-bold text-amber-ink">
         {label}
       </span>
     );

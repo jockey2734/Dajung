@@ -204,10 +204,12 @@ export function InfoEditor() {
       {/* One frosted paper sheet; parts are split by 1px hairlines, not separate cards.
           No blur on phones: a tall blurred layer costs scrolling there.
           반투명 종이 시트 한 장. 칸은 따로 된 카드가 아니라 1px 선으로 나눈다. 휴대폰은
-          흐림 없음: 긴 흐림 층은 스크롤을 무겁게 한다. */}
+          흐림 없음: 긴 흐림 층은 스크롤을 무겁게 한다.
+          After dark the sheet is the dark paper with a faint warm rim (운하 brief, 2026-12-16).
+          어둠 속 시트는 옅고 따뜻한 테의 어두운 종이다 (운하 브리프, 2026-12-16). */}
       <div
         data-info-sheet
-        className="flex flex-col divide-y divide-hairline-soft overflow-hidden rounded-2xl border border-white/80 bg-white/85 shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_1px_2px_rgba(94,44,43,0.05),0_16px_40px_-16px_rgba(94,44,43,0.22)] sm:backdrop-blur-md"
+        className="flex flex-col divide-y divide-hairline-soft overflow-hidden rounded-2xl border border-sheet-edge/80 bg-canvas/85 shadow-[inset_0_1px_0_var(--color-sheet-glint),0_1px_2px_rgba(94,44,43,0.05),0_16px_40px_-16px_rgba(94,44,43,0.22)] sm:backdrop-blur-md"
       >
         {/* The guidance reads quieter than the sections below it, so the editable parts
             lead (운하 improve.md, 2026-12-15).
@@ -383,7 +385,7 @@ export function InfoEditor() {
                 className={cn(
                   "size-2 shrink-0 rounded-full",
                   dirty
-                    ? "bg-[#D08A2E]"
+                    ? "bg-amber-mark"
                     : info.index_status === "failed"
                       ? "bg-semantic-error"
                       : info.index_status === "pending"

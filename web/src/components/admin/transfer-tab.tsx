@@ -99,7 +99,7 @@ export function TransferTab({
             <span
               aria-hidden
               data-monogram
-              className="grid size-12 shrink-0 place-items-center rounded-full border border-[#E0B25B]/60 bg-espresso font-heading text-heading-4 font-bold text-[#F1CD86] shadow-[inset_0_0_14px_rgba(224,178,91,0.25)]"
+              className="grid size-12 shrink-0 place-items-center rounded-full border border-monogram-ring/60 bg-monogram font-heading text-heading-4 font-bold text-monogram-ink shadow-[inset_0_0_14px_var(--color-monogram-glow)]"
             >
               {Array.from(president.name)[0]}
             </span>
@@ -218,7 +218,7 @@ export function TransferTab({
                 "rounded-lg border p-3 text-body-sm transition-colors",
                 armed
                   ? "border-semantic-error bg-semantic-error-soft text-semantic-error"
-                  : "border-[#E8C48A] bg-[#FBF1DF] text-[#9A5B13]",
+                  : "border-amber-line bg-amber-soft text-amber-ink",
               )}
             >
               {armed ? `${consequence} 계속하려면 아래 확인 버튼을 다시 눌러 주세요.` : consequence}

@@ -75,6 +75,10 @@ describe("ProfileForm (plan I-2)", () => {
     const user = userEvent.setup();
     render(<ProfileForm me={me} />);
     expect(document.querySelector("[data-avatar]")).toHaveTextContent("가");
+    // The avatar reads named monogram tokens, no raw hex (운하 brief, 2026-12-16).
+    // 아바타는 날 hex 없이 이름 붙은 모노그램 토큰을 쓴다 (운하 브리프, 2026-12-16).
+    expect(document.querySelector("[data-avatar]")).toHaveClass("text-monogram-ink", "border-monogram-ring/50");
+    expect(document.querySelector("[data-avatar]")?.getAttribute("class")).not.toMatch(/#[0-9A-Fa-f]{3,8}/);
     expect(screen.getByText(/화면 표시 이름/)).toHaveTextContent("화면 표시 이름: 가상 실명");
     expect(screen.getByRole("button", { name: "별명 저장" })).toBeDisabled();
 

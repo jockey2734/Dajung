@@ -492,6 +492,101 @@
   --page-bg: #1A1414;
 }
 
+/* 자료 · 정보 · 내 정보 · 관리자 in the evening tea house (운하 brief, 2026-12-16). Named
+   colours for what these pages painted as raw hex: the file-type chips and document-type
+   pills, the frosted sheets' white edge and glint, the side-panel scrim, the espresso
+   monograms, the owner role pill, the amber marks, and text on the error red. Light
+   values are the old hex, unchanged.
+   저녁 찻집 속 자료 · 정보 · 내 정보 · 관리자 (운하 브리프, 2026-12-16). 이 페이지들이 날 hex로
+   칠하던 것에 이름을 붙인다: 파일 종류 칩과 자료 종류 알약, 반투명 시트의 흰 테두리와
+   윗선 광, 옆 창 가림막, 에스프레소 모노그램, 관리자 역할 알약, 호박색 표시, 오류 빨강 위
+   글자. 밝은 값은 예전 hex 그대로다. */
+@theme static {
+  --color-chip-rose: #FBE7E4;
+  --color-chip-rose-ink: #B4412F;
+  --color-chip-rose-deep-ink: #9A3B2C;
+  --color-chip-blue: #E3ECF8;
+  --color-chip-blue-ink: #2F5D9A;
+  --color-chip-green: #E1F1E8;
+  --color-chip-green-ink: #2E7350;
+  --color-chip-amber: #FBEEDB;
+  --color-chip-amber-ink: #A2600F;
+  --color-chip-amber-deep-ink: #8A520E;
+  --color-chip-slate: #E6EAF0;
+  --color-chip-slate-ink: #3B5266;
+  --color-chip-violet: #EEE7F6;
+  --color-chip-violet-ink: #5B4A86;
+  --color-chip-kraft: #F1E4D3;
+  --color-sheet-edge: #ffffff;
+  --color-sheet-glint: rgba(255, 255, 255, 0.9);
+  --color-scrim: #000000;
+  --color-monogram: #422A1E;
+  --color-monogram-ink: #F1CD86;
+  --color-monogram-ring: #E0B25B;
+  --color-monogram-glow: rgba(224, 178, 91, 0.25);
+  --color-monogram-from: #5A4030;
+  --color-monogram-to: #2C1D15;
+  --color-role-owner: #422A1E;
+  --color-role-owner-ink: #FFF5DA;
+  --color-on-error: #ffffff;
+  --color-amber-soft-strong: #F6E4C4;
+  --color-amber-mark: #D08A2E;
+  --color-amber-meter: #D97706;
+}
+/* After dark: chips become low tinted walnut with soft pastel ink (all >= 6.5:1), the
+   sheets lose their white rim for a faint warm hairline, the monograms and owner pill
+   stay a dark espresso disc with gold, and text on the lifted error red turns dark.
+   어둠 속: 칩은 낮은 색조의 호두색 바탕에 부드러운 파스텔 글자 (모두 6.5:1 이상), 시트의
+   흰 테는 옅고 따뜻한 가는 선으로, 모노그램과 관리자 알약은 금빛 글자의 짙은 에스프레소
+   그대로, 밝아진 오류 빨강 위 글자는 짙게. */
+.dark {
+  --color-chip-rose: #3A2422;
+  --color-chip-rose-ink: #EBA398;
+  --color-chip-rose-deep-ink: #E79C90;
+  --color-chip-blue: #1F2A38;
+  --color-chip-blue-ink: #A3BFE6;
+  --color-chip-green: #1E2E26;
+  --color-chip-green-ink: #93C9A9;
+  --color-chip-amber: #372918;
+  --color-chip-amber-ink: #E5B36E;
+  --color-chip-amber-deep-ink: #DFAA62;
+  --color-chip-slate: #262C33;
+  --color-chip-slate-ink: #B2C2D2;
+  --color-chip-violet: #2C2638;
+  --color-chip-violet-ink: #C3B4E4;
+  --color-chip-kraft: #332A20;
+  --color-sheet-edge: rgba(255, 244, 230, 0.14);
+  --color-sheet-glint: rgba(255, 244, 230, 0.06);
+  --color-scrim: #0D0B09;
+  --color-monogram: #3A2A1E;
+  --color-role-owner: #3A2D1F;
+  --color-role-owner-ink: #ECCB8E;
+  --color-on-error: #1A1511;
+  --color-amber-soft-strong: #3F3020;
+  --color-amber-mark: #DFA358;
+  --color-amber-meter: #E89B45;
+  /* 자료 mist mesh after dark: slate and sage glows over a deep pearl, barely there.
+     어둠 속 자료 안개 메시: 깊은 진주색 위에 겨우 보이는 청회색·세이지 빛. */
+  --color-mist-slate: #1E2833;
+  --color-mist-pearl: #15191D;
+  --color-mist-sage: #1B241E;
+  --color-mist-cream: #25211A;
+}
+/* 정보 mesh and caution icon after dark: rose and peach embers on a deep rose-brown.
+   어둠 속 정보 메시와 주의 아이콘: 깊은 장밋빛 갈색 위의 장미·복숭아 잔불. */
+.dark [data-page="info"] {
+  --info-mesh-base: #1A1414;
+  --info-mesh-rose: #2E1D1C;
+  --info-mesh-peach: #2E2119;
+  --info-mesh-cream: #262019;
+  --info-caution: #E99B76;
+}
+/* 정보 preview's inline code chip sits on the dark paper, not a white wash.
+   정보 미리보기의 인라인 코드 칩은 흰 막이 아니라 어두운 종이 위에 놓인다. */
+.dark .info-preview :not(pre) > code {
+  background-color: color-mix(in oklab, var(--color-canvas) 85%, transparent);
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

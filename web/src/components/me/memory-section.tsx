@@ -318,7 +318,7 @@ export function MemorySection({ initial }: { initial: MyMemory }) {
             </Button>
             <Button
               onClick={clear}
-              className="bg-semantic-error text-white hover:bg-semantic-error/90"
+              className="bg-semantic-error text-on-error hover:bg-semantic-error/90"
             >
               메모리 비우기
             </Button>

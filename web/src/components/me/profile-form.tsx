@@ -70,9 +70,9 @@ export function ProfileForm({ me }: { me: Me }) {
         <span
           aria-hidden
           data-avatar
-          className="relative grid size-14 shrink-0 place-items-center rounded-full border border-[#E0B25B]/50 bg-[radial-gradient(circle_at_30%_25%,#5A4030,#2C1D15_75%)] font-heading text-2xl font-bold text-[#F1CD86] shadow-[inset_0_0_14px_rgba(224,178,91,0.25)]"
+          className="relative grid size-14 shrink-0 place-items-center rounded-full border border-monogram-ring/50 bg-[radial-gradient(circle_at_30%_25%,var(--color-monogram-from),var(--color-monogram-to)_75%)] font-heading text-2xl font-bold text-monogram-ink shadow-[inset_0_0_14px_var(--color-monogram-glow)]"
         >
-          <span className="pointer-events-none absolute inset-[5px] rounded-full ring-1 ring-[#E0B25B]/25 ring-inset" />
+          <span className="pointer-events-none absolute inset-[5px] rounded-full ring-1 ring-monogram-ring/25 ring-inset" />
           {Array.from(shown)[0] ?? ""}
         </span>
         <div className="flex min-w-0 flex-col gap-1">

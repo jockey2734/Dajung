@@ -24,7 +24,7 @@ export default async function MePage() {
           // 세 장의 카드 대신 1px 선으로 나눈 시트 한 장.
           <div
             data-me-sheet
-            className="flex flex-col divide-y divide-hairline-soft overflow-hidden rounded-2xl border border-hairline bg-canvas/90 shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_1px_2px_rgba(66,42,30,0.05),0_16px_40px_-16px_rgba(66,42,30,0.18)]"
+            className="flex flex-col divide-y divide-hairline-soft overflow-hidden rounded-2xl border border-hairline bg-canvas/90 shadow-[inset_0_1px_0_var(--color-sheet-glint),0_1px_2px_rgba(66,42,30,0.05),0_16px_40px_-16px_rgba(66,42,30,0.18)]"
           >
             <section aria-labelledby="me-profile" className="px-4 py-5 sm:px-6">
               <h2 id="me-profile" className="sr-only">

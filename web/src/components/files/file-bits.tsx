@@ -7,12 +7,14 @@ import { cn } from "@/lib/utils";
 // Small pieces shared by the 자료 list and its preview panel (2026-12-13).
 // 자료 목록과 미리 보기 창이 같이 쓰는 작은 조각들 (2026-12-13).
 
+// Chip colours are named tokens (globals.css chip-*), so dark mode swaps them (운하 brief, 2026-12-16).
+// 칩 색은 이름 붙은 토큰(globals.css chip-*)이라 다크 모드가 바꾼다 (운하 브리프, 2026-12-16).
 const FORMATS: Record<FileFormat, { icon: LucideIcon; tint: string; label: string }> = {
-  pdf: { icon: FileText, tint: "bg-[#FBE7E4] text-[#B4412F]", label: "PDF" },
-  word: { icon: FileText, tint: "bg-[#E3ECF8] text-[#2F5D9A]", label: "문서" },
-  sheet: { icon: FileSpreadsheet, tint: "bg-[#E1F1E8] text-[#2E7350]", label: "표" },
-  slides: { icon: Presentation, tint: "bg-[#FBEEDB] text-[#A2600F]", label: "발표 자료" },
-  note: { icon: NotebookText, tint: "bg-[#E6EAF0] text-[#3B5266]", label: "정리 노트" },
+  pdf: { icon: FileText, tint: "bg-chip-rose text-chip-rose-ink", label: "PDF" },
+  word: { icon: FileText, tint: "bg-chip-blue text-chip-blue-ink", label: "문서" },
+  sheet: { icon: FileSpreadsheet, tint: "bg-chip-green text-chip-green-ink", label: "표" },
+  slides: { icon: Presentation, tint: "bg-chip-amber text-chip-amber-ink", label: "발표 자료" },
+  note: { icon: NotebookText, tint: "bg-chip-slate text-chip-slate-ink", label: "정리 노트" },
   text: { icon: FileText, tint: "bg-surface text-taupe", label: "텍스트" },
   other: { icon: FileText, tint: "bg-surface text-taupe", label: "파일" },
 };
@@ -32,14 +34,14 @@ export function FormatIcon({ name, className }: { name: string; className?: stri
 }
 
 const TYPE_TINTS: Record<string, string> = {
-  budget: "bg-[#FBEEDB] text-[#8A520E]",
-  handover: "bg-[#E3ECF8] text-[#2F5D9A]",
-  admin_doc: "bg-[#E6EAF0] text-[#3B5266]",
-  minutes: "bg-[#EEE7F6] text-[#5B4A86]",
-  meeting: "bg-[#EEE7F6] text-[#5B4A86]",
+  budget: "bg-chip-amber text-chip-amber-deep-ink",
+  handover: "bg-chip-blue text-chip-blue-ink",
+  admin_doc: "bg-chip-slate text-chip-slate-ink",
+  minutes: "bg-chip-violet text-chip-violet-ink",
+  meeting: "bg-chip-violet text-chip-violet-ink",
   tea_knowledge: "bg-tea-green-soft text-tea-green",
-  coffee_knowledge: "bg-[#F1E4D3] text-espresso",
-  operation_rule: "bg-[#FBE7E4] text-[#9A3B2C]",
+  coffee_knowledge: "bg-chip-kraft text-espresso",
+  operation_rule: "bg-chip-rose text-chip-rose-deep-ink",
 };
 
 export function TypePill({ docType }: { docType: string }) {
