@@ -8,7 +8,7 @@ import type { ReactNode } from "react";
 // `auth-input` keeps the warm tint when the browser autofills (globals.css).
 // `auth-input`은 브라우저 자동 완성 때도 따뜻한 바탕을 지킨다 (globals.css).
 export const AUTH_INPUT =
-  "auth-input h-11 rounded-lg border-hairline-strong bg-[#F5EFE4] px-3 focus-visible:border-espresso focus-visible:ring-2 focus-visible:ring-espresso/10";
+  "auth-input h-11 rounded-lg border-hairline-strong bg-auth-field px-3 focus-visible:border-espresso focus-visible:ring-2 focus-visible:ring-espresso/10";
 export const AUTH_BUTTON = "h-11 w-full rounded-xl text-sm font-medium";
 
 // Login and signup sit in one centred ivory card (softened from white, 운하 2026-12-13) over the cream page, with a soft
@@ -17,13 +17,13 @@ export const AUTH_BUTTON = "h-11 w-full rounded-xl text-sm font-medium";
 // 넓은 모니터에서도 비어 보이지 않게 한다 (운하 2026-12-13).
 export function AuthCard({ children, footer }: { children: ReactNode; footer?: ReactNode }) {
   return (
-    <div className="relative isolate flex min-h-screen flex-col overflow-hidden bg-cream px-4 py-10 sm:px-6">
+    <div className="relative isolate flex min-h-screen flex-col overflow-hidden bg-room px-4 py-10 sm:px-6">
       <div
         aria-hidden
         className="pointer-events-none absolute top-1/2 left-1/2 -z-10 size-[min(1100px,140vw)] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgba(224,178,91,0.22)_0%,rgba(160,150,90,0.08)_40%,transparent_70%)]"
       />
       <div className="flex flex-1 flex-col items-center justify-center">
-        <main className="w-full max-w-[420px] rounded-2xl border border-hairline bg-[#FCF9F2] p-8 shadow-[0_8px_30px_rgba(61,46,30,0.06)] sm:p-10">
+        <main className="w-full max-w-[420px] rounded-2xl border border-hairline bg-auth-card p-8 shadow-[0_8px_30px_rgba(61,46,30,0.06)] sm:p-10">
           <div className="mb-8 flex flex-col items-center gap-3 text-center">
             {/* The mascot PNG has a cream background, so it sits in a round cream
                 medallion with a thin gold rim (운하 2026-12-13). unoptimized — see
@@ -40,6 +40,7 @@ export function AuthCard({ children, footer }: { children: ReactNode; footer?: R
                 width={104}
                 height={104}
                 unoptimized
+                className="dark:brightness-[0.86]"
               />
             </span>
             <h1 className="text-display text-ink">다정 AI</h1>

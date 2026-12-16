@@ -109,7 +109,7 @@ export default function ChatPage() {
           그대로 둔다 — 주변만 바뀐다. 빈 채팅에선 위·아래 절반이 같이 늘어나 입력창이
           세로 가운데에 온다. */}
       <div
-        className={cn("relative flex min-w-0 flex-1 flex-col", isEmpty && "overflow-y-auto bg-cream")}
+        className={cn("relative flex min-w-0 flex-1 flex-col", isEmpty && "overflow-y-auto bg-room")}
         onDragEnter={handleDragEnter}
         onDragOver={(event) => event.preventDefault()}
         onDragLeave={handleDragLeave}

@@ -10,7 +10,7 @@ import { PasswordChangeForm } from "@/components/auth/password-change-form";
 // 것도 허용하지 않는다 (webapp-spec S20).
 export default function PasswordPage() {
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center gap-6 bg-cream px-6">
+    <div className="flex min-h-screen flex-col items-center justify-center gap-6 bg-room px-6">
       <div className="flex flex-col items-center gap-2 text-center">
         <h1 className="text-heading-2 font-semibold text-ink">비밀번호 변경</h1>
         <p className="text-body-sm text-taupe">

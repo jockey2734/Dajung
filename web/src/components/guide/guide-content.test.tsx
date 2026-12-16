@@ -50,6 +50,20 @@ describe("GuideContent (2026-12-13)", () => {
     );
   });
 
+  // Dark mode (운하 brief, 2026-12-16): cautions read through tokens that turn light
+  // amber in dark, not a fixed dark brown that vanished on walnut.
+  // 다크 모드 (운하 브리프, 2026-12-16): 주의 문구는 어둠에서 밝은 호박색이 되는 토큰을
+  // 쓴다. 호두색 위에서 사라지던 고정 짙은 갈색이 아니다.
+  it("colours caution notes with the caution tokens, no raw hex", () => {
+    render(<GuideContent role="staff" contact={contact} />);
+    const caution = screen.getByText(/올린 자료를 지울 수 없습니다/).closest("[data-tone]") as HTMLElement;
+    expect(caution.className).toContain("text-caution-ink");
+    expect(caution.querySelector("svg")?.getAttribute("class")).toContain("text-caution-icon");
+    for (const note of document.querySelectorAll("[data-tone]")) {
+      expect(note.outerHTML).not.toMatch(/\[#[0-9A-Fa-f]{3,8}\]/);
+    }
+  });
+
   it("jumps to a section from the contents and marks it, without hiding the others", async () => {
     const user = userEvent.setup();
     render(<GuideContent role="president" contact={contact} />);

@@ -26,6 +26,18 @@ const titles = () =>
 // (운하 2026-12-15); phones keep the full list.
 // 고정 트랙의 바쁜 해는 처음 3개만 보이고 조용한 토글 뒤로 접힌다 (운하 2026-12-15).
 // 휴대폰은 전체 목록 그대로.
+// Dark mode (운하 brief, 2026-12-16): the glass card's edge is a token that dims in dark,
+// not a fixed 60% white line.
+// 다크 모드 (운하 브리프, 2026-12-16): 유리 카드 테두리는 어둠에서 옅어지는 토큰이다.
+describe("YearCard dark tokens (2026-12-16)", () => {
+  it("uses the glass-edge token for the card border", () => {
+    const { container } = render(<YearCard group={busy} />);
+    const glass = container.querySelector("article > div") as HTMLElement;
+    expect(glass.className).toContain("border-glass-edge");
+    expect(container.innerHTML).not.toMatch(/white\/60|bg-\[#|ring-\[#/);
+  });
+});
+
 describe("YearCard folding (2026-12-15)", () => {
   it("shows 3 events, then all of them and back", async () => {
     const user = userEvent.setup();

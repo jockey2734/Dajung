@@ -75,13 +75,17 @@ export function ChatEmptyState({ member = false }: { member?: boolean }) {
           matches the page, so it needs no cut-out. */}
       {/* unoptimized — top-bar.tsx 참고: standalone 이미지에 sharp 없음. 512px 원본이라
           120px에서도 선명하고, 배경이 페이지와 같은 크림색이라 따로 오려낼 필요가 없다. */}
+      {/* Dark (운하 brief, 2026-12-16): the PNG's cream square would glare on walnut, so it
+          becomes a rounded, slightly dimmed tile. Light mode is unchanged.
+          어둠 (운하 브리프, 2026-12-16): PNG의 크림 사각형이 호두색 위에서 눈부시므로 둥글고
+          살짝 어두운 타일이 된다. 밝은 모드는 그대로. */}
       <Image
         src="/icons/mascot-512.png"
         alt="다정 마스코트"
         width={120}
         height={120}
         unoptimized
-        className="size-20 sm:size-[120px]"
+        className="size-20 sm:size-[120px] dark:rounded-[22px] dark:brightness-[0.86]"
       />
       <h1 className="text-heading-2 text-ink sm:text-heading-1">오늘은 무엇이 궁금하세요?</h1>
       <p className="text-body text-mocha">
