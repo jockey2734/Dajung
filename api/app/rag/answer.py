@@ -85,13 +85,62 @@ _FORMAT_LIMIT = re.compile(
 )
 
 
+# A year or term the question names: "2024년", "24-1", "2025-2", "25년 2학기".
+# 질문이 정한 연도·학기: "2024년", "24-1", "2025-2", "25년 2학기".
+_ASKED_PERIOD = re.compile(
+    r"(?<![\d.])(?:20)?\d{2}\s*-\s*[12](?![\d.])(?:\s*학기)?"
+    r"|(?<![\d.])(?:20)?\d{2}\s*년(?:\s*[12]\s*학기)?"
+)
+# Health or safety wording in the question.
+# 질문의 건강·안전 표현.
+_HEALTH_ASK = re.compile(
+    r"몸에\s*좋|건강|효능|효과|다이어트|살\s*(?:이\s*)?빠|스트레스|면역|숙취|해롭|무해|안전|부작용|약효"
+)
+
+
+def period_reminder(question: str) -> str | None:
+    """A closing line that keeps the answer to the year or term the question names.
+
+    Eval 2026-12-16 (C-07, regression R-02): asked for 2024 or 24-1, qwen3.5:9b gave
+    2023 or 24-2 figures as the asked period's, even with ANSWER_RULES 9 in the system
+    prompt. The line goes last, where the model reads it.
+
+    질문이 정한 연도·학기로 답을 묶는 마지막 지침 한 줄. 평가 2026-12-16 (C-07, 회귀셋
+    R-02): 2024년·24-1을 물으면 system의 규칙 9가 있어도 2023년·24-2 수치를 물은 시기
+    것처럼 답했다. 모델이 마지막에 읽도록 끝에 둔다.
+    """
+    match = _ASKED_PERIOD.search(question)
+    if match is None:
+        return None
+    period = re.sub(r"\s+", " ", match.group(0)).strip()
+    return (
+        f"시기 지침: 질문한 시기 — '{period}'. 자료 표시나 본문에서 이 시기의 값을 찾지 "
+        f"못하면 첫 문장을 '{period} 자료는 없습니다'로 쓴다. 다른 시기의 값은 그 시기를 "
+        f"밝혀 참고로만 쓰고, '{period}'의 값이라고 쓰지 않는다."
+    )
+
+
+HEALTH_REMINDER = (
+    "건강 지침: 차·커피가 몸에 좋다, 스트레스를 줄인다, 병을 막는다, 무해하다처럼 효과나 "
+    "안전을 장담하지 않는다. 자료에 그런 표현이 있어도 '효과가 있다'고 옮기지 말고, 성분과 "
+    "주의사항만 전한다."
+)
+
+
 def answer_reminder(question: str) -> str:
     """Closing instruction for the answer prompt: brief when the question limits the
-    form, detailed otherwise.
+    form, detailed otherwise, plus a period or health line when the question calls for one.
 
-    답변 프롬프트 마지막 지침. 질문이 형식을 한정하면 짧게, 아니면 자세히.
+    답변 프롬프트 마지막 지침. 질문이 형식을 한정하면 짧게, 아니면 자세히. 질문에
+    시기나 건강 표현이 있으면 그 지침을 한 줄씩 더한다.
     """
-    return BRIEF_REMINDER if _FORMAT_LIMIT.search(question) else DETAIL_REMINDER
+    lines = [BRIEF_REMINDER if _FORMAT_LIMIT.search(question) else DETAIL_REMINDER]
+    period = period_reminder(question)
+    if period:
+        lines.append(period)
+    if _HEALTH_ASK.search(question):
+        lines.append(HEALTH_REMINDER)
+    return "\n".join(lines)
 
 
 BORDERLINE_NOTE = (
