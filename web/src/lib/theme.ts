@@ -5,14 +5,6 @@
 
 export type Theme = "light" | "dark";
 
-// Off until every page has its dark styles: the theme rolls out over several PRs, and
-// main must stay safe to deploy between them. Build with NEXT_PUBLIC_DARK_MODE=1 to
-// try it; the last dark-mode PR removes this switch.
-// 모든 페이지에 다크 스타일이 생길 때까지 꺼 둔다: 테마는 PR 여러 개로 나뉘어 들어오고,
-// 그 사이에도 main은 배포해도 안전해야 한다. NEXT_PUBLIC_DARK_MODE=1로 빌드하면 켜진다.
-// 마지막 다크 모드 PR이 이 스위치를 없앤다.
-export const DARK_MODE_ENABLED = process.env.NEXT_PUBLIC_DARK_MODE === "1";
-
 export const THEME_KEY = "dajung-theme";
 const DARK_QUERY = "(prefers-color-scheme: dark)";
 

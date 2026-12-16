@@ -96,4 +96,11 @@ describe("TopBar on phones (2026-12-09 mobile layout)", () => {
     expect(screen.getByText("다정 AI")).toHaveClass("hidden", "md:inline");
     expect(screen.getByRole("link", { name: /다정 마스코트/ })).toHaveAttribute("href", "/chat");
   });
+
+  // Dark mode is live (운하 brief, 2026-12-16): every account gets the sun/moon switch.
+  // 다크 모드 공개 (운하 브리프, 2026-12-16): 모든 계정에 해·달 스위치가 있다.
+  it("gives every account the light/dark switch", () => {
+    render(<TopBar userName="테스트" role="member" />);
+    expect(screen.getByRole("button", { name: /화면/ })).toBeInTheDocument();
+  });
 });
