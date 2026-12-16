@@ -78,7 +78,7 @@ describe("PantryShelf (2026-12-15)", () => {
     const fill = (tin: HTMLElement) => within(tin).getByRole("img", { name: /남음/ });
     expect(fill(coffee).style.height).toBe("75%");
     expect(fill(coffee)).toHaveClass("bg-roast/80");
-    expect(fill(screen.getByRole("article", { name: "대홍포" }))).toHaveClass("bg-[#D97706]/45");
+    expect(fill(screen.getByRole("article", { name: "대홍포" }))).toHaveClass("bg-amber-dot/45");
     expect(document.querySelector("[data-cabinet]")).toContainElement(coffee);
   });
 

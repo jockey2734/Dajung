@@ -42,7 +42,7 @@ export function RemainingGauge({
 }) {
   const [preview, setPreview] = useState<number | null>(null);
   const shown = preview ?? pct;
-  const fill = preview !== null ? "bg-primary/55" : pct <= 25 ? "bg-[#D97706]" : "bg-primary";
+  const fill = preview !== null ? "bg-primary/55" : pct <= 25 ? "bg-amber-dot" : "bg-primary";
 
   if (!onChange) {
     return (
@@ -90,7 +90,7 @@ export function RemainingGauge({
 
 const KIND_TINTS: Record<PantryKind, string> = {
   tea: "bg-tea-green-soft text-tea-green",
-  coffee: "bg-[#F1E4D3] text-espresso",
+  coffee: "bg-coffee-soft text-espresso",
   other: "bg-surface text-taupe",
 };
 
@@ -115,7 +115,7 @@ export function KindPill({ kind }: { kind: PantryKind }) {
 
 export function LowTag() {
   return (
-    <span className="inline-flex shrink-0 rounded-full bg-[#FBF1DF] px-1.5 py-px text-micro font-semibold text-[#9A5B13]">
+    <span className="inline-flex shrink-0 rounded-full bg-amber-soft px-1.5 py-px text-micro font-semibold text-amber-ink">
       부족
     </span>
   );

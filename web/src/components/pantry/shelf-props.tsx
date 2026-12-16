@@ -29,7 +29,7 @@ export function BookStack() {
         <rect x="4" y="18" width="15" height="66" rx="1.5" fill="var(--color-book-sage)" />
         <rect x="4" y="26" width="15" height="2" fill="rgba(255,255,255,0.45)" />
         <rect x="4" y="72" width="15" height="2" fill="rgba(255,255,255,0.45)" />
-        <rect x="20" y="10" width="13" height="74" rx="1.5" fill="var(--color-label-paper)" stroke="rgba(120,92,62,0.35)" />
+        <rect x="20" y="10" width="13" height="74" rx="1.5" fill="var(--color-prop-paper)" stroke="rgba(120,92,62,0.35)" />
         <rect x="23" y="20" width="7" height="22" rx="1" fill="var(--color-oak-light)" />
         <rect x="34" y="22" width="14" height="62" rx="1.5" fill="var(--color-book-terracotta)" />
         <rect x="34" y="30" width="14" height="1.5" fill="rgba(255,230,200,0.5)" />
@@ -60,9 +60,9 @@ export function TeapotSet() {
         <ellipse cx="38" cy="17.5" rx="3.5" ry="2.5" fill="#9B5A3F" />
         <rect x="22" y="55" width="32" height="3" rx="1.5" fill="#6F3A26" />
         {/* Two small cups. 작은 찻잔 두 개. */}
-        <path d="M74 44 h14 l-2 13 h-10 z" fill="var(--color-label-paper)" stroke="rgba(120,92,62,0.35)" />
+        <path d="M74 44 h14 l-2 13 h-10 z" fill="var(--color-prop-paper)" stroke="rgba(120,92,62,0.35)" />
         <path d="M74 44 h14" stroke="var(--color-tea-green)" strokeOpacity="0.5" strokeWidth="1.5" />
-        <path d="M92 44 h14 l-2 13 h-10 z" fill="var(--color-label-paper)" stroke="rgba(120,92,62,0.35)" />
+        <path d="M92 44 h14 l-2 13 h-10 z" fill="var(--color-prop-paper)" stroke="rgba(120,92,62,0.35)" />
         <path d="M92 44 h14" stroke="var(--color-tea-green)" strokeOpacity="0.5" strokeWidth="1.5" />
         <defs>
           <radialGradient id={sheen} cx="0.35" cy="0.3" r="0.8">
