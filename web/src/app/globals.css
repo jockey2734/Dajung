@@ -470,6 +470,57 @@
   --ring: #93B99E;
   --page-bg: #141A16;
 }
+/* 찻장 in the evening tea house (운하 brief, 2026-12-16): the light values of the
+   pantry's own colours, so the shelf, labels, pills and jar read them as tokens.
+   저녁 찻집의 찻장 (운하 브리프, 2026-12-16): 찻장 고유 색의 밝은 값. 선반·라벨·알약·
+   유리병이 토큰으로 읽는다. */
+@theme static {
+  --color-shelf-glow: rgba(255, 249, 238, 0.7);
+  --color-label-edge: rgba(120, 92, 62, 0.12);
+  --color-prop-paper: #FBF6EA;
+  --color-amber-dot: #D97706;
+  --color-amber-edge: #B45309;
+  --color-on-amber: #ffffff;
+  --color-coffee-soft: #F1E4D3;
+  --color-jar-glass: #ffffff;
+  --color-jar-fill: #D9B77E;
+}
+/* Dark 찻장 (운하 brief, 2026-12-16): the oak cabinet turns a softly lit evening oak,
+   the recessed back wall a warm dusk instead of a white wall, and the labels warm
+   dark-paper cards with ivory text and a faint warm edge. The skins (tins, porcelain,
+   pouches, puer cake) keep their own colours; only the jar glass dims so it does not
+   glow white.
+   다크 찻장 (운하 브리프, 2026-12-16): 참나무 찻장은 은은히 불 켜진 저녁 참나무로, 들어간
+   뒷벽은 흰 벽 대신 따뜻한 해 질 녘 색으로, 라벨은 상아색 글자와 옅은 따뜻한 테두리의
+   어두운 종이 카드로. 스킨(깡통·백자·봉투·보이차)은 제 색 그대로이고, 유리병 유리만
+   하얗게 빛나지 않게 낮춘다. */
+.dark {
+  --color-oak-light: #7D6249;
+  --color-oak: #6B523C;
+  --color-oak-deep: #54402F;
+  --color-cabinet-wall: #2B241E;
+  --color-shelf-glow: rgba(255, 205, 150, 0.08);
+  --color-label-paper: #26211C;
+  --color-label-edge: rgba(255, 232, 200, 0.14);
+  --color-prop-paper: #CBBFA9;
+  --color-amber-dot: #E39A3B;
+  --color-amber-edge: #C9832F;
+  --color-on-amber: #1A1511;
+  --color-coffee-soft: #362B22;
+  --color-jar-glass: #A89C8C;
+  --color-jar-fill: #C9A26A;
+}
+/* The dark back wall: panel seams in a faint warm light and a soft lamp glow from the
+   top, so the recess reads lit rather than flat.
+   어두운 뒷벽: 옅고 따뜻한 빛의 판자 이음선과 위에서 내리는 은은한 등불. 들어간 칸이
+   납작하지 않고 불 켜진 듯 보인다. */
+@layer components {
+  .dark .cabinet-back {
+    background-image:
+      radial-gradient(90% 55% at 50% 0%, rgba(255, 205, 150, 0.07), transparent 70%),
+      repeating-linear-gradient(90deg, transparent 0 calc(25% - 1px), rgba(255, 236, 210, 0.04) calc(25% - 1px) 25%);
+  }
+}
 .dark [data-page="activities"] {
   --primary: #8DBAAE;
   --primary-soft: #1F2F2C;

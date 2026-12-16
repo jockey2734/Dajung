@@ -141,7 +141,7 @@ function Compartment({ children, className }: { children?: ReactNode; className?
   return (
     <li
       className={cn(
-        "relative flex h-[17.5rem] flex-col justify-end bg-[radial-gradient(ellipse_75%_45%_at_50%_0%,rgba(255,249,238,0.7),transparent)] pt-5 pb-[15px]",
+        "relative flex h-[17.5rem] flex-col justify-end bg-[radial-gradient(ellipse_75%_45%_at_50%_0,var(--color-shelf-glow),transparent)] pt-5 pb-[15px]",
         className,
       )}
     >
@@ -217,7 +217,7 @@ function ShelfFillers({ cells }: { cells: number }) {
             aria-hidden
             data-shelf-filler=""
             className={cn(
-              "relative h-[17.5rem] flex-col items-center justify-end bg-[radial-gradient(ellipse_75%_45%_at_50%_0%,rgba(255,249,238,0.7),transparent)] pt-5 pb-[15px]",
+              "relative h-[17.5rem] flex-col items-center justify-end bg-[radial-gradient(ellipse_75%_45%_at_50%_0,var(--color-shelf-glow),transparent)] pt-5 pb-[15px]",
               COLUMNS.map((columns) => (index < fillersNeeded(cells, columns) ? AT_WIDTH[columns].show : AT_WIDTH[columns].hide)),
             )}
           >

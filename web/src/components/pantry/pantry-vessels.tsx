@@ -94,7 +94,7 @@ function Fill({ pct, className, tint }: { pct: PantryRemainingPct; className: st
       className={cn(
         "pointer-events-none absolute inset-x-0 bottom-0 motion-safe:transition-[height] motion-safe:duration-500",
         pct > 0 && "border-t",
-        amber ? "border-[#B45309]/60 bg-[#D97706]/45" : tint,
+        amber ? "border-amber-edge/60 bg-amber-dot/45" : tint,
         className,
       )}
       style={{ height: `${pct}%` }}
@@ -278,6 +278,10 @@ function CoffeePouch({ remainingPct, children, tone }: ArtProps & { tone: keyof 
 
 // 기타 — a glass jar with a cork stopper; what is left fills the glass from the bottom.
 // 기타 — 코르크 마개 유리병. 남은 양이 유리 아래부터 찬다.
+// The glass is the jar-glass token: white by day, a dimmer warm glass in dark mode so
+// the jar does not glow on the evening shelf (운하 brief, 2026-12-16).
+// 유리는 jar-glass 토큰: 낮에는 흰색, 다크 모드에서는 저녁 선반에서 빛나지 않게 낮춘
+// 따뜻한 유리 (운하 브리프, 2026-12-16).
 function GlassJar({ remainingPct, children }: ArtProps) {
   return (
     <div data-vessel="jar" className="relative w-[70%]">
@@ -286,12 +290,12 @@ function GlassJar({ remainingPct, children }: ArtProps) {
         data-tin-lid=""
         className="relative mx-auto block h-5 w-[50%] rounded-t-[6px] rounded-b-[3px] bg-cork bg-[radial-gradient(circle_at_30%_40%,rgba(90,60,30,0.35)_0_1px,transparent_1.5px),radial-gradient(circle_at_70%_65%,rgba(90,60,30,0.3)_0_1px,transparent_1.5px)] bg-size-[7px_7px,9px_9px] shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_2px_2px_rgba(0,0,0,0.2)]"
       />
-      <span aria-hidden className="mx-auto block h-2 w-[60%] border-x border-white/70 bg-white/35" />
-      <div className="relative flex h-[176px] flex-col justify-end pb-3.5 overflow-hidden rounded-[22px] rounded-t-[14px] border border-white/70 bg-white/45 shadow-[inset_0_0_12px_rgba(255,255,255,0.6),0_1px_2px_rgba(0,0,0,0.12)] backdrop-blur-[2px]">
-        <Fill pct={remainingPct} className="" tint="border-sand/80 bg-[#D9B77E]/45" />
+      <span aria-hidden className="mx-auto block h-2 w-[60%] border-x border-jar-glass/70 bg-jar-glass/35" />
+      <div className="relative flex h-[176px] flex-col justify-end pb-3.5 overflow-hidden rounded-[22px] rounded-t-[14px] border border-jar-glass/70 bg-jar-glass/45 shadow-[inset_0_0_12px_color-mix(in_oklab,var(--color-jar-glass)_60%,transparent),0_1px_2px_rgba(0,0,0,0.12)] backdrop-blur-[2px]">
+        <Fill pct={remainingPct} className="" tint="border-sand/80 bg-jar-fill/45" />
         {/* The glass reflection streak down the left edge.
             왼쪽 가장자리의 유리 반사 줄. */}
-        <span aria-hidden className="absolute top-3 bottom-5 left-[9%] w-[6%] rounded-full bg-white/75" />
+        <span aria-hidden className="absolute top-3 bottom-5 left-[9%] w-[6%] rounded-full bg-jar-glass/75" />
         <div className="relative px-[7%]">{children}</div>
       </div>
     </div>
@@ -300,6 +304,10 @@ function GlassJar({ remainingPct, children }: ArtProps) {
 
 // The paper label: name (the hero), • 부족, the memo line, and the readout.
 // 종이 라벨: 이름(주인공), • 부족, 메모 한 줄, 잔량 표시.
+// In dark mode the paper turns a warm dark card with ivory text and a faint warm edge,
+// not a white sticker on a dark shelf (운하 brief, 2026-12-16).
+// 다크 모드에서 종이는 상아색 글자와 옅은 따뜻한 테두리의 어두운 카드가 된다. 어두운
+// 선반 위의 흰 스티커가 아니다 (운하 브리프, 2026-12-16).
 function PaperLabel({ item, canEdit, onEdit, onFinish, onDelete }: VesselProps) {
   const low = isLow(item);
   const amber = item.remaining_pct <= 25;
@@ -308,7 +316,7 @@ function PaperLabel({ item, canEdit, onEdit, onFinish, onDelete }: VesselProps) 
     <div
       data-tin-label=""
       className={cn(
-        "@container relative rounded-[3px] bg-label-paper px-2 pt-1 pb-1.5 text-left shadow-[0_1px_2px_rgba(44,29,21,0.3),inset_0_0_0_1px_rgba(120,92,62,0.12)]",
+        "@container relative rounded-[3px] bg-label-paper px-2 pt-1 pb-1.5 text-left shadow-[0_1px_2px_rgba(44,29,21,0.3),inset_0_0_0_1px_var(--color-label-edge)]",
         // With reduced motion the lift is off, so the label rings on hover instead.
         // 동작 줄이기에서는 들림이 없어서 대신 라벨에 테두리가 생긴다.
         canEdit && "motion-reduce:group-hover:ring-2 motion-reduce:group-hover:ring-oak-deep",
@@ -344,10 +352,10 @@ function PaperLabel({ item, canEdit, onEdit, onFinish, onDelete }: VesselProps) 
         data-readout=""
         className="mt-0.5 flex items-center gap-x-1 overflow-hidden text-caption whitespace-nowrap tabular-nums"
       >
-        <span className={cn("font-semibold", amber ? "text-[#9A5B13]" : "text-ink")}>{item.remaining_pct}%</span>
+        <span className={cn("font-semibold", amber ? "text-amber-ink" : "text-ink")}>{item.remaining_pct}%</span>
         {low && (
-          <span data-low="" title="부족" className="inline-flex items-center gap-0.5 text-micro font-semibold text-[#9A5B13]">
-            <span aria-hidden className="size-1.5 rounded-full bg-[#D97706]" />
+          <span data-low="" title="부족" className="inline-flex items-center gap-0.5 text-micro font-semibold text-amber-ink">
+            <span aria-hidden className="size-1.5 rounded-full bg-amber-dot" />
             {/* A narrow label keeps the amber dot and reads the word out loud.
                 좁은 라벨은 호박색 점만 두고 낱말은 읽어 준다. */}
             <span className="sr-only @[6.5rem]:not-sr-only">부족</span>

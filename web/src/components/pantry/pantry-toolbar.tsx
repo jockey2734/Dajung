@@ -48,8 +48,8 @@ export function PantryToolbar({
             className={cn(
               "rounded-full border px-2.5 py-1 text-caption-bold transition-colors",
               lowOnly
-                ? "border-[#9A5B13] bg-[#9A5B13] text-white"
-                : "border-transparent bg-[#FBF1DF] text-[#9A5B13] hover:border-[#E8C48A]",
+                ? "border-amber-ink bg-amber-ink text-on-amber"
+                : "border-transparent bg-amber-soft text-amber-ink hover:border-amber-line",
             )}
           >
             부족 {counts.low}
