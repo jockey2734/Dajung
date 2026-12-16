@@ -223,7 +223,7 @@ function ResolveToggle({
           "inline-flex h-6 items-center gap-1 rounded-full border px-2.5 text-caption-bold whitespace-nowrap transition-colors disabled:opacity-60",
           resolved
             ? "border-tea-green/30 bg-tea-green-soft text-tea-green hover:bg-tea-green-soft/70"
-            : "border-[#E8C48A] bg-[#FBF1DF] text-[#9A5B13] hover:bg-[#F6E4C4]",
+            : "border-amber-line bg-amber-soft text-amber-ink hover:bg-amber-soft-strong",
         )}
       >
         {resolved && <Check aria-hidden className="size-3.5" />}

@@ -135,6 +135,10 @@ describe("TransferTab look (2026-12-13)", () => {
       />,
     );
     expect(document.querySelector("[data-monogram]")).toHaveTextContent("현");
+    // Named monogram tokens, so dark mode keeps a dark disc with gold (운하 brief, 2026-12-16).
+    // 이름 붙은 모노그램 토큰이라 다크 모드에서도 금빛 글자의 짙은 원판 (운하 브리프, 2026-12-16).
+    expect(document.querySelector("[data-monogram]")).toHaveClass("bg-monogram", "text-monogram-ink");
+    expect(document.querySelector("[data-monogram]")?.getAttribute("class")).not.toMatch(/#[0-9A-Fa-f]{3,8}/);
     expect(screen.getByText("현직 회장 · 임기 무기한")).toBeInTheDocument();
     expect(screen.getByText("최초 임명")).toBeInTheDocument();
     expect(screen.getByText(/^2026\.12\.0[78] \d\d:30$/)).toBeInTheDocument();

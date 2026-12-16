@@ -75,7 +75,7 @@ export function AdminShell({ viewerId, viewerRole }: { viewerId: string; viewerR
               {unresolved > 0 && (
                 <span
                   data-unresolved-badge
-                  className="ml-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-semantic-error px-1 text-[11px] leading-none font-semibold text-white tabular-nums"
+                  className="ml-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-semantic-error px-1 text-[11px] leading-none font-semibold text-on-error tabular-nums"
                 >
                   {unresolved > 99 ? "99+" : unresolved}
                 </span>
