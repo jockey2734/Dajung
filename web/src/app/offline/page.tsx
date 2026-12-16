@@ -17,7 +17,7 @@ import Link from "next/link";
 // 추가로 캐싱할 게 없게 한다(DESIGN.md Known Gaps).
 export default function OfflinePage() {
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-cream px-6 text-center">
+    <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-room px-6 text-center">
       <span aria-hidden className="text-[64px] leading-none">
         🍵
       </span>

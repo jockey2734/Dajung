@@ -35,7 +35,9 @@ export function EmptyState({
         alt=""
         width={px}
         height={px}
-        className="rounded-full"
+        // Dark: a little dimmer so the cream disc does not glare on walnut.
+        // 어둠: 크림 원판이 호두색 위에서 눈부시지 않게 조금 어둡게.
+        className="rounded-full dark:brightness-[0.86]"
       />
       <p className={cn("font-heading font-bold text-ink", size === "sm" ? "text-body-sm" : "text-heading-4")}>
         {title}

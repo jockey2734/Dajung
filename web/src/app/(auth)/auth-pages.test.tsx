@@ -33,6 +33,17 @@ describe.each([
     expect(card?.querySelector("[data-mascot-medallion] img")).not.toBeNull();
     expect(card?.querySelector("form")).not.toBeNull();
   });
+
+  // Dark mode (운하 brief, 2026-12-16): the page, card and medallion read through tokens
+  // with a dark value, so no fixed light hex is left to glare on walnut.
+  // 다크 모드 (운하 브리프, 2026-12-16): 바탕·카드·메달이 어둠 값을 가진 토큰을 쓴다.
+  it("paints the page and card with dark-aware tokens, no raw light hex", () => {
+    const { container } = render(<Page />);
+    const card = container.querySelector("main") as HTMLElement;
+    expect(card.className).toContain("bg-auth-card");
+    expect((container.firstElementChild as HTMLElement).className).toContain("bg-room");
+    expect(container.innerHTML).not.toMatch(/bg-\[#|text-\[#|bg-white|text-black/);
+  });
 });
 
 describe("login page footer", () => {

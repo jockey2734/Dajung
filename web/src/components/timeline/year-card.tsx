@@ -80,7 +80,7 @@ export function YearCard({
         className={cn(
           // The card's hover lift moves only when motion is allowed (web-design-guidelines review).
           // 카드가 떠오르는 호버는 움직임이 허용될 때만 (web-design-guidelines 검토).
-          "group relative overflow-visible rounded-2xl border border-white/60 bg-canvas/65 p-5 shadow-[0_12px_40px_-12px_rgba(44,29,21,0.25)] backdrop-blur-md motion-safe:transition-transform motion-safe:duration-500 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:hover:-translate-y-1 sm:p-6",
+          "group relative overflow-visible rounded-2xl border border-glass-edge bg-canvas/65 p-5 shadow-[0_12px_40px_-12px_rgba(44,29,21,0.25)] backdrop-blur-md motion-safe:transition-transform motion-safe:duration-500 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:hover:-translate-y-1 sm:p-6",
           boxed && "flex min-h-0 flex-col",
           // A bottom watermark reaches 56px into the card, so the card keeps 64px of
           // room under its last event or the fold toggle.
@@ -194,7 +194,7 @@ function EventRow({ event, lit }: { event: TimelineEvent; lit: boolean }) {
     <div
       className={cn(
         "flex flex-col gap-1 rounded-lg px-2 py-1.5 transition-colors duration-700",
-        lit && "bg-[#F6E7C1] ring-1 ring-[#E3C37A] ring-inset",
+        lit && "bg-event-lit ring-1 ring-event-lit-ring ring-inset",
       )}
     >
       <span className="flex items-center gap-2 text-caption text-taupe">

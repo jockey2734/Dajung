@@ -19,7 +19,16 @@ export function TopBar({ userName, role }: { userName: string; role: Role | null
           {/* unoptimized: standalone 이미지(S8 Dockerfile)에 sharp 없음 — Next
               옵티마이저는 프로덕션에서 sharp를 요구하는데, 이 고정 192px 원본은
               20px에서 어차피 변환이 불필요하다 (webapp-spec S17). */}
-          <Image src="/icons/mascot-192.png" alt="다정 마스코트" width={20} height={20} unoptimized />
+          {/* Dark: rounded and dimmed like the chat mascot (chat-empty-state.tsx).
+              어둠: 채팅 마스코트처럼 둥글고 살짝 어둡게 (chat-empty-state.tsx). */}
+          <Image
+            src="/icons/mascot-192.png"
+            alt="다정 마스코트"
+            width={20}
+            height={20}
+            unoptimized
+            className="dark:rounded-[5px] dark:brightness-[0.86]"
+          />
           {/* Phones show the mascot only; the name would crowd the icons.
               휴대폰은 마스코트만 — 이름까지 두면 아이콘과 부딪힌다. */}
           {/* Wordmark from md up: six page pills need the room at 640–767px (2026-12-15).

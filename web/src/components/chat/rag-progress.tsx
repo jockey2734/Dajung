@@ -79,7 +79,16 @@ export function RagProgress({
             this fixed-size source needs no transform. */}
         {/* unoptimized — top-bar.tsx 참고: standalone 이미지에 sharp 없고, 고정
             크기 원본이라 변환이 불필요. */}
-        <Image src="/icons/mascot-192.png" alt="다정 마스코트" width={32} height={32} unoptimized />
+        {/* Dark: rounded and dimmed like the welcome mascot (chat-empty-state.tsx).
+            어둠: 첫 화면 마스코트처럼 둥글고 살짝 어둡게 (chat-empty-state.tsx). */}
+        <Image
+          src="/icons/mascot-192.png"
+          alt="다정 마스코트"
+          width={32}
+          height={32}
+          unoptimized
+          className="dark:rounded-lg dark:brightness-[0.86]"
+        />
         <div className="flex flex-col gap-1.5">
           {/* Only the label is a live region — a ticking timer would be read out every second. */}
           {/* 라벨만 라이브 영역 — 초마다 바뀌는 타이머까지 넣으면 매초 읽힌다. */}

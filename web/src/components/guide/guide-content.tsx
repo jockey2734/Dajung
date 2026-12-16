@@ -520,10 +520,10 @@ function CalloutStrip({ callouts }: { callouts: GuideCallout[] }) {
             className={cn(
               "flex gap-2 py-3",
               callouts.length > 1 && "md:px-5 md:pt-4 md:pb-0 md:first:pl-0 md:last:pr-0",
-              caution ? "text-[#6B4513]" : "text-mocha",
+              caution ? "text-caution-ink" : "text-mocha",
             )}
           >
-            <Icon aria-hidden className={cn("mt-px size-3.5 shrink-0", caution ? "text-[#B7701B]" : "text-taupe")} />
+            <Icon aria-hidden className={cn("mt-px size-3.5 shrink-0", caution ? "text-caution-icon" : "text-taupe")} />
             <span className="text-caption">{callout.text}</span>
           </p>
         );
@@ -540,8 +540,8 @@ function Callout({ callout }: { callout: GuideCallout }) {
   const caution = callout.tone === "caution";
   const Icon = caution ? CircleAlert : Info;
   return (
-    <p data-tone={callout.tone} className={cn("flex gap-2", caution ? "text-[#6B4513]" : "text-mocha")}>
-      <Icon aria-hidden className={cn("mt-0.5 size-3.5 shrink-0", caution ? "text-[#B7701B]" : "text-taupe")} />
+    <p data-tone={callout.tone} className={cn("flex gap-2", caution ? "text-caution-ink" : "text-mocha")}>
+      <Icon aria-hidden className={cn("mt-0.5 size-3.5 shrink-0", caution ? "text-caution-icon" : "text-taupe")} />
       {/* The size sits on the span: in cn() above, tailwind-merge would drop it as a colour.
           크기는 span에 둔다. 위 cn() 안에서는 tailwind-merge가 색으로 보고 지운다. */}
       <span className="text-body-sm">{callout.text}</span>

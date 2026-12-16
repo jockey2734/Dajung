@@ -18,6 +18,16 @@ describe("ChatEmptyState (webapp-spec S12)", () => {
     expect(mascot.getAttribute("width")).toBe("120");
   });
 
+  // Dark mode (운하 brief, 2026-12-16): the cream square softens into a dimmed, rounded
+  // tile only in dark; light keeps the plain image.
+  // 다크 모드 (운하 브리프, 2026-12-16): 크림 사각형은 어둠에서만 둥글고 어두운 타일이 된다.
+  it("softens the mascot tile only in dark mode", () => {
+    render(<ChatEmptyState />);
+    const classes = screen.getByAltText("다정 마스코트").getAttribute("class")?.split(" ") ?? [];
+    expect(classes).toEqual(expect.arrayContaining(["dark:rounded-[22px]", "dark:brightness-[0.86]"]));
+    expect(classes.filter((c) => !c.startsWith("dark:") && /rounded|brightness/.test(c))).toEqual([]);
+  });
+
   it("greets with a heading and names the topics chat can answer", () => {
     render(<ChatEmptyState />);
     expect(screen.getByRole("heading", { name: "오늘은 무엇이 궁금하세요?" })).toBeInTheDocument();

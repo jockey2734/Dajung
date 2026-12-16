@@ -47,7 +47,7 @@ export function TimelineHero({ founded, still }: { founded: number | null; still
       <motion.div {...rise(0.8)} className="relative mt-8">
         <Link
           href="/history/hall-of-fame"
-          className="inline-flex items-center gap-2 rounded-full bg-[#2C1D15] px-5 py-2.5 text-body-sm font-medium text-[#F1CD86] shadow-[0_8px_24px_-10px_rgba(44,29,21,0.8)] transition-transform hover:-translate-y-0.5"
+          className="inline-flex items-center gap-2 rounded-full bg-hall-door px-5 py-2.5 text-body-sm font-medium text-hall-door-ink shadow-[0_8px_24px_-10px_rgba(44,29,21,0.8)] transition-transform hover:-translate-y-0.5"
         >
           <Trophy aria-hidden className="size-4" />
           명예의 전당

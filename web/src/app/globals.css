@@ -450,6 +450,79 @@
   --ring: #D9A55B;
   --page-bg: #161310;
 }
+/* Lane D extras (운하 brief, 2026-12-16): 채팅·연혁·명예의 전당·안내·활동 and the sign-in
+   pages. Each new colour keeps its exact light value and gets a warm walnut dark one.
+   room = the cream ground of the chat welcome and the sign-in pages, which sinks to the
+   page walnut so the composer and the sign-in card float above it.
+   D 레인 추가분 (운하 브리프, 2026-12-16): 채팅·연혁·명예의 전당·안내·활동과 로그인 화면.
+   새 색마다 밝은 값은 그대로, 어둠에선 따뜻한 호두색 값을 준다. room = 채팅 첫 화면과
+   로그인 화면의 크림 바탕. 어둠에선 페이지 호두색으로 가라앉아 입력창과 로그인 카드가
+   그 위에 뜬다. */
+@theme static {
+  --color-room: #FFF5DA;
+  /* Sign-in card and its fields (auth-card.tsx).
+     로그인 카드와 입력칸 (auth-card.tsx). */
+  --color-auth-card: #FCF9F2;
+  --color-auth-field: #F5EFE4;
+  /* 연혁: the dark 명예의 전당 door and its gold label, the glass edge of a year card,
+     and the gold flash on an event picked on the graph.
+     연혁: 짙은 명예의 전당 문과 금빛 글자, 연도 카드의 유리 테, 그래프에서 고른 사건의
+     금빛 반짝임. */
+  --color-hall-door: #2C1D15;
+  --color-hall-door-ink: #F1CD86;
+  --color-glass-edge: rgb(255 255 255 / 0.6);
+  --color-event-lit: #F6E7C1;
+  --color-event-lit-ring: #E3C37A;
+  /* 이용 안내 caution notes: text and icon.
+     이용 안내 주의 문구: 글자와 아이콘. */
+  --color-caution-ink: #6B4513;
+  --color-caution-icon: #B7701B;
+}
+.dark {
+  --color-room: #161310;
+  --color-auth-card: #211D19;
+  --color-auth-field: #2A2520;
+  --color-hall-door: #3A2D1C;
+  --color-hall-door-ink: #F1CD86;
+  --color-glass-edge: rgba(255, 244, 230, 0.12);
+  --color-event-lit: #3D2F1A;
+  --color-event-lit-ring: #8C6B34;
+  --color-caution-ink: #E2AC5E;
+  --color-caution-icon: #D9954A;
+  /* 활동 liquor dots and cups: the darkest teas (puer, coffee, black) vanish on walnut
+     paper, so they lift to >= 3:1 on the journal; hue order stays the same.
+     활동 찻물 점·찻잔: 가장 짙은 차(보이·커피·홍차)는 호두색 종이에서 사라지므로 기록지
+     위 3:1 이상으로 밝힌다. 색 순서는 그대로. */
+  --color-liquor-black: #C2604A;
+  --color-liquor-puer: #A9714E;
+  --color-liquor-coffee: #9C7A63;
+}
+/* Answer code and quotes on walnut: a faint hairline so inline code and blocks read as
+   chips, not holes. The base rules sit further down (.markdown-content).
+   호두색 위 답변 코드·인용: 옅은 가는 선을 둘러 인라인 코드와 블록이 구멍이 아닌 칩으로
+   읽힌다. 기본 규칙은 아래쪽(.markdown-content)에 있다. */
+.dark .markdown-content code,
+.dark .markdown-content pre {
+  box-shadow: inset 0 0 0 1px var(--color-hairline);
+}
+.dark .markdown-content pre code {
+  box-shadow: none;
+}
+.dark .markdown-content blockquote {
+  border-left-color: var(--primary);
+}
+/* Autofilled sign-in fields keep the dark field tint (base rule: .auth-input below).
+   자동 완성된 로그인 칸도 어두운 칸 색을 지킨다 (기본 규칙: 아래 .auth-input). */
+.dark .auth-input:-webkit-autofill,
+.dark .auth-input:autofill {
+  box-shadow: 0 0 0 1000px var(--color-auth-field) inset;
+}
+.dark .auth-input:-webkit-autofill:focus-visible,
+.dark .auth-input:autofill:focus-visible {
+  box-shadow:
+    0 0 0 1000px var(--color-auth-field) inset,
+    0 0 0 2px rgb(227 214 198 / 0.18);
+}
 .dark [data-page="history"] {
   --primary: #D6A35C;
   --primary-soft: #3A2D1C;
