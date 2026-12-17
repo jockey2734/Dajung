@@ -292,9 +292,13 @@ def test_graph_routes_generate_paths_through_fx_context_only() -> None:
     assert ("club_basics", "generate_handover") in edges
     assert ("rerank", "generate") not in edges
     assert ("rerank", "generate_handover") not in edges
-    # Retry and offer_web keep bypassing fx_context.
-    # 재시도·offer_web은 계속 fx_context를 우회한다.
-    assert ("rerank", "offer_web") in edges
+    # Retry and cut turns keep bypassing fx_context; a cut turn passes club_basics
+    # (a question about the club is answered from its note, ADR-040).
+    # 재시도·컷 턴은 계속 fx_context를 우회한다. 컷 턴은 club_basics를 지난다
+    # (동아리를 묻는 질문은 기본 정보 노트로 답한다, ADR-040).
+    assert ("rerank", "club_basics") in edges
+    assert ("club_basics", "offer_web") in edges
+    assert ("rerank", "offer_web") not in edges
     assert ("rerank", "retrieve_knowledge") in edges
     assert ("rerank", "retrieve_handover") in edges
     assert ("offer_web", "fx_context") not in edges

@@ -11,12 +11,9 @@ from typing import Any
 import pytest
 
 from api.app.core.config import settings
-from api.app.graph.nodes.club_basics import (
-    asks_about_club,
-    club_basics_candidate,
-    club_basics_node,
-)
-from api.app.rag.answer import build_context, citations_for
+from api.app.graph.nodes.club_basics import club_basics_candidate, club_basics_node
+from api.app.rag.answer import CLUB_REMINDER, answer_reminder, build_context, citations_for
+from api.app.rag.club_question import asks_about_club
 
 _NOTE = """---
 doc_type: club_basics
@@ -169,3 +166,82 @@ def test_no_material_means_nothing_to_add(data_dir: Path) -> None:
         "reranked": [],
     }
     assert club_basics_node(state) == {}  # type: ignore[arg-type]
+
+
+def test_a_cut_question_about_the_club_is_answered_from_the_note(data_dir: Path) -> None:
+    # Eval R-04: the reranker scores the false year 0.040, under the cut (운하 2026-12-18).
+    # 평가 R-04: 리랭커가 틀린 연도를 0.040으로 매겨 컷 아래다 (운하 2026-12-18).
+    _write_note(data_dir)
+    question = "다정은 2019년에 만들어졌다던데 맞아?"
+    state = {"question": question, "query": question, "route_after": "offer_web"}
+    state["reranked"] = [_chunk("핸드드립_기본.md")]  # type: ignore[assignment]
+    out = club_basics_node(state)  # type: ignore[arg-type]
+    # The cut chunks are dropped: the note is the only material.
+    # 컷 아래 청크는 버린다. 노트만 자료다.
+    assert [c["payload"]["source_file"] for c in out["reranked"]] == ["동아리_기본_정보.md"]
+    assert out["route_after"] == "generate"
+    assert out["rerank_borderline"] is False
+
+
+def test_a_cut_turn_about_something_else_still_ends_without_an_answer(data_dir: Path) -> None:
+    _write_note(data_dir)
+    state = {"question": "회칙 개정 이력", "query": "회칙 개정 이력", "route_after": "offer_web"}
+    assert club_basics_node(state) == {}  # type: ignore[arg-type]
+
+
+def test_a_cut_question_about_the_club_without_the_note_ends_as_before(data_dir: Path) -> None:
+    question = "다정은 언제 만들어졌어?"
+    state = {"question": question, "query": question, "route_after": "offer_web"}
+    assert club_basics_node(state) == {}  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    ("question", "expect_answer"),
+    [("다정은 2019년에 만들어졌다던데 맞아?", True), ("회칙 개정 이력", False)],
+)
+async def test_compiled_graph_routes_a_cut_turn_by_question(
+    data_dir: Path, monkeypatch: pytest.MonkeyPatch, question: str, expect_answer: bool
+) -> None:
+    import api.app.graph.graph as graph_mod
+    import api.app.graph.nodes.offer_web as ow
+    from api.app.graph.state import Route
+
+    _write_note(data_dir)
+    captured: dict[str, Any] = {}
+
+    def fake_generate(state: dict[str, Any]) -> dict[str, Any]:
+        captured.update(state)
+        return {"answer": "아니요, 2015년입니다 [1].", "model_used": "fake"}
+
+    low = [_chunk("핸드드립_기본.md")]
+    monkeypatch.setattr(ow, "web_search_available", lambda: False)
+    monkeypatch.setattr(
+        graph_mod, "router_node", lambda s: {"route": Route.KNOWLEDGE_QUERY, "retries": 0}
+    )
+    monkeypatch.setattr(graph_mod, "retrieve_knowledge", lambda s: {"candidates": low})
+    monkeypatch.setattr(graph_mod, "permission_node", lambda s: {})
+    monkeypatch.setattr(
+        graph_mod, "rerank_node", lambda s: {"reranked": low, "route_after": "offer_web"}
+    )
+    monkeypatch.setattr(graph_mod, "generate_node", fake_generate)
+    monkeypatch.setattr(graph_mod, "cite_node", lambda s: {"citations": []})
+
+    out = await graph_mod.build_graph().ainvoke(
+        {"query": question, "question": question, "user": {"id": "m-1", "role": "member"}},
+        {"configurable": {"thread_id": f"cb-{expect_answer}"}},
+    )
+
+    if expect_answer:
+        files = [c["payload"]["source_file"] for c in captured["reranked"]]
+        assert files == ["동아리_기본_정보.md"]
+        assert out["answer"] == "아니요, 2015년입니다 [1]."
+    else:
+        assert not captured
+        assert out["answer"] == ow.LOCAL_NO_DOCS_MESSAGE
+
+
+def test_a_club_question_gets_the_stick_to_the_note_line() -> None:
+    # 2026-12-18: with the note alone, "다정 이름 뜻이 뭐야?" got made-up meanings (2 of 2).
+    # 2026-12-18: 노트만 주었더니 "다정 이름 뜻이 뭐야?"에 뜻을 지어 붙였다 (2번 중 2번).
+    assert answer_reminder("다정 이름 뜻이 뭐야?").split("\n")[-1] == CLUB_REMINDER
+    assert CLUB_REMINDER not in answer_reminder("백차가 뭐야?")
