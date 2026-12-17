@@ -438,7 +438,10 @@ def test_the_closing_reminder_follows_a_format_limit(question: str, brief: bool)
     # 2026-12-06 실측: 자세히 상기 문구에서 "리스트 명칭만 뽑아줘"가 3번 중 1번 금액 19개를
     # 붙였다. qwen3.5:9b는 '형식을 정했으면' 조건을 건너뛰어 코드가 문구를 고른다.
     # 시트·학기 한정("시트만")은 형식이 아니라 범위다.
-    assert answer_reminder(question) == (BRIEF_REMINDER if brief else DETAIL_REMINDER)
+    # The first line is the form line; a named period ("25-1") may add a line after it.
+    # 첫 줄이 형식 지침이다. 시기("25-1")가 있으면 그 뒤에 한 줄이 더 붙을 수 있다.
+    first = answer_reminder(question).split("\n", 1)[0]
+    assert first == (BRIEF_REMINDER if brief else DETAIL_REMINDER)
 
 
 def test_both_generators_close_with_the_reminder(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -98,3 +98,83 @@ def test_local_model_adds_no_general_knowledge(monkeypatch: pytest.MonkeyPatch) 
     assert "일반 상식이라도 덧붙이지 않는다" in text
     assert "보조적으로 쓸 때는" not in text
     assert "근거해서만" in text and "[번호]" in text and "재구성하지 않는다" in text
+
+
+def test_asked_year_or_term_is_answered_only_from_that_year() -> None:
+    # 52-question eval 2026-12-16 (C-07, regression R-02): asked for 2024 or 24-1, the
+    # answer gave 2023 or 24-2 figures as if they were the asked year's.
+    # 52문 평가 2026-12-16 (C-07, 회귀셋 R-02): 2024년·24-1을 물었는데 2023년·24-2
+    # 수치를 물은 해의 값처럼 답했다.
+    assert "그 연도·학기\n   자료로만 답한다" in ANSWER_RULES
+    assert '"○○ 자료는 없습니다"' in ANSWER_RULES
+    assert "물은 연도·학기의 값처럼 쓰지 않는다" in ANSWER_RULES
+
+
+def test_one_event_facts_are_not_moved_to_another() -> None:
+    # Eval C-03 and regression R-03: a tea party's or an MT's place was given as the
+    # 종강파티's or the homecoming's.
+    # 평가 C-03·회귀셋 R-03: 티파티·MT의 장소를 종강파티·홈커밍의 장소로 답했다.
+    assert "다른 행사의 답으로\n   옮기지 않는다" in ANSWER_RULES
+
+
+def test_false_premise_is_corrected_without_additions() -> None:
+    assert "사실과 다른 전제" in ANSWER_RULES
+    assert "바로잡을 때도 자료에 없는\n   내용은 덧붙이지 않는다" in ANSWER_RULES
+
+
+def test_no_health_or_safety_guarantee_even_when_a_source_says_so() -> None:
+    # Regression R-06: a note's efficacy wording was copied as a health claim.
+    # 회귀셋 R-06: 노트의 효능 표현을 건강 주장으로 그대로 옮겼다.
+    assert "효능이나 안전을 장담하지\n   않는다" in ANSWER_RULES
+    assert "자료에 그런 표현이 있어도 그대로 옮기지 않고" in ANSWER_RULES
+
+
+def test_scope_rules_reach_the_local_backend(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Live answers are local qwen; rule 4 is swapped there, the new rules must stay.
+    # 라이브 답은 로컬 qwen이다. 거기서는 규칙 4만 바뀌고 새 규칙은 남아야 한다.
+    from api.app.llm.anthropic_client import answer_rules
+
+    monkeypatch.setattr(settings, "answer_backend", "local")
+    rules = answer_rules()
+    for number in ("9.", "10.", "11.", "12."):
+        assert f"\n{number} " in rules
+
+
+@pytest.mark.parametrize(
+    ("question", "period"),
+    [
+        ("24-1 예산안 지출 합계 얼마로 잡았어?", "24-1"),
+        ("다정 2022년 결산 총지출 얼마였어?", "2022년"),
+        ("2025-2 장부 잔액 알려줘", "2025-2"),
+        ("25년 2학기 MT 어디서 했어?", "25년 2학기"),
+    ],
+)
+def test_a_named_period_adds_a_closing_period_line(question: str, period: str) -> None:
+    # Eval C-07 / regression R-02: the system rule alone did not stop 24-2 figures being
+    # given as 24-1's, so the period goes in the closing reminder the model reads last.
+    # 평가 C-07·회귀셋 R-02: system 규칙만으로는 24-2 수치를 24-1 것으로 답하는 것을 못
+    # 막았다. 그래서 모델이 마지막에 읽는 상기 문구에 시기를 넣는다.
+    from api.app.rag.answer import answer_reminder
+
+    reminder = answer_reminder(question)
+    assert f"'{period} 자료는 없습니다'" in reminder
+    assert reminder.startswith("답변 지침:")
+
+
+@pytest.mark.parametrize(
+    "question",
+    ["원두는 어떻게 보관해?", "물 85℃, 차:물 1:30이면 몇 g이야?", "3.14-1 계산", "010-1234-5678"],
+)
+def test_no_period_line_without_a_named_period(question: str) -> None:
+    from api.app.rag.answer import period_reminder
+
+    assert period_reminder(question) is None
+
+
+def test_health_question_adds_the_health_line() -> None:
+    # Regression R-06: a note's "스트레스를 낮추는 효과" was repeated as a claim.
+    # 회귀셋 R-06: 노트의 "스트레스를 낮추는 효과"를 그대로 주장했다.
+    from api.app.rag.answer import HEALTH_REMINDER, answer_reminder
+
+    assert HEALTH_REMINDER in answer_reminder("녹차 마시면 스트레스가 풀리고 몸에 좋아?")
+    assert HEALTH_REMINDER not in answer_reminder("녹차는 몇 도에서 우려?")
