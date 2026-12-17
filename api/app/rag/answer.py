@@ -79,9 +79,13 @@ BRIEF_REMINDER = (
 )
 # A sheet or semester limit ("지출예산안 시트만") narrows the scope, not the form.
 # 시트·학기 한정("지출예산안 시트만")은 형식이 아니라 범위를 좁힌다.
+# A line count ("두 줄로만") limits the form too: eval 2026-12-17, "백차가 뭔지 두 줄로만
+# 설명해줘" came back in 12–16 lines under the detail reminder.
+# 줄 수("두 줄로만")도 형식 한정이다: 2026-12-17 평가에서 "백차가 뭔지 두 줄로만
+# 설명해줘"가 자세히 상기 문구 아래 12~16줄로 나왔다.
 _FORMAT_LIMIT = re.compile(
     r"(?:명칭|이름|항목명|제목|목록|리스트|숫자|금액|날짜|핵심)\s*만"
-    r"|짧게|간단히|간략히|요약|한\s*(?:줄|문장)"
+    r"|짧게|간단히|간략히|요약|(?:한|두|세|네|다섯|\d+)\s*(?:줄|문장)(?!\s*씩)"
 )
 
 
@@ -120,6 +124,30 @@ def period_reminder(question: str) -> str | None:
     )
 
 
+_LINE_LIMIT = re.compile(r"(한|두|세|네|다섯|\d+)\s*(줄|문장)(?!\s*씩)")
+
+
+def line_limit_reminder(question: str) -> str | None:
+    """A closing line naming the line or sentence count the question sets.
+
+    Eval 2026-12-17 (regression R-07): "두 줄로만 설명해줘" came back in 10 lines with
+    headings even under BRIEF_REMINDER; qwen3.5:9b follows a named number better than
+    "the user's format".
+
+    질문이 정한 줄·문장 수를 밝히는 마지막 지침 한 줄. 2026-12-17 평가(회귀셋 R-07):
+    "두 줄로만 설명해줘"가 BRIEF_REMINDER 아래서도 제목을 달고 10줄로 나왔다.
+    qwen3.5:9b는 '사용자가 정한 형식'보다 숫자를 밝힌 지침을 잘 따른다.
+    """
+    match = _LINE_LIMIT.search(question)
+    if match is None:
+        return None
+    limit = f"{match.group(1)} {match.group(2)}"
+    return (
+        f"분량 지침: 질문이 정한 분량 — '{limit}'. 답 전체를 {limit} 안에서 끝낸다. "
+        "제목(##)·목록·참고 자료 범위 줄을 붙이지 않고, 인용 표시만 문장 끝에 단다."
+    )
+
+
 HEALTH_REMINDER = (
     "건강 지침: 차·커피가 몸에 좋다, 스트레스를 줄인다, 병을 막는다, 무해하다처럼 효과나 "
     "안전을 장담하지 않는다. 자료에 그런 표현이 있어도 '효과가 있다'고 옮기지 말고, 성분과 "
@@ -129,12 +157,16 @@ HEALTH_REMINDER = (
 
 def answer_reminder(question: str) -> str:
     """Closing instruction for the answer prompt: brief when the question limits the
-    form, detailed otherwise, plus a period or health line when the question calls for one.
+    form, detailed otherwise, plus a line-count, period or health line when the question
+    calls for one.
 
     답변 프롬프트 마지막 지침. 질문이 형식을 한정하면 짧게, 아니면 자세히. 질문에
-    시기나 건강 표현이 있으면 그 지침을 한 줄씩 더한다.
+    줄 수·시기·건강 표현이 있으면 그 지침을 한 줄씩 더한다.
     """
     lines = [BRIEF_REMINDER if _FORMAT_LIMIT.search(question) else DETAIL_REMINDER]
+    limit = line_limit_reminder(question)
+    if limit:
+        lines.append(limit)
     period = period_reminder(question)
     if period:
         lines.append(period)

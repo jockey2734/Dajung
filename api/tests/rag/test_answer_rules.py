@@ -178,3 +178,35 @@ def test_health_question_adds_the_health_line() -> None:
 
     assert HEALTH_REMINDER in answer_reminder("녹차 마시면 스트레스가 풀리고 몸에 좋아?")
     assert HEALTH_REMINDER not in answer_reminder("녹차는 몇 도에서 우려?")
+
+
+@pytest.mark.parametrize(
+    ("question", "limit"),
+    [
+        ("백차가 뭔지 두 줄로만 설명해줘.", "두 줄"),
+        ("세 문장으로 알려줘", "세 문장"),
+        ("3줄 요약", "3 줄"),
+        ("한 줄로 정리해줘", "한 줄"),
+    ],
+)
+def test_a_line_count_adds_a_closing_line(question: str, limit: str) -> None:
+    # Eval 2026-12-17 (R-07): "두 줄로만" came back in 10 lines under BRIEF_REMINDER alone,
+    # in 2 sentences with this line (3 runs of 3).
+    # 2026-12-17 평가(R-07): BRIEF_REMINDER만으로는 "두 줄로만"이 10줄로 나왔고, 이 줄을
+    # 더하자 3번 모두 두 문장으로 나왔다.
+    from api.app.rag.answer import answer_reminder, line_limit_reminder
+
+    line = line_limit_reminder(question)
+    assert line is not None
+    assert f"'{limit}'" in line
+    assert line in answer_reminder(question).split("\n")
+
+
+@pytest.mark.parametrize(
+    "question",
+    ["백차가 뭐야?", "한 문장씩 번갈아 읽는 법", "줄 서는 순서 알려줘"],
+)
+def test_no_line_count_adds_no_line(question: str) -> None:
+    from api.app.rag.answer import line_limit_reminder
+
+    assert line_limit_reminder(question) is None
