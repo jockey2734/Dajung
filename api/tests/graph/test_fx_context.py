@@ -285,8 +285,11 @@ def test_graph_routes_generate_paths_through_fx_context_only() -> None:
     edges = {(e.source, e.target) for e in app.get_graph().edges}
 
     assert ("rerank", "fx_context") in edges
-    assert ("fx_context", "generate") in edges
-    assert ("fx_context", "generate_handover") in edges
+    # fx_context hands on to club_basics, which goes to the generate node (ADR-040).
+    # fx_context는 club_basics로 넘기고, club_basics가 생성 노드로 간다 (ADR-040).
+    assert ("fx_context", "club_basics") in edges
+    assert ("club_basics", "generate") in edges
+    assert ("club_basics", "generate_handover") in edges
     assert ("rerank", "generate") not in edges
     assert ("rerank", "generate_handover") not in edges
     # Retry and offer_web keep bypassing fx_context.

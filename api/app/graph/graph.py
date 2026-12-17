@@ -14,6 +14,7 @@ from langgraph.graph import END, StateGraph
 
 from api.app.graph.nodes.cite import cite_node
 from api.app.graph.nodes.clarify import clarify_node
+from api.app.graph.nodes.club_basics import club_basics_node
 from api.app.graph.nodes.file_list import file_list_node, route_after_file_list
 from api.app.graph.nodes.fx_context import fx_context_node
 from api.app.graph.nodes.generate import generate_node
@@ -61,6 +62,7 @@ def build_graph() -> Any:
     graph.add_node("web_generate", web_generate_node)
     graph.add_node("plain_generate", plain_generate_node)
     graph.add_node("fx_context", fx_context_node)
+    graph.add_node("club_basics", club_basics_node)
     graph.add_node("kg_expand", kg_expand_node)
     graph.add_node("file_list", file_list_node)
 
@@ -116,8 +118,11 @@ def build_graph() -> Any:
             "offer_web": "offer_web",
         },
     )
+    # Answers about the club itself get the club-basics note too (ADR-040).
+    # 동아리 자체를 묻는 답에는 기본 정보 노트도 더한다 (ADR-040).
+    graph.add_edge("fx_context", "club_basics")
     graph.add_conditional_edges(
-        "fx_context",
+        "club_basics",
         lambda s: s["route_after"],
         {
             "generate": "generate",

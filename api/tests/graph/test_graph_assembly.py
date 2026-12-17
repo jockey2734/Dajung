@@ -44,6 +44,9 @@ def test_graph_edges_route_correctly() -> None:
     assert ("retrieve_handover", "permission") in edges
     assert ("permission", "rerank") in edges
     assert ("router", "clarify") in edges
+    assert ("fx_context", "club_basics") in edges
+    assert ("club_basics", "generate") in edges
+    assert ("club_basics", "generate_handover") in edges
     assert ("generate", "cite") in edges
     assert ("generate_handover", "cite") in edges
     assert ("offer_web", "__end__") in edges
