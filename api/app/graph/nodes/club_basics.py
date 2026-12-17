@@ -17,7 +17,6 @@ copies drifted apart before — 2026-12-17, 기본 정보 vs 연혁).
 
 from __future__ import annotations
 
-import re
 from typing import Any
 
 from api.app.core.config import settings
@@ -25,33 +24,9 @@ from api.app.core.logging import get_logger
 from api.app.graph.state import State
 from api.app.ingest.metadata import parse_frontmatter
 from api.app.notes.paths import is_restricted, notes_root
+from api.app.rag.club_question import asks_about_club
 
 log = get_logger(__name__)
-
-_CLUB = r"(?:다정|우리\s*동아리|이\s*동아리|동아리)"
-# The club as subject ("다정은 …", "다정이 …"), then what it is or where it came from.
-# "다정 세미나는 언제 해?" has no particle after 다정, so it stays out.
-# 동아리가 주어("다정은 …", "다정이 …")이고, 그 뒤에 정체나 내력을 묻는다.
-# "다정 세미나는 언제 해?"는 다정 뒤에 조사가 없어 걸리지 않는다.
-_SUBJECT_ASK = re.compile(
-    rf"{_CLUB}\s*(?:은|는|이|가|의)\s.*?"
-    r"(?:만들|생겼|생긴|생기|창립|설립|창설|시작(?:됐|된|했|하게\s*됐)|역사|몇\s*년|몇\s*살|어느\s*(?:학교|대학|캠퍼스)"
-    r"|무슨\s*동아리|어떤\s*동아리|뭐\s*하는|중앙\s*동아리|승격|이름|유래)"
-)
-# Words that ask about the club wherever they stand: "다정 창립 연도", "다정 이름 뜻".
-# 자리와 상관없이 동아리를 묻는 말: "다정 창립 연도", "다정 이름 뜻".
-_DIRECT_ASK = re.compile(
-    rf"{_CLUB}\s*(?:창립|설립|창설|역사|몇\s*년|몇\s*살|이름\s*(?:뜻|유래)|소개)"
-    r"|(?:창립|설립|창설)\s*(?:연도|년도|일|년)"
-)
-
-
-def asks_about_club(question: str) -> bool:
-    """True when the question asks what the club is or where it came from.
-
-    질문이 동아리의 정체나 내력을 물으면 True.
-    """
-    return bool(_SUBJECT_ASK.search(question) or _DIRECT_ASK.search(question))
 
 
 def _note_name() -> str:
@@ -96,15 +71,28 @@ def club_basics_candidate() -> dict[str, Any] | None:
 
 
 def club_basics_node(state: State) -> dict[str, Any]:
-    """Append the club-basics note when the question asks about the club and it is missing.
+    """Add the club-basics note to an answer about the club; answer a cut one from it.
 
-    동아리를 묻는 질문인데 기본 정보 노트가 자료에 없으면 끝에 붙인다.
-    Appended last so the markers of the reranked material stay as they were.
-    리랭크 자료의 번호가 그대로 남도록 맨 뒤에 붙인다.
+    동아리를 묻는 답에 기본 정보 노트를 더한다. 컷으로 끝날 턴은 그 노트로 답하게 한다.
+    A turn that scored under the cut ("다정은 2019년에 만들어졌다던데 맞아?" 0.040: the
+    reranker reads the false year as a mismatch) goes to generate with the note as its
+    only material instead of ending with no answer (운하 2026-12-18). Otherwise the note
+    is appended last, so the markers of the reranked material stay as they were.
+    컷 아래로 끝날 턴("다정은 2019년에 만들어졌다던데 맞아?" 0.040: 리랭커가 틀린 연도를
+    안 맞는다고 읽는다)은 답 없이 끝나는 대신 이 노트만 자료로 generate로 간다 (운하
+    2026-12-18). 그 밖에는 노트를 맨 뒤에 붙여 리랭크 자료의 번호가 그대로 남는다.
     """
-    reranked = state.get("reranked") or []
     question = state.get("question") or state.get("query") or ""
-    if not reranked or not asks_about_club(question):
+    if not asks_about_club(question):
+        return {}
+    if state.get("route_after") == "offer_web":
+        rescue = club_basics_candidate()
+        if rescue is None:
+            return {}
+        log.info("club_basics_rescue")
+        return {"reranked": [rescue], "route_after": "generate", "rerank_borderline": False}
+    reranked = state.get("reranked") or []
+    if not reranked:
         return {}
     name = _note_name()
     if any(c["payload"].get("source_file") == name for c in reranked):
