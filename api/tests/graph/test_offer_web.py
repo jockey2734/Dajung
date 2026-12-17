@@ -1,0 +1,88 @@
+"""Cut turns: a re-ask for a pick or a topic-less question, else "no material".
+
+컷 턴: 골라 달라는 말이나 주제 없는 질문은 되묻고, 아니면 "자료 없음".
+"""
+
+from __future__ import annotations
+
+import pytest
+
+import api.app.graph.nodes.offer_web as ow
+from api.app.graph.nodes.offer_web import (
+    LOCAL_NO_DOCS_MESSAGE,
+    OFFER_WEB_MESSAGE,
+    RECOMMEND_REASK_MESSAGE,
+    VAGUE_REASK_MESSAGE,
+    offer_web_node,
+    reask_message,
+)
+
+
+@pytest.mark.parametrize(
+    "question",
+    # Eval F-04 and R-10 (2026-12-16/17). / 평가 F-04, R-10.
+    ["뭐가 맛있어? 추천해줘.", "오늘 뭐 마실까?", "추천 원두 있어?", "하나 골라 줘"],
+)
+def test_a_request_for_a_pick_asks_for_taste(question: str) -> None:
+    assert reask_message(question) == RECOMMEND_REASK_MESSAGE
+
+
+@pytest.mark.parametrize(
+    "question",
+    # Eval F-03 and R-09. / 평가 F-03, R-09.
+    ["그거 있잖아 그거.", "음… 그거 뭐였지?", "저거 뭐야?", "다정아 그거 뭐였더라"],
+)
+def test_a_question_naming_nothing_asks_for_the_topic(question: str) -> None:
+    assert reask_message(question) == VAGUE_REASK_MESSAGE
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        # A pointing word next to a topic is a real question.
+        # 가리키는 말 옆에 주제가 있으면 진짜 질문이다.
+        "그 보이차 보관법 알려줘",
+        "그거 회비 얼마였지?",
+        # Eval R-04 keeps the "no material" answer (known limit).
+        # 평가 R-04는 "자료 없음" 답을 그대로 받는다 (알려진 한계).
+        "다정은 2019년에 만들어졌다던데 맞아?",
+        "회칙 개정 이력",
+    ],
+)
+def test_other_questions_get_no_reask(question: str) -> None:
+    assert reask_message(question) is None
+
+
+def _state(question: str) -> dict[str, object]:
+    return {"query": question, "question": question}
+
+
+def test_the_local_backend_reasks_or_says_no_material(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(ow, "web_search_available", lambda: False)
+    out = offer_web_node(_state("오늘 뭐 마실까?"))  # type: ignore[arg-type]
+    assert out == {"answer": RECOMMEND_REASK_MESSAGE, "model_used": "none", "citations": []}
+    out = offer_web_node(_state("회칙 개정 이력"))  # type: ignore[arg-type]
+    assert out["answer"] == LOCAL_NO_DOCS_MESSAGE
+
+
+def test_a_reask_comes_before_the_web_offer(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Web search cannot answer "그거 뭐였지?" either: ask first.
+    # 웹 검색도 "그거 뭐였지?"에는 답할 수 없다: 먼저 되묻는다.
+    monkeypatch.setattr(ow, "web_search_available", lambda: True)
+    out = offer_web_node(_state("음… 그거 뭐였지?"))  # type: ignore[arg-type]
+    assert out["answer"] == VAGUE_REASK_MESSAGE
+    assert "offer" not in out
+    out = offer_web_node(_state("회칙 개정 이력"))  # type: ignore[arg-type]
+    assert out["answer"] == OFFER_WEB_MESSAGE
+    assert out["offer"] == "web_search"
+
+
+def test_the_question_wins_over_a_query_with_attachments(monkeypatch: pytest.MonkeyPatch) -> None:
+    # query may carry <attachment> blocks; the asker's words are in question.
+    # query에는 <attachment> 블록이 붙을 수 있다. 묻는 말은 question에 있다.
+    monkeypatch.setattr(ow, "web_search_available", lambda: False)
+    state = {
+        "query": "그거 뭐였지?\n<attachment>보이차 보관 메모</attachment>",
+        "question": "그거 뭐였지?",
+    }
+    assert offer_web_node(state)["answer"] == VAGUE_REASK_MESSAGE  # type: ignore[arg-type]
