@@ -43,8 +43,8 @@ def test_a_question_naming_nothing_asks_for_the_topic(question: str) -> None:
         # 가리키는 말 옆에 주제가 있으면 진짜 질문이다.
         "그 보이차 보관법 알려줘",
         "그거 회비 얼마였지?",
-        # Eval R-04 keeps the "no material" answer (known limit).
-        # 평가 R-04는 "자료 없음" 답을 그대로 받는다 (알려진 한계).
+        # Eval R-04 is neither a pick nor topic-less; its fix is a separate question.
+        # 평가 R-04는 골라 달라는 말도, 주제 없는 말도 아니다. 고치는 건 따로 다룬다.
         "다정은 2019년에 만들어졌다던데 맞아?",
         "회칙 개정 이력",
     ],
