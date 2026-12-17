@@ -18,9 +18,9 @@
 
 ## Status · 현재 상태
 
-**EN** — MVP1 web serving complete: SSE chat with cited RAG answers, session history context, a consent-gated web-search fallback (Anthropic backend only), a three-tier admin surface (accounts, president transfer, invitations, semester rosters, document management, per-account daily question limits), an in-app usage guide, and PWA packaging. Normal club members can sign in too, with general-knowledge answers only — no club documents, no search ([ADR-034](docs/ADR/ADR-034-member-role.md)). Answers run on the local model by default on the club's server; when local answers keep failing for an executive account, that account gets Claude for a short window ([ADR-033](docs/ADR/ADR-033-paid-fallback.md)). The club archive is indexed with zero external calls: one local model (`qwen3.5:9b` on Ollama) routes questions, writes the contextual-retrieval headers ([ADR-031](docs/ADR/ADR-031-local-headers-and-document-graph.md)) and reads scanned PDFs page by page ([ADR-030](docs/ADR/ADR-030-pdf-parser-opendataloader.md)). A reviewed-list document graph (other names for the same thing, newest edition of a series — ADR-031) is rebuilt after every ingest and widens the search text at question time. Next: the MVP2 budget-drafting agent with human-in-the-loop approval.
+**EN** — MVP1 web serving complete: SSE chat with cited RAG answers, session history context, a consent-gated web-search fallback (Anthropic backend only), a three-tier admin surface (accounts, president transfer, invitations, semester rosters, document management, per-account daily question limits), an in-app usage guide, and PWA packaging. Normal club members can sign in too; their answers come only from the curated tea, coffee, equipment and club-basics notes — no other club documents ([ADR-034](docs/ADR/ADR-034-member-role.md)). Answers run on the local model by default on the club's server; when local answers keep failing for an executive account, that account gets Claude for a short window ([ADR-033](docs/ADR/ADR-033-paid-fallback.md)). The club archive is indexed with zero external calls: one local model (`qwen3.5:9b` on Ollama) routes questions, writes the contextual-retrieval headers ([ADR-031](docs/ADR/ADR-031-local-headers-and-document-graph.md)) and reads scanned PDFs page by page ([ADR-030](docs/ADR/ADR-030-pdf-parser-opendataloader.md)). A reviewed-list document graph (other names for the same thing, newest edition of a series — ADR-031) is rebuilt after every ingest and widens the search text at question time. Next: the MVP2 budget-drafting agent with human-in-the-loop approval.
 
-**KO** — MVP1 웹 서빙 완료: 인용 포함 RAG 답변의 SSE 채팅, 세션 히스토리 맥락, 사용자 동의 기반 웹 검색 폴백(Anthropic 백엔드에서만), 3계층 관리자 기능(계정·회장 이양·통과번호·학기 명단·문서 관리·계정별 하루 질문 한도), 앱 안 이용 안내, PWA 패키징. 일반 부원도 로그인할 수 있으며 일반 지식 답만 받는다 — 동아리 자료·검색 없음([ADR-034](docs/ADR/ADR-034-member-role.md)). 동아리 서버는 답변을 로컬 모델로 돌리고, 집행부 계정의 로컬 답이 거듭 실패하면 그 계정만 잠시 Claude로 답한다([ADR-033](docs/ADR/ADR-033-paid-fallback.md)). 동아리 자료 색인은 외부 호출 0회로 끝났다: 로컬 모델 하나(Ollama의 `qwen3.5:9b`)가 질문 라우팅, Contextual Retrieval 헤더 작성([ADR-031](docs/ADR/ADR-031-local-headers-and-document-graph.md)), 스캔 PDF 쪽별 판독([ADR-030](docs/ADR/ADR-030-pdf-parser-opendataloader.md))을 맡는다. 사람이 검토한 목록 기반 문서 그래프(같은 대상의 다른 이름, 시리즈 문서의 최신 판 — ADR-031)는 ingest마다 다시 만들어지고 질문 시점에 검색 문장을 넓힌다. 다음: 운영진 승인 루프(HITL)를 갖춘 MVP2 예산안 에이전트.
+**KO** — MVP1 웹 서빙 완료: 인용 포함 RAG 답변의 SSE 채팅, 세션 히스토리 맥락, 사용자 동의 기반 웹 검색 폴백(Anthropic 백엔드에서만), 3계층 관리자 기능(계정·회장 이양·통과번호·학기 명단·문서 관리·계정별 하루 질문 한도), 앱 안 이용 안내, PWA 패키징. 일반 부원도 로그인할 수 있으며, 차·커피·도구·동아리 기본 정보 정리 노트로만 답을 받는다 — 그 밖의 동아리 자료는 보지 않는다([ADR-034](docs/ADR/ADR-034-member-role.md)). 동아리 서버는 답변을 로컬 모델로 돌리고, 집행부 계정의 로컬 답이 거듭 실패하면 그 계정만 잠시 Claude로 답한다([ADR-033](docs/ADR/ADR-033-paid-fallback.md)). 동아리 자료 색인은 외부 호출 0회로 끝났다: 로컬 모델 하나(Ollama의 `qwen3.5:9b`)가 질문 라우팅, Contextual Retrieval 헤더 작성([ADR-031](docs/ADR/ADR-031-local-headers-and-document-graph.md)), 스캔 PDF 쪽별 판독([ADR-030](docs/ADR/ADR-030-pdf-parser-opendataloader.md))을 맡는다. 사람이 검토한 목록 기반 문서 그래프(같은 대상의 다른 이름, 시리즈 문서의 최신 판 — ADR-031)는 ingest마다 다시 만들어지고 질문 시점에 검색 문장을 넓힌다. 다음: 운영진 승인 루프(HITL)를 갖춘 MVP2 예산안 에이전트.
 
 ## Architecture · 아키텍처
 
@@ -62,18 +62,18 @@ flowchart LR
 
 ### Chat turn — overview · 채팅 턴 개요
 
-**EN** — Each chat turn runs the LangGraph below. A question that asks which files exist is answered from file metadata (`file_list`) before any search; otherwise `kg_expand` adds other names for the same thing from the document graph to the search text. Permission filtering cuts restricted chunks before any LLM sees them. A retry runs only when there is new search text to try (a follow-up merged with the previous question, then a standalone rewrite). When retrieval stays below the confidence threshold after that, the turn ends with an explicit web-search offer instead of an ungrounded answer — on the local backend, with a fixed "not in the club's documents" message instead. `fx_context` adds a live exchange rate when the answer needs a foreign price. `web`/`plain` are separate, user-chosen follow-up modes with their own disclaimers; normal members never reach the router: their turns always run as `plain`.
+**EN** — Each chat turn runs the LangGraph below. A question that asks which files exist is answered from file metadata (`file_list`) before any search; otherwise `kg_expand` adds other names for the same thing from the document graph to the search text. Permission filtering cuts restricted chunks before any LLM sees them. The reranker scores the question without an opening greeting, a closing form instruction ("in two lines") or a request phrase ("tell me about"). A retry runs only when there is new search text to try (a follow-up merged with the previous question, then a standalone rewrite). When retrieval stays below the confidence threshold after that, the turn ends without an ungrounded answer: a question that asks for a pick or names nothing gets a fixed re-ask (taste, or topic); otherwise an explicit web-search offer — on the local backend, a fixed "not in the club's documents" message instead. `fx_context` adds a live exchange rate when the answer needs a foreign price, and `club_basics` adds the club-basics note when the question asks about the club itself ([ADR-040](docs/ADR/ADR-040-club-basics-block.md)). The answer prompt ends with a closing reminder picked by code from the question: brief or detailed, plus a line for a line count, an asked year or semester, or a health question. An unclear question is searched as a knowledge question rather than re-asked, so `clarify` is no longer reached. `web`/`plain` are separate, user-chosen follow-up modes with their own disclaimers. Normal members skip the router's model and handover search: their `rag` turns always run as `knowledge_query` over the four curated note types, and `web` becomes `plain`.
 
-**KO** — 채팅 턴마다 아래 LangGraph가 실행된다. 어떤 파일이 있는지 묻는 질문은 검색 전에 파일 메타데이터로 답한다(`file_list`). 그 밖에는 `kg_expand`가 문서 그래프에서 같은 대상의 다른 이름을 검색 문장에 더한다. 권한 필터가 restricted 청크를 LLM에 닿기 전에 잘라낸다. 재시도는 새로 찾아볼 문장이 있을 때만 한다(앞 질문과 합친 후속 질문, 그다음 단독 문장 재작성). 그래도 신뢰도 임계값에 못 미치면 근거 없는 답변 대신 명시적 웹 검색 제안으로 턴을 마친다 — 로컬 백엔드에서는 대신 '동아리 자료에 없다'는 고정 문구. 답에 외화 가격이 필요하면 `fx_context`가 실시간 환율을 더한다. `web`/`plain`은 사용자가 직접 고르는 별도 후속 모드로 각자 고정 디스클레이머를 달고, 일반 부원은 라우터에 가지 않고 늘 `plain`으로 돈다.
+**KO** — 채팅 턴마다 아래 LangGraph가 실행된다. 어떤 파일이 있는지 묻는 질문은 검색 전에 파일 메타데이터로 답한다(`file_list`). 그 밖에는 `kg_expand`가 문서 그래프에서 같은 대상의 다른 이름을 검색 문장에 더한다. 권한 필터가 restricted 청크를 LLM에 닿기 전에 잘라낸다. 리랭커는 앞의 인사, 끝의 형식 지시("두 줄로만")와 요청 문구("알려줘")를 뗀 질문으로 점수를 매긴다. 재시도는 새로 찾아볼 문장이 있을 때만 한다(앞 질문과 합친 후속 질문, 그다음 단독 문장 재작성). 그래도 신뢰도 임계값에 못 미치면 근거 없는 답 없이 턴을 마친다: 골라 달라는 말이나 가리키는 게 없는 질문은 고정 문구로 되묻고(취향, 또는 주제), 그 밖에는 명시적 웹 검색 제안 — 로컬 백엔드에서는 대신 '동아리 자료에 없다'는 고정 문구. 답에 외화 가격이 필요하면 `fx_context`가 실시간 환율을 더하고, 동아리 자체를 묻는 질문이면 `club_basics`가 기본 정보 노트를 더한다([ADR-040](docs/ADR/ADR-040-club-basics-block.md)). 답변 프롬프트 끝에는 코드가 질문을 보고 고른 상기 문구가 붙는다: 짧게 또는 자세히, 그리고 줄 수·물은 연도나 학기·건강 질문이면 한 줄씩 더. 모호한 질문은 되묻지 않고 지식 질문으로 검색하므로 `clarify`에는 더 이상 닿지 않는다. `web`/`plain`은 사용자가 직접 고르는 별도 후속 모드로 각자 고정 디스클레이머를 단다. 일반 부원은 라우터 모델과 인수인계 검색을 건너뛴다: `rag` 턴은 늘 정리 노트 네 종류만 검색하는 `knowledge_query`로 돌고, `web`은 `plain`이 된다.
 
 ```mermaid
 flowchart TD
     IN["query + mode"] --> M{mode}
     M -->|"rag (default)"| R["router · local qwen3.5:9b"]
     M -->|"web (anthropic backend)"| WG["web_generate · Anthropic web search"]
-    M -->|"plain · always for members"| PG["plain_generate · no evidence"]
+    M -->|"plain · members' web turns"| PG["plain_generate · no evidence"]
     R -->|"knowledge_query · handover_query"| FL{"file_list<br/>which files exist?"}
-    R -->|unclear| CL[clarify]
+    R -.->|"unclear (no longer reached)"| CL[clarify]
     FL -->|"listing question"| CT
     FL -->|otherwise| KG["kg_expand · other names"]
     KG -->|knowledge_query| RK[retrieve_knowledge]
@@ -84,8 +84,9 @@ flowchart TD
     RR -.->|"low score + new search text · retry (max 2)"| RK
     RR -.->|"low score + new search text · retry (max 2)"| RH
     RR -->|"score ok"| FX["fx_context · exchange rate if needed"]
-    FX --> G["generate / generate_handover"]
-    RR -->|"retries exhausted + low"| OW["offer_web · consent prompt<br/>(local: fixed message)"]
+    FX --> CB["club_basics · club-basics note if asked"]
+    CB --> G["generate / generate_handover"]
+    RR -->|"retries exhausted + low"| OW["offer_web · re-ask or consent prompt<br/>(local: fixed message)"]
     G --> CT["cite · citation markers"]
     CT --> E((END))
     CL --> E
@@ -96,30 +97,31 @@ flowchart TD
 
 ### LangGraph — nodes & state channels · 노드·상태 상세
 
-**EN** — The same graph with every node annotated: what it reads from and writes to the shared `State` (a `TypedDict`; keys are set only when present). On the `anthropic` backend the only local-LLM calls at question time are the router and the standalone-question rewrite; on the `local` backend every model call in the turn goes to `qwen3.5:9b`. `file_list`, `clarify` and `offer_web` are deterministic (no LLM at all).
+**EN** — The same graph with every node annotated: what it reads from and writes to the shared `State` (a `TypedDict`; keys are set only when present). On the `anthropic` backend the only local-LLM calls at question time are the router and the standalone-question rewrite; on the `local` backend every model call in the turn goes to `qwen3.5:9b`. `file_list`, `clarify`, `club_basics` and `offer_web` are deterministic (no LLM at all).
 
-**KO** — 같은 그래프를 노드별로 주석화한 버전: 공유 `State`(`TypedDict`, 키는 있을 때만 설정)에서 무엇을 읽고 무엇을 쓰는지. `anthropic` 백엔드에서 질문 시점의 로컬 LLM 호출은 라우터와 단독 질문 재작성뿐이고, `local` 백엔드에서는 턴의 모든 모델 호출이 `qwen3.5:9b`로 간다. `file_list`·`clarify`·`offer_web`은 결정적 노드(LLM 없음)다.
+**KO** — 같은 그래프를 노드별로 주석화한 버전: 공유 `State`(`TypedDict`, 키는 있을 때만 설정)에서 무엇을 읽고 무엇을 쓰는지. `anthropic` 백엔드에서 질문 시점의 로컬 LLM 호출은 라우터와 단독 질문 재작성뿐이고, `local` 백엔드에서는 턴의 모든 모델 호출이 `qwen3.5:9b`로 간다. `file_list`·`clarify`·`club_basics`·`offer_web`은 결정적 노드(LLM 없음)다.
 
 ```mermaid
 flowchart TD
     IN["State in · 입력<br/>query · user · mode<br/>+ history? · user_memory?"] --> M{"mode entry<br/>(no retrieval for web/plain)"}
-    M -->|rag| R["router — qwen3.5:9b (local, no thinking)<br/>reads: query, history(last user q)<br/>writes: route, retries=0, followup_query?,<br/>role_hint? · semester_hint? · topic_hint?"]
+    M -->|rag| R["router — qwen3.5:9b (local, no thinking); forced_route skips the model (members: knowledge)<br/>reads: query, history(last user q), forced_route?<br/>writes: route (unclear → knowledge_query), retries=0, followup_query?,<br/>role_hint? · semester_hint? · topic_hint?"]
     M -->|web| WG["web_generate — Sonnet + web_search tool (anthropic backend only)<br/>reads: query, history, user_memory<br/>writes: answer(+disclaimer), citations kind:web"]
     M -->|plain| PG["plain_generate — Sonnet or local qwen, no tools<br/>reads: query, history, user_memory<br/>writes: answer(+disclaimer), citations=[]"]
     R -->|"knowledge_query · handover_query"| FL["file_list — metadata only<br/>reads: query, user<br/>writes: file_list_hit, answer, reranked(listed files)"]
-    R -->|unclear| CL["clarify — deterministic re-ask<br/>writes: answer(fixed), citations=[]"]
+    R -.->|"unclear (no longer reached)"| CL["clarify — deterministic re-ask<br/>writes: answer(fixed), citations=[]"]
     FL -->|"file_list_hit"| CT
     FL -->|otherwise| KG["kg_expand — document graph, no model<br/>reads: query<br/>writes: search_query, kg_block"]
     KG -->|knowledge_query| RK["retrieve_knowledge — Qdrant hybrid<br/>reads: followup_query, else search_query, else query<br/>writes: candidates"]
     KG -->|handover_query| RH["retrieve_handover — Qdrant hybrid, handover doc types<br/>reads: followup_query, else search_query, else query (never filters by semester)<br/>writes: candidates"]
     RK --> PF["permission — restricted cut, owner bypass<br/>reads: candidates, user<br/>writes: candidates(filtered)"]
     RH --> PF
-    PF --> RR["rerank — bge-reranker-v2-m3 (GPU llama.cpp service, CPU fallback)<br/>reads: candidates, retries, route<br/>writes: reranked, route_after, retries, rerank_borderline,<br/>followup_query? · standalone_query? (next search text)"]
+    PF --> RR["rerank — bge-reranker-v2-m3 (GPU llama.cpp service, CPU fallback)<br/>scores the question without greeting · form · request phrases<br/>reads: candidates, retries, route<br/>writes: reranked, route_after, retries, rerank_borderline,<br/>followup_query? · standalone_query? (next search text)"]
     RR -.->|"top < threshold ∧ new search text"| RK
     RR -.->|"top < threshold ∧ new search text"| RH
     RR -->|"top ≥ threshold"| FX["fx_context — Korea Eximbank rate when needed<br/>reads: query, reranked<br/>writes: fx_block?"]
-    FX --> G["generate — local qwen, or Haiku/Sonnet by complexity<br/>generate_handover — local qwen or Sonnet, + role_hint, semester_hint<br/>reads: query, reranked, kg_block, fx_block, rerank_borderline,<br/>history, user_memory<br/>writes: answer, model_used"]
-    RR -->|"no new search text ∧ top < threshold"| OW["offer_web — deterministic<br/>anthropic: consent prompt, offer=web_search<br/>local: fixed 'not in the documents' answer"]
+    FX --> CB["club_basics — deterministic, ADR-040<br/>reads: question, reranked<br/>writes: reranked(+ club-basics note last, when the question asks about the club)"]
+    CB --> G["generate — local qwen, or Haiku/Sonnet by complexity<br/>generate_handover — local qwen or Sonnet, + role_hint, semester_hint<br/>reads: query, question, reranked, kg_block, fx_block, rerank_borderline,<br/>history, user_memory<br/>closing reminder: brief/detail + line count · period · health lines<br/>writes: answer, model_used"]
+    RR -->|"no new search text ∧ top < threshold"| OW["offer_web — deterministic<br/>pick or topic-less question: fixed re-ask (any backend)<br/>anthropic: consent prompt, offer=web_search<br/>local: fixed 'not in the documents' answer"]
     G --> CT["cite — marker mapping<br/>reads: answer, reranked<br/>writes: citations kind:doc"]
     CT --> E((END))
     CL --> E
