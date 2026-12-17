@@ -21,6 +21,7 @@ from api.app.llm.anthropic_client import (
     answer_system_blocks,
 )
 from api.app.llm.chat_backend import answer_model, complete
+from api.app.rag.club_question import asks_about_club
 from api.app.rag.qdrant_store import build_permission_filter, hybrid_search
 from api.app.rag.reranker import rerank
 from api.app.rag.snippet import cited_sentence, snippet_for
@@ -148,6 +149,16 @@ def line_limit_reminder(question: str) -> str | None:
     )
 
 
+CLUB_REMINDER = (
+    "동아리 정보 지침: 동아리의 창립·이름·역사는 자료 문장에 적힌 것만 쓴다. 자료에 없는 "
+    "뜻·이유·일화는 지어내지 말고 '자료에 없습니다'라고 밝힌다."
+)
+# Eval 2026-12-18 (club_basics, "다정 이름 뜻이 뭐야?"): with only the club-basics note,
+# which says the name comes from 차(茶), qwen3.5:9b added meanings in 2 of 2 runs.
+# 2026-12-18 확인(club_basics, "다정 이름 뜻이 뭐야?"): 이름이 차(茶)에서 왔다는 노트만
+# 주었더니 qwen3.5:9b가 2번 모두 뜻을 지어 붙였다.
+
+
 HEALTH_REMINDER = (
     "건강 지침: 차·커피가 몸에 좋다, 스트레스를 줄인다, 병을 막는다, 무해하다처럼 효과나 "
     "안전을 장담하지 않는다. 자료에 그런 표현이 있어도 '효과가 있다'고 옮기지 말고, 성분과 "
@@ -172,6 +183,8 @@ def answer_reminder(question: str) -> str:
         lines.append(period)
     if _HEALTH_ASK.search(question):
         lines.append(HEALTH_REMINDER)
+    if asks_about_club(question):
+        lines.append(CLUB_REMINDER)
     return "\n".join(lines)
 
 

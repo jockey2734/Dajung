@@ -115,7 +115,11 @@ def build_graph() -> Any:
             "generate_handover": "fx_context",
             "retrieve_knowledge": "retrieve_knowledge",
             "retrieve_handover": "retrieve_handover",
-            "offer_web": "offer_web",
+            # Cut turns pass club_basics first: a question about the club is answered
+            # from the club-basics note instead (ADR-040).
+            # 컷 턴은 club_basics를 먼저 지난다: 동아리를 묻는 질문은 기본 정보 노트로
+            # 답한다 (ADR-040).
+            "offer_web": "club_basics",
         },
     )
     # Answers about the club itself get the club-basics note too (ADR-040).
@@ -127,6 +131,7 @@ def build_graph() -> Any:
         {
             "generate": "generate",
             "generate_handover": "generate_handover",
+            "offer_web": "offer_web",
         },
     )
 
