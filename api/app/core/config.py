@@ -254,6 +254,11 @@ class Settings(BaseSettings):
     # 개인 자가사용 면세 한도(USD): 일반 vs 미국발 (운하 확정 2026-07-26).
     fx_de_minimis_usd: int = 150
     fx_de_minimis_usd_us: int = 200
+    # Club-basics note added to answers about the club itself (ADR-040), relative to the
+    # curated notes folder. Read at answer time, so a web edit shows up at once.
+    # 동아리 자체를 묻는 답에 더하는 기본 정보 노트 (ADR-040). 정리 노트 폴더 기준 경로.
+    # 답할 때 읽으므로 웹에서 고치면 바로 반영된다.
+    club_basics_note: str = "history/동아리_기본_정보.md"
     # Weekly user-memory batch input/output bounds (webapp-spec S6).
     # 주간 사용자 메모리 배치 입력/출력 한계 (webapp-spec S6).
     memory_input_chars: int = 30000
