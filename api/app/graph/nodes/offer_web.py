@@ -8,13 +8,25 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from api.app.core.roles import is_executive
 from api.app.graph.state import State
 from api.app.llm.chat_backend import web_search_available
 
 OFFER_WEB_MESSAGE = "문서 검색에 실패했습니다. 웹 검색을 시도해보시겠습니까?"
 # Local backend (answer_backend=local): web search does not exist, so nothing to offer.
-# 로컬 백엔드(answer_backend=local): 웹 검색이 없으니 제안할 것도 없다.
-LOCAL_NO_DOCS_MESSAGE = "관련 자료를 찾지 못했습니다. 질문을 바꿔 다시 물어봐 주세요."
+# The reply says where to ask instead (eval U6 2026-12-18: "no material" alone scored 3,
+# "no material + where to go" is a 4; wording 운하 2026-12-19). Members ask 집행부;
+# 집행부 check with the person in charge and upload what they learn.
+# 로컬 백엔드(answer_backend=local): 웹 검색이 없으니 제안할 것도 없다. 대신 어디에
+# 물어볼지 알려 준다 (평가 U6 2026-12-18: "자료 없음"만은 3점, 갈 곳까지 알려 주면 4점.
+# 문구 운하 2026-12-19). 부원은 집행부에게, 집행부는 담당자에게 확인하고 자료를 올린다.
+LOCAL_NO_DOCS_MEMBER_MESSAGE = (
+    "관련 자료를 찾지 못했어요. 동아리 일이라면 집행부에게 물어봐 주세요."
+)
+LOCAL_NO_DOCS_STAFF_MESSAGE = (
+    "관련 자료를 찾지 못했어요. 아직 올라온 자료가 없을 수 있어요. "
+    "담당 부서나 회장에게 확인한 뒤 자료를 올려 주세요."
+)
 
 # A cut turn that asked for a pick, or named nothing, gets a re-ask instead of "no
 # material": eval 2026-12-16/17 (F-03, F-04, R-09, R-10) — "그거 있잖아 그거",
@@ -67,6 +79,19 @@ def reask_message(question: str) -> str | None:
     return None
 
 
+def local_no_docs_message(user: dict[str, str] | None) -> str:
+    """The "no material" reply for the asker's role: members are pointed to 집행부.
+
+    묻는 사람의 역할에 맞는 "자료 없음" 답. 부원은 집행부에게 묻도록 안내한다.
+    A turn without a user (CLI) is an operator's, so it gets the 집행부 wording.
+    사용자가 없는 턴(CLI)은 운영자의 것이라 집행부 문구를 쓴다.
+    """
+    role = (user or {}).get("role")
+    if role is not None and not is_executive(role):
+        return LOCAL_NO_DOCS_MEMBER_MESSAGE
+    return LOCAL_NO_DOCS_STAFF_MESSAGE
+
+
 def offer_web_node(state: State) -> dict[str, Any]:
     """End the RAG turn: a re-ask for a pick or a topic-less question, else a web-search
     offer (or "no material" on the local backend).
@@ -79,7 +104,11 @@ def offer_web_node(state: State) -> dict[str, Any]:
     if reask is not None:
         return {"answer": reask, "model_used": "none", "citations": []}
     if not web_search_available():
-        return {"answer": LOCAL_NO_DOCS_MESSAGE, "model_used": "none", "citations": []}
+        return {
+            "answer": local_no_docs_message(state.get("user")),
+            "model_used": "none",
+            "citations": [],
+        }
     return {
         "answer": OFFER_WEB_MESSAGE,
         "model_used": "none",

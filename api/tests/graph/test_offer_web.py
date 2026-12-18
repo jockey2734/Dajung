@@ -9,7 +9,8 @@ import pytest
 
 import api.app.graph.nodes.offer_web as ow
 from api.app.graph.nodes.offer_web import (
-    LOCAL_NO_DOCS_MESSAGE,
+    LOCAL_NO_DOCS_MEMBER_MESSAGE,
+    LOCAL_NO_DOCS_STAFF_MESSAGE,
     OFFER_WEB_MESSAGE,
     RECOMMEND_REASK_MESSAGE,
     VAGUE_REASK_MESSAGE,
@@ -75,7 +76,27 @@ def test_the_local_backend_reasks_or_says_no_material(monkeypatch: pytest.Monkey
     out = offer_web_node(_state("오늘 뭐 마실까?"))  # type: ignore[arg-type]
     assert out == {"answer": RECOMMEND_REASK_MESSAGE, "model_used": "none", "citations": []}
     out = offer_web_node(_state("회칙 개정 이력"))  # type: ignore[arg-type]
-    assert out["answer"] == LOCAL_NO_DOCS_MESSAGE
+    assert out["answer"] == LOCAL_NO_DOCS_STAFF_MESSAGE
+
+
+@pytest.mark.parametrize(
+    ("role", "message"),
+    [
+        ("member", LOCAL_NO_DOCS_MEMBER_MESSAGE),
+        ("staff", LOCAL_NO_DOCS_STAFF_MESSAGE),
+        ("president", LOCAL_NO_DOCS_STAFF_MESSAGE),
+        ("owner", LOCAL_NO_DOCS_STAFF_MESSAGE),
+    ],
+)
+def test_the_no_material_reply_says_where_to_ask(
+    monkeypatch: pytest.MonkeyPatch, role: str, message: str
+) -> None:
+    # Eval U6 2026-12-18: "no material" alone is a 3; members are sent to 집행부, 집행부
+    # to the person in charge.
+    # 평가 U6 2026-12-18: "자료 없음"만은 3점. 부원은 집행부에게, 집행부는 담당자에게.
+    monkeypatch.setattr(ow, "web_search_available", lambda: False)
+    state = {**_state("2027년 회비 얼마야?"), "user": {"id": "u-1", "role": role}}
+    assert offer_web_node(state)["answer"] == message  # type: ignore[arg-type]
 
 
 def test_a_reask_comes_before_the_web_offer(monkeypatch: pytest.MonkeyPatch) -> None:
