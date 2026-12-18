@@ -98,9 +98,9 @@ export function FeedbackTab({ onUnresolvedChange }: { onUnresolvedChange?: (coun
       {!loading && !error && items.length === 0 && (
         <div className="rounded-xl border border-card-border bg-canvas">
           {unresolvedOnly ? (
-            <EmptyState title="미처리 피드백이 없습니다" hint="👎를 모두 살펴봤습니다." />
+            <EmptyState title="미처리 피드백이 없습니다" hint="싫어요를 받은 답을 모두 살펴봤습니다." />
           ) : (
-            <EmptyState title="아직 평가가 없습니다" hint="답에 👍·👎가 눌리면 여기에 모입니다." />
+            <EmptyState title="아직 평가가 없습니다" hint="답에 좋아요나 싫어요가 눌리면 여기에 모입니다." />
           )}
         </div>
       )}

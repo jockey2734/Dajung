@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Image from "next/image";
+import { Check } from "lucide-react";
 import { WaitCards } from "@/components/chat/wait-cards";
 import { RAG_STAGES, type RagStage } from "@/lib/chat-types";
 import { cn } from "@/lib/utils";
@@ -31,7 +32,10 @@ function StageSteps({ stage }: { stage: RagStage }) {
             i > current && "text-sand",
           )}
         >
-          {i < current ? `✓ ${STAGE_NAMES[step]}` : STAGE_NAMES[step]}
+          {/* A drawn check, not the ✓ character (icons, not emoji; 운하 2026-12-18).
+              ✓ 글자 대신 그린 체크 (이모지 대신 아이콘, 운하 2026-12-18). */}
+          {i < current && <Check aria-hidden className="mr-0.5 inline size-3 align-[-0.125em]" />}
+          {STAGE_NAMES[step]}
         </li>
       ))}
     </ol>

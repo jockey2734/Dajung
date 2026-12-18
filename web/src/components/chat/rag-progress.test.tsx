@@ -29,7 +29,12 @@ describe("RagProgress", () => {
   it("marks finished steps and the current one", () => {
     render(<RagProgress label="자료를 검색하고 있어요" stage="retrieving" />);
     const steps = screen.getByRole("list", { name: "진행 단계" });
-    expect(steps).toHaveTextContent("✓ 분류");
+    expect(steps).toHaveTextContent("분류");
+    expect(steps).not.toHaveTextContent("✓");
+    // The finished step carries a drawn check icon (운하 2026-12-18).
+    // 끝난 단계에는 그린 체크 아이콘이 붙는다 (운하 2026-12-18).
+    expect(screen.getByText("분류").querySelector("svg")).not.toBeNull();
+    expect(screen.getByText("검색").querySelector("svg")).toBeNull();
     expect(screen.getByText("검색")).toHaveAttribute("aria-current", "step");
     expect(screen.getByText("정리")).not.toHaveAttribute("aria-current");
   });
