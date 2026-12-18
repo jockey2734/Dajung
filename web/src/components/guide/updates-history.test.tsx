@@ -46,4 +46,13 @@ describe("UpdatesHistory", () => {
     render(<UpdatesHistory role="member" />);
     expect(screen.getByRole("link", { name: "이용 안내" })).toHaveAttribute("href", "/guide");
   });
+
+  it("tells a member when a release only changed screens they cannot open", () => {
+    render(<UpdatesHistory role="member" />);
+    const staffOnly = RELEASES.find((r) => r.items.every((item) => item.audience && item.audience !== "all"));
+    if (!staffOnly) return;
+    expect(document.querySelector(`[data-release="${staffOnly.version}"]`)).toHaveTextContent(
+      "이 계정에서 보이지 않는 부분만 바뀌었습니다.",
+    );
+  });
 });

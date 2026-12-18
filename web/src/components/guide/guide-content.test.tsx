@@ -300,7 +300,8 @@ describe("GuideContent 새로 생긴 것 (2026-12-18)", () => {
     expect(within(block).getByRole("heading", { name: "새로 생긴 것" })).toBeInTheDocument();
     const rows = [...block.querySelectorAll("[data-whats-new-row]")];
     expect(rows).toHaveLength(3);
-    expect(rows[0]).toHaveAttribute("data-whats-new-row", RELEASES[0].version);
+    const newestForMember = RELEASES.find((r) => r.items.some((item) => (item.audience ?? "all") === "all"));
+    expect(rows[0]).toHaveAttribute("data-whats-new-row", newestForMember?.version);
     expect(within(block).getByText(/지금 버전/)).toHaveTextContent(`지금 버전 ${CURRENT_RELEASE.version}`);
     expect(within(block).getByRole("link", { name: "업데이트 기록 전체 보기" })).toHaveAttribute(
       "href",
