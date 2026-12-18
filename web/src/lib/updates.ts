@@ -58,6 +58,15 @@ export const KIND_LABELS: Record<UpdateKind, string> = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.8.2",
+    date: "2026-12-19",
+    title: "자료가 없을 때의 안내",
+    items: [
+      { kind: "better", text: "관련 자료를 찾지 못하면 어디에 물어보면 되는지 함께 알려 줍니다." },
+      { kind: "fix", text: "일반 지식으로 물을 때 출처나 최신 소식을 찾으면, 지어내지 않고 웹 검색이 꺼져 있어 확인할 수 없다고 알려 줍니다." },
+    ],
+  },
+  {
     version: "1.8.1",
     date: "2026-12-18",
     title: "어두운 화면의 주소창",

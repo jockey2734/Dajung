@@ -12,7 +12,11 @@ import pytest
 from api.app.core.config import settings
 from api.app.graph.nodes import plain_generate as plain_mod
 from api.app.graph.nodes import web_generate as web_mod
-from api.app.graph.nodes.offer_web import LOCAL_NO_DOCS_MESSAGE, OFFER_WEB_MESSAGE, offer_web_node
+from api.app.graph.nodes.offer_web import (
+    LOCAL_NO_DOCS_STAFF_MESSAGE,
+    OFFER_WEB_MESSAGE,
+    offer_web_node,
+)
 from api.app.graph.state import State
 
 
@@ -104,7 +108,7 @@ def test_local_backend_offers_no_web_search(monkeypatch: pytest.MonkeyPatch) -> 
     # 웹 검색은 Anthropic 도구라 로컬 백엔드에서 제안해도 갈 곳이 없다.
     monkeypatch.setattr(settings, "answer_backend", "local")
     out = offer_web_node(_state())
-    assert out == {"answer": LOCAL_NO_DOCS_MESSAGE, "model_used": "none", "citations": []}
+    assert out == {"answer": LOCAL_NO_DOCS_STAFF_MESSAGE, "model_used": "none", "citations": []}
     assert "offer" not in out
 
 

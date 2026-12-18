@@ -237,7 +237,7 @@ async def test_compiled_graph_routes_a_cut_turn_by_question(
         assert out["answer"] == "아니요, 2015년입니다 [1]."
     else:
         assert not captured
-        assert out["answer"] == ow.LOCAL_NO_DOCS_MESSAGE
+        assert out["answer"] == ow.LOCAL_NO_DOCS_MEMBER_MESSAGE
 
 
 def test_a_club_question_gets_the_stick_to_the_note_line() -> None:
