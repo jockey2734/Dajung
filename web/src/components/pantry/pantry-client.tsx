@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { LayoutGrid, List, Plus } from "lucide-react";
 import { EmptyState } from "@/components/shell/empty-state";
 import { usePantry } from "@/lib/use-pantry";
@@ -52,6 +52,7 @@ export function PantryClient({ canEdit }: { canEdit: boolean }) {
   // 모든 보기에 머리의 추가 버튼 하나 (운하 2026-12-15).
   const [adding, setAdding] = useState(false);
   const [view, setView] = useState<PantryView>("shelf");
+  const [hashTick, setHashTick] = useState(0);
   useEffect(() => {
     if (window.localStorage.getItem(VIEW_KEY) === "list") setView("list");
   }, []);
@@ -59,6 +60,51 @@ export function PantryClient({ canEdit }: { canEdit: boolean }) {
     setView(next);
     window.localStorage.setItem(VIEW_KEY, next);
   };
+
+  // Quick navigation (Ctrl+K) opens /pantry#pantry-item-<id>: clear filters if
+  // needed, scroll to the item, and flash a ring so the eye finds it (운하 2026-12-18).
+  // 빠른 이동(Ctrl+K)은 /pantry#pantry-item-<id>로 연다: 걸러내고 있으면 풀고, 항목으로
+  // 굴려 내려가 반짝 고리를 보여 준다 (운하 2026-12-18).
+  const focusedRef = useRef("");
+  useEffect(() => {
+    const onHash = () => setHashTick((n) => n + 1);
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
+  useEffect(() => {
+    const match = window.location.hash.match(/^#pantry-item-(.+)$/);
+    if (!match) {
+      focusedRef.current = "";
+      return;
+    }
+    const id = decodeURIComponent(match[1]);
+    const key = `${id}:${hashTick}`;
+    if (focusedRef.current === key) return;
+    const wide = window.matchMedia?.("(min-width: 768px)").matches ?? true;
+    const tableId = `pantry-item-${id}-table`;
+    const cardId = `pantry-item-${id}`;
+    const el =
+      (view === "list" && wide ? document.getElementById(tableId) : document.getElementById(cardId)) ??
+      document.getElementById(tableId) ??
+      document.getElementById(cardId);
+    if (!el) {
+      if (kind !== "all" || query !== "" || lowOnly) {
+        setKind("all");
+        setQuery("");
+        setLowOnly(false);
+      }
+      return;
+    }
+    focusedRef.current = key;
+    const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+    el.scrollIntoView?.({ behavior: still ? "auto" : "smooth", block: "center" });
+    el.classList.add("ring-2", "ring-primary", "ring-offset-2", "ring-offset-canvas");
+    el.setAttribute("data-pantry-focus", "true");
+    window.setTimeout(() => {
+      el.classList.remove("ring-2", "ring-primary", "ring-offset-2", "ring-offset-canvas");
+      el.removeAttribute("data-pantry-focus");
+    }, 2400);
+  }, [items, view, kind, query, lowOnly, hashTick]);
 
   const handleSortChange = (field: "updated_at" | "name" | "remaining_pct") => {
     if (sort === field) {

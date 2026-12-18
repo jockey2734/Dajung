@@ -63,6 +63,7 @@ export function PantryCardList({ items, sort, order, onSortChange, onUpdate, onD
           return (
             <div
               key={item.id}
+              id={`pantry-item-${item.id}`}
               onClick={canEdit ? () => openEdit(item) : undefined}
               className={cn(
                 "flex flex-col gap-2 rounded-xl border border-hairline bg-canvas p-3.5",
