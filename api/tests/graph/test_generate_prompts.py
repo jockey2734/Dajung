@@ -471,3 +471,32 @@ def test_both_generators_close_with_the_reminder(monkeypatch: pytest.MonkeyPatch
     monkeypatch.setattr(handover_mod, "complete", fake_complete)
     handover_mod.generate_handover({"query": "총무 업무 이름만 알려줘", "reranked": _reranked()})
     assert captured["user_text"].endswith(BRIEF_REMINDER)
+
+
+@pytest.mark.parametrize("module", [generate_mod, handover_mod])
+def test_a_follow_up_found_by_retry_shows_its_rewrite_under_the_question(
+    monkeypatch: pytest.MonkeyPatch, module: Any
+) -> None:
+    # Eval F-01 (2026-12-18): with only "그중 첫 번째 차는 …" the model once read "우림" as a
+    # tea name; the rewrite names the tea. / 평가 F-01: 다시 쓴 질문이 차 이름을 담는다.
+    captured = _capture_user_text(monkeypatch, module)
+    node = generate_mod.generate_node if module is generate_mod else handover_mod.generate_handover
+    node(
+        {
+            "query": "그중 첫 번째 차는 우림 온도가 몇 도야?",
+            "reranked": _reranked(),
+            "answer_hint": "기문홍차 우림 온도는 몇 도야?",
+        }
+    )
+    assert (
+        "질문: 그중 첫 번째 차는 우림 온도가 몇 도야?\n"
+        "질문 해석(앞 대화를 반영해 다시 쓴 것, 참고용): 기문홍차 우림 온도는 몇 도야?\n\n"
+    ) in captured["user_text"]
+
+
+@pytest.mark.parametrize("module", [generate_mod, handover_mod])
+def test_no_hint_line_without_a_rewrite(monkeypatch: pytest.MonkeyPatch, module: Any) -> None:
+    captured = _capture_user_text(monkeypatch, module)
+    node = generate_mod.generate_node if module is generate_mod else handover_mod.generate_handover
+    node({"query": "질문", "reranked": _reranked(), "answer_hint": None})
+    assert "질문 해석" not in captured["user_text"]

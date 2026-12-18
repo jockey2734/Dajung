@@ -21,6 +21,7 @@ from api.app.llm.chat_backend import answer_model, complete
 from api.app.rag.answer import (
     answer_reminder,
     build_context,
+    hint_line,
     pick_effort,
     pick_model,
     prepend_borderline_note,
@@ -56,7 +57,10 @@ def generate_node(state: State) -> dict[str, Any]:
         state.get("fx_block"),
     )
     reminder = answer_reminder(state.get("question") or state["query"])
-    user_text = f"질문: {state['query']}\n\n{material}\n\n{reminder}"
+    # A follow-up found through its earlier question carries the rewritten question.
+    # 앞 질문 덕에 자료를 찾은 후속 질문에는 다시 쓴 질문이 붙는다.
+    hint = hint_line(state.get("answer_hint"))
+    user_text = f"질문: {state['query']}{hint}\n\n{material}\n\n{reminder}"
     try:
         answer = complete(
             model=model,

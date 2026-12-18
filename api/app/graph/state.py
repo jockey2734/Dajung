@@ -79,6 +79,12 @@ class State(TypedDict, total=False):
     # 후속 메시지 + 그 앞 질문. rerank_node가 한 번의 재시도용으로 기록한다
     # (graph/followup.py). 메시지 대신 검색·리랭크하며, 라우터가 매 턴 지운다.
     followup_query: str | None
+    # The follow-up as a standalone question, shown to the answer model under the
+    # question when a follow-up retry found the material (rerank node; eval F-01,
+    # 2026-12-18). The router clears it every turn.
+    # 후속 질문을 독립 질문으로 다시 쓴 것. 후속 재시도로 자료를 찾았을 때 답변 모델에게
+    # 질문 아래에 보여 준다 (리랭크 노드, 평가 F-01, 2026-12-18). 라우터가 매 턴 지운다.
+    answer_hint: str | None
     # Finished term-note prompt block from kg_expand — list words and notes only.
     # kg_expand가 완성한 용어 메모 프롬프트 블록 — 목록 단어와 메모만.
     kg_block: str | None

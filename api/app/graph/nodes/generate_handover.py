@@ -22,6 +22,7 @@ from api.app.rag.answer import (
     answer_reminder,
     build_context,
     handover_format_for,
+    hint_line,
     prepend_borderline_note,
 )
 
@@ -60,7 +61,8 @@ def generate_handover(state: State) -> dict[str, Any]:
         state.get("fx_block"),
     )
     form = handover_format_for(state["query"])
-    question = f"{role_line}{semester_line}질문: {state['query']}"
+    hint = hint_line(state.get("answer_hint"))
+    question = f"{role_line}{semester_line}질문: {state['query']}{hint}"
     reminder = answer_reminder(state.get("question") or state["query"])
     body = f"{question}\n\n{material}\n\n{reminder}"
     user_text = f"{form}\n\n{body}" if form else body
