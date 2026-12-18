@@ -71,6 +71,7 @@ export const RELEASES: Release[] = [
     title: "판 비교",
     items: [
       { kind: "new", text: "정보와 정리 노트의 수정 기록에서 판을 열면 바로 앞 판과 비교해 바뀐 줄을 보여 줍니다.", audience: "staff" },
+      { kind: "better", text: "회의록을 콕 집어 물으면 볼 수 있는 회의록을 빠짐없이 함께 찾아봅니다.", audience: "admin" },
     ],
   },
   {
