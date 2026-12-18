@@ -16,10 +16,16 @@ import re
 
 from api.app.core.config import settings
 
-# Openers that point back at the conversation: "그럼 …", "아까 …", "그거 …".
-# 대화를 되가리키는 첫머리: "그럼 …", "아까 …", "그거 …".
+# Openers that point back at the conversation: "그럼 …", "아까 …", "그거 …", and a pick
+# from the last answer's list: "그중 첫 번째 …", "두 번째 거는?" (eval F-01, 2026-12-18:
+# "그중 첫 번째 차는 우림 온도가 몇 도야?" scored 0.180 alone and was never treated as a
+# follow-up; with the previous question 0.418).
+# 대화를 되가리키는 첫머리: "그럼 …", "아까 …", "그거 …", 그리고 앞 답의 목록에서 고르는
+# 말: "그중 첫 번째 …", "두 번째 거는?" (평가 F-01, 2026-12-18: "그중 첫 번째 차는 우림
+# 온도가 몇 도야?"가 혼자 0.180이었고 후속으로 잡히지 않았다. 앞 질문과 함께면 0.418).
 _REFERS_BACK = re.compile(
     r"^\s*(?:그럼|그러면|그래서|그리고|그거|그건|그게|그것|이거|이건|저거|아까|방금|위에|위의|"
+    r"그\s*중|그\s*가운데|(?:첫|두|세|네|다섯)\s*번째|마지막\s*(?:거|것|꺼)|"
     r"더\s|좀\s*더|다시|계속)"
 )
 # Asking for more of the same answer, anywhere in the message.
