@@ -30,6 +30,9 @@ const FAILED_MESSAGE = "응답 생성 중 오류가 발생했습니다.";
 // The chat on screen, per browser tab, so a refresh reopens it (sessionStorage).
 // 탭마다 화면에 떠 있는 대화. 새로고침하면 다시 연다 (sessionStorage).
 const ACTIVE_SESSION_KEY = "dajung.activeSession";
+// Only the two source-grounded answers get follow-up chips (운하 2026-12-19).
+// 자료에 근거한 두 답에만 후속 질문 칩을 붙인다 (운하 2026-12-19).
+const FOLLOW_UP_ROUTES = new Set(["knowledge_query", "handover_query"]);
 
 function storedSessionId(): string | null {
   if (typeof window === "undefined") return null;
@@ -79,7 +82,13 @@ interface SessionDetailApiResponse {
     // completed | streaming (answer still being written) | failed; absent on older API builds.
     // completed | streaming (답 작성 중) | failed. 예전 API 응답에는 없다.
     status?: string;
-    metadata: { route?: string; citations?: Citation[]; stage?: string; paid_until?: string };
+    metadata: {
+      route?: string;
+      citations?: Citation[];
+      stage?: string;
+      paid_until?: string;
+      followups?: string[];
+    };
     created_at: string;
     my_feedback: -1 | 1 | null;
     citation_feedback_markers?: number[];
@@ -112,6 +121,9 @@ function mapSessionMessages(messages: ApiMessage[]): ChatMessage[] {
       citations: m.metadata.citations,
       myFeedback: m.my_feedback,
       citationFeedbackMarkers: m.citation_feedback_markers ?? [],
+      followUps: Array.isArray(m.metadata.followups)
+        ? m.metadata.followups.filter((q): q is string => typeof q === "string")
+        : undefined,
       createdAt: normalizeTimestamp(m.created_at),
       paidUntil: m.metadata.paid_until,
     };
@@ -162,6 +174,13 @@ export function useChatStream() {
   // 이 화면이 읽고 있는 라이브 답변 스트림. abort해도 이 화면만 듣기를 멈추고, 서버는
   // 계속 써서 답을 저장한다.
   const liveRef = useRef<AbortController | null>(null);
+  // Client-side abort for the follow-up chips fetch (a new turn or chat cancels it).
+  // 후속 질문 칩 요청의 클라이언트 abort (새 턴·대화 전환이 취소한다).
+  const followUpsAbortRef = useRef<AbortController | null>(null);
+  const cancelFollowUps = useCallback(() => {
+    followUpsAbortRef.current?.abort();
+    followUpsAbortRef.current = null;
+  }, []);
   // One answer at a time per chat: the chat on screen is busy while its answer is open.
   // 대화마다 답은 한 번에 하나: 화면의 대화는 답이 열려 있는 동안 바쁘다.
   const isStreaming = messages.some((m) => m.role === "assistant" && m.status === "streaming");
@@ -276,15 +295,17 @@ export function useChatStream() {
 
   const newChat = useCallback(() => {
     stopListening();
+    cancelFollowUps();
     setActiveSessionId(null);
     activeSessionIdRef.current = null;
     setMessages([]);
     setAttachments([]);
-  }, [stopListening]);
+  }, [stopListening, cancelFollowUps]);
 
   const selectSession = useCallback(
     async (id: string) => {
       stopListening();
+      cancelFollowUps();
       const res = await fetch(`/api/sessions/${id}`);
       if (!res.ok) return;
       const body = (await res.json()) as SessionDetailApiResponse;
@@ -293,7 +314,7 @@ export function useChatStream() {
       setAttachments([]);
       if (showSession(body)) setPollingId(body.id);
     },
-    [stopListening, showSession],
+    [stopListening, showSession, cancelFollowUps],
   );
 
   // Fires after a stream's `done` event. The just-finished turn's messages
@@ -307,41 +328,76 @@ export function useChatStream() {
   // 전체 목록을 교체해 피드백 버튼이 PUT/DELETE할 대상을 갖게 한다. 이 응답이
   // 오기 전에 사용자가 다른 세션으로 이동했다면 그 새 세션의 메시지를 stale
   // 응답이 덮어쓰지 않도록 세션 id로 가드한다.
-  const refreshMessages = useCallback(async (sessionId: string) => {
-    const res = await fetch(`/api/sessions/${sessionId}`);
-    if (!res.ok) return;
-    const body = (await res.json()) as SessionDetailApiResponse;
-    if (activeSessionIdRef.current !== sessionId) return;
-    setMessages((prev) => {
-      const next = mapSessionMessages(body.messages);
-      // The offer buttons are live-stream-only (webapp-spec S27), so
-      // mapSessionMessages never restores `offer` from metadata — but this
-      // internal id swap runs right after `done` and must not eat a
-      // just-offered turn's buttons. Carry the live turn's offer state (and
-      // its retryQuery, which holds the original question to resend) onto
-      // the refreshed last assistant row.
-      // 제안 버튼은 라이브 스트림 전용이라(webapp-spec S27)
-      // mapSessionMessages는 metadata에서 `offer`를 복원하지 않는다 — 그런데
-      // 이 내부 id 교체는 `done` 직후 실행되므로 방금 제안된 턴의 버튼을
-      // 지워버리면 안 된다. 라이브 턴의 offer 상태(와 재전송할 원 질문이 든
-      // retryQuery)를 새로고침된 마지막 assistant 행으로 옮긴다.
-      const prevLast = prev[prev.length - 1];
-      const nextLast = next[next.length - 1];
-      if (prevLast?.role === "assistant" && prevLast.offer && nextLast?.role === "assistant") {
-        next[next.length - 1] = {
-          ...nextLast,
-          offer: prevLast.offer,
-          offerConsumed: prevLast.offerConsumed,
-          retryQuery: prevLast.retryQuery,
-        };
-      }
-      return next;
-    });
-  }, []);
+  const refreshMessages = useCallback(
+    async (sessionId: string): Promise<ChatMessage | null> => {
+      const res = await fetch(`/api/sessions/${sessionId}`);
+      if (!res.ok) return null;
+      const body = (await res.json()) as SessionDetailApiResponse;
+      if (activeSessionIdRef.current !== sessionId) return null;
+      const refreshed = mapSessionMessages(body.messages);
+      setMessages((prev) => {
+        const next = [...refreshed];
+        // The offer buttons are live-stream-only (webapp-spec S27), so
+        // mapSessionMessages never restores `offer` from metadata — but this
+        // internal id swap runs right after `done` and must not eat a
+        // just-offered turn's buttons. Carry the live turn's offer state (and
+        // its retryQuery, which holds the original question to resend) onto
+        // the refreshed last assistant row.
+        // 제안 버튼은 라이브 스트림 전용이라(webapp-spec S27)
+        // mapSessionMessages는 metadata에서 `offer`를 복원하지 않는다 — 그런데
+        // 이 내부 id 교체는 `done` 직후 실행되므로 방금 제안된 턴의 버튼을
+        // 지워버리면 안 된다. 라이브 턴의 offer 상태(와 재전송할 원 질문이 든
+        // retryQuery)를 새로고침된 마지막 assistant 행으로 옮긴다.
+        const prevLast = prev[prev.length - 1];
+        const nextLast = next[next.length - 1];
+        if (prevLast?.role === "assistant" && prevLast.offer && nextLast?.role === "assistant") {
+          next[next.length - 1] = {
+            ...nextLast,
+            offer: prevLast.offer,
+            offerConsumed: prevLast.offerConsumed,
+            retryQuery: prevLast.retryQuery,
+          };
+        }
+        return next;
+      });
+      const lastAssistant = [...refreshed].reverse().find((message) => message.role === "assistant");
+      return lastAssistant ?? null;
+    },
+    [],
+  );
 
   const patchMessageById = useCallback((id: string, patch: Partial<ChatMessage>) => {
     setMessages((prev) => prev.map((m) => (m.id === id ? { ...m, ...patch } : m)));
   }, []);
+
+  // Follow-up chips arrive after the answer is already on screen (운하 2026-12-19).
+  // 후속 질문 칩은 답이 이미 화면에 뜬 뒤에 온다 (운하 2026-12-19).
+  const loadFollowUps = useCallback(
+    async (messageId: string) => {
+      if (!isPersistedMessageId(messageId)) return;
+      cancelFollowUps();
+      const controller = new AbortController();
+      followUpsAbortRef.current = controller;
+      try {
+        const res = await fetch(`/api/messages/${messageId}/followups`, {
+          signal: controller.signal,
+        });
+        if (!res.ok) return;
+        const body = (await res.json()) as { questions?: unknown };
+        const questions = Array.isArray(body.questions)
+          ? body.questions.filter((q): q is string => typeof q === "string")
+          : [];
+        if (controller.signal.aborted) return;
+        patchMessageById(messageId, { followUps: questions });
+      } catch {
+        // Aborted or failed: no chips; the answer is already shown.
+        // 취소·실패: 칩 없음. 답은 이미 표시됐다.
+      } finally {
+        if (followUpsAbortRef.current === controller) followUpsAbortRef.current = null;
+      }
+    },
+    [cancelFollowUps, patchMessageById],
+  );
 
   const deleteSession = useCallback(
     async (id: string) => {
@@ -443,6 +499,7 @@ export function useChatStream() {
       // `done` 후 새로고침이 DB created_at을 가져올 때까지 클라이언트 시각으로
       // 대신한다 (webapp-spec S29).
       const createdAt = new Date().toISOString();
+      cancelFollowUps();
 
       setMessages((prev) => [
         ...prev,
@@ -532,7 +589,19 @@ export function useChatStream() {
               patchAssistant({ status: "done", offer: event.offer, paidUntil: event.paid_until });
               setRemaining(event.remaining);
               void loadSessions();
-              void refreshMessages(event.session_id);
+              void refreshMessages(event.session_id).then((last) => {
+                if (
+                  isLive() &&
+                  last &&
+                  last.route &&
+                  FOLLOW_UP_ROUTES.has(last.route) &&
+                  last.status === "done" &&
+                  last.followUps === undefined &&
+                  isPersistedMessageId(last.id)
+                ) {
+                  void loadFollowUps(last.id);
+                }
+              });
               break;
             case "error":
               patchAssistant({ status: "error", errorMessage: event.error.message });
@@ -556,7 +625,7 @@ export function useChatStream() {
         }
       }
     },
-    [loadSessions, refreshMessages, markAnswering],
+    [loadSessions, refreshMessages, markAnswering, cancelFollowUps, loadFollowUps],
   );
 
   // Attachments already linked to the failed user message can't be reused

@@ -75,6 +75,9 @@ export interface ChatMessage {
   // End of the paid window when Claude wrote this answer (ADR-033).
   // Claude가 이 답을 썼을 때 유료 창이 끝나는 시각 (ADR-033).
   paidUntil?: string;
+  // Follow-up question chips for this answer (운하 결정 2026-12-19).
+  // 이 답의 후속 질문 칩 (운하 결정 2026-12-19).
+  followUps?: string[];
 }
 
 // A just-streamed message carries a client-only turn id (see nextTurnId in

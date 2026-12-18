@@ -155,6 +155,7 @@ export default function ChatPage() {
               onFeedback={setFeedback}
               onFeedbackReason={sendFeedbackReason}
               onCitationFeedback={setCitationFeedback}
+              onFollowUp={(question) => setPrefill({ text: question })}
               onAcceptOffer={acceptOffer}
               offerLocked={isStreaming}
             />

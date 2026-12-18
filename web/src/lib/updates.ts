@@ -58,6 +58,14 @@ export const KIND_LABELS: Record<UpdateKind, string> = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.11",
+    date: "2026-12-19",
+    title: "후속 질문 칩",
+    items: [
+      { kind: "new", text: "답을 본 뒤 이어서 물어볼 만한 질문을 눌러 입력창에 채울 수 있습니다. 보내기는 직접 누릅니다." },
+    ],
+  },
+  {
     version: "1.10",
     date: "2026-12-19",
     title: "근거 안 맞아요 표시",

@@ -201,6 +201,30 @@ function ErrorCard({ message, onRetry }: { message: string; onRetry?: () => void
   );
 }
 
+function FollowUpChips({
+  questions,
+  onPick,
+}: {
+  questions: string[];
+  onPick: (question: string) => void;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-1.5 pt-1">
+      <span className="text-micro text-taupe">이어서 물어보기</span>
+      {questions.map((question) => (
+        <button
+          key={question}
+          type="button"
+          onClick={() => onPick(question)}
+          className="inline-flex min-h-8 max-w-full items-center rounded-full border border-hairline bg-canvas px-3 py-1 text-left text-body-sm text-mocha transition-colors hover:border-hairline-strong hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          {question}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export function MessageList({
   messages,
   ragLabel,
@@ -209,6 +233,7 @@ export function MessageList({
   onFeedback,
   onFeedbackReason,
   onCitationFeedback,
+  onFollowUp,
   onAcceptOffer,
   offerLocked = false,
 }: {
@@ -223,6 +248,9 @@ export function MessageList({
   // Toggles one document citation's “안 맞아요” mark on my answer.
   // 내 답의 문서 인용 하나의 “안 맞아요” 표시를 켜고 끈다.
   onCitationFeedback?: (messageId: string, marker: number) => void;
+  // Clicking a follow-up chip fills the composer (never sends by itself).
+  // 후속 질문 칩을 누르면 입력창만 채운다 (스스로 보내지 않는다).
+  onFollowUp?: (question: string) => void;
   onAcceptOffer?: (messageId: string, mode: FallbackMode) => void;
   offerLocked?: boolean;
 }) {
@@ -299,6 +327,12 @@ export function MessageList({
                 <SourceChips citations={message.citations ?? []} citationFeedback={citationFeedback} />
               )}
               {webCitations.length > 0 && <WebSourceList citations={webCitations} />}
+              {message.status === "done" &&
+                onFollowUp &&
+                message.followUps &&
+                message.followUps.length > 0 && (
+                  <FollowUpChips questions={message.followUps} onPick={onFollowUp} />
+                )}
               {onAcceptOffer && message.status === "done" && message.offer === "web_search" && (
                 <OfferButtons
                   consumed={message.offerConsumed === true}
