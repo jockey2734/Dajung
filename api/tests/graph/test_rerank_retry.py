@@ -15,7 +15,7 @@ from api.app.graph.state import Route, State
 
 
 def _patch_scores(monkeypatch: pytest.MonkeyPatch, scores: list[float]) -> None:
-    def fake_rerank(query: str, candidates: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    def fake_rerank(query: str, candidates: list[dict[str, Any]], **_: Any) -> list[dict[str, Any]]:
         return [{"payload": {"i": i}, "rerank_score": s} for i, s in enumerate(scores)]
 
     monkeypatch.setattr(rerank_mod, "rerank", fake_rerank)
@@ -181,3 +181,41 @@ def test_a_good_first_follow_up_search_never_asks_for_a_rewrite(
     monkeypatch.setattr(rerank_mod, "standalone_question", boom)
     out = rerank_mod.rerank_node(_state(Route.KNOWLEDGE_QUERY, 0, "더 자세히", _EARLIER))
     assert out["route_after"] == "generate"
+
+
+def test_a_minutes_question_asks_for_minutes_first_and_cuts_on_the_best_score(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Eval D-03 (2026-12-18): minutes put first can score below the rest; the cut must
+    # still look at the best score, or the answer would be dropped.
+    # 평가 D-03 (2026-12-18): 앞에 둔 회의록은 나머지보다 낮을 수 있다. 컷은 여전히 가장
+    # 높은 점수를 봐야 답이 버려지지 않는다.
+    seen: dict[str, Any] = {}
+
+    def fake_rerank(
+        query: str, candidates: list[dict[str, Any]], **kwargs: Any
+    ) -> list[dict[str, Any]]:
+        seen.update(kwargs)
+        return [{"payload": {}, "rerank_score": 0.03}, {"payload": {}, "rerank_score": 0.56}]
+
+    monkeypatch.setattr(rerank_mod, "rerank", fake_rerank)
+    out = rerank_mod.rerank_node(
+        _state(Route.KNOWLEDGE_QUERY, 0, "회의록에서 예산 관련해서 결정한 내용 있어?")
+    )
+    assert seen == {"minutes_first": True}
+    assert out["route_after"] == "generate"
+    assert out["rerank_borderline"] is False
+
+
+def test_other_questions_do_not_ask_for_minutes_first(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: dict[str, Any] = {}
+
+    def fake_rerank(
+        query: str, candidates: list[dict[str, Any]], **kwargs: Any
+    ) -> list[dict[str, Any]]:
+        seen.update(kwargs)
+        return [{"payload": {}, "rerank_score": 0.9}]
+
+    monkeypatch.setattr(rerank_mod, "rerank", fake_rerank)
+    rerank_mod.rerank_node(_state(Route.KNOWLEDGE_QUERY, 0, "회의는 보통 언제 해?"))
+    assert seen == {"minutes_first": False}

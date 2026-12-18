@@ -16,6 +16,7 @@ from api.app.graph.condense import standalone_question
 from api.app.graph.followup import followup_search_text
 from api.app.graph.state import Route, State
 from api.app.rag.clock_words import with_clock_words
+from api.app.rag.minutes_question import asks_for_minutes
 from api.app.rag.rerank_text import strip_request_phrase
 from api.app.rag.reranker import rerank
 
@@ -47,11 +48,19 @@ def rerank_node(state: State) -> dict[str, Any]:
     scored = state.get("followup_query") or question
     # The other spelling of an hour scores too: "저녁 6시" also as "18시" (rag/clock_words).
     # 시각의 다른 표기도 채점에 넣는다: "저녁 6시"는 "18시"로도 (rag/clock_words).
-    reranked = rerank(with_clock_words(strip_request_phrase(scored)), state["candidates"])
+    # A question that names the minutes gets minutes chunks first (rag/minutes_question).
+    # 회의록을 가리키는 질문은 회의록 청크를 앞에 받는다 (rag/minutes_question).
+    reranked = rerank(
+        with_clock_words(strip_request_phrase(scored)),
+        state["candidates"],
+        minutes_first=asks_for_minutes(question),
+    )
     retries = state.get("retries", 0)
     route = state["route"]
 
-    top = float(reranked[0]["rerank_score"]) if reranked else 0.0
+    # The best score, not the first: minutes put first may score below the rest.
+    # 첫 번째가 아니라 가장 높은 점수: 앞에 둔 회의록은 나머지보다 낮을 수 있다.
+    top = max((float(item["rerank_score"]) for item in reranked), default=0.0)
     if top < settings.rerank_threshold:
         retry = _followup_retry(state, question, retries)
         if retry is not None:

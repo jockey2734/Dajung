@@ -21,6 +21,7 @@ from typing import TYPE_CHECKING, Any
 import httpx
 
 from api.app.core.config import settings
+from api.app.ingest.metadata import MINUTES_CATEGORY
 
 if TYPE_CHECKING:
     from FlagEmbedding import FlagReranker
@@ -295,16 +296,22 @@ def _with_curated_source(
     return chosen if best is None else [*chosen, best]
 
 
-def rerank(query: str, candidates: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def rerank(
+    query: str, candidates: list[dict[str, Any]], *, minutes_first: bool = False
+) -> list[dict[str, Any]]:
     """Precision-sort candidate dicts; return the top rerank_top_k with scores.
 
     후보 dict를 정밀 정렬해 상위 rerank_top_k를 점수와 함께 반환한다.
     Candidates are `{"payload": {...}, "score": float}` dicts (graph contract). One more
     may follow the top: the newest confident source, if the top has nothing as new, then
-    the best confident curated note, if none was chosen.
+    the best confident curated note, if none was chosen. With `minutes_first` (the
+    question names the minutes, rag/minutes_question), minutes chunks go ahead of the
+    rest, each group still by score, before the top is taken.
     후보는 `{"payload": {...}, "score": float}` dict다 (그래프 계약). 상위에 그만큼 새
     자료가 없으면 확신선 이상인 가장 최근 자료 하나가, 고른 자료에 정리 자료가 없으면
-    확신선 이상인 가장 좋은 정리 자료 하나가 뒤에 붙을 수 있다.
+    확신선 이상인 가장 좋은 정리 자료 하나가 뒤에 붙을 수 있다. `minutes_first`(질문이
+    회의록을 가리킴, rag/minutes_question)면 상위를 자르기 전에 회의록 청크를 앞에 둔다.
+    각 묶음 안은 그대로 점수순이다.
     """
     if not candidates:
         return []
@@ -327,4 +334,16 @@ def rerank(query: str, candidates: list[dict[str, Any]]) -> list[dict[str, Any]]
         key=lambda item: float(item["rerank_score"]),
         reverse=True,
     )
+    if minutes_first:
+        ranked = _minutes_ahead(ranked)
     return _with_curated_source(ranked, _with_newest_source(ranked))
+
+
+def _minutes_ahead(ranked: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Minutes chunks first, then the rest; each group keeps its score order.
+
+    회의록 청크를 먼저, 나머지를 뒤에. 각 묶음은 점수순을 지킨다.
+    """
+    minutes = [item for item in ranked if item["payload"].get("category") == MINUTES_CATEGORY]
+    rest = [item for item in ranked if item["payload"].get("category") != MINUTES_CATEGORY]
+    return [*minutes, *rest]
