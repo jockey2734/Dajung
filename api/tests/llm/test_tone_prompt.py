@@ -105,3 +105,13 @@ def test_the_current_value_follows_curated_notes_first() -> None:
     assert '"현재 정보"' in tone
     assert '"정리 자료"' in tone
     assert "학기(없으면 자료 이름)" in tone
+
+
+def test_disputes_rest_on_the_material_not_a_club_rulebook() -> None:
+    # Eval U6 2026-12-18: answers opened with "동아리 규약상 …" that no source held,
+    # echoing the old principle "동아리 규약·과거 기록을 1차 기준으로".
+    # 평가 U6 2026-12-18: 답이 자료에 없는 "동아리 규약상 …"으로 시작했다. 예전 원칙
+    # "동아리 규약·과거 기록을 1차 기준으로"를 따라 쓴 것이다.
+    tone = load_tone_prompt()
+    assert "동아리 규약" not in tone
+    assert "자료에 없는 규약이나 권장 기준을 근거로 대지 않는다" in tone
