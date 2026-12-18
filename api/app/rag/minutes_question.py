@@ -16,6 +16,13 @@ there is nothing to move.
 from __future__ import annotations
 
 import re
+from typing import Any
+
+from qdrant_client.models import Condition, FieldCondition, Filter, MatchValue, ScoredPoint
+
+from api.app.core.config import settings
+from api.app.ingest.metadata import MINUTES_CATEGORY
+from api.app.rag.qdrant_store import build_permission_filter, scroll_points
 
 _MINUTES = re.compile(r"회의록|회의\s*기록")
 
@@ -26,3 +33,44 @@ def asks_for_minutes(question: str) -> bool:
     질문이 회의록("회의록", "회의 기록")을 가리키면 True.
     """
     return bool(_MINUTES.search(question))
+
+
+def minutes_filter(user: dict[str, str]) -> Filter:
+    """Minutes chunks AND the user's permission filter.
+
+    회의록 청크 AND 사용자 권한 필터.
+    """
+    must: list[Condition | Filter] = [
+        FieldCondition(key="category", match=MatchValue(value=MINUTES_CATEGORY))
+    ]
+    perm = build_permission_filter(user)
+    if perm is not None:
+        must.append(perm)
+    return Filter(must=must)
+
+
+def with_minutes(
+    question: str, user: dict[str, str], hits: list[ScoredPoint]
+) -> list[dict[str, Any]]:
+    """Search hits as candidates, plus every visible minutes chunk when the question
+    names the minutes.
+
+    검색 결과를 후보로 만들고, 질문이 회의록을 가리키면 볼 수 있는 회의록 청크를 모두
+    더한다.
+    Asked about "예산", search missed the minutes that recorded 회비 decisions (eval D-03,
+    2026-12-18). The minutes are few, so all of them go to the reranker; the permission
+    filter is the same one search uses, so nobody gets a chunk search would not give them.
+    "예산"으로 물으면 검색이 회비 결정이 적힌 회의록을 놓쳤다 (평가 D-03, 2026-12-18).
+    회의록은 적어서 모두 리랭커로 보낸다. 권한 필터는 검색과 같아서 검색이 주지 않을
+    청크를 받는 사람은 없다.
+    """
+    candidates = [{"payload": hit.payload, "score": hit.score} for hit in hits]
+    if not asks_for_minutes(question):
+        return candidates
+    seen = {str(hit.id) for hit in hits}
+    extra = [
+        {"payload": point.payload, "score": 0.0}
+        for point in scroll_points(minutes_filter(user), settings.minutes_max_chunks)
+        if str(point.id) not in seen
+    ]
+    return [*candidates, *extra]
