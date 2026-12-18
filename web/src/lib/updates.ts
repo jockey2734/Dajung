@@ -64,6 +64,7 @@ export const RELEASES: Release[] = [
     items: [
       { kind: "new", text: "이용 안내 맨 위에서 최근에 바뀐 것을 볼 수 있습니다." },
       { kind: "new", text: "다정 AI가 처음 답하던 때부터 지금까지 바뀐 과정을 버전별로 모은 업데이트 기록이 생겼습니다." },
+      { kind: "better", text: "\u201c차가 처음인데 뭐부터 마셔 볼까?\u201d처럼 물었는데 맞는 자료가 없으면, 취향을 먼저 되묻습니다." },
     ],
   },
   {
