@@ -217,6 +217,8 @@
   --color-link: #0075de;
   --color-link-pressed: #005bab;
   --color-semantic-success: #1aae39;
+  /* Soft fill behind added lines in the version compare (운하 brief, 2026-12-18). */
+  --color-semantic-success-soft: #DDF2E2;
   --color-semantic-warning: #dd5b00;
   --color-semantic-error: #e03131;
   --color-semantic-error-soft: #fbe4e4;
@@ -401,6 +403,7 @@
   --color-link: #86B7EE;
   --color-link-pressed: #ABCDF4;
   --color-semantic-success: #5BC879;
+  --color-semantic-success-soft: #1E3324;
   --color-semantic-warning: #F0954A;
   --color-semantic-error: #F27A72;
   --color-semantic-error-soft: #3B2220;

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { NotePreview } from "@/components/notes/note-preview";
 import { EmptyState } from "@/components/shell/empty-state";
+import { DiffLines, VersionTabs } from "@/components/shell/version-diff";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -12,6 +13,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { diffLines, hasChanges } from "@/lib/line-diff";
 import { formatSaved } from "@/lib/use-info";
 import type {
   NoteResult,
@@ -55,6 +57,9 @@ export function NoteHistory({
   const [open, setOpen] = useState(false);
   const [versions, setVersions] = useState<NoteVersionSummary[]>([]);
   const [viewing, setViewing] = useState<NoteVersionOut | null>(null);
+  // The next older visible version, for 바뀐 점; null for the oldest.
+  // 바로 앞의 보이는 판 (바뀐 점용). 가장 오래된 판이면 null.
+  const [previous, setPrevious] = useState<NoteVersionOut | null>(null);
   const [pending, setPending] = useState<Pending | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -78,8 +83,16 @@ export function NoteHistory({
   }
 
   async function view(id: string) {
+    // Deleted (hidden) versions are skipped: compare with the version people saw before.
+    // 삭제(숨김)된 판은 건너뛴다: 사람들이 그 전에 보던 판과 비교한다.
+    const before = versions.slice(versions.findIndex((v) => v.version_id === id) + 1).find((v) => !v.hidden);
     try {
-      setViewing(await getVersion(id));
+      const [version, prev] = await Promise.all([
+        getVersion(id),
+        before ? getVersion(before.version_id) : Promise.resolve(null),
+      ]);
+      setViewing(version);
+      setPrevious(prev);
     } catch (e) {
       setMessage(e instanceof Error ? e.message : "판을 불러오지 못했습니다.");
     }
@@ -205,7 +218,10 @@ export function NoteHistory({
           <p className="text-body-sm-medium text-mocha">
             {label(viewing)} 판{viewing.semester ? ` · 학기 ${viewing.semester}` : ""}
           </p>
-          <NotePreview body={viewing.body} label={`${label(viewing)} 판 내용`} />
+          <VersionTabs
+            changes={previous ? <NoteChanges before={previous} after={viewing} label={label(previous)} /> : null}
+            content={<NotePreview body={viewing.body} label={`${label(viewing)} 판 내용`} />}
+          />
           <div>
             <Button variant="ghost" size="sm" onClick={() => setViewing(null)}>
               닫기
@@ -240,5 +256,36 @@ export function NoteHistory({
         </DialogContent>
       </Dialog>
     </section>
+  );
+}
+
+// The whole note compared line by line, plus the semester when it changed (운하 brief,
+// 2026-12-18).
+// 노트 전체를 줄 단위로 비교하고, 학기가 바뀌었으면 그것도 적는다 (운하 브리프, 2026-12-18).
+function NoteChanges({
+  before,
+  after,
+  label,
+}: {
+  before: NoteVersionOut;
+  after: NoteVersionOut;
+  label: string;
+}) {
+  const lines = diffLines(before.body, after.body);
+  const semesterChanged = before.semester !== after.semester;
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="text-caption text-taupe">앞 판({label})과 비교</p>
+      {semesterChanged && (
+        <p data-semester-change="" className="text-body-sm text-ink">
+          학기: {before.semester || "없음"} → {after.semester || "없음"}
+        </p>
+      )}
+      {hasChanges(lines) ? (
+        <DiffLines lines={lines} />
+      ) : (
+        !semesterChanged && <p className="text-body-sm text-taupe">앞 판과 내용이 같습니다.</p>
+      )}
+    </div>
   );
 }
