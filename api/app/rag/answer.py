@@ -188,6 +188,16 @@ def answer_reminder(question: str) -> str:
     return "\n".join(lines)
 
 
+def hint_line(hint: str | None) -> str:
+    """The rewritten follow-up under the question, or "" (rerank node's answer_hint).
+
+    질문 아래에 붙이는 다시 쓴 후속 질문, 없으면 "" (리랭크 노드의 answer_hint).
+    """
+    if not hint:
+        return ""
+    return f"\n질문 해석(앞 대화를 반영해 다시 쓴 것, 참고용): {hint}"
+
+
 BORDERLINE_NOTE = (
     "## 자료 주의\n"
     "아래 자료는 질문과 일부만 맞을 수 있다. 자료에 있는 내용만 답하고, 질문 가운데 "

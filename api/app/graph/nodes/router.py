@@ -143,6 +143,7 @@ async def router_node(state: State) -> dict[str, Any]:
             "retries": 0,
             "followup_query": None,
             "standalone_query": None,
+            "answer_hint": None,
             "role_hint": None,
             "semester_hint": None,
             "topic_hint": None,
@@ -203,5 +204,6 @@ async def router_node(state: State) -> dict[str, Any]:
         "retries": 0,
         "followup_query": None,
         "standalone_query": None,
+        "answer_hint": None,
         **hints,
     }

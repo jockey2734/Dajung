@@ -74,11 +74,33 @@ def rerank_node(state: State) -> dict[str, Any]:
             }
         if route in _GENERATE_FOR:
             return {"reranked": reranked, "route_after": "offer_web"}
-    return {
+    out: dict[str, Any] = {
         "reranked": reranked,
         "rerank_borderline": top < settings.rerank_confident,
         "route_after": _GENERATE_FOR.get(route, "generate"),
     }
+    hint = _answer_hint(state, question)
+    if hint is not None:
+        out["answer_hint"] = hint
+    return out
+
+
+def _answer_hint(state: State, question: str) -> str | None:
+    """The follow-up as a standalone question for the answer model, or None.
+
+    답변 모델에게 보여 줄 후속 질문의 독립 질문, 또는 None.
+    Only when a follow-up retry found the material. Search then read "earlier question +
+    message", but the answer model still saw only the message: asked "그중 첫 번째 차는 우림
+    온도가 몇 도야?", it once took "우림" for a tea name (eval F-01, 2026-12-18). The rewrite
+    names the tea; one already made for the second retry is reused.
+    후속 재시도로 자료를 찾았을 때만. 검색은 "앞 질문 + 메시지"로 했지만 답변 모델은
+    메시지만 봐서, "그중 첫 번째 차는 우림 온도가 몇 도야?"에서 "우림"을 차 이름으로 읽은
+    적이 있다 (평가 F-01, 2026-12-18). 다시 쓴 질문은 차 이름을 담는다. 두 번째 재시도에서
+    이미 만든 것이 있으면 그대로 쓴다.
+    """
+    if not state.get("followup_query"):
+        return None
+    return state.get("standalone_query") or standalone_question(question, state.get("history", []))
 
 
 def _followup_retry(state: State, question: str, retries: int) -> dict[str, str] | None:

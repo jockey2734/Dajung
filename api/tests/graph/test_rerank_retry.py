@@ -219,3 +219,51 @@ def test_other_questions_do_not_ask_for_minutes_first(monkeypatch: pytest.Monkey
     monkeypatch.setattr(rerank_mod, "rerank", fake_rerank)
     rerank_mod.rerank_node(_state(Route.KNOWLEDGE_QUERY, 0, "회의는 보통 언제 해?"))
     assert seen == {"minutes_first": False}
+
+
+def test_a_follow_up_found_by_its_retry_gets_a_rewrite_for_the_answer(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Eval F-01 (2026-12-18): the merged search text passed (0.418), but the answer model
+    # saw only "그중 첫 번째 차는 …". / 평가 F-01: 답변 모델은 메시지만 봤다.
+    _patch_scores(monkeypatch, [0.418])
+    asked: list[str] = []
+
+    def rewrite(question: str, history: list[dict[str, str]]) -> str:
+        asked.append(question)
+        return "기문홍차 우림 온도는 몇 도야?"
+
+    monkeypatch.setattr(rerank_mod, "standalone_question", rewrite)
+    state = _state(Route.KNOWLEDGE_QUERY, 1, "그중 첫 번째 차는 몇 도야?", _EARLIER)
+    state["followup_query"] = "다정은 어떤 동아리예요? 그중 첫 번째 차는 몇 도야?"
+    out = rerank_mod.rerank_node(state)
+    assert out["route_after"] == "generate"
+    assert out["answer_hint"] == "기문홍차 우림 온도는 몇 도야?"
+    assert asked == ["그중 첫 번째 차는 몇 도야?"]
+
+
+def test_the_second_retry_rewrite_is_reused_for_the_answer(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _patch_scores(monkeypatch, [0.9])
+
+    def no_call(question: str, history: list[dict[str, str]]) -> str:
+        raise AssertionError("the rewrite already exists")
+
+    monkeypatch.setattr(rerank_mod, "standalone_question", no_call)
+    state = _state(Route.HANDOVER_QUERY, 2, "그럼 학기 초엔?", _EARLIER)
+    state["followup_query"] = "총무는 학기 초에 무엇부터 해?"
+    state["standalone_query"] = "총무는 학기 초에 무엇부터 해?"
+    out = rerank_mod.rerank_node(state)
+    assert out["answer_hint"] == "총무는 학기 초에 무엇부터 해?"
+
+
+def test_a_question_answered_on_its_own_gets_no_rewrite(monkeypatch: pytest.MonkeyPatch) -> None:
+    _patch_scores(monkeypatch, [0.9])
+
+    def no_call(question: str, history: list[dict[str, str]]) -> str:
+        raise AssertionError("no follow-up retry ran")
+
+    monkeypatch.setattr(rerank_mod, "standalone_question", no_call)
+    out = rerank_mod.rerank_node(_state(Route.KNOWLEDGE_QUERY, 0, "기문홍차 몇 도?", _EARLIER))
+    assert "answer_hint" not in out
