@@ -108,6 +108,9 @@ describe("FeedbackTab", () => {
     const user = userEvent.setup();
     render(<FeedbackTab />);
     await screen.findByText("아직 평가가 없습니다");
+    // Words, not 👍·👎 emoji (운하 2026-12-18).
+    // 👍·👎 이모지 대신 말로 (운하 2026-12-18).
+    expect(screen.getByText("답에 좋아요나 싫어요가 눌리면 여기에 모입니다.")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "전체 0" }));
 
@@ -170,6 +173,7 @@ describe("FeedbackTab polish (운하 2026-12-13)", () => {
     await user.click(await screen.findByRole("checkbox", { name: /미처리만 보기/ }));
     expect(urls.at(-1)).toContain("unresolved=true");
     expect(await screen.findByText("미처리 피드백이 없습니다")).toBeInTheDocument();
+    expect(screen.getByText("싫어요를 받은 답을 모두 살펴봤습니다.")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "좋아요 1" }));
     expect(screen.queryByRole("checkbox", { name: /미처리만 보기/ })).toBeNull();

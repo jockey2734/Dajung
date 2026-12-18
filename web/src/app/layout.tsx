@@ -9,7 +9,8 @@ import {
   Noto_Serif_SC,
 } from "next/font/google";
 import { ServiceWorkerRegister } from "@/components/pwa/service-worker-register";
-import { THEME_BOOT_SCRIPT } from "@/lib/theme";
+import { ThemeColorSync } from "@/components/shell/theme-color-sync";
+import { THEME_BOOT_SCRIPT, THEME_COLORS } from "@/lib/theme";
 import "./globals.css";
 
 // Body and UI text: one Korean + Latin face on every device, with the weights the UI
@@ -93,7 +94,12 @@ export const metadata: Metadata = {
 // 반복 — Next 14+부터 theme-color가 `metadata`에서 이 별도 `viewport` export로
 // 옮겨졌다(브라우저 설치 프롬프트 크롬이 이걸 읽는다).
 export const viewport: Viewport = {
-  themeColor: "#422A1E",
+  // One tag per phone setting; ThemeColorSync then follows a saved choice (운하 2026-12-18).
+  // 휴대폰 설정마다 태그 하나. 저장한 선택은 ThemeColorSync가 따른다 (운하 2026-12-18).
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: THEME_COLORS.light },
+    { media: "(prefers-color-scheme: dark)", color: THEME_COLORS.dark },
+  ],
   // Lets env(safe-area-inset-*) report the iPhone home-bar inset (bottom tab bar).
   // env(safe-area-inset-*)가 아이폰 홈 바 여백을 알려 주게 한다 (아래 탭 바).
   viewportFit: "cover",
@@ -138,6 +144,7 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
       </head>
       <body className="antialiased">
+        <ThemeColorSync />
         <ServiceWorkerRegister />
         {children}
       </body>

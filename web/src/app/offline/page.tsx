@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Coffee } from "lucide-react";
 
 // Server Component, no client JS required to render or to "retry" — Link
 // always renders a real <a href>, so the browser can navigate on it even if
@@ -18,9 +19,11 @@ import Link from "next/link";
 export default function OfflinePage() {
   return (
     <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-room px-6 text-center">
-      <span aria-hidden className="text-[64px] leading-none">
-        🍵
-      </span>
+      {/* A cup icon instead of the old 🍵 emoji (icons, not emoji; 운하 2026-12-18). It is
+          inline SVG in the page itself, so it still draws with no network.
+          예전 🍵 이모지 대신 컵 아이콘 (이모지 대신 아이콘, 운하 2026-12-18). 페이지 안의
+          SVG라 네트워크가 없어도 그려진다. */}
+      <Coffee aria-hidden strokeWidth={1.5} className="size-16 text-primary" />
       <p className="text-heading-3 text-ink">인터넷을 연결하시오</p>
       <Link
         href="/"

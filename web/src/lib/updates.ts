@@ -58,6 +58,16 @@ export const KIND_LABELS: Record<UpdateKind, string> = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.8.1",
+    date: "2026-12-18",
+    title: "어두운 화면의 주소창",
+    items: [
+      { kind: "fix", text: "어두운 화면을 쓰면 휴대폰 주소창도 어두운 색으로 바뀝니다." },
+      { kind: "better", text: "오프라인 안내와 답을 찾는 단계 표시에서 이모지와 글자 기호 대신 아이콘을 씁니다." },
+      { kind: "better", text: "피드백 탭의 빈 화면 안내를 이모지 대신 말로 적었습니다.", audience: "owner" },
+    ],
+  },
+  {
     version: "1.8",
     date: "2026-12-18",
     title: "찻장 변경 기록",
