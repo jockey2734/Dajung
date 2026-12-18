@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { exampleQuestions } from "@/components/chat/chat-empty-state";
 import { CitationDemo } from "@/components/guide/citation-demo";
+import { WhatsNew } from "@/components/guide/whats-new";
 import {
   type GuideCallout,
   type GuideCard,
@@ -166,6 +167,9 @@ export function GuideContent({
   const rootRef = useRef<HTMLDivElement>(null);
 
   const items: NavItem[] = [
+    // Search narrows the page to matching cards, so 새로 생긴 것 steps aside.
+    // 검색은 맞는 카드만 남기므로 새로 생긴 것은 잠시 빠진다.
+    ...(searching ? [] : [{ id: "new", label: "새로 생긴 것" }]),
     { id: "roles", label: "역할별 할 수 있는 일" },
     ...topics.map((topic) => ({ id: topic, label: TOPIC_LABELS[topic] })),
     { id: "support", label: "문의" },
@@ -273,6 +277,15 @@ export function GuideContent({
       </aside>
 
       <div data-guide-column="" className="flex max-w-2xl min-w-0 flex-col pt-6 lg:col-start-2 lg:row-start-2 lg:pt-0">
+        {/* Newest releases first, then the rest of the handbook (운하 brief, 2026-12-18).
+            최신 버전을 먼저, 그다음 안내서 (운하 브리프, 2026-12-18). */}
+        {!searching && (
+          <WhatsNew
+            role={role}
+            id={anchor("new")}
+            className={cn("-mx-3 mb-8 border-b border-hairline px-3 pb-8", SCROLL_MARGIN)}
+          />
+        )}
         <RoleComparison role={role} />
 
         {shown.length > 0 ? (

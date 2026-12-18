@@ -1,0 +1,323 @@
+import { canAccessAdmin } from "@/lib/admin-access";
+import { isExecutive } from "@/lib/roles";
+import type { Role } from "@/types/admin";
+
+// The 다정 AI service history: every release from the first answers to now (운하 brief,
+// 2026-12-18). Pure data so 이용 안내 shows the newest few, /guide/updates shows all, and
+// tests can check the version rules. Newest release first.
+// 다정 AI 서비스 기록: 첫 답부터 지금까지의 모든 버전 (운하 브리프, 2026-12-18). 이용 안내는
+// 최신 몇 개, /guide/updates는 전부를 보이고, 테스트가 버전 규칙을 확인하도록 순수 데이터로 둔다.
+// 최신 버전이 먼저.
+//
+// Version rule (운하 2026-12-18):
+// - major = MVP stage: 0 = before the public launch, 1 = MVP1 (launched 2026-12-09),
+//   2 = MVP2 budget AI, 3 = MVP3.
+// - minor goes up when a deploy brings anything new (a page or a feature).
+// - patch goes up when a deploy only polishes or fixes.
+// - Changes that go live together share one version. Before launch, versions are
+//   milestones; from launch to 2026-12-18 they are grouped by Korean deploy date.
+// 버전 규칙 (운하 2026-12-18):
+// - 앞 = MVP 단계: 0 = 공개 출시 전, 1 = MVP1 (2026-12-09 출시), 2 = MVP2 예산 AI, 3 = MVP3.
+// - 가운데 = 새것(페이지·기능)이 든 배포.
+// - 끝 = 다듬기·고침만 있는 배포.
+// - 함께 나간 변경은 한 버전. 출시 전은 큰 단계로 묶었고, 출시부터 2026-12-18까지는 한국 날짜별로 묶었다.
+//
+// Copy rules: user-facing words, no people's names, no limit numbers (they live in api
+// config and would go stale), no hidden surprises spoiled.
+// 문구 규칙: 쓰는 사람의 말로, 사람 이름 없이, 한도 숫자 없이(api 설정에 있어 낡는다),
+// 숨은 재미는 미리 밝히지 않는다.
+
+export type UpdateKind = "new" | "better" | "fix";
+
+// Who may read an item: everyone, 집행부 and up, the admin page (owner, president), owner.
+// 누가 읽을 수 있는가: 모두, 집행부 이상, 관리자 페이지(운영자·회장), 운영자.
+export type UpdateAudience = "all" | "staff" | "admin" | "owner";
+
+export interface UpdateItem {
+  kind: UpdateKind;
+  text: string;
+  audience?: UpdateAudience;
+}
+
+export interface Release {
+  version: string;
+  // Korean date, YYYY-MM-DD.
+  // 한국 날짜, YYYY-MM-DD.
+  date: string;
+  title: string;
+  items: UpdateItem[];
+}
+
+export const LAUNCH_VERSION = "1.0";
+
+export const KIND_LABELS: Record<UpdateKind, string> = {
+  new: "새 기능",
+  better: "개선",
+  fix: "고침",
+};
+
+export const RELEASES: Release[] = [
+  {
+    version: "1.6",
+    date: "2026-12-18",
+    title: "새로 생긴 것과 업데이트 기록",
+    items: [
+      { kind: "new", text: "이용 안내 맨 위에서 최근에 바뀐 것을 볼 수 있습니다." },
+      { kind: "new", text: "다정 AI가 처음 답하던 때부터 지금까지 바뀐 과정을 버전별로 모은 업데이트 기록이 생겼습니다." },
+    ],
+  },
+  {
+    version: "1.5.2",
+    date: "2026-12-18",
+    title: "동아리에 관한 답 다듬기",
+    items: [
+      { kind: "better", text: "창립이나 이름 뜻처럼 동아리 자체에 관한 질문에 동아리 기본 정보를 근거로 답합니다." },
+      { kind: "better", text: "앞 답의 목록에서 “두 번째 거”처럼 골라 물으면 이어지는 질문으로 알아듣습니다." },
+      { kind: "better", text: "회의록을 콕 집어 물으면 회의록을 먼저 찾아봅니다.", audience: "admin" },
+    ],
+  },
+  {
+    version: "1.5.1",
+    date: "2026-12-17",
+    title: "답 다듬기",
+    items: [
+      { kind: "better", text: "물어본 기간에 맞는 자료로만 답합니다." },
+      { kind: "better", text: "차의 건강 효능은 단정하지 않습니다." },
+      { kind: "better", text: "자료에서 답을 못 찾았을 때, 무엇을 고르라는 질문이면 무엇을 고를지 다시 묻습니다." },
+    ],
+  },
+  {
+    version: "1.5",
+    date: "2026-12-16",
+    title: "다크 모드 ‘저녁 찻집’",
+    items: [
+      { kind: "new", text: "오른쪽 위 달·해 버튼으로 어두운 화면과 밝은 화면을 바꿉니다. 고른 적이 없으면 기기 설정을 따릅니다." },
+      { kind: "new", text: "찻장 항목에 용기 모양(스킨)을 고를 수 있고, 운남 보이차 병차는 남은 양에 따라 모습이 바뀝니다." },
+      { kind: "better", text: "이용 안내가 목차가 붙은 한 단 안내서로 바뀌었습니다." },
+      { kind: "better", text: "활동 기록이 종이 일지처럼 바뀌었습니다." },
+      { kind: "better", text: "활동 기록 작성 창이 더 빠르고 깔끔해졌습니다.", audience: "staff" },
+      { kind: "better", text: "차·커피·도구 정리 자료는 이제 운영자만 고치고, 집행부는 읽기만 합니다.", audience: "staff" },
+    ],
+  },
+  {
+    version: "1.4",
+    date: "2026-12-15",
+    title: "활동 기록과 나무 찻장",
+    items: [
+      { kind: "new", text: "활동 탭이 생겼습니다. 학기별 동아리 활동과 그날 나온 차, 맛·향을 봅니다. 기록은 집행부가 남깁니다." },
+      { kind: "new", text: "답마다 복사 버튼이 생겼습니다." },
+      { kind: "better", text: "찻장이 나무 찻장 선반으로 바뀌었고, 부족한 것만 걸러 볼 수 있습니다." },
+      { kind: "better", text: "답이 상자 없이 읽기 편해졌고, 근거가 답 아래 칩으로 모였습니다." },
+      { kind: "better", text: "개인정보 동의 화면을 한눈에 읽히게 다시 만들었습니다." },
+      { kind: "better", text: "올린 자료 속 학번·전화번호·계좌번호는 가려서 저장합니다.", audience: "staff" },
+      { kind: "better", text: "자료·정보 화면을 한 장짜리로 정리했습니다.", audience: "staff" },
+      { kind: "better", text: "내 정보 화면을 한 장짜리로 정리했습니다." },
+    ],
+  },
+  {
+    version: "1.3",
+    date: "2026-12-13",
+    title: "화면 전체 다듬기",
+    items: [
+      { kind: "new", text: "대화 목록에서 제목으로 지난 대화를 찾을 수 있습니다." },
+      { kind: "new", text: "찻장에서 남은 양을 바로 고치고, 다 마신 것은 ‘다 마심’으로 표시합니다." },
+      { kind: "new", text: "자료 목록에서 파일을 누르면 내용을 미리 봅니다. 종류·연도로 거를 수 있습니다.", audience: "staff" },
+      { kind: "better", text: "근거 번호에 마우스를 올리면 답에 쓰인 문장 근처를 보여 줍니다." },
+      { kind: "better", text: "로그인과 가입이 한 카드에 모였습니다." },
+      { kind: "better", text: "명예의 전당 카드에 도장 모양 이니셜이 생겼습니다." },
+      { kind: "better", text: "관리자 페이지 탭과 표를 정리했습니다.", audience: "admin" },
+      { kind: "new", text: "시스템 탭에서 서비스 상태를 봅니다.", audience: "owner" },
+    ],
+  },
+  {
+    version: "1.2",
+    date: "2026-12-12",
+    title: "연혁과 명예의 전당",
+    items: [
+      { kind: "new", text: "연혁 페이지에서 창립부터 지금까지 다정이 걸어온 길을 봅니다." },
+      { kind: "new", text: "명예의 전당이 생겼습니다. 본인 동의를 받은 사람만 올라갑니다." },
+      { kind: "better", text: "일반 부원도 창립 같은 동아리 기본 정보를 물어볼 수 있습니다." },
+      { kind: "better", text: "차 이름의 한자가 깨지지 않게 글꼴을 더했습니다." },
+    ],
+  },
+  {
+    version: "1.1",
+    date: "2026-12-10",
+    title: "사진 질문과 모두의 찻장",
+    items: [
+      { kind: "new", text: "차 봉지·병 라벨 사진을 올리면 사진 속 글자(한자 포함)를 읽어 함께 답합니다." },
+      { kind: "new", text: "일반 부원도 찻장을 볼 수 있습니다." },
+      { kind: "new", text: "싫어요를 누를 때 이유를 남길 수 있습니다." },
+      { kind: "new", text: "집행부가 자료를 직접 올릴 수 있습니다.", audience: "staff" },
+      { kind: "new", text: "일반 부원에게 찻장 편집을 허락할 수 있습니다.", audience: "admin" },
+      { kind: "new", text: "피드백 탭과 대화 탭이 생겼습니다.", audience: "owner" },
+      { kind: "better", text: "찻장·정보·관리자 화면이 휴대폰에 맞게 바뀌었고, 근거 번호를 눌러 볼 수 있습니다." },
+    ],
+  },
+  {
+    version: "1.0",
+    date: "2026-12-09",
+    title: "공개 출시",
+    items: [
+      { kind: "new", text: "다정 AI를 부원 모두에게 열었습니다." },
+      { kind: "new", text: "휴대폰에서는 아래 탭 막대로 페이지를 옮겨 다닙니다." },
+      { kind: "new", text: "가입할 때 개인정보 안내를 읽고 동의합니다." },
+      { kind: "new", text: "정보 페이지에서 회비·쓰는 플랫폼 같은 지금 기준의 동아리 정보를 고칩니다.", audience: "staff" },
+      { kind: "new", text: "자료 페이지에서 정리 자료를 직접 고칩니다.", audience: "staff" },
+      { kind: "better", text: "새 글꼴과 페이지마다 다른 색을 입혔고, 지난 대화는 날짜별 책장에 꽂힙니다." },
+      { kind: "better", text: "인사말에는 자료를 찾지 않고 바로 답합니다." },
+    ],
+  },
+  {
+    version: "0.10",
+    date: "2026-12-08",
+    title: "일반 부원 계정과 이용 안내",
+    items: [
+      { kind: "new", text: "일반 부원 계정이 생겼습니다. 차·커피·도구 정리 자료로 답합니다." },
+      { kind: "new", text: "이용 안내 페이지와 문의처가 생겼습니다." },
+      { kind: "better", text: "실패한 답은 질문 횟수에 세지 않습니다." },
+      { kind: "new", text: "로컬 모델이 연달아 실패하면 잠시 유료 모델(Claude)이 대신 답하고, 답에 표시가 붙습니다.", audience: "staff" },
+      { kind: "new", text: "질문 한도 탭에서 계정별 오늘 질문 수를 보고 조정합니다.", audience: "admin" },
+      { kind: "new", text: "매일 백업하고, 백업 상태를 볼 수 있습니다.", audience: "owner" },
+    ],
+  },
+  {
+    version: "0.9",
+    date: "2026-12-07",
+    title: "더 똑똑한 답과 내 정보",
+    items: [
+      { kind: "new", text: "내 정보에서 별명·비밀번호와 다정 AI의 메모리를 관리합니다." },
+      { kind: "better", text: "가장 최근 자료로 답하고, 예전 값은 지난 기록으로 알려 줍니다." },
+      { kind: "better", text: "앞 질문에 이어 묻는 말을 알아듣습니다." },
+      { kind: "better", text: "“저녁 6시”와 “18시”를 같은 시간으로 찾습니다." },
+      { kind: "new", text: "“어떤 자료가 있어?”라고 물으면 자료 목록으로 답합니다.", audience: "staff" },
+    ],
+  },
+  {
+    version: "0.8",
+    date: "2026-12-05",
+    title: "로컬 모델로 답하기",
+    items: [
+      { kind: "new", text: "답을 동아리 서버의 로컬 모델이 씁니다. 이때부터 웹 검색 제안은 쉬고 있습니다." },
+      { kind: "new", text: "답을 기다리는 동안 진행 단계와 차 상식 카드를 보여 줍니다." },
+      { kind: "better", text: "새로고침하거나 다른 대화로 옮겨도 쓰던 답이 끊기지 않습니다." },
+      { kind: "new", text: "대화 목록에서 대화 이름을 바꿀 수 있습니다." },
+      { kind: "new", text: "찻장 항목에 봉지·통 수와 무게를 적습니다." },
+    ],
+  },
+  {
+    version: "0.7",
+    date: "2026-12-02",
+    title: "스캔 PDF 읽기",
+    items: [
+      { kind: "new", text: "글자가 없는 스캔 PDF도 읽어 자료로 씁니다." },
+      { kind: "better", text: "질문 분류를 동아리 서버의 로컬 모델이 합니다." },
+      { kind: "better", text: "차나 용어를 다른 이름으로 물어도 찾아 줍니다." },
+    ],
+  },
+  {
+    version: "0.6",
+    date: "2026-11-02",
+    title: "PDF를 더 정확하게",
+    items: [
+      { kind: "better", text: "PDF 자료의 글과 표를 더 정확하게 읽습니다." },
+      { kind: "better", text: "자료 조각마다 문서의 목적을 붙여 검색이 정확해졌습니다." },
+    ],
+  },
+  {
+    version: "0.5",
+    date: "2026-09-14",
+    title: "날짜와 환율",
+    items: [
+      { kind: "new", text: "대화 메시지에 보낸 시간이 보입니다." },
+      { kind: "better", text: "오늘 날짜를 알고 답하고, 환율이 필요한 질문에는 그날 환율을 참고합니다." },
+    ],
+  },
+  {
+    version: "0.4",
+    date: "2026-07-18",
+    title: "웹 검색 제안",
+    items: [{ kind: "new", text: "자료에 답이 없으면 웹에서 찾아볼지 묻고, 웹 출처를 함께 보여 줬습니다." }],
+  },
+  {
+    version: "0.3",
+    date: "2026-07-13",
+    title: "관리자 페이지",
+    items: [
+      { kind: "new", text: "계정·회장 권한 이양·통과번호·학기별 명단·문서를 관리하는 관리자 페이지가 생겼습니다.", audience: "admin" },
+      { kind: "new", text: "통과번호로 가입합니다." },
+    ],
+  },
+  {
+    version: "0.2",
+    date: "2026-07-09",
+    title: "웹 화면 첫 판",
+    items: [
+      { kind: "new", text: "채팅 화면이 생겼습니다. 답이 쓰이는 대로 보이고, 지난 대화가 목록에 남습니다." },
+      { kind: "new", text: "찻장 화면과 자료 목록이 생겼습니다." },
+      { kind: "new", text: "휴대폰 홈 화면에 앱처럼 추가할 수 있습니다." },
+      { kind: "new", text: "답에 좋아요·싫어요를 누를 수 있습니다." },
+    ],
+  },
+  {
+    version: "0.1",
+    date: "2026-07-07",
+    title: "첫 답",
+    items: [
+      { kind: "new", text: "동아리 자료를 찾아 근거 번호와 함께 답하는 다정 AI의 첫 판입니다." },
+      { kind: "new", text: "권한 밖 자료는 찾는 단계에서부터 빼고 답합니다." },
+    ],
+  },
+];
+
+// null = /auth/me failed: like the guide, show the 집행부 view but never the admin part.
+// null = /auth/me 실패: 이용 안내처럼 집행부 보기로, 관리 부분은 보이지 않는다.
+export function canSee(audience: UpdateAudience = "all", role: Role | null): boolean {
+  switch (audience) {
+    case "all":
+      return true;
+    case "staff":
+      return role === null || isExecutive(role);
+    case "admin":
+      return role !== null && canAccessAdmin(role);
+    case "owner":
+      return role === "owner";
+  }
+}
+
+export function visibleItems(release: Release, role: Role | null): UpdateItem[] {
+  return release.items.filter((item) => canSee(item.audience, role));
+}
+
+export function isLaunched(release: Release): boolean {
+  return majorOf(release.version) >= 1;
+}
+
+function majorOf(version: string): number {
+  return Number(version.split(".")[0]);
+}
+
+export const CURRENT_RELEASE: Release = RELEASES[0];
+
+// The newest releases that have something this role can read, for 이용 안내.
+// 이용 안내용: 이 역할이 읽을 것이 있는 최신 버전들.
+export function latestReleases(role: Role | null, count = 3): Release[] {
+  return RELEASES.filter((release) => visibleItems(release, role).length > 0).slice(0, count);
+}
+
+// "2026-12-16" -> "2026.12.16"
+export function formatReleaseDate(date: string): string {
+  return date.replaceAll("-", ".");
+}
+
+// Compare two versions: negative when a < b.
+// 두 버전 비교: a < b면 음수.
+export function compareVersions(a: string, b: string): number {
+  const pa = a.split(".").map(Number);
+  const pb = b.split(".").map(Number);
+  for (let i = 0; i < 3; i += 1) {
+    const diff = (pa[i] ?? 0) - (pb[i] ?? 0);
+    if (diff !== 0) return diff;
+  }
+  return 0;
+}

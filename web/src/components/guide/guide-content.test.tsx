@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { GuideContent } from "./guide-content";
+import { CURRENT_RELEASE, RELEASES } from "@/lib/updates";
 import type { SupportContact } from "@/lib/support";
 
 afterEach(() => {
@@ -32,7 +33,7 @@ describe("GuideContent (2026-12-13)", () => {
     // Everyone sees all three columns.
     // 모두 세 칸을 다 본다.
     expect(screen.getByText("회장·운영자")).toBeInTheDocument();
-    expect(contents()).toEqual(["역할별 할 수 있는 일", "질문하기", "찻장·자료·정보", "연혁·활동", "내 정보", "문의"]);
+    expect(contents()).toEqual(["새로 생긴 것", "역할별 할 수 있는 일", "질문하기", "찻장·자료·정보", "연혁·활동", "내 정보", "문의"]);
     expect(heading("관리")).not.toBeInTheDocument();
     expect(heading("자료")).not.toBeInTheDocument();
   });
@@ -287,5 +288,30 @@ describe("GuideContent tiles (improve.md, 2026-12-15)", () => {
     expect(notes).toHaveLength(2);
     expect(notes[0]).toHaveTextContent(/자정에 다시 채워지고/);
     expect(notes[1]).toHaveTextContent(/로컬 모델이 연달아 실패하면/);
+  });
+});
+
+// 새로 생긴 것 at the top of the guide (운하 brief, 2026-12-18).
+// 이용 안내 맨 위의 새로 생긴 것 (운하 브리프, 2026-12-18).
+describe("GuideContent 새로 생긴 것 (2026-12-18)", () => {
+  it("opens with the newest three releases, the current version and a link to the history", () => {
+    render(<GuideContent role="member" contact={contact} />);
+    const block = document.querySelector("[data-guide-whats-new]") as HTMLElement;
+    expect(within(block).getByRole("heading", { name: "새로 생긴 것" })).toBeInTheDocument();
+    const rows = [...block.querySelectorAll("[data-whats-new-row]")];
+    expect(rows).toHaveLength(3);
+    expect(rows[0]).toHaveAttribute("data-whats-new-row", RELEASES[0].version);
+    expect(within(block).getByText(/지금 버전/)).toHaveTextContent(`지금 버전 ${CURRENT_RELEASE.version}`);
+    expect(within(block).getByRole("link", { name: "업데이트 기록 전체 보기" })).toHaveAttribute(
+      "href",
+      "/guide/updates",
+    );
+  });
+
+  it("steps aside while searching", async () => {
+    render(<GuideContent role="member" contact={contact} />);
+    await userEvent.type(screen.getByRole("searchbox"), "별명");
+    expect(document.querySelector("[data-guide-whats-new]")).toBeNull();
+    expect(contents()).not.toContain("새로 생긴 것");
   });
 });
