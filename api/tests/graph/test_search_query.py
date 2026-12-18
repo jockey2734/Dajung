@@ -90,7 +90,7 @@ def test_retrieval_uses_the_query_when_nothing_was_added(encoded: list[str]) -> 
 def _rerank_seen(monkeypatch: pytest.MonkeyPatch, state: dict[str, Any]) -> list[str]:
     seen: list[str] = []
 
-    def fake_rerank(query: str, candidates: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    def fake_rerank(query: str, candidates: list[dict[str, Any]], **_: Any) -> list[dict[str, Any]]:
         seen.append(query)
         return [{"payload": {}, "rerank_score": 0.9}]
 

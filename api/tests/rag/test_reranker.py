@@ -368,3 +368,29 @@ def test_a_chunk_keeps_its_best_windows_score(monkeypatch: pytest.MonkeyPatch) -
     assert json.loads(seen[0].content)["documents"] == ["a 본문 앞", "a 본문 끝", "b 본문 앞"]
     assert [item["payload"]["text"] for item in ranked] == ["a 본문", "b 본문"]
     assert [round(item["rerank_score"], 6) for item in ranked] == [0.9, 0.3]
+
+
+def _filed(name: str, category: str) -> dict[str, Any]:
+    candidate = _candidate(name)
+    candidate["payload"]["category"] = category
+    return candidate
+
+
+@pytest.mark.parametrize(("minutes_first", "expected"), [(False, ["a", "b"]), (True, ["b", "c"])])
+def test_minutes_go_first_only_when_asked(
+    monkeypatch: pytest.MonkeyPatch, minutes_first: bool, expected: list[str]
+) -> None:
+    # Eval D-03 (2026-12-18): a process note outscored the minutes the question asked for.
+    # Asked for, minutes lead (still by score among themselves); the rest follow.
+    # 평가 D-03 (2026-12-18): 질문이 찾은 회의록보다 정리 노트가 높았다. 회의록을 찾으면
+    # 회의록이 앞서고(회의록끼리는 점수순), 나머지가 뒤따른다.
+    monkeypatch.setattr(settings, "rerank_confident", 0.99)
+    _install(monkeypatch, lambda request: httpx.Response(200, json=_results(0.9, 0.05, 0.03)))
+    candidates = [
+        _filed("a", "운영/인수인계"),
+        _filed("b", "운영/회의록"),
+        _filed("c", "운영/회의록"),
+    ]
+    out = reranker.rerank("q", candidates, minutes_first=minutes_first)
+    names = [item["payload"]["text"].removesuffix(" 본문") for item in out]
+    assert names == expected
