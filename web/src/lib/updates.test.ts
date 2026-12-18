@@ -35,10 +35,10 @@ describe("RELEASES", () => {
     expect(RELEASES.filter((release) => !isLaunched(release)).every((r) => r.date < "2026-12-09")).toBe(true);
   });
 
-  it("gives every release a title and at least one item everyone can read", () => {
+  it("gives every release a title and at least one item", () => {
     for (const release of RELEASES) {
       expect(release.title.trim()).not.toBe("");
-      expect(visibleItems(release, "member").length).toBeGreaterThan(0);
+      expect(release.items.length).toBeGreaterThan(0);
     }
   });
 
@@ -76,7 +76,10 @@ describe("helpers", () => {
     const latest = latestReleases("member");
     expect(latest).toHaveLength(3);
     expect(latest.every((release) => visibleItems(release, "member").length > 0)).toBe(true);
-    expect(latest[0]).toBe(RELEASES[0]);
+    expect(latest[0]).toBe(RELEASES.find((release) => visibleItems(release, "member").length > 0));
+    // A staff-only release is skipped for members but shown to staff.
+    // 집행부 전용 버전은 일반 부원에게는 건너뛰고 집행부에게는 보인다.
+    expect(latestReleases("staff")[0]).toBe(RELEASES[0]);
   });
 
   it("formats dates with dots and orders versions numerically", () => {

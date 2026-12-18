@@ -4,6 +4,7 @@ import { useState } from "react";
 import { ChevronDown, History } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import { EmptyState } from "@/components/shell/empty-state";
+import { DiffLines, VersionTabs } from "@/components/shell/version-diff";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -13,6 +14,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { diffSections } from "@/lib/line-diff";
 import { formatSaved } from "@/lib/use-info";
 import { cn } from "@/lib/utils";
 import type { InfoVersionOut, InfoVersionSummary, SaveResult } from "@/types/info";
@@ -30,6 +32,9 @@ export function InfoHistory({ canRestore, listVersions, getVersion, onRestore }:
   const [open, setOpen] = useState(false);
   const [versions, setVersions] = useState<InfoVersionSummary[]>([]);
   const [viewing, setViewing] = useState<InfoVersionOut | null>(null);
+  // The version just below the one being viewed, for 바뀐 점; null for the oldest.
+  // 보고 있는 판 바로 아래 판 (바뀐 점용). 가장 오래된 판이면 null.
+  const [previous, setPrevious] = useState<InfoVersionOut | null>(null);
   const [target, setTarget] = useState<InfoVersionSummary | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -50,8 +55,14 @@ export function InfoHistory({ canRestore, listVersions, getVersion, onRestore }:
   }
 
   async function view(id: string) {
+    const before = versions[versions.findIndex((v) => v.version_id === id) + 1];
     try {
-      setViewing(await getVersion(id));
+      const [version, prev] = await Promise.all([
+        getVersion(id),
+        before ? getVersion(before.version_id) : Promise.resolve(null),
+      ]);
+      setViewing(version);
+      setPrevious(prev);
     } catch (e) {
       setMessage(e instanceof Error ? e.message : "판을 불러오지 못했습니다.");
     }
@@ -156,16 +167,23 @@ export function InfoHistory({ canRestore, listVersions, getVersion, onRestore }:
           aria-label={`판 ${viewing.seq} 내용`}
           className="mx-4 mb-4 flex flex-col gap-3 sm:mx-6 rounded-md border border-hairline-soft bg-surface-soft p-4"
         >
-          {/* A section left empty in that version has nothing to show.
-              그 판에서 비어 있던 섹션은 보여 줄 게 없다. */}
-          {viewing.sections.filter((s) => s.body.trim()).map((s) => (
-            <div key={s.title} className="flex flex-col gap-1">
-              <h3 className="text-body-sm font-semibold text-ink">{s.title}</h3>
-              <div className="markdown-content text-body-sm text-ink">
-                <ReactMarkdown>{s.body}</ReactMarkdown>
+          <VersionTabs
+            changes={previous ? <SectionChanges before={previous} after={viewing} /> : null}
+            content={
+              // A section left empty in that version has nothing to show.
+              // 그 판에서 비어 있던 섹션은 보여 줄 게 없다.
+              <div className="flex flex-col gap-3">
+                {viewing.sections.filter((s) => s.body.trim()).map((s) => (
+                  <div key={s.title} className="flex flex-col gap-1">
+                    <h3 className="text-body-sm font-semibold text-ink">{s.title}</h3>
+                    <div className="markdown-content text-body-sm text-ink">
+                      <ReactMarkdown>{s.body}</ReactMarkdown>
+                    </div>
+                  </div>
+                ))}
               </div>
-            </div>
-          ))}
+            }
+          />
           <div>
             <Button variant="ghost" size="sm" onClick={() => setViewing(null)}>
               닫기
@@ -192,5 +210,41 @@ export function InfoHistory({ canRestore, listVersions, getVersion, onRestore }:
         </DialogContent>
       </Dialog>
     </section>
+  );
+}
+
+// Changed sections only, each under its title; a new or emptied section says so
+// (운하 brief, 2026-12-18).
+// 바뀐 섹션만 제목 아래에 보인다. 새로 생기거나 비운 섹션은 그렇다고 적는다 (운하 브리프, 2026-12-18).
+const SECTION_STATUS = { added: "새 칸", removed: "지운 칸", renamed: "이름 바뀜" } as const;
+
+function SectionChanges({ before, after }: { before: InfoVersionOut; after: InfoVersionOut }) {
+  const changes = diffSections(before.sections, after.sections);
+  if (changes.length === 0) {
+    return <p className="text-body-sm text-taupe">앞 판(#{before.seq})과 내용이 같습니다.</p>;
+  }
+  return (
+    <div className="flex flex-col gap-4">
+      <p className="text-caption text-taupe">앞 판(#{before.seq})과 비교</p>
+      {changes.map((change) => (
+        <div key={change.title} data-section-change={change.status} className="flex flex-col gap-1">
+          <h3 className="flex items-center gap-2 text-body-sm font-semibold text-ink">
+            {change.title}
+            {change.status !== "changed" && (
+              <span className="rounded-full border border-hairline px-2 py-px text-micro font-normal text-mocha">
+                {SECTION_STATUS[change.status]}
+              </span>
+            )}
+          </h3>
+          {change.status === "renamed" && (
+            <p className="text-body-sm text-mocha">
+              &lsquo;{change.from}&rsquo;에서 이름이 바뀌었습니다.
+              {change.lines.length === 0 && " 내용은 같습니다."}
+            </p>
+          )}
+          {change.lines.length > 0 && <DiffLines lines={change.lines} />}
+        </div>
+      ))}
+    </div>
   );
 }

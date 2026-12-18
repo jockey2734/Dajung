@@ -58,6 +58,20 @@ export const KIND_LABELS: Record<UpdateKind, string> = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.7",
+    date: "2026-12-18",
+    title: "판 비교",
+    items: [
+      { kind: "new", text: "정보와 정리 노트의 수정 기록에서 판을 열면 바로 앞 판과 비교해 바뀐 줄을 보여 줍니다.", audience: "staff" },
+    ],
+  },
+  {
+    version: "1.6.1",
+    date: "2026-12-18",
+    title: "이어지는 질문 다듬기",
+    items: [{ kind: "better", text: "앞 대화에 이어 묻는 질문을 다시 풀어 읽고 답해, 무엇을 묻는지 덜 헷갈립니다." }],
+  },
+  {
     version: "1.6",
     date: "2026-12-18",
     title: "새로 생긴 것과 업데이트 기록",
