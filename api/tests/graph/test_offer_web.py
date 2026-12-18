@@ -21,7 +21,16 @@ from api.app.graph.nodes.offer_web import (
 @pytest.mark.parametrize(
     "question",
     # Eval F-04 and R-10 (2026-12-16/17). / 평가 F-04, R-10.
-    ["뭐가 맛있어? 추천해줘.", "오늘 뭐 마실까?", "추천 원두 있어?", "하나 골라 줘"],
+    [
+        "뭐가 맛있어? 추천해줘.",
+        "오늘 뭐 마실까?",
+        "추천 원두 있어?",
+        "하나 골라 줘",
+        # Eval H-02 (2026-12-18). / 평가 H-02.
+        "다정아 안녕! 나 차가 처음인데 뭐부터 마셔보면 좋을까?",
+        "어떤 차부터 마셔야 해?",
+        "입문용 차 있어?",
+    ],
 )
 def test_a_request_for_a_pick_asks_for_taste(question: str) -> None:
     assert reask_message(question) == RECOMMEND_REASK_MESSAGE
@@ -47,6 +56,10 @@ def test_a_question_naming_nothing_asks_for_the_topic(question: str) -> None:
         # 평가 R-04는 "자료 없음" 답을 그대로 받는다 (알려진 한계).
         "다정은 2019년에 만들어졌다던데 맞아?",
         "회칙 개정 이력",
+        # "Where do I start" without a drink is not a tea pick.
+        # 마실 것 없는 "뭐부터"는 차 고르기가 아니다.
+        "인수인계 뭐부터 해야 해?",
+        "총무는 처음인데 뭐부터 하면 돼?",
     ],
 )
 def test_other_questions_get_no_reask(question: str) -> None:
