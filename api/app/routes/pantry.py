@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import uuid
+from datetime import UTC, datetime
 from typing import Any, Literal, cast
 
 from fastapi import APIRouter
@@ -13,10 +14,12 @@ from sqlalchemy import select
 
 from api.app.core.deps import CurrentUser, PantryEditor, SessionDep
 from api.app.core.errors import ApiError
-from api.app.db.models import PantryItem, User
+from api.app.db.models import PantryChange, PantryItem, User
 from api.app.schemas.pantry import (
     PANTRY_SKINS,
     CoffeeAlertOut,
+    PantryChangeOut,
+    PantryChangesResponse,
     PantryItemCreate,
     PantryItemOut,
     PantryItemResponse,
@@ -29,6 +32,49 @@ from api.app.schemas.pantry import (
 router = APIRouter(prefix="/pantry", tags=["pantry"])
 
 COFFEE_ALERT_THRESHOLD_G = 500
+
+# Fields the change history records, in display order (운하 2026-12-18).
+# 변경 기록이 남기는 필드, 보이는 순서 (운하 2026-12-18).
+TRACKED_FIELDS = ("name", "kind", "remaining_pct", "quantity", "capacity_g", "note", "skin")
+CHANGES_LIMIT = 50
+
+
+def _snapshot(item: PantryItem) -> dict[str, Any]:
+    return {field: getattr(item, field) for field in TRACKED_FIELDS}
+
+
+def _record_change(
+    session: SessionDep,
+    item: PantryItem,
+    action: Literal["create", "update", "delete"],
+    before: dict[str, Any],
+    after: dict[str, Any],
+    user: User,
+) -> bool:
+    """Add a history row for the fields that differ; return False when nothing changed.
+
+    달라진 필드만 기록 행으로 더한다. 바뀐 것이 없으면 False.
+    """
+    changes = {
+        field: [before.get(field), after.get(field)]
+        for field in TRACKED_FIELDS
+        if before.get(field) != after.get(field)
+    }
+    if not changes:
+        return False
+    session.add(
+        PantryChange(
+            item_id=item.id,
+            item_name=item.name,
+            action=action,
+            changes=changes,
+            changed_by=user.id,
+            # Set here, not by the database clock, so saves a moment apart keep their order.
+            # DB 시계가 아니라 여기서 정한다: 잠깐 사이의 저장도 순서가 지켜진다.
+            changed_at=datetime.now(UTC),
+        )
+    )
+    return True
 
 
 def estimated_grams(item: PantryItem) -> int | None:
@@ -119,6 +165,8 @@ async def create_pantry_item(
         updated_by=current_user.id,
     )
     session.add(new_item)
+    await session.flush()
+    _record_change(session, new_item, "create", {}, _snapshot(new_item), current_user)
     await session.commit()
     await session.refresh(new_item)
 
@@ -146,6 +194,7 @@ async def update_pantry_item(
     if not item:
         raise ApiError(404, "item_not_found", "항목을 찾을 수 없습니다.")
 
+    before = _snapshot(item)
     if req.name is not None:
         item.name = req.name
     if req.kind is not None:
@@ -161,6 +210,9 @@ async def update_pantry_item(
     if "skin" in req.model_fields_set:
         item.skin = req.skin
 
+    # A save that changes nothing leaves no history row.
+    # 아무것도 바꾸지 않은 저장은 기록 행을 남기지 않는다.
+    _record_change(session, item, "update", before, _snapshot(item), current_user)
     item.updated_by = current_user.id
     await session.commit()
     await session.refresh(item)
@@ -185,5 +237,44 @@ async def delete_pantry_item(
     if not item:
         raise ApiError(404, "item_not_found", "항목을 찾을 수 없습니다.")
 
+    # The last state stays in the history with the item's name (운하 2026-12-18).
+    # 마지막 상태가 품목 이름과 함께 기록에 남는다 (운하 2026-12-18).
+    _record_change(session, item, "delete", _snapshot(item), {}, current_user)
     await session.delete(item)
     await session.commit()
+
+
+@router.get("/{item_id}/changes")
+async def list_pantry_changes(
+    item_id: uuid.UUID,
+    current_user: PantryEditor,
+    session: SessionDep,
+) -> PantryChangesResponse:
+    """Change history of one item, newest first. Only people who can edit see it.
+
+    품목 하나의 변경 기록, 최신이 먼저. 편집할 수 있는 사람만 본다 (운하 2026-12-18).
+    """
+    del current_user
+    item = await session.get(PantryItem, item_id)
+    if item is None:
+        raise ApiError(404, "item_not_found", "항목을 찾을 수 없습니다.")
+    stmt = (
+        select(PantryChange, User)
+        .join(User, PantryChange.changed_by == User.id)
+        .where(PantryChange.item_id == item_id)
+        .order_by(PantryChange.changed_at.desc(), PantryChange.id)
+        .limit(CHANGES_LIMIT)
+    )
+    rows = (await session.execute(stmt)).all()
+    return PantryChangesResponse(
+        changes=[
+            PantryChangeOut(
+                id=change.id,
+                action=cast(Literal["create", "update", "delete"], change.action),
+                changes=change.changes,
+                changed_by=PantryUserOut(id=user.id, name=user.name),
+                changed_at=change.changed_at,
+            )
+            for change, user in rows
+        ]
+    )

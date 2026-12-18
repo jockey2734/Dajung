@@ -58,6 +58,14 @@ export const KIND_LABELS: Record<UpdateKind, string> = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.8",
+    date: "2026-12-18",
+    title: "찻장 변경 기록",
+    items: [
+      { kind: "new", text: "찻장 항목 편집 창에서 언제, 누가, 무엇을 바꿨는지 변경 기록을 봅니다. 기록은 이 기능이 생긴 날부터 쌓입니다.", audience: "staff" },
+    ],
+  },
+  {
     version: "1.7",
     date: "2026-12-18",
     title: "판 비교",

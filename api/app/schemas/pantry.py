@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
-from typing import Literal, get_args
+from typing import Any, Literal, get_args
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -87,3 +87,22 @@ class PantryListResponse(BaseModel):
 class PantryItemResponse(BaseModel):
     item: PantryItemOut
     coffee_alert: CoffeeAlertOut
+
+
+class PantryChangeOut(BaseModel):
+    """One saved change, newest first in the list (운하 2026-12-18: names shown).
+
+    저장된 변경 하나. 목록은 최신이 먼저 (운하 2026-12-18: 이름을 보인다).
+    """
+
+    id: uuid.UUID
+    action: Literal["create", "update", "delete"]
+    # {field: [old, new]}
+    # {필드: [옛 값, 새 값]}
+    changes: dict[str, list[Any]]
+    changed_by: PantryUserOut
+    changed_at: datetime
+
+
+class PantryChangesResponse(BaseModel):
+    changes: list[PantryChangeOut]

@@ -72,3 +72,13 @@ export interface PantryItemResponse {
   item: PantryItemOut;
   coffee_alert: CoffeeAlertOut;
 }
+
+// One saved change to an item (운하 2026-12-18). changes = {field: [old, new]}.
+// 품목에 저장된 변경 하나 (운하 2026-12-18). changes = {필드: [옛 값, 새 값]}.
+export interface PantryChangeOut {
+  id: string;
+  action: "create" | "update" | "delete";
+  changes: Record<string, [unknown, unknown]>;
+  changed_by: PantryUserOut;
+  changed_at: string;
+}
