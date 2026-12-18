@@ -16,6 +16,7 @@ from typing import Any
 from api.app.core.config import AnswerBackend, Effort, settings
 from api.app.core.logging import get_logger
 from api.app.llm import anthropic_client, ollama_client
+from api.app.llm.invented_basis import drop_invented_basis
 from api.app.llm.stray_words import LANGUAGE_RULE, accept_repair, repair_prompt, stray_words
 
 log = get_logger(__name__)
@@ -70,10 +71,11 @@ def complete(
     `effort` are ignored (thinking stays off) and refusals do not exist.
     anthropic_client.complete와 같은 시그니처. 로컬 백엔드에서는 `model`·`effort`를
     무시하고(생각은 끈다) 거절도 없다.
-    Local replies end their system prompt with the Korean-only rule, and stray
-    Chinese/English words get one repair call (stray_words).
+    Local replies end their system prompt with the Korean-only rule, stray
+    Chinese/English words get one repair call (stray_words), and authority phrases the
+    material never named are taken out (invented_basis).
     로컬 응답은 system 끝에 한국어 전용 규칙을 붙이고, 잘못 섞인 중국어·영어 단어는
-    수리 호출을 한 번 한다 (stray_words).
+    수리 호출을 한 번 하며 (stray_words), 자료에 없는 근거 구절은 뺀다 (invented_basis).
     `backend` overrides settings.answer_backend for one call (paid fallback, ADR-033).
     `backend`는 이 호출에 한해 settings.answer_backend를 덮어쓴다 (유료 대체, ADR-033).
     """
@@ -83,7 +85,23 @@ def complete(
     system = "\n\n".join([*texts, LANGUAGE_RULE])
     prompt = _fit(system, user_text)
     answer = _local_chat(system, prompt, max_tokens, settings.local_answer_temperature)
-    return _repair_stray_words(answer, system, prompt, max_tokens)
+    answer = _repair_stray_words(answer, system, prompt, max_tokens)
+    return _drop_invented_basis(answer, prompt)
+
+
+def _drop_invented_basis(answer: str, prompt: str) -> str:
+    """Take out authority phrases the prompt's material never named (llm/invented_basis).
+
+    프롬프트 자료가 말한 적 없는 근거 구절을 뺀다 (llm/invented_basis).
+    Checked against the prompt only: the system rules themselves mention 규약.
+    Only the count is logged — the phrases sit in answers about club documents.
+    프롬프트만 대조한다: system 규칙 문구에 규약이 나온다. 구절이 동아리 문서에 관한
+    답에 있으므로 개수만 로그에 남긴다.
+    """
+    cleaned, dropped = drop_invented_basis(answer, prompt)
+    if dropped:
+        log.info("invented-basis dropped", phrases=dropped)
+    return cleaned
 
 
 def _local_chat(system: str, prompt: str, max_tokens: int, temperature: float) -> str:

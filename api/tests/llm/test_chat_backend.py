@@ -230,3 +230,26 @@ def test_answer_model_follows_the_turn_backend(
     monkeypatch.setattr(settings, "answer_backend", setting)
     expected = settings.local_answer_model if local else "claude-sonnet-5-5"
     assert chat_backend.answer_model("claude-sonnet-5-5", backend) == expected  # type: ignore[arg-type]
+
+
+def test_local_answer_loses_authority_the_material_never_named(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The system rules mention 규약, so only the prompt (material, question) counts.
+    # system 규칙에 규약이 나오므로 프롬프트(자료·질문)만 대조한다.
+    monkeypatch.setattr(settings, "answer_backend", "local")
+    monkeypatch.setattr(anthropic_client, "complete", _never)
+    monkeypatch.setattr(
+        ollama_client, "chat_once", lambda *a, **k: "동아리 규약상 물은 90℃로 씁니다 [1]."
+    )
+    blocks: list[dict[str, Any]] = [{"type": "text", "text": "동아리 규약을 기준으로"}]
+    out = chat_backend.complete("m", blocks, "[1] 물은 90℃", 200, None)
+    assert out == "물은 90℃로 씁니다 [1]."
+
+
+def test_anthropic_answers_are_left_alone(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(settings, "answer_backend", "anthropic")
+    monkeypatch.setattr(anthropic_client, "complete", lambda *a, **k: "동아리 규약상 그렇습니다.")
+    monkeypatch.setattr(ollama_client, "chat_once", _never)
+    out = chat_backend.complete("m", _BLOCKS, "질문", 200, None)
+    assert out == "동아리 규약상 그렇습니다."

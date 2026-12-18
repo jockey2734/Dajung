@@ -58,6 +58,14 @@ export const KIND_LABELS: Record<UpdateKind, string> = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.8.3",
+    date: "2026-12-19",
+    title: "자료에 없는 근거 빼기",
+    items: [
+      { kind: "fix", text: "답에 자료에 없는 \"동아리 규약상\", \"운영진 권장 기준\" 같은 근거를 붙이지 않습니다." },
+    ],
+  },
+  {
     version: "1.8.2",
     date: "2026-12-19",
     title: "자료가 없을 때의 안내",
