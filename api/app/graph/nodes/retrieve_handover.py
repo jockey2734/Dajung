@@ -19,6 +19,7 @@ from qdrant_client.models import Condition, FieldCondition, Filter, MatchAny
 from api.app.core.config import settings
 from api.app.graph.state import State
 from api.app.rag.clock_words import with_clock_words
+from api.app.rag.minutes_question import with_minutes
 from api.app.rag.qdrant_store import build_permission_filter, hybrid_search
 
 # Handover questions synthesize across these document kinds (system-design §3.3).
@@ -59,4 +60,7 @@ def retrieve_handover(state: State) -> dict[str, list[dict[str, Any]]]:
     embedded = Embedder().encode_query(text)
     flt = build_handover_filter(state["user"])
     hits = hybrid_search(embedded.dense, embedded.sparse, flt, settings.retrieve_limit)
-    return {"candidates": [{"payload": h.payload, "score": h.score} for h in hits]}
+    # A question that names the minutes also gets every minutes chunk the user may see.
+    # 회의록을 가리키는 질문은 볼 수 있는 회의록 청크를 모두 더 받는다.
+    question = state.get("question") or state["query"]
+    return {"candidates": with_minutes(question, state["user"], hits)}

@@ -10,6 +10,7 @@ from typing import Any
 from api.app.core.config import settings
 from api.app.graph.state import State
 from api.app.rag.clock_words import with_clock_words
+from api.app.rag.minutes_question import with_minutes
 from api.app.rag.qdrant_store import build_permission_filter, hybrid_search
 
 
@@ -32,6 +33,9 @@ def retrieve_knowledge(state: State) -> dict[str, list[dict[str, Any]]]:
     embedded = Embedder().encode_query(text)
     flt = build_permission_filter(state["user"])
     hits = hybrid_search(embedded.dense, embedded.sparse, flt, settings.retrieve_limit)
-    # Normalize to plain dicts — every downstream node speaks dicts only.
-    # 평범한 dict로 정규화 — 이후 노드는 dict만 다룬다.
-    return {"candidates": [{"payload": h.payload, "score": h.score} for h in hits]}
+    # Normalize to plain dicts — every downstream node speaks dicts only. A question that
+    # names the minutes also gets every minutes chunk the user may see (rag/minutes_question).
+    # 평범한 dict로 정규화 — 이후 노드는 dict만 다룬다. 회의록을 가리키는 질문은 볼 수
+    # 있는 회의록 청크를 모두 더 받는다 (rag/minutes_question).
+    question = state.get("question") or state["query"]
+    return {"candidates": with_minutes(question, state["user"], hits)}

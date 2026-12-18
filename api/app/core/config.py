@@ -348,6 +348,13 @@ class Settings(BaseSettings):
     # 답변당 자료 수. 2026-12-06부터 8: 운하가 아주 자세한 답을 원했고, 리랭크 6위 이후에도
     # 관련 사실이 있었다.
     rerank_top_k: int = 8
+    # A question that names the minutes also gets every minutes chunk the user may see,
+    # up to this many (eval D-03, 2026-12-18: 16 chunks live), so wording ("예산" vs
+    # "회비") cannot hide one from search (rag/minutes_question).
+    # 회의록을 가리키는 질문은 볼 수 있는 회의록 청크를 이만큼까지 모두 후보에 더한다
+    # (평가 D-03, 2026-12-18: 라이브 16개). "예산"과 "회비"처럼 말이 달라도 검색에서
+    # 빠지지 않게 한다 (rag/minutes_question).
+    minutes_max_chunks: int = 40
     # Raw material this many years older than now is labelled 옛 자료 for the answer model,
     # so a 2017 speech's Tuesday seminars and booth are not told as current (2026-12-09).
     # 지금보다 이만큼 이상 오래된 원자료는 답변 모델에 '옛 자료'로 표시한다. 2017 발표문의
