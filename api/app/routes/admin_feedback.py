@@ -20,8 +20,11 @@ from sqlalchemy import func, select
 
 from api.app.core.deps import OwnerUser, SessionDep
 from api.app.core.errors import ApiError
-from api.app.db.models import ChatSession, Feedback, Message, User
+from api.app.db.models import ChatSession, CitationFeedback, Feedback, Message, User
 from api.app.schemas.admin_feedback import (
+    CitationFeedbackEntryOut,
+    CitationFeedbackGroupOut,
+    CitationFeedbackListOut,
     FeedbackCitationOut,
     FeedbackItemOut,
     FeedbackListOut,
@@ -200,6 +203,74 @@ async def list_feedback(
         thumbs_down=down,
         unresolved_down=unresolved_down,
     )
+
+
+UNKNOWN_SOURCE = "알 수 없는 자료"
+
+
+def _doc_citation_for(meta: dict[str, Any], marker: int) -> dict[str, Any] | None:
+    for citation in meta.get("citations") or []:
+        if not isinstance(citation, dict) or citation.get("kind") == "web":
+            continue
+        if citation.get("marker") == marker:
+            return citation
+    return None
+
+
+def _citation_str(citation: dict[str, Any] | None, key: str) -> str | None:
+    if citation is None:
+        return None
+    value = citation.get(key)
+    return value if isinstance(value, str) and value else None
+
+
+@router.get("/citations")
+async def list_citation_feedback(
+    current: OwnerUser, session: SessionDep
+) -> CitationFeedbackListOut:
+    """Owner-only “안 맞아요” marks grouped by source file, most marked first.
+
+    운영자 전용 “안 맞아요” 표시. 자료 파일별로 묶고 신고가 많은 자료가 먼저다.
+    """
+    rows = (
+        await session.execute(
+            select(CitationFeedback, Message, User)
+            .join(Message, CitationFeedback.message_id == Message.id)
+            .join(ChatSession, Message.session_id == ChatSession.id)
+            .join(User, CitationFeedback.user_id == User.id)
+            .where(Message.deleted_at.is_(None), ChatSession.status != "deleted")
+            .order_by(CitationFeedback.created_at.desc(), CitationFeedback.id)
+        )
+    ).all()
+    grouped: dict[str, list[CitationFeedbackEntryOut]] = {}
+    for mark, message, rater in rows:
+        meta = message.meta or {}
+        citation = _doc_citation_for(meta, mark.marker)
+        source_file = _citation_str(citation, "source_file") or UNKNOWN_SOURCE
+        entry = CitationFeedbackEntryOut(
+            id=mark.id,
+            marker=mark.marker,
+            source_file=source_file,
+            locator=_citation_str(citation, "locator"),
+            category=_citation_str(citation, "category"),
+            semester=_citation_str(citation, "semester"),
+            snippet=_citation_str(citation, "snippet"),
+            marked_at=mark.created_at,
+            rater=FeedbackRaterOut(
+                id=rater.id, name=rater.name, nickname=rater.nickname, role=rater.role
+            ),
+            session_id=message.session_id,
+            message_id=message.id,
+            question=await _question(session, message),
+            answer=message.content,
+        )
+        grouped.setdefault(source_file, []).append(entry)
+    groups = [
+        CitationFeedbackGroupOut(source_file=name, count=len(entries), entries=entries)
+        for name, entries in grouped.items()
+    ]
+    groups.sort(key=lambda group: (-group.count, group.source_file))
+    return CitationFeedbackListOut(groups=groups, total=sum(group.count for group in groups))
 
 
 @router.put("/{feedback_id}/resolved")

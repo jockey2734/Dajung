@@ -33,6 +33,7 @@ export default function ChatPage() {
     retry,
     setFeedback,
     sendFeedbackReason,
+    setCitationFeedback,
     acceptOffer,
   } = useChatStream();
 
@@ -153,6 +154,7 @@ export default function ChatPage() {
               onRetry={retry}
               onFeedback={setFeedback}
               onFeedbackReason={sendFeedbackReason}
+              onCitationFeedback={setCitationFeedback}
               onAcceptOffer={acceptOffer}
               offerLocked={isStreaming}
             />

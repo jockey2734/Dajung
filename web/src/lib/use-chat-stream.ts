@@ -82,6 +82,7 @@ interface SessionDetailApiResponse {
     metadata: { route?: string; citations?: Citation[]; stage?: string; paid_until?: string };
     created_at: string;
     my_feedback: -1 | 1 | null;
+    citation_feedback_markers?: number[];
   }>;
 }
 
@@ -110,6 +111,7 @@ function mapSessionMessages(messages: ApiMessage[]): ChatMessage[] {
       route: m.metadata.route,
       citations: m.metadata.citations,
       myFeedback: m.my_feedback,
+      citationFeedbackMarkers: m.citation_feedback_markers ?? [],
       createdAt: normalizeTimestamp(m.created_at),
       paidUntil: m.metadata.paid_until,
     };
@@ -640,6 +642,32 @@ export function useChatStream() {
     }
   }, []);
 
+  // Per-citation “안 맞아요” toggle (운하 결정 2026-12-19): separate from 👍/👎,
+  // optimistic PUT/DELETE with rollback on failure.
+  // 인용별 “안 맞아요” 토글 (운하 결정 2026-12-19): 👍/👎와 별개, 낙관적
+  // PUT/DELETE, 실패하면 되돌린다.
+  const setCitationFeedback = useCallback(
+    async (messageId: string, marker: number) => {
+      if (!isPersistedMessageId(messageId)) return;
+      const previous = messages.find((m) => m.id === messageId)?.citationFeedbackMarkers ?? [];
+      const marked = previous.includes(marker);
+      const next = marked
+        ? previous.filter((value) => value !== marker)
+        : [...previous, marker].sort((a, b) => a - b);
+      patchMessageById(messageId, { citationFeedbackMarkers: next });
+
+      try {
+        const res = await fetch(`/api/messages/${messageId}/citations/${marker}/feedback`, {
+          method: marked ? "DELETE" : "PUT",
+        });
+        if (!res.ok) throw new Error("citation feedback update failed");
+      } catch {
+        patchMessageById(messageId, { citationFeedbackMarkers: previous });
+      }
+    },
+    [messages, patchMessageById],
+  );
+
   return {
     sessions,
     activeSessionId,
@@ -660,6 +688,7 @@ export function useChatStream() {
     retry,
     setFeedback,
     sendFeedbackReason,
+    setCitationFeedback,
     acceptOffer,
   };
 }

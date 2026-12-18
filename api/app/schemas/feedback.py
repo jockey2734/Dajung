@@ -24,3 +24,8 @@ class FeedbackResponse(BaseModel):
     message_id: uuid.UUID
     rating: Literal[-1, 1]
     comment: str | None
+
+
+class CitationFeedbackOut(BaseModel):
+    message_id: uuid.UUID
+    marker: int

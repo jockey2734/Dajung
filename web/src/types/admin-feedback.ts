@@ -49,3 +49,32 @@ export interface FeedbackListOut {
   // 아직 처리 표시가 없는 👎 (2026-12-13).
   unresolved_down?: number;
 }
+
+// One “안 맞아요” mark on a document citation, with the answer context.
+// 문서 인용에 대한 “안 맞아요” 표시 하나와 답 맥락.
+export interface CitationFeedbackEntryOut {
+  id: string;
+  marker: number;
+  source_file: string;
+  locator: string | null;
+  category: string | null;
+  semester: string | null;
+  snippet: string | null;
+  marked_at: string;
+  rater: { id: string; name: string; nickname: string | null; role: Role };
+  session_id: string;
+  message_id: string;
+  question: string | null;
+  answer: string;
+}
+
+export interface CitationFeedbackGroupOut {
+  source_file: string;
+  count: number;
+  entries: CitationFeedbackEntryOut[];
+}
+
+export interface CitationFeedbackListOut {
+  groups: CitationFeedbackGroupOut[];
+  total: number;
+}

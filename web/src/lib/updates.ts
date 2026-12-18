@@ -58,6 +58,15 @@ export const KIND_LABELS: Record<UpdateKind, string> = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.10",
+    date: "2026-12-19",
+    title: "근거 안 맞아요 표시",
+    items: [
+      { kind: "new", text: "답의 근거 카드에서 \"안 맞아요\"를 눌러 그 근거만 표시할 수 있습니다. 다시 누르면 취소됩니다." },
+      { kind: "new", text: "표시한 근거는 운영자 피드백 탭의 근거 신고 보기에 자료별로 모입니다.", audience: "owner" },
+    ],
+  },
+  {
     version: "1.8.4",
     date: "2026-12-19",
     title: "근거를 대는 방식",

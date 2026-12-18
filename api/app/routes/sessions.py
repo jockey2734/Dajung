@@ -17,7 +17,7 @@ from sqlalchemy import Select, and_, select
 from api.app.core.deps import CurrentUser, SessionDep
 from api.app.core.errors import ApiError
 from api.app.core.quota import remaining_today
-from api.app.db.models import ChatSession, Feedback, Message
+from api.app.db.models import ChatSession, CitationFeedback, Feedback, Message
 from api.app.jobs.answer_turn import stale_before
 from api.app.schemas.chat import (
     MessageOut,
@@ -116,6 +116,22 @@ async def get_session_detail(
     ).all()
     live_rows = await session.execute(_live_answers().where(Message.session_id == chat.id))
     live = {message_id for _, message_id in live_rows.all()}
+    message_ids = [message.id for message, _ in rows if message.role in ("user", "assistant")]
+    marked_rows = (
+        (
+            await session.execute(
+                select(CitationFeedback.message_id, CitationFeedback.marker).where(
+                    CitationFeedback.user_id == current.id,
+                    CitationFeedback.message_id.in_(message_ids),
+                )
+            )
+        ).all()
+        if message_ids
+        else []
+    )
+    marked: dict[uuid.UUID, list[int]] = {}
+    for marked_message_id, marked_marker in marked_rows:
+        marked.setdefault(marked_message_id, []).append(marked_marker)
     return SessionDetailResponse(
         id=chat.id,
         title=chat.title,
@@ -128,6 +144,7 @@ async def get_session_detail(
                 metadata=message.meta,
                 created_at=message.created_at,
                 my_feedback=cast(Literal[-1, 1] | None, my_feedback),
+                citation_feedback_markers=sorted(marked.get(message.id, [])),
             )
             for message, my_feedback in rows
             if message.role in ("user", "assistant")

@@ -2,7 +2,7 @@
 
 import ReactMarkdown, { type Components } from "react-markdown";
 import { CitationBadge } from "@/components/chat/citation-badge";
-import type { Citation, DocCitation } from "@/lib/chat-types";
+import type { Citation, CitationFeedbackControls, DocCitation } from "@/lib/chat-types";
 
 // cite.py strips out-of-range [n] markers and lists only the sources the answer
 // used, in first-appearance order, each carrying its `marker` — so a badge must be
@@ -38,7 +38,10 @@ function docCitationFor(citations: Citation[], marker: number): DocCitation | un
   return citations.find((c): c is DocCitation => c.kind !== "web" && c.marker === marker);
 }
 
-function citationComponents(citations: Citation[]): Components {
+function citationComponents(
+  citations: Citation[],
+  citationFeedback?: CitationFeedbackControls,
+): Components {
   return {
     a({ href, children }) {
       const match = href?.match(/^#cite-(\d+)$/);
@@ -46,7 +49,15 @@ function citationComponents(citations: Citation[]): Components {
         const citation = docCitationFor(citations, Number(match[1]));
         // A marker with no source stays plain text — a "#cite-n" link leads nowhere.
         // 출처 없는 마커는 글자로 둔다 — "#cite-n" 링크는 갈 곳이 없다.
-        return citation ? <CitationBadge citation={citation} /> : <>[{match[1]}]</>;
+        return citation ? (
+          <CitationBadge
+            citation={citation}
+            markedWrong={citationFeedback?.marked.includes(citation.marker)}
+            onMarkWrong={citationFeedback ? () => citationFeedback.onToggle(citation.marker) : undefined}
+          />
+        ) : (
+          <>[{match[1]}]</>
+        );
       }
       return (
         <a href={href} target="_blank" rel="noreferrer">
@@ -61,6 +72,18 @@ function citationComponents(citations: Citation[]): Components {
 // operator's 피드백 tab (2026-12-13).
 // 채팅이 보여 주는 그대로의 답: 마크다운과 [n] 배지. 채팅과 운영자 피드백 탭이 같이 쓴다
 // (2026-12-13).
-export function AnswerMarkdown({ content, citations }: { content: string; citations: Citation[] }) {
-  return <ReactMarkdown components={citationComponents(citations)}>{withCitationLinks(content)}</ReactMarkdown>;
+export function AnswerMarkdown({
+  content,
+  citations,
+  citationFeedback,
+}: {
+  content: string;
+  citations: Citation[];
+  citationFeedback?: CitationFeedbackControls;
+}) {
+  return (
+    <ReactMarkdown components={citationComponents(citations, citationFeedback)}>
+      {withCitationLinks(content)}
+    </ReactMarkdown>
+  );
 }

@@ -52,6 +52,9 @@ export interface ChatMessage {
   // 이 어시스턴트 메시지에 대한 현재 사용자의 👍/👎 (webapp-spec S14). null =
   // 아직 피드백 없음, undefined는 최초 세션 로드/새로고침 전까지만.
   myFeedback?: -1 | 1 | null;
+  // Markers of this answer's document citations that I marked “안 맞아요”.
+  // 내가 “안 맞아요”로 표시한 이 답의 문서 인용 marker.
+  citationFeedbackMarkers?: number[];
   // done.offer from the live stream (webapp-spec S27) — set only on the turn
   // that just streamed, never restored from session metadata (buttons are
   // live-stream-only; after a reload the user re-asks).
@@ -82,6 +85,13 @@ export interface ChatMessage {
 // 피드백은 실제 id가 필요하므로 버튼 노출을 이걸로 막는다.
 export function isPersistedMessageId(id: string): boolean {
   return !id.startsWith("turn-");
+}
+
+// Per-citation “안 맞아요” state passed down to badges and source chips.
+// 배지와 출처 칩에 내려 주는 인용별 “안 맞아요” 상태.
+export interface CitationFeedbackControls {
+  marked: number[];
+  onToggle: (marker: number) => void;
 }
 
 export interface AttachmentChip {

@@ -417,6 +417,27 @@ class Feedback(Base):
     )
 
 
+class CitationFeedback(Base):
+    """A user's “this citation is wrong” mark on one document citation of an answer.
+
+    답의 문서 인용 하나에 대한 사용자의 "이 근거는 안 맞아요" 표시.
+    """
+
+    __tablename__ = "citation_feedbacks"
+    __table_args__ = (
+        CheckConstraint("marker > 0", name="ck_citation_feedbacks_marker"),
+        UniqueConstraint(
+            "message_id", "user_id", "marker", name="uq_citation_feedbacks_message_user_marker"
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True, default=uuid.uuid4)
+    message_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("messages.id"))
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    marker: Mapped[int] = mapped_column(Integer())
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class PrivacyConsent(Base):
     """Privacy policy consent by user and version.
 
