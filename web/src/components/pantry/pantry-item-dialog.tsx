@@ -16,6 +16,7 @@ import {
 import { parseQuantity } from "@/types/pantry";
 import type { NewPantryItem, PantryItemOut, PantryKind, PantryRemainingPct, PantrySkin } from "@/types/pantry";
 
+import { PantryChanges } from "./pantry-changes";
 import { SkinPicker } from "./skin-picker";
 
 // The full add / edit form for one 찻장 item, shared by the phone cards and the shelf
@@ -150,6 +151,9 @@ function ItemForm({
           <Input value={formNote} onChange={(e) => setFormNote(e.target.value)} className="col-span-3" />
         </div>
         <SkinPicker value={formSkin} onChange={setFormSkin} kind={formKind} name={formName} />
+        {/* Change history of a saved item (운하 2026-12-18); a new item has none yet.
+            저장된 항목의 변경 기록 (운하 2026-12-18). 새 항목은 아직 없다. */}
+        {item && <PantryChanges itemId={item.id} />}
       </div>
       <DialogFooter className="flex items-center justify-between sm:justify-between">
         {item && onDeleteRequest ? (

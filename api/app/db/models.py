@@ -464,6 +464,35 @@ class PantryItem(Base):
     )
 
 
+class PantryChange(Base):
+    """One saved change to a 찻장 item: who, when, and each field's old and new value.
+
+    찻장 품목에 저장된 변경 하나: 누가, 언제, 필드마다 옛 값과 새 값.
+
+    item_id has no foreign key on purpose: rows outlive a deleted item and keep its name
+    (운하 2026-12-18 — kept, not shown yet).
+    item_id에는 일부러 외래 키가 없다: 품목을 지워도 행이 남아 이름을 지닌다
+    (운하 2026-12-18 — 남기되 아직 보여 주지 않음).
+    """
+
+    __tablename__ = "pantry_changes"
+    __table_args__ = (
+        CheckConstraint(
+            "action IN ('create', 'update', 'delete')", name="ck_pantry_changes_action"
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True, default=uuid.uuid4)
+    item_id: Mapped[uuid.UUID] = mapped_column(Uuid(), index=True)
+    item_name: Mapped[str] = mapped_column(Text)
+    action: Mapped[str] = mapped_column(String(10))
+    # {field: [old, new]}; old is null on create, new is null on delete.
+    # {필드: [옛 값, 새 값]}. 만들 때 옛 값은 null, 지울 때 새 값은 null.
+    changes: Mapped[dict[str, list[Any]]] = mapped_column(PortableJSON, default=dict)
+    changed_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    changed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 def _sql_in(values: tuple[str, ...]) -> str:
     # Quote a fixed word list for a CHECK constraint (our own constants, never user input).
     # CHECK 제약용으로 고정 단어 목록을 따옴표로 감싼다 (사용자 입력이 아니라 우리 상수).
