@@ -34,6 +34,11 @@ def _short_line(monkeypatch: pytest.MonkeyPatch) -> None:
         "그럼 25-1 예산안에서 다과비랑 간식비는 각각 얼마였어?",
         "아까 말한 동아리방 청소 순서를 처음부터 다시 정리해 줄래?",
         "동아리방 규칙 중에 청소 부분만 좀 더 자세하게 알려 줄 수 있어?",
+        # Eval F-01 (2026-12-18): a pick from the last answer's list.
+        # 평가 F-01 (2026-12-18): 앞 답의 목록에서 고르는 말.
+        "그중 첫 번째 차는 우림 온도가 몇 도야?",
+        "두 번째로 말한 원두는 어디서 살 수 있어?",
+        "마지막 거는 어떻게 보관해야 하는지 알려줘",
     ],
 )
 def test_short_or_referring_messages_look_like_follow_ups(question: str) -> None:
@@ -47,6 +52,9 @@ def test_short_or_referring_messages_look_like_follow_ups(question: str) -> None
         # 같은 대화의 새 주제는 앞 질문을 검색에 끌고 오면 안 된다.
         "에스프레소 그라인더 청소는 얼마나 자주 해요?",
         "이전에 작성됐던 예산안 파일들 뭐가뭐가 있어",
+        # An ordinal inside a new question is not a pick from the last answer.
+        # 새 질문 안의 서수는 앞 답에서 고르는 말이 아니다.
+        "세미나에서 두 번째로 마시는 차는 보통 어떻게 골라?",
     ],
 )
 def test_long_standalone_questions_are_not_follow_ups(question: str) -> None:
