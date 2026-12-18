@@ -58,6 +58,14 @@ export const KIND_LABELS: Record<UpdateKind, string> = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.12",
+    date: "2026-12-19",
+    title: "내 대화 내보내기",
+    items: [
+      { kind: "new", text: "내 정보에서 대화를 골라(전체 선택·전체 해제) Markdown 파일 하나로 내보낼 수 있습니다. 대화 메뉴에서 한 대화만 내보낼 수도 있습니다." },
+    ],
+  },
+  {
     version: "1.11",
     date: "2026-12-19",
     title: "후속 질문 칩",

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { MoreHorizontal, PanelLeft, Pencil, Plus, Search, Trash2, X } from "lucide-react";
+import { Download, MoreHorizontal, PanelLeft, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -12,6 +12,8 @@ import {
 import { cn } from "@/lib/utils";
 import { formatRelativeTime } from "@/lib/relative-time";
 import { EmptyState } from "@/components/shell/empty-state";
+import { flashToast } from "@/components/shell/toast-provider";
+import { downloadSessionsMarkdown } from "@/lib/export-sessions";
 import { groupSessionsByShelf } from "@/lib/session-shelves";
 import type { SessionSummary } from "@/lib/chat-types";
 
@@ -303,6 +305,16 @@ export function SessionSidebar({
                     >
                       <Pencil />
                       이름 바꾸기
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onSelect={() => {
+                        void downloadSessionsMarkdown([session.id]).catch(() =>
+                          flashToast("내보내지 못했습니다. 잠시 뒤 다시 시도해 주세요."),
+                        );
+                      }}
+                    >
+                      <Download />
+                      Markdown으로 내보내기
                     </DropdownMenuItem>
                     <DropdownMenuItem variant="destructive" onSelect={() => onDelete(session.id)}>
                       <Trash2 />

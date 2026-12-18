@@ -11,17 +11,19 @@ import uuid
 from datetime import UTC, datetime
 from typing import Literal, cast
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Response
 from sqlalchemy import Select, and_, select
 
 from api.app.core.deps import CurrentUser, SessionDep
 from api.app.core.errors import ApiError
 from api.app.core.quota import remaining_today
 from api.app.db.models import ChatSession, CitationFeedback, Feedback, Message
+from api.app.export_conversations import build_export_markdown, export_filename
 from api.app.jobs.answer_turn import stale_before
 from api.app.schemas.chat import (
     MessageOut,
     SessionDetailResponse,
+    SessionExportRequest,
     SessionListResponse,
     SessionRename,
     SessionSummary,
@@ -149,6 +151,58 @@ async def get_session_detail(
             for message, my_feedback in rows
             if message.role in ("user", "assistant")
         ],
+    )
+
+
+@router.post("/export")
+async def export_sessions(
+    body: SessionExportRequest, current: CurrentUser, session: SessionDep
+) -> Response:
+    """Download my selected conversations as one Markdown file.
+
+    내가 고른 대화들을 Markdown 파일 하나로 내려받는다.
+    """
+    requested = list(dict.fromkeys(body.session_ids))
+    chats = (
+        (
+            await session.execute(
+                select(ChatSession).where(
+                    ChatSession.id.in_(requested),
+                    ChatSession.user_id == current.id,
+                    ChatSession.status != "deleted",
+                )
+            )
+        )
+        .scalars()
+        .all()
+    )
+    if len(chats) != len(requested):
+        raise ApiError(404, "not_found", "대화를 찾을 수 없습니다.")
+    by_id = {chat.id: chat for chat in chats}
+    rows = (
+        (
+            await session.execute(
+                select(Message)
+                .where(Message.session_id.in_(requested), Message.deleted_at.is_(None))
+                .order_by(Message.session_id, Message.sequence_no)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    grouped: dict[uuid.UUID, list[Message]] = {session_id: [] for session_id in requested}
+    for row in rows:
+        grouped[row.session_id].append(row)
+    exported_on = datetime.now(UTC).strftime("%Y-%m-%d")
+    markdown = build_export_markdown(
+        [(by_id[session_id].title, grouped[session_id]) for session_id in requested],
+        exported_on,
+    )
+    filename = export_filename(len(requested), exported_on)
+    return Response(
+        content=markdown,
+        media_type="text/markdown; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
 
 
