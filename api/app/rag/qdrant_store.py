@@ -25,6 +25,7 @@ from qdrant_client.models import (
     PayloadSchemaType,
     PointStruct,
     Prefetch,
+    Record,
     ScoredPoint,
     SparseVector,
     SparseVectorParams,
@@ -239,6 +240,21 @@ def hybrid_search(
         )
         .points
     )
+
+
+def scroll_points(flt: Filter | None, limit: int) -> list[Record]:
+    """Up to `limit` points matching the filter, with payloads, in no particular order.
+
+    필터에 맞는 포인트를 payload와 함께 최대 `limit`개, 순서 없이 가져온다.
+    """
+    points, _ = get_client().scroll(
+        collection_name=settings.collection,
+        scroll_filter=flt,
+        limit=limit,
+        with_payload=True,
+        with_vectors=False,
+    )
+    return points
 
 
 def collection_stats() -> str:

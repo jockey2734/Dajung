@@ -17,6 +17,7 @@ from api.app.graph.nodes import rerank as rerank_mod
 from api.app.graph.nodes import retrieve_handover as handover_mod
 from api.app.graph.nodes import retrieve_knowledge as knowledge_mod
 from api.app.graph.state import Route, State
+from api.app.rag import minutes_question as minutes_mod
 
 _USER = {"id": "staff-1", "role": "staff"}
 _EXTENDED = "옛가상부 회의록\n관련 용어: 가상부"
@@ -50,6 +51,9 @@ def encoded(monkeypatch: pytest.MonkeyPatch) -> list[str]:
 
     monkeypatch.setattr(knowledge_mod, "hybrid_search", no_hits)
     monkeypatch.setattr(handover_mod, "hybrid_search", no_hits)
+    # "회의록" in a question also scrolls the minutes (rag/minutes_question); no Qdrant here.
+    # 질문의 "회의록"은 회의록 스크롤도 부른다 (rag/minutes_question). 여기엔 Qdrant가 없다.
+    monkeypatch.setattr(minutes_mod, "scroll_points", lambda flt, limit: [])
     return texts
 
 
