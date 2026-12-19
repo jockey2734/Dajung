@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Plus } from "lucide-react";
 
 import { ActivityCard } from "@/components/activities/activity-card";
@@ -34,6 +34,64 @@ export function ActivitiesClient() {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [deleting, setDeleting] = useState<Activity | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  // Quick navigation (Ctrl+K) opens /activities?semester=…#activity-<id>: switch
+  // to that semester, clear the kind filter, scroll to the card and flash a ring
+  // (운하 2026-12-18).
+  // 빠른 이동(Ctrl+K)은 /activities?semester=…#activity-<id>로 연다: 그 학기로 바꾸고
+  // 종류 거르기를 풀고 카드로 굴려 내려가 반짝 고리를 보여 준다 (운하 2026-12-18).
+  const [targetId, setTargetId] = useState<string | null>(null);
+  const [wantedSemester, setWantedSemester] = useState<string | null>(null);
+  const [focusTick, setFocusTick] = useState(0);
+  const focusedRef = useRef(0);
+
+  useEffect(() => {
+    const syncFromUrl = () => {
+      const match = window.location.hash.match(/^#activity-(.+)$/);
+      setTargetId(match ? decodeURIComponent(match[1]) : null);
+      setWantedSemester(new URLSearchParams(window.location.search).get("semester"));
+      setFocusTick((n) => n + 1);
+    };
+    syncFromUrl();
+    window.addEventListener("hashchange", syncFromUrl);
+    window.addEventListener("popstate", syncFromUrl);
+    return () => {
+      window.removeEventListener("hashchange", syncFromUrl);
+      window.removeEventListener("popstate", syncFromUrl);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!wantedSemester || !semesters) return;
+    if (semesters.semesters.includes(wantedSemester) && semester !== wantedSemester) {
+      setSemester(wantedSemester);
+      setKind(ALL);
+      setOpenId(null);
+    }
+  }, [wantedSemester, semesters, semester, setSemester]);
+
+  useEffect(() => {
+    if (!targetId || !activities || focusedRef.current === focusTick) return;
+    if (wantedSemester && semesters && semester !== wantedSemester) return;
+    const target = activities.find((activity) => activity.id === targetId);
+    if (!target) return;
+    if (kind !== ALL && target.kind !== kind) {
+      setKind(ALL);
+      return;
+    }
+    const card = document.getElementById(`activity-${targetId}`);
+    if (!card) return;
+    focusedRef.current = focusTick;
+    const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+    card.scrollIntoView?.({ behavior: still ? "auto" : "smooth", block: "start" });
+    card.focus({ preventScroll: true });
+    card.classList.add("ring-2", "ring-primary", "ring-offset-2", "ring-offset-canvas");
+    card.setAttribute("data-activity-focus", "true");
+    window.setTimeout(() => {
+      card.classList.remove("ring-2", "ring-primary", "ring-offset-2", "ring-offset-canvas");
+      card.removeAttribute("data-activity-focus");
+    }, 2400);
+  }, [targetId, focusTick, activities, semester, wantedSemester, semesters, kind]);
 
   const list = activities ?? [];
   const kinds = kindsPresent(list, ACTIVITY_KINDS);

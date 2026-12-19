@@ -66,7 +66,7 @@ export function PantryShelf({
           <div className="cabinet-back relative shadow-[inset_0_10px_18px_-6px_rgba(70,52,34,0.28),inset_8px_0_12px_-8px_rgba(70,52,34,0.2),inset_-8px_0_12px_-8px_rgba(70,52,34,0.2)]">
             <ul aria-label="찻장" className="grid grid-cols-2 gap-x-4 px-2 sm:grid-cols-3 sm:gap-x-5 sm:px-2.5 lg:grid-cols-4">
               {items.map((item) => (
-                <Compartment key={item.id}>
+                <Compartment key={item.id} id={`pantry-item-${item.id}`}>
                   <Vessel
                     item={item}
                     canEdit={canEdit}
@@ -137,9 +137,10 @@ export function PantryShelf({
 
 // One shelf cell: warm light from above, the vessel standing on the plank.
 // 선반 한 칸: 위에서 내리는 따뜻한 빛, 판자 위에 선 용기.
-function Compartment({ children, className }: { children?: ReactNode; className?: string }) {
+function Compartment({ id, children, className }: { id?: string; children?: ReactNode; className?: string }) {
   return (
     <li
+      id={id}
       className={cn(
         "relative flex h-[17.5rem] flex-col justify-end bg-[radial-gradient(ellipse_75%_45%_at_50%_0,var(--color-shelf-glow),transparent)] pt-5 pb-[15px]",
         className,
