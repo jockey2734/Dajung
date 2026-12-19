@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { BookOpen, Shield } from "lucide-react";
 import { PageSwitcher } from "@/components/shell/page-switcher";
+import { QuickNav } from "@/components/shell/quick-nav";
 import { ThemeToggle } from "@/components/shell/theme-toggle";
 import { UserMenu } from "@/components/shell/user-menu";
 import { canAccessAdmin } from "@/lib/admin-access";
@@ -37,6 +38,7 @@ export function TopBar({ userName, role }: { userName: string; role: Role | null
         <PageSwitcher role={role} />
       </div>
       <div className="flex items-center gap-2">
+        <QuickNav role={role} />
         {/* Guide for every account, in Dajung brown (owner decision 2026-12-08). */}
         {/* 모든 계정의 이용 안내, 다정 갈색 (운하 결정 2026-12-08). */}
         <Link

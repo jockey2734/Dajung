@@ -58,12 +58,6 @@ export const KIND_LABELS: Record<UpdateKind, string> = {
 
 export const RELEASES: Release[] = [
   {
-    version: "1.10",
-    date: "2026-12-19",
-    title: "근거 안 맞아요 표시",
-    items: [
-      { kind: "new", text: "답의 근거 카드에서 \"안 맞아요\"를 눌러 그 근거만 표시할 수 있습니다. 다시 누르면 취소됩니다." },
-      { kind: "new", text: "표시한 근거는 운영자 피드백 탭의 근거 신고 보기에 자료별로 모입니다.", audience: "owner" },
     ],
   },
   {
@@ -83,30 +77,16 @@ export const RELEASES: Release[] = [
     ],
   },
   {
-    version: "1.8.2",
-    date: "2026-12-19",
-    title: "자료가 없을 때의 안내",
-    items: [
-      { kind: "better", text: "관련 자료를 찾지 못하면 어디에 물어보면 되는지 함께 알려 줍니다." },
-      { kind: "fix", text: "일반 지식으로 물을 때 출처나 최신 소식을 찾으면, 지어내지 않고 웹 검색이 꺼져 있어 확인할 수 없다고 알려 줍니다." },
-    ],
-  },
-  {
-    version: "1.8.1",
-    date: "2026-12-18",
-    title: "어두운 화면의 주소창",
-    items: [
-      { kind: "fix", text: "어두운 화면을 쓰면 휴대폰 주소창도 어두운 색으로 바뀝니다." },
-      { kind: "better", text: "오프라인 안내와 답을 찾는 단계 표시에서 이모지와 글자 기호 대신 아이콘을 씁니다." },
-      { kind: "better", text: "피드백 탭의 빈 화면 안내를 이모지 대신 말로 적었습니다.", audience: "owner" },
-    ],
-  },
-  {
     version: "1.8",
-    date: "2026-12-18",
+    date: "2026-12-19",
     title: "찻장 변경 기록",
     items: [
       { kind: "new", text: "찻장 항목 편집 창에서 언제, 누가, 무엇을 바꿨는지 변경 기록을 봅니다. 기록은 이 기능이 생긴 날부터 쌓입니다.", audience: "staff" },
+      { kind: "better", text: "오프라인 안내와 답을 찾는 단계 표시에서 이모지와 글자 기호 대신 아이콘을 씁니다." },
+      { kind: "better", text: "피드백 탭의 빈 화면 안내를 이모지 대신 말로 적었습니다.", audience: "owner" },
+      { kind: "better", text: "관련 자료를 찾지 못하면 어디에 물어보면 되는지 함께 알려 줍니다." },
+      { kind: "fix", text: "어두운 화면을 쓰면 휴대폰 주소창도 어두운 색으로 바뀝니다." },
+      { kind: "fix", text: "일반 지식으로 물을 때 출처나 최신 소식을 찾으면, 지어내지 않고 웹 검색이 꺼져 있어 확인할 수 없다고 알려 줍니다." },
     ],
   },
   {

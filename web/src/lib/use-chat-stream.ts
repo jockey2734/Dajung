@@ -418,6 +418,17 @@ export function useChatStream() {
     if (id) void selectSession(id);
   }, [selectSession]);
 
+  // Quick navigation (Ctrl+K) asks this tab to open a session (운하 2026-12-18).
+  // 빠른 이동(Ctrl+K)이 이 탭에 대화를 열어 달라고 할 때 (운하 2026-12-18).
+  useEffect(() => {
+    const onOpenSession = (event: Event) => {
+      const id = (event as CustomEvent<string>).detail;
+      if (typeof id === "string" && id) void selectSession(id);
+    };
+    window.addEventListener("dajung:open-session", onOpenSession);
+    return () => window.removeEventListener("dajung:open-session", onOpenSession);
+  }, [selectSession]);
+
   useEffect(() => {
     storeSessionId(activeSessionId);
   }, [activeSessionId]);

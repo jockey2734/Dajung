@@ -125,7 +125,7 @@ export function PantryTable({ items, sort, order, onSortChange, onUpdate, onDele
 function ReadOnlyRow({ item }: { item: PantryItemOut }) {
   const low = isLow(item);
   return (
-    <tr className="border-b border-hairline-soft">
+    <tr id={`pantry-item-${item.id}-table`} className="border-b border-hairline-soft">
       <td className="px-3 py-3">
         <span className="flex items-center gap-1.5 font-medium text-ink">
           {item.name}
@@ -204,7 +204,10 @@ function EditableRow({
   const timeStr = formatRelativeTime(item.updated_at);
 
   return (
-    <tr className="group border-b border-hairline-soft transition-colors hover:bg-primary-soft/30">
+    <tr
+      id={`pantry-item-${item.id}-table`}
+      className="group border-b border-hairline-soft transition-colors hover:bg-primary-soft/30"
+    >
       <td className="px-3 py-2">
         <div className="flex items-center gap-1">
           <Input 
