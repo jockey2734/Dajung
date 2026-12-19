@@ -1,3 +1,4 @@
+import { ConversationExportSection } from "@/components/me/conversation-export-section";
 import { MemorySection } from "@/components/me/memory-section";
 import { PasswordCard } from "@/components/me/password-card";
 import { ProfileForm } from "@/components/me/profile-form";
@@ -44,6 +45,7 @@ export default async function MePage() {
                 </p>
               </section>
             )}
+            <ConversationExportSection />
             <PasswordCard />
           </div>
         ) : (

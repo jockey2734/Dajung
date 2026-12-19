@@ -80,6 +80,15 @@ class SessionDetailResponse(BaseModel):
     messages: list[MessageOut]
 
 
+# Upper bound for one Markdown export request.
+# 한 번에 내보내는 대화 수의 상한.
+MAX_EXPORT_SESSIONS = 200
+
+
+class SessionExportRequest(BaseModel):
+    session_ids: list[uuid.UUID] = Field(min_length=1, max_length=MAX_EXPORT_SESSIONS)
+
+
 class FileEntry(BaseModel):
     doc_id: str
     source_file: str
