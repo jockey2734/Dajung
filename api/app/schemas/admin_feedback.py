@@ -83,3 +83,35 @@ class FeedbackResolveRequest(BaseModel):
 class FeedbackResolveOut(BaseModel):
     id: uuid.UUID
     resolved_at: datetime | None
+
+
+class CitationFeedbackEntryOut(BaseModel):
+    """One “안 맞아요” mark on a document citation, with its answer context.
+
+    문서 인용에 대한 “안 맞아요” 표시 하나와 답 맥락.
+    """
+
+    id: uuid.UUID
+    marker: int
+    source_file: str
+    locator: str | None = None
+    category: str | None = None
+    semester: str | None = None
+    snippet: str | None = None
+    marked_at: datetime
+    rater: FeedbackRaterOut
+    session_id: uuid.UUID
+    message_id: uuid.UUID
+    question: str | None
+    answer: str
+
+
+class CitationFeedbackGroupOut(BaseModel):
+    source_file: str
+    count: int
+    entries: list[CitationFeedbackEntryOut]
+
+
+class CitationFeedbackListOut(BaseModel):
+    groups: list[CitationFeedbackGroupOut]
+    total: int

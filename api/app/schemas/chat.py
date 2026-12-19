@@ -69,6 +69,9 @@ class MessageOut(BaseModel):
     metadata: dict[str, Any]
     created_at: datetime
     my_feedback: Literal[-1, 1] | None = None
+    # Markers of this answer's document citations that the current user marked “안 맞아요”.
+    # 현재 사용자가 “안 맞아요”로 표시한 이 답의 문서 인용 marker.
+    citation_feedback_markers: list[int] = []
 
 
 class SessionDetailResponse(BaseModel):

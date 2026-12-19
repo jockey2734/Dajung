@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { Check, ChevronDown, ThumbsDown, ThumbsUp } from "lucide-react";
 import { AnswerMarkdown } from "@/components/chat/answer-markdown";
+import { CitationFeedbackView } from "@/components/admin/citation-feedback-view";
 import { EmptyState } from "@/components/shell/empty-state";
 import { Button } from "@/components/ui/button";
 import { parseReason } from "@/lib/feedback-reason";
@@ -32,6 +33,7 @@ import type { FileEntry } from "@/types/files";
 // 함께 보여, 나쁜 답 뒤의 자료를 고칠 수 있게 한다. 2026-12-13 (운하 a·a·a): 👎에
 // 미처리/반영 완료 표시, 답은 채팅처럼 그리고, 인용된 자료마다 고치는 곳으로 가는 링크.
 export function FeedbackTab({ onUnresolvedChange }: { onUnresolvedChange?: (count: number) => void }) {
+  const [view, setView] = useState<"answers" | "citations">("answers");
   const [filter, setFilter] = useState<FeedbackFilter>("down");
   const [openOnly, setOpenOnly] = useState(false);
   // Only 👎 can be 미처리, so the switch means nothing on the 👍 list.
@@ -61,6 +63,28 @@ export function FeedbackTab({ onUnresolvedChange }: { onUnresolvedChange?: (coun
       <p className="text-body-sm text-taupe">
         다른 사람의 대화가 보이므로 운영자만 볼 수 있습니다. 자료를 고칠 때 참고하세요.
       </p>
+      <div role="group" aria-label="피드백 종류" className="flex gap-2">
+        <Button
+          size="sm"
+          variant={view === "answers" ? "default" : "outline"}
+          aria-pressed={view === "answers"}
+          onClick={() => setView("answers")}
+        >
+          답 평가
+        </Button>
+        <Button
+          size="sm"
+          variant={view === "citations" ? "default" : "outline"}
+          aria-pressed={view === "citations"}
+          onClick={() => setView("citations")}
+        >
+          근거 신고
+        </Button>
+      </div>
+      {view === "citations" ? (
+        <CitationFeedbackView files={fileMap} />
+      ) : (
+        <>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <div role="group" aria-label="평가 거르기" className="flex gap-2">
           {filters.map((f) => (
@@ -113,6 +137,8 @@ export function FeedbackTab({ onUnresolvedChange }: { onUnresolvedChange?: (coun
         <Button variant="ghost" size="sm" disabled={loading} onClick={() => void loadMore()}>
           {loading ? "불러오는 중…" : "더 보기"}
         </Button>
+      )}
+        </>
       )}
     </div>
   );

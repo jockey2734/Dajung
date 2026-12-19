@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 import { HoverCard as HoverCardPrimitive } from "radix-ui";
-import { FileText } from "lucide-react";
-import type { Citation, DocCitation } from "@/lib/chat-types";
+import { FileText, Flag } from "lucide-react";
+import type { Citation, CitationFeedbackControls, DocCitation } from "@/lib/chat-types";
 import { citationMeta, tidySnippet } from "@/lib/citation-text";
+import { cn } from "@/lib/utils";
 
 // One chip per cited file under an answer, its [n] markers first (운하 2026-12-15,
 // one chip per file, not per number): "[1][3] 시음 메모.docx". A chip opens the same
@@ -32,7 +33,13 @@ export function groupSources(citations: Citation[]): SourceGroup[] {
   }));
 }
 
-export function SourceChips({ citations }: { citations: Citation[] }) {
+export function SourceChips({
+  citations,
+  citationFeedback,
+}: {
+  citations: Citation[];
+  citationFeedback?: CitationFeedbackControls;
+}) {
   const groups = groupSources(citations);
   if (groups.length === 0) return null;
   return (
@@ -41,7 +48,7 @@ export function SourceChips({ citations }: { citations: Citation[] }) {
       <ul className="flex flex-wrap gap-1.5">
         {groups.map((group) => (
           <li key={group.file} className="min-w-0">
-            <SourceChip group={group} />
+            <SourceChip group={group} citationFeedback={citationFeedback} />
           </li>
         ))}
       </ul>
@@ -49,7 +56,13 @@ export function SourceChips({ citations }: { citations: Citation[] }) {
   );
 }
 
-function SourceChip({ group }: { group: SourceGroup }) {
+function SourceChip({
+  group,
+  citationFeedback,
+}: {
+  group: SourceGroup;
+  citationFeedback?: CitationFeedbackControls;
+}) {
   const [open, setOpen] = useState(false);
   const markers = group.citations.map((citation) => `[${citation.marker}]`).join("");
   return (
@@ -85,9 +98,29 @@ function SourceChip({ group }: { group: SourceGroup }) {
             const snippet = tidySnippet(citation.snippet ?? "", citation.source_file);
             return (
               <div key={citation.marker} className="flex flex-col gap-0.5">
-                <p className="text-micro text-taupe">
-                  [{citation.marker}]{meta ? ` · ${meta}` : ""}
-                </p>
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-micro text-taupe">
+                    [{citation.marker}]{meta ? ` · ${meta}` : ""}
+                  </p>
+                  {citationFeedback && (
+                    <button
+                      type="button"
+                      aria-pressed={citationFeedback.marked.includes(citation.marker)}
+                      onClick={() => citationFeedback.onToggle(citation.marker)}
+                      className={cn(
+                        "inline-flex h-6 shrink-0 items-center gap-1 rounded-full border px-2 text-caption transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                        citationFeedback.marked.includes(citation.marker)
+                          ? "border-semantic-error/30 bg-semantic-error-soft text-semantic-error"
+                          : "border-hairline-strong text-mocha hover:bg-muted hover:text-ink",
+                      )}
+                    >
+                      <Flag aria-hidden className="size-3" />
+                      {citationFeedback.marked.includes(citation.marker)
+                        ? "안 맞아요 표시함"
+                        : "안 맞아요"}
+                    </button>
+                  )}
+                </div>
                 {snippet && <p className="text-body-sm text-mocha">{snippet}</p>}
               </div>
             );

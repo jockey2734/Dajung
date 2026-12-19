@@ -208,6 +208,7 @@ export function MessageList({
   onRetry,
   onFeedback,
   onFeedbackReason,
+  onCitationFeedback,
   onAcceptOffer,
   offerLocked = false,
 }: {
@@ -219,6 +220,9 @@ export function MessageList({
   // Saves the optional reason after a 👎; resolves to whether it was saved.
   // 👎 뒤 선택 이유를 저장하고, 저장됐는지 돌려준다.
   onFeedbackReason?: (messageId: string, comment: string) => Promise<boolean>;
+  // Toggles one document citation's “안 맞아요” mark on my answer.
+  // 내 답의 문서 인용 하나의 “안 맞아요” 표시를 켜고 끈다.
+  onCitationFeedback?: (messageId: string, marker: number) => void;
   onAcceptOffer?: (messageId: string, mode: FallbackMode) => void;
   offerLocked?: boolean;
 }) {
@@ -268,6 +272,13 @@ export function MessageList({
           (citation): citation is WebCitation => citation.kind === "web",
         );
         const showFeedback = Boolean(onFeedback) && message.status === "done" && isPersistedMessageId(message.id);
+        const citationFeedback =
+          onCitationFeedback && message.status === "done" && isPersistedMessageId(message.id)
+            ? {
+                marked: message.citationFeedbackMarkers ?? [],
+                onToggle: (marker: number) => onCitationFeedback(message.id, marker),
+              }
+            : undefined;
 
         return (
           <div key={message.id} className="flex justify-start">
@@ -278,9 +289,15 @@ export function MessageList({
             <div data-answer="" className="flex w-full max-w-3xl flex-col gap-2.5 text-body text-espresso">
               {message.route && <RoutePill route={message.route} />}
               <div className="markdown-content">
-                <AnswerMarkdown content={message.content} citations={message.citations ?? []} />
+                <AnswerMarkdown
+                  content={message.content}
+                  citations={message.citations ?? []}
+                  citationFeedback={citationFeedback}
+                />
               </div>
-              {message.status === "done" && <SourceChips citations={message.citations ?? []} />}
+              {message.status === "done" && (
+                <SourceChips citations={message.citations ?? []} citationFeedback={citationFeedback} />
+              )}
               {webCitations.length > 0 && <WebSourceList citations={webCitations} />}
               {onAcceptOffer && message.status === "done" && message.offer === "web_search" && (
                 <OfferButtons

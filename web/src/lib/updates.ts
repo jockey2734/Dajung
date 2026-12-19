@@ -58,12 +58,6 @@ export const KIND_LABELS: Record<UpdateKind, string> = {
 
 export const RELEASES: Release[] = [
   {
-    version: "1.9",
-    date: "2026-12-19",
-    title: "빠른 이동",
-    items: [
-      { kind: "new", text: "Ctrl+K로 페이지, 내 대화, 찻장, 활동 기록을 바로 찾아 갑니다." },
-      { kind: "new", text: "휴대폰에서는 윗줄의 검색 버튼으로 빠른 이동을 엽니다." },
     ],
   },
   {
