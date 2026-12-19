@@ -58,6 +58,21 @@ export const KIND_LABELS: Record<UpdateKind, string> = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.10",
+    date: "2026-12-19",
+    title: "근거 안 맞아요 표시",
+    items: [
+      { kind: "new", text: "답의 근거 카드에서 \"안 맞아요\"를 눌러 그 근거만 표시할 수 있습니다. 다시 누르면 취소됩니다." },
+      { kind: "new", text: "표시한 근거는 운영자 피드백 탭의 근거 신고 보기에 자료별로 모입니다.", audience: "owner" },
+    ],
+  },
+  {
+    version: "1.9",
+    date: "2026-12-19",
+    title: "빠른 이동",
+    items: [
+      { kind: "new", text: "Ctrl+K로 페이지, 내 대화, 찻장, 활동 기록을 바로 찾아 갑니다." },
+      { kind: "new", text: "휴대폰에서는 윗줄의 검색 버튼으로 빠른 이동을 엽니다." },
     ],
   },
   {
