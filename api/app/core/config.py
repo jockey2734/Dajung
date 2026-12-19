@@ -171,6 +171,15 @@ class Settings(BaseSettings):
     # OLLAMA_CONTEXT_LENGTH)이고 한국어는 qwen 토큰당 약 1.8자라, 20,000자(약 1.1만
     # 토큰)면 답변 자리가 남는다. 넘치면 Ollama가 말없이 프롬프트를 자른다.
     local_answer_max_prompt_chars: int = 20000
+    # Follow-up question chips after an answer (운하 결정 2026-12-19): local qwen only,
+    # called after the answer is shown; a new question cancels it.
+    # 답 뒤 후속 질문 칩 (운하 결정 2026-12-19): 로컬 qwen만, 답이 표시된 뒤 호출하고
+    # 새 질문이 오면 취소한다.
+    max_tokens_followups: int = 120
+    followups_timeout_s: float = 10.0
+    followups_question_chars: int = 500
+    followups_answer_chars: int = 1500
+    followups_max: int = 3
     # Paid fallback (ADR-033): on the local backend, a 집행부 account whose local answers
     # failed this many times in a row gets Claude for paid_fallback_minutes. The same
     # window bounds how far back failures count.

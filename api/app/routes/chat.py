@@ -38,6 +38,7 @@ from api.app.db.models import Attachment, ChatSession, Message, User, UserMemory
 from api.app.graph.history import truncate_history
 from api.app.graph.state import Route, State
 from api.app.jobs.answer_turn import TITLE_CHARS, Turn, stale_before, start_turn
+from api.app.llm.follow_ups import cancel_follow_ups
 from api.app.rag.small_talk import is_small_talk
 from api.app.schemas.chat import ChatStreamRequest
 
@@ -280,6 +281,9 @@ async def chat_stream(
     chat.attachment_count += len(attachments)
     chat.last_message_at = now
     await session.commit()
+    # A new question in this chat cancels its follow-up chip generation.
+    # 이 대화의 새 질문은 후속 질문 칩 생성을 취소한다.
+    await cancel_follow_ups(chat.id)
     history = await _load_history(session, chat.id, user_seq)
 
     attachment_context = _attachment_context(attachments)
