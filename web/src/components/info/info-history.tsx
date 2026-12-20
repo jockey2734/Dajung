@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { ChevronDown, History } from "lucide-react";
 import ReactMarkdown from "react-markdown";
+import { MARKDOWN_COMPONENTS, MARKDOWN_PLUGINS } from "@/lib/markdown";
 import { EmptyState } from "@/components/shell/empty-state";
 import { DiffLines, VersionTabs } from "@/components/shell/version-diff";
 import { Button } from "@/components/ui/button";
@@ -177,7 +178,7 @@ export function InfoHistory({ canRestore, listVersions, getVersion, onRestore }:
                   <div key={s.title} className="flex flex-col gap-1">
                     <h3 className="text-body-sm font-semibold text-ink">{s.title}</h3>
                     <div className="markdown-content text-body-sm text-ink">
-                      <ReactMarkdown>{s.body}</ReactMarkdown>
+                      <ReactMarkdown remarkPlugins={MARKDOWN_PLUGINS} components={MARKDOWN_COMPONENTS}>{s.body}</ReactMarkdown>
                     </div>
                   </div>
                 ))}

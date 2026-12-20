@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Heading3, List, Plus, ShieldAlert, Trash2 } from "lucide-react";
 import ReactMarkdown from "react-markdown";
+import { MARKDOWN_COMPONENTS, MARKDOWN_PLUGINS } from "@/lib/markdown";
 import { InfoHistory } from "@/components/info/info-history";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -349,7 +350,7 @@ export function InfoEditor() {
             >
               {form.extra.trim() ? (
                 <div className="markdown-content info-preview text-body-sm text-ink">
-                  <ReactMarkdown>{form.extra}</ReactMarkdown>
+                  <ReactMarkdown remarkPlugins={MARKDOWN_PLUGINS} components={MARKDOWN_COMPONENTS}>{form.extra}</ReactMarkdown>
                 </div>
               ) : (
                 <p className="text-body-sm text-taupe">아직 적은 내용이 없습니다.</p>

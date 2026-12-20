@@ -4,6 +4,7 @@ import { useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { TriangleAlert } from "lucide-react";
 import ReactMarkdown from "react-markdown";
+import { MARKDOWN_COMPONENTS, MARKDOWN_PLUGINS } from "@/lib/markdown";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -227,7 +228,7 @@ export function MemorySection({ initial }: { initial: MyMemory }) {
           >
             {content.trim() ? (
               <div className="markdown-content text-body-sm text-ink">
-                <ReactMarkdown>{content}</ReactMarkdown>
+                <ReactMarkdown remarkPlugins={MARKDOWN_PLUGINS} components={MARKDOWN_COMPONENTS}>{content}</ReactMarkdown>
               </div>
             ) : (
               <p className="text-body-sm text-taupe">

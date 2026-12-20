@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import ReactMarkdown from "react-markdown";
+import { MARKDOWN_COMPONENTS, MARKDOWN_PLUGINS } from "@/lib/markdown";
 import { ChevronDown, Pencil, Trash2 } from "lucide-react";
 
 import { entryDate, LIQUOR_CLASS, noteIsLong, placeLine } from "@/lib/activities";
@@ -162,7 +163,7 @@ export function ActivityCard({
                 folds && !open && "max-h-[4.75rem] overflow-hidden [mask-image:linear-gradient(to_bottom,black_55%,transparent)]",
               )}
             >
-              <ReactMarkdown>{activity.note}</ReactMarkdown>
+              <ReactMarkdown remarkPlugins={MARKDOWN_PLUGINS} components={MARKDOWN_COMPONENTS}>{activity.note}</ReactMarkdown>
             </div>
             {folds && (
               <button

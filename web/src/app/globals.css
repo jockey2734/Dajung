@@ -818,6 +818,34 @@
   padding-left: 0.75em;
   color: var(--color-mocha);
 }
+/* GFM tables (운하 2026-12-21): the wrapper scrolls sideways on phones, the
+   table fills the text column when it is narrow. Tokens only, both themes.
+   GFM 표 (운하 2026-12-21): 휴대폰에서는 래퍼가 가로로 스크롤하고 좁으면 표가
+   글 칸을 채운다. 토큰만, 밝음·어둠 모두. */
+.markdown-table {
+  width: 100%;
+  overflow-x: auto;
+}
+.markdown-content .markdown-table table {
+  width: max-content;
+  min-width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92em;
+}
+.markdown-content .markdown-table th,
+.markdown-content .markdown-table td {
+  border: 1px solid var(--color-hairline);
+  padding: 0.4em 0.65em;
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.markdown-content .markdown-table th {
+  background-color: var(--color-surface);
+  font-weight: 600;
+  color: var(--color-ink);
+  white-space: nowrap;
+}
 
 /* 명예의 전당 special cards (운하 2026-12-13): the creator's badge text shimmers
    gold-emerald, and the creator's card shows a holographic border, faint at rest,
