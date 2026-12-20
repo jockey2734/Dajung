@@ -22,6 +22,7 @@ from api.app.rag.answer import (
     HANDOVER_FORMAT,
     answer_reminder,
     handover_format_for,
+    today_line,
 )
 
 
@@ -466,11 +467,11 @@ def test_both_generators_close_with_the_reminder(monkeypatch: pytest.MonkeyPatch
 
     monkeypatch.setattr(generate_mod, "complete", fake_complete)
     generate_mod.generate_node({"query": "회비는 얼마예요?", "reranked": _reranked()})
-    assert captured["user_text"].endswith(DETAIL_REMINDER)
+    assert captured["user_text"].endswith(f"{DETAIL_REMINDER}\n{today_line()}")
 
     monkeypatch.setattr(handover_mod, "complete", fake_complete)
     handover_mod.generate_handover({"query": "총무 업무 이름만 알려줘", "reranked": _reranked()})
-    assert captured["user_text"].endswith(BRIEF_REMINDER)
+    assert captured["user_text"].endswith(f"{BRIEF_REMINDER}\n{today_line()}")
 
 
 @pytest.mark.parametrize("module", [generate_mod, handover_mod])

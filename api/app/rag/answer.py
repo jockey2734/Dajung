@@ -9,9 +9,10 @@ from __future__ import annotations
 
 import json as jsonlib
 import re
+from datetime import datetime
 from typing import Any
 
-from api.app.core.clock import now_kst
+from api.app.core.clock import KST, now_kst, semester_label
 from api.app.core.config import Effort, settings
 from api.app.core.logging import get_logger
 from api.app.ingest.metadata import CURRENT_INFO_FILENAME
@@ -103,6 +104,51 @@ _HEALTH_ASK = re.compile(
 )
 
 
+def today_line(now: datetime | None = None) -> str:
+    """The closing line that tells the answer model today's KST date and semester.
+
+    답 모델에 오늘 KST 날짜와 학기를 알려 주는 마지막 줄.
+    """
+    local = now_kst() if now is None else now.astimezone(KST)
+    return (
+        f"오늘: {local.year}-{local.month:02d}-{local.day:02d} "
+        f"({semester_label(local)}학기). '지금'·'현재'는 이 날짜 기준이다."
+    )
+
+
+# A role word and a person-asking word together mean "who holds this role now".
+# 직책어와 사람을 묻는 말이 함께 있으면 "지금 이 직책은 누구" 질문이다.
+_OFFICER_ROLE = re.compile(
+    r"회장|부회장|총무(?:부장)?|회계(?:부장)?|기획(?:부장)?|홍보(?:부장)?|집행부|운영진|임원"
+)
+_PERSON_ASK = re.compile(r"누구|누가|누굴|누군|맡고\s*있|맡은|맡았|담당(?:자|하고|중)")
+_NAME_ASK = re.compile(r"이름|성함")
+# "총무 업무 이름" asks the work's name, not the person; a work word without a
+# person pronoun keeps 이름 from meaning the officer (운하 2026-12-20).
+# "총무 업무 이름"은 사람이 아니라 일의 이름을 묻는다. 사람 대명사 없이 업무 낱말이
+# 있으면 이름을 직책자 질문으로 보지 않는다 (운하 2026-12-20).
+_WORK_ASK = re.compile(r"업무|역할|하는\s*일|무슨\s*일|권한|책임")
+CURRENT_OFFICER_REMINDER = (
+    "현재 직책 지침: 질문은 지금 맡은 사람을 묻는다. 날짜가 가장 최근인 자료에 적힌 "
+    "사람 한 명만 '자료상 가장 최근(YYYY-MM) 기록으로는 …'처럼 시점을 붙여 쓴다. "
+    "그 뒤에 바뀌었을 수 있으니 '바뀌었을 수 있으니 집행부에 확인해 주세요.' 한 줄을 "
+    "붙인다. 질문이 묻지 않았으면 지난 사람 목록·학과·학번을 쓰지 않는다. 자료에 없는 "
+    "해석('대행한 것으로 보인다' 등)을 붙이지 않는다."
+)
+
+
+def asks_current_officer(question: str) -> bool:
+    """True for a present-tense "who holds this role" question (no named period).
+
+    시기를 정하지 않은 "지금 이 직책은 누구" 질문이면 True.
+    """
+    if _ASKED_PERIOD.search(question) or not _OFFICER_ROLE.search(question):
+        return False
+    if _PERSON_ASK.search(question):
+        return True
+    return bool(_NAME_ASK.search(question) and not _WORK_ASK.search(question))
+
+
 def period_reminder(question: str) -> str | None:
     """A closing line that keeps the answer to the year or term the question names.
 
@@ -174,7 +220,10 @@ def answer_reminder(question: str) -> str:
     답변 프롬프트 마지막 지침. 질문이 형식을 한정하면 짧게, 아니면 자세히. 질문에
     줄 수·시기·건강 표현이 있으면 그 지침을 한 줄씩 더한다.
     """
-    lines = [BRIEF_REMINDER if _FORMAT_LIMIT.search(question) else DETAIL_REMINDER]
+    current_officer = asks_current_officer(question)
+    lines = [
+        BRIEF_REMINDER if (_FORMAT_LIMIT.search(question) or current_officer) else DETAIL_REMINDER
+    ]
     limit = line_limit_reminder(question)
     if limit:
         lines.append(limit)
@@ -185,6 +234,8 @@ def answer_reminder(question: str) -> str:
         lines.append(HEALTH_REMINDER)
     if asks_about_club(question):
         lines.append(CLUB_REMINDER)
+    if current_officer:
+        lines.append(CURRENT_OFFICER_REMINDER)
     return "\n".join(lines)
 
 

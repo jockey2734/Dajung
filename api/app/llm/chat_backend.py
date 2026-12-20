@@ -17,6 +17,7 @@ from api.app.core.config import AnswerBackend, Effort, settings
 from api.app.core.logging import get_logger
 from api.app.llm import anthropic_client, ollama_client
 from api.app.llm.invented_basis import drop_invented_basis
+from api.app.llm.number_spacing import fix_number_spacing
 from api.app.llm.stray_words import LANGUAGE_RULE, accept_repair, repair_prompt, stray_words
 
 log = get_logger(__name__)
@@ -86,7 +87,7 @@ def complete(
     prompt = _fit(system, user_text)
     answer = _local_chat(system, prompt, max_tokens, settings.local_answer_temperature)
     answer = _repair_stray_words(answer, system, prompt, max_tokens)
-    return _drop_invented_basis(answer, prompt)
+    return fix_number_spacing(_drop_invented_basis(answer, prompt))
 
 
 def _drop_invented_basis(answer: str, prompt: str) -> str:

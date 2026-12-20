@@ -18,6 +18,7 @@ from api.app.llm.anthropic_client import (
     fallback_system_blocks,
 )
 from api.app.llm.chat_backend import answer_model, complete, web_search_available
+from api.app.rag.answer import today_line
 from api.app.rag.needs_web import needs_web
 from api.app.rag.small_talk import is_small_talk
 
@@ -60,8 +61,8 @@ def plain_generate_node(state: State) -> dict[str, Any]:
     if not small_talk and _web_off_for(state.get("user")) and needs_web(asked, now_kst().year):
         return {"answer": NO_WEB_MESSAGE, "model_used": "none", "citations": []}
     question = f"질문: {state['query']}"
-    if small_talk:
-        question = f"{question}\n{SMALL_TALK_HINT}"
+    hint = SMALL_TALK_HINT if small_talk else today_line()
+    question = f"{question}\n{hint}"
     user_text = prepend_history(question, state.get("history", []))
     model = answer_model(settings.model_sonnet, state.get("answer_backend"))
     try:
