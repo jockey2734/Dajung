@@ -43,6 +43,8 @@ def test_today_line_converts_to_kst_and_handles_semester_boundary() -> None:
         "회장 맡고 있는 사람 이름 알려줘",
         "총무 맡은 사람이 누구야?",
         "현재 회계 담당자 누구야?",
+        "누가 총무야?",
+        "누가 회장 맡고 있어?",
     ],
 )
 def test_asks_current_officer_matches_role_and_person_questions(question: str) -> None:
@@ -59,6 +61,11 @@ def test_asks_current_officer_matches_role_and_person_questions(question: str) -
         "집행부 회의는 언제 해?",
         "누가 회비를 내?",
         "총무 업무 이름만 알려줘",
+        "MT 장소는 운영진 누가 정해?",
+        "총무가 누구한테 돈 보내?",
+        "회비 영수증은 총무 누구에게 줘?",
+        "운영진은 누구랑 회의해?",
+        "회비는 누가 걷어?",
     ],
 )
 def test_asks_current_officer_skips_non_person_or_dated_questions(question: str) -> None:

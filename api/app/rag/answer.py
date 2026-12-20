@@ -116,12 +116,30 @@ def today_line(now: datetime | None = None) -> str:
     )
 
 
-# A role word and a person-asking word together mean "who holds this role now".
-# 직책어와 사람을 묻는 말이 함께 있으면 "지금 이 직책은 누구" 질문이다.
-_OFFICER_ROLE = re.compile(
-    r"회장|부회장|총무(?:부장)?|회계(?:부장)?|기획(?:부장)?|홍보(?:부장)?|집행부|운영진|임원"
+# A role word with a "who is this role" shape means "who holds this role now".
+# 직책어가 "이 직책은 누구" 모양일 때만 지금 직책을 묻는 질문이다.
+_ROLE = r"회장|부회장|총무(?:부장)?|회계(?:부장)?|기획(?:부장)?|홍보(?:부장)?|집행부|운영진|임원"
+_OFFICER_ROLE = re.compile(_ROLE)
+# 1. role (+ particle) + 누구 + ending: "총무 누구야?", "회장은 누구예요", "집행부 누구누구야?"
+# 1. 직책(+조사) + 누구 + 끝맺음: "총무 누구야?", "회장은 누구예요", "집행부 누구누구야?"
+_WHO_ROLE = re.compile(
+    rf"(?:{_ROLE})(?:은|는|이|가)?\s*(?:지금\s*|현재\s*)?누구(?:누구)?"
+    r"(?:(?:이?야|예요|에요|이에요|임|지|인지|냐|니|인가요|인가|입니까|이야|일까|일까요)(?![가-힣])"
+    r"|\s*[?？]?\s*$)"
 )
-_PERSON_ASK = re.compile(r"누구|누가|누굴|누군|맡고\s*있|맡은|맡았|담당(?:자|하고|중)")
+# 2. 누가 + role (+ ending or 맡): "누가 총무야?", "누가 회장 맡고 있어?"
+# 2. 누가 + 직책 (+ 끝맺음 또는 맡): "누가 총무야?", "누가 회장 맡고 있어?"
+_WHO_IS_ROLE = re.compile(
+    rf"누가\s*(?:지금\s*|현재\s*)?(?:{_ROLE})\s*"
+    r"(?:(?:이?야|예요|에요|이에요|임|지|인지|냐|니|인가요|인가|입니까)(?![가-힣])|맡|$|\?|？)"
+)
+# 3. role + 맡은/맡고 있는/담당하는/담당 + 사람·분·누구: "총무 맡은 사람 누구야"
+# 3. 직책 + 맡은·맡고 있는·담당하는·담당 + 사람·분·누구: "총무 맡은 사람 누구야"
+_ROLE_IN_CHARGE = re.compile(
+    rf"(?:{_ROLE})(?:은|는|이|가)?\s*(?:을|를)?\s*"
+    r"(?:맡은|맡고\s*있는|맡고\s*있어|담당하는|담당하고\s*있는|담당(?:자)?|담당한)\s*"
+    r"(?:이|가|은|는)?\s*(?:사람|분|누구)"
+)
 _NAME_ASK = re.compile(r"이름|성함")
 # "총무 업무 이름" asks the work's name, not the person; a work word without a
 # person pronoun keeps 이름 from meaning the officer (운하 2026-12-20).
@@ -144,7 +162,9 @@ def asks_current_officer(question: str) -> bool:
     """
     if _ASKED_PERIOD.search(question) or not _OFFICER_ROLE.search(question):
         return False
-    if _PERSON_ASK.search(question):
+    if _WHO_ROLE.search(question) or _WHO_IS_ROLE.search(question):
+        return True
+    if _ROLE_IN_CHARGE.search(question):
         return True
     return bool(_NAME_ASK.search(question) and not _WORK_ASK.search(question))
 
