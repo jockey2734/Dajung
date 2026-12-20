@@ -116,6 +116,25 @@ def today_line(now: datetime | None = None) -> str:
     )
 
 
+ROSTER_REMINDER = (
+    "운영진 명단 지침: 자료에 운영진_명단.md가 있으면 그 표가 관리자 명단 화면에 등록된 공식 "
+    "명단이다. 운영진·임원·부서를 물으면 이 표의 부서·직책·이름만 쓰고, 다른 자료의 옛 "
+    "부서명·옛 명단은 언급하지 않는다. 연도만 물은 질문에는 같은 해의 1학기·2학기 표를 그 "
+    "연도 자료로 답한다. 아직 시작하지 않은 학기라도 표에 등록되어 있으면 그 학기의 명단으로 "
+    "답하고, 자료가 없다고 하지 않는다."
+)
+
+
+def roster_reminder(reranked: list[dict[str, Any]]) -> str | None:
+    """Closing line when the admin roster note is among the retrieved sources.
+
+    검색된 자료에 관리자 명단 노트가 있으면 맨 끝에 붙이는 운영진 명단 지침.
+    """
+    if any(c.get("payload", {}).get("doc_type") == "staff_roster" for c in reranked):
+        return ROSTER_REMINDER
+    return None
+
+
 def period_reminder(question: str) -> str | None:
     """A closing line that keeps the answer to the year or term the question names.
 

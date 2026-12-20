@@ -474,6 +474,34 @@ def test_both_generators_close_with_the_reminder(monkeypatch: pytest.MonkeyPatch
     assert captured["user_text"].endswith(f"{BRIEF_REMINDER}\n{today_line()}")
 
 
+def test_admin_roster_sources_add_the_roster_line_last(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from api.app.rag.answer import ROSTER_REMINDER
+
+    captured: dict[str, str] = {}
+
+    def fake_complete(
+        model: str,
+        system_blocks: list[dict[str, Any]],
+        user_text: str,
+        max_tokens: int,
+        effort: str | None = None,
+        backend: str | None = None,
+    ) -> str:
+        captured["user_text"] = user_text
+        return "답변 [1]"
+
+    monkeypatch.setattr(generate_mod, "complete", fake_complete)
+    generate_mod.generate_node({"query": "지금 운영진 누구야?", "reranked": _reranked()})
+    assert ROSTER_REMINDER not in captured["user_text"]
+
+    roster = _reranked()
+    roster[0]["payload"]["doc_type"] = "staff_roster"
+    generate_mod.generate_node({"query": "지금 운영진 누구야?", "reranked": roster})
+    assert captured["user_text"].endswith(f"{today_line()}\n{ROSTER_REMINDER}")
+
+
 @pytest.mark.parametrize("module", [generate_mod, handover_mod])
 def test_a_follow_up_found_by_retry_shows_its_rewrite_under_the_question(
     monkeypatch: pytest.MonkeyPatch, module: Any
