@@ -129,6 +129,22 @@ def test_no_health_or_safety_guarantee_even_when_a_source_says_so() -> None:
     assert "자료에 그런 표현이 있어도 그대로 옮기지 않고" in ANSWER_RULES
 
 
+def test_changeable_facts_rule_13_is_in_both_backends(monkeypatch: pytest.MonkeyPatch) -> None:
+    from api.app.llm.anthropic_client import answer_rules
+
+    expected = (
+        "13. 사람·직책·연락처·장소처럼 바뀔 수 있는 사실은 자료의 시점(학기나 날짜)을 붙여 쓴다.\n"
+        '   그 시점이 오늘과 다르면 "지금은 바뀌었을 수 있으니 집행부에 확인해 주세요"처럼 확인을\n'
+        '   권하는 한 줄을 붙인다. "현재 정보" 자료에서 온 사실은 시점만 붙이고 이 줄은 붙이지'
+        " 않는다."
+    )
+    assert expected in ANSWER_RULES
+    monkeypatch.setattr(settings, "answer_backend", "local")
+    assert expected in answer_rules()
+    monkeypatch.setattr(settings, "answer_backend", "anthropic")
+    assert expected in answer_rules()
+
+
 def test_scope_rules_reach_the_local_backend(monkeypatch: pytest.MonkeyPatch) -> None:
     # Live answers are local qwen; rule 4 is swapped there, the new rules must stay.
     # 라이브 답은 로컬 qwen이다. 거기서는 규칙 4만 바뀌고 새 규칙은 남아야 한다.

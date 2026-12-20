@@ -116,59 +116,6 @@ def today_line(now: datetime | None = None) -> str:
     )
 
 
-# A role word with a "who is this role" shape means "who holds this role now".
-# 직책어가 "이 직책은 누구" 모양일 때만 지금 직책을 묻는 질문이다.
-_ROLE = r"회장|부회장|총무(?:부장)?|회계(?:부장)?|기획(?:부장)?|홍보(?:부장)?|집행부|운영진|임원"
-_OFFICER_ROLE = re.compile(_ROLE)
-# 1. role (+ particle) + 누구 + ending: "총무 누구야?", "회장은 누구예요", "집행부 누구누구야?"
-# 1. 직책(+조사) + 누구 + 끝맺음: "총무 누구야?", "회장은 누구예요", "집행부 누구누구야?"
-_WHO_ROLE = re.compile(
-    rf"(?:{_ROLE})(?:은|는|이|가)?\s*(?:지금\s*|현재\s*)?누구(?:누구)?"
-    r"(?:(?:이?야|예요|에요|이에요|임|지|인지|냐|니|인가요|인가|입니까|이야|일까|일까요)(?![가-힣])"
-    r"|\s*[?？]?\s*$)"
-)
-# 2. 누가 + role (+ ending or 맡): "누가 총무야?", "누가 회장 맡고 있어?"
-# 2. 누가 + 직책 (+ 끝맺음 또는 맡): "누가 총무야?", "누가 회장 맡고 있어?"
-_WHO_IS_ROLE = re.compile(
-    rf"누가\s*(?:지금\s*|현재\s*)?(?:{_ROLE})\s*"
-    r"(?:(?:이?야|예요|에요|이에요|임|지|인지|냐|니|인가요|인가|입니까)(?![가-힣])|맡|$|\?|？)"
-)
-# 3. role + 맡은/맡고 있는/담당하는/담당 + 사람·분·누구: "총무 맡은 사람 누구야"
-# 3. 직책 + 맡은·맡고 있는·담당하는·담당 + 사람·분·누구: "총무 맡은 사람 누구야"
-_ROLE_IN_CHARGE = re.compile(
-    rf"(?:{_ROLE})(?:은|는|이|가)?\s*(?:을|를)?\s*"
-    r"(?:맡은|맡고\s*있는|맡고\s*있어|담당하는|담당하고\s*있는|담당(?:자)?|담당한)\s*"
-    r"(?:이|가|은|는)?\s*(?:사람|분|누구)"
-)
-_NAME_ASK = re.compile(r"이름|성함")
-# "총무 업무 이름" asks the work's name, not the person; a work word without a
-# person pronoun keeps 이름 from meaning the officer (운하 2026-12-20).
-# "총무 업무 이름"은 사람이 아니라 일의 이름을 묻는다. 사람 대명사 없이 업무 낱말이
-# 있으면 이름을 직책자 질문으로 보지 않는다 (운하 2026-12-20).
-_WORK_ASK = re.compile(r"업무|역할|하는\s*일|무슨\s*일|권한|책임")
-CURRENT_OFFICER_REMINDER = (
-    "현재 직책 지침: 질문은 지금 맡은 사람을 묻는다. 날짜가 가장 최근인 자료에 적힌 "
-    "사람 한 명만 '자료상 가장 최근(YYYY-MM) 기록으로는 …'처럼 시점을 붙여 쓴다. "
-    "그 뒤에 바뀌었을 수 있으니 '바뀌었을 수 있으니 집행부에 확인해 주세요.' 한 줄을 "
-    "붙인다. 질문이 묻지 않았으면 지난 사람 목록·학과·학번을 쓰지 않는다. 자료에 없는 "
-    "해석('대행한 것으로 보인다' 등)을 붙이지 않는다."
-)
-
-
-def asks_current_officer(question: str) -> bool:
-    """True for a present-tense "who holds this role" question (no named period).
-
-    시기를 정하지 않은 "지금 이 직책은 누구" 질문이면 True.
-    """
-    if _ASKED_PERIOD.search(question) or not _OFFICER_ROLE.search(question):
-        return False
-    if _WHO_ROLE.search(question) or _WHO_IS_ROLE.search(question):
-        return True
-    if _ROLE_IN_CHARGE.search(question):
-        return True
-    return bool(_NAME_ASK.search(question) and not _WORK_ASK.search(question))
-
-
 def period_reminder(question: str) -> str | None:
     """A closing line that keeps the answer to the year or term the question names.
 
@@ -240,10 +187,7 @@ def answer_reminder(question: str) -> str:
     답변 프롬프트 마지막 지침. 질문이 형식을 한정하면 짧게, 아니면 자세히. 질문에
     줄 수·시기·건강 표현이 있으면 그 지침을 한 줄씩 더한다.
     """
-    current_officer = asks_current_officer(question)
-    lines = [
-        BRIEF_REMINDER if (_FORMAT_LIMIT.search(question) or current_officer) else DETAIL_REMINDER
-    ]
+    lines = [BRIEF_REMINDER if _FORMAT_LIMIT.search(question) else DETAIL_REMINDER]
     limit = line_limit_reminder(question)
     if limit:
         lines.append(limit)
@@ -254,8 +198,6 @@ def answer_reminder(question: str) -> str:
         lines.append(HEALTH_REMINDER)
     if asks_about_club(question):
         lines.append(CLUB_REMINDER)
-    if current_officer:
-        lines.append(CURRENT_OFFICER_REMINDER)
     return "\n".join(lines)
 
 
