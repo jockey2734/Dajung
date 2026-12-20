@@ -257,15 +257,20 @@ def pick_effort(model: str) -> Effort | None:
 
 
 def source_kind(payload: dict[str, Any]) -> str | None:
-    """ "현재 정보" for the 정보 page's file, "정리 자료" for other curated notes, else None.
+    """ "현재 정보" for the 정보 page's file and the admin roster note, else "정리 자료".
 
-    정보 페이지 파일은 "현재 정보", 다른 정리 노트는 "정리 자료", 원자료는 None.
+    정보 페이지 파일과 관리자 명단 화면이 만든 운영진 명단 노트는 "현재 정보",
+    다른 정리 노트는 "정리 자료", 원자료는 None.
     ANSWER_RULES 6 ranks them in that order when sources disagree.
     자료끼리 다르면 ANSWER_RULES 6이 이 순서로 앞세운다.
     """
     if not payload.get("curated"):
         return None
-    return "현재 정보" if payload.get("source_file") == CURRENT_INFO_FILENAME else "정리 자료"
+    if payload.get("source_file") == CURRENT_INFO_FILENAME:
+        return "현재 정보"
+    if payload.get("doc_type") == "staff_roster":
+        return "현재 정보"
+    return "정리 자료"
 
 
 # Stated on the material line itself: the local model follows a label next to the text

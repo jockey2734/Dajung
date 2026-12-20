@@ -8,11 +8,13 @@ from __future__ import annotations
 import re
 import uuid
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 import yaml
 
+from api.app.core.clock import KST
 from api.app.core.config import settings
 from api.app.ingest.chunker import Chunk
 
@@ -353,4 +355,28 @@ def build_payload(
         if "restricted" in frontmatter:
             payload["restricted"] = bool(frontmatter["restricted"])
 
+    if payload.get("doc_type") == "staff_roster":
+        _apply_roster_doc_metadata(payload, chunk, path)
+
     return payload
+
+
+_ROSTER_SECTION = re.compile(r"^##\s*(\d{4})년\s*([12])학기", re.MULTILINE)
+
+
+def _apply_roster_doc_metadata(payload: dict[str, Any], chunk: Chunk, path: Path) -> None:
+    """Give each roster chunk the semester of its own heading and the file's date.
+
+    명단 노트 청크마다 자기 절 제목의 학기를 붙이고, 파일 수정일을 날짜로 넣는다.
+    The note holds several semesters in one file; without these the model saw
+    "학기: 미상, 수정: 미상" and treated registered rows as unconfirmed.
+    한 파일에 여러 학기가 있어 그대로 두면 모델이 "학기: 미상, 수정: 미상"으로 보고
+    등록된 명단을 확정 자료로 읽지 않았다 (2026-12-21).
+    """
+    match = _ROSTER_SECTION.search(chunk.text)
+    payload["semester"] = f"{match.group(1)}-{match.group(2)}" if match else None
+    try:
+        modified = datetime.fromtimestamp(path.stat().st_mtime, KST).strftime("%Y-%m-%d")
+    except OSError:
+        modified = ""
+    payload["last_modified"] = modified
