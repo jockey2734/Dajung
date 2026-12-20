@@ -39,6 +39,7 @@ _POINTS: dict[int, tuple[str, str | None, bool, list[str]]] = {
     6: ("tea_knowledge", "2099-2", False, []),
     7: ("handover", "2099-2", True, []),
     8: ("handover", "2099-2", True, ["member-1"]),
+    9: ("staff_roster", None, False, []),
 }
 
 
@@ -73,11 +74,11 @@ def test_staff_filter_keeps_every_semester_in_the_handover_family() -> None:
     # Other semesters (2), no semester (3), year only (4) all stay; knowledge (6) and
     # restricted without access (7) do not.
     # 다른 학기(2)·학기 없음(3)·연도만(4)은 남고, 지식 문서(6)와 권한 없는 restricted(7)는 빠진다.
-    assert _search(build_handover_filter(_STAFF)) == {1, 2, 3, 4, 5, 8}
+    assert _search(build_handover_filter(_STAFF)) == {1, 2, 3, 4, 5, 8, 9}
 
 
 def test_owner_filter_still_limits_the_document_family() -> None:
-    assert _search(build_handover_filter(_OWNER)) == {1, 2, 3, 4, 5, 7, 8}
+    assert _search(build_handover_filter(_OWNER)) == {1, 2, 3, 4, 5, 7, 8, 9}
 
 
 class _FakeQueryVector:
@@ -110,4 +111,4 @@ def test_retrieve_handover_ignores_the_semester_hint(monkeypatch: pytest.MonkeyP
         {"query": "총무 인수인계", "user": _STAFF, "semester_hint": "2099-2"}
     )
     assert out == {"candidates": []}
-    assert _search(captured["flt"]) == {1, 2, 3, 4, 5, 8}
+    assert _search(captured["flt"]) == {1, 2, 3, 4, 5, 8, 9}

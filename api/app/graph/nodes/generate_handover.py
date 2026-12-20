@@ -24,6 +24,7 @@ from api.app.rag.answer import (
     handover_format_for,
     hint_line,
     prepend_borderline_note,
+    roster_reminder,
     today_line,
 )
 
@@ -66,6 +67,9 @@ def generate_handover(state: State) -> dict[str, Any]:
     question = f"{role_line}{semester_line}질문: {state['query']}{hint}"
     reminder = answer_reminder(state.get("question") or state["query"])
     body = f"{question}\n\n{material}\n\n{reminder}\n{today_line()}"
+    roster_line = roster_reminder(reranked)
+    if roster_line:
+        body = f"{body}\n{roster_line}"
     user_text = f"{form}\n\n{body}" if form else body
     model = answer_model(settings.model_sonnet, state.get("answer_backend"))
     try:
