@@ -66,6 +66,9 @@ def test_render_orders_semesters_and_keeps_only_the_table() -> None:
     assert "| 부서A | 차장 | 이름2 |" in text
     assert "| 부서A | — | 이름3 |" in text
     assert "| 부서B | 부장 | 이름1 |" in text
+    # Every semester section repeats the authority line (one per chunk).
+    assert text.count(roster_doc.SECTION_AUTHORITY) == 2
+    assert "빠진 사람이 있을 수 있다" not in text
     assert str(linked) not in text
     assert "user_id" not in text
     assert "@" not in text
@@ -115,6 +118,8 @@ def test_generated_payload_is_unrestricted_curated_and_not_locked_by_is_roster(
     assert payload["curated"] is True
     assert payload["sensitivity"] == "low"
     assert payload["allowed_roles"] == []
+    assert payload["semester"] == "2027-1"
+    assert len(payload["last_modified"]) == 10
 
 
 def test_roster_doc_is_hidden_from_members_but_visible_to_staff() -> None:
@@ -252,3 +257,17 @@ async def test_roster_routes_do_not_fail_when_ingest_fails(
     )
     assert response.status_code == 201
     assert roster_doc.roster_doc_path().exists()
+
+
+def test_roster_note_is_labelled_current_info(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from api.app.rag.answer import source_kind
+
+    monkeypatch.setattr(settings, "data_dir", tmp_path / "data")
+    path = roster_doc.write_roster_doc([_row("2026-2", "부서A", "이름1")])
+    assert path is not None
+    meta, _ = parse_frontmatter(path.read_text(encoding="utf-8"))
+    payload = {"curated": True, "doc_type": meta["doc_type"], "source_file": path.name}
+    assert source_kind(payload) == "현재 정보"
+    assert source_kind({"curated": True, "source_file": "녹차.md"}) == "정리 자료"
