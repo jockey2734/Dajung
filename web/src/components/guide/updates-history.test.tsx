@@ -52,7 +52,7 @@ describe("UpdatesHistory", () => {
     const staffOnly = RELEASES.find((r) => r.items.every((item) => item.audience && item.audience !== "all"));
     if (!staffOnly) return;
     expect(document.querySelector(`[data-release="${staffOnly.version}"]`)).toHaveTextContent(
-      "이 계정에서 보이지 않는 부분만 바뀌었습니다.",
+      "이 계정에서는 볼 수 없는 부분만 바뀌었어요.",
     );
   });
 });

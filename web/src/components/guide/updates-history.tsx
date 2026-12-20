@@ -37,12 +37,12 @@ export function UpdatesHistory({ role }: { role: Role | null }) {
       <header className="flex flex-col gap-2 pb-8">
         <h1 className="font-heading text-[2rem] leading-tight font-bold text-ink">업데이트 기록</h1>
         <p className="text-body text-mocha">
-          다정 AI가 바뀌어 온 과정을 버전별로 모았습니다. 지금 버전은{" "}
-          <span className="font-semibold text-ink tabular-nums">{CURRENT_RELEASE.version}</span>입니다.
+          다정 AI가 바뀌어 온 과정을 버전별로 모았어요. 지금은{" "}
+          <span className="font-semibold text-ink tabular-nums">{CURRENT_RELEASE.version}</span> 버전이에요.
         </p>
         <p className="text-body-sm text-taupe text-pretty">
-          버전 앞자리는 단계(0은 출시 전, 1은 공개 출시 이후), 가운데 자리는 새 기능이 생긴 배포, 끝자리는
-          다듬기·고침만 있는 배포입니다.
+          버전 앞자리는 단계를 뜻해요(0은 출시 전, 1은 공개 출시 이후). 가운데 자리는 새 기능이 생긴 배포,
+          끝자리는 다듬기나 고침만 있는 배포예요.
         </p>
       </header>
 
@@ -65,7 +65,7 @@ export function UpdatesHistory({ role }: { role: Role | null }) {
               <span className="ml-2 hidden text-primary group-open:inline">접기</span>
             </span>
           </summary>
-          <p className="pt-2 text-body-sm text-taupe">출시 전 기록은 큰 단계만 묶었습니다.</p>
+          <p className="pt-2 text-body-sm text-taupe">출시 전 기록은 큰 단계만 묶었어요.</p>
           <ReleaseList releases={before} role={role} />
         </details>
       )}
@@ -110,7 +110,7 @@ function ReleaseRow({ release, role }: { release: Release; role: Role | null }) 
             ))}
           </ul>
         ) : (
-          <p className="text-body-sm text-taupe">이 계정에서 보이지 않는 부분만 바뀌었습니다.</p>
+          <p className="text-body-sm text-taupe">이 계정에서는 볼 수 없는 부분만 바뀌었어요.</p>
         )}
       </div>
     </li>
