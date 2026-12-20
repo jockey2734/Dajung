@@ -2,6 +2,7 @@
 
 import ReactMarkdown, { type Components } from "react-markdown";
 import { CitationBadge } from "@/components/chat/citation-badge";
+import { MARKDOWN_COMPONENTS, MARKDOWN_PLUGINS } from "@/lib/markdown";
 import type { Citation, CitationFeedbackControls, DocCitation } from "@/lib/chat-types";
 
 // cite.py strips out-of-range [n] markers and lists only the sources the answer
@@ -82,7 +83,10 @@ export function AnswerMarkdown({
   citationFeedback?: CitationFeedbackControls;
 }) {
   return (
-    <ReactMarkdown components={citationComponents(citations, citationFeedback)}>
+    <ReactMarkdown
+      remarkPlugins={MARKDOWN_PLUGINS}
+      components={{ ...MARKDOWN_COMPONENTS, ...citationComponents(citations, citationFeedback) }}
+    >
       {withCitationLinks(content)}
     </ReactMarkdown>
   );
