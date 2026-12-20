@@ -76,4 +76,11 @@ describe("RosterTab term-extension notice (webapp-spec S21)", () => {
       member_name: "새 차장",
     });
   });
+
+  it("says the roster also feeds answers for staff and up", async () => {
+    render(<RosterTab users={[]} />);
+    expect(
+      await screen.findByText("등록한 명단은 집행부 이상이 받는 답의 자료로도 쓰입니다"),
+    ).toBeInTheDocument();
+  });
 });

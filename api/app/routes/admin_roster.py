@@ -9,10 +9,12 @@ import uuid
 from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, Query
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from api.app.core.deps import AdminUser, SessionDep
 from api.app.core.errors import ApiError
+from api.app.db.base import get_session_factory
 from api.app.roster import (
     RosterChanges,
     RosterConflictError,
@@ -24,6 +26,7 @@ from api.app.roster import (
     list_roster,
     update_roster_row,
 )
+from api.app.roster_doc import refresh_roster_doc
 from api.app.schemas.admin_roster import (
     SEMESTER_PATTERN,
     RosterCreateRequest,
@@ -32,6 +35,8 @@ from api.app.schemas.admin_roster import (
 )
 
 router = APIRouter(prefix="/admin/roster", tags=["admin"])
+
+FactoryDep = Annotated[async_sessionmaker[AsyncSession], Depends(get_session_factory)]
 
 
 def roster_now() -> datetime:
@@ -60,8 +65,10 @@ async def get_roster(
 @router.post("", status_code=201)
 async def add_roster_row(
     body: RosterCreateRequest,
+    background_tasks: BackgroundTasks,
     current: AdminUser,
     session: SessionDep,
+    factory: FactoryDep,
 ) -> RosterOut:
     try:
         row = await create_roster_row(
@@ -75,6 +82,7 @@ async def add_roster_row(
         )
     except (RosterConflictError, RosterUserNotFoundError) as exc:
         raise _roster_error(exc) from exc
+    background_tasks.add_task(refresh_roster_doc, factory)
     return RosterOut.model_validate(row)
 
 
@@ -82,8 +90,10 @@ async def add_roster_row(
 async def edit_roster_row(
     roster_id: uuid.UUID,
     body: RosterUpdateRequest,
+    background_tasks: BackgroundTasks,
     current: AdminUser,
     session: SessionDep,
+    factory: FactoryDep,
 ) -> RosterOut:
     fields = body.model_fields_set
     changes = RosterChanges(
@@ -109,16 +119,20 @@ async def edit_roster_row(
         RosterValidationError,
     ) as exc:
         raise _roster_error(exc) from exc
+    background_tasks.add_task(refresh_roster_doc, factory)
     return RosterOut.model_validate(row)
 
 
 @router.delete("/{roster_id}", status_code=204)
 async def remove_roster_row(
     roster_id: uuid.UUID,
+    background_tasks: BackgroundTasks,
     current: AdminUser,
     session: SessionDep,
+    factory: FactoryDep,
 ) -> None:
     try:
         await delete_roster_row(session, roster_id)
     except RosterNotFoundError as exc:
         raise _roster_error(exc) from exc
+    background_tasks.add_task(refresh_roster_doc, factory)

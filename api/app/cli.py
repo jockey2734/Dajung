@@ -479,6 +479,29 @@ def pii_reindex(
     typer.echo(report.summary())
 
 
+@app.command("roster-doc")
+def roster_doc() -> None:
+    """Write the staff roster note from the admin roster and index it.
+
+    관리자 명단으로 운영진 명단 노트를 만들어 색인한다.
+    """
+    from api.app.roster_doc import refresh_roster_doc, roster_doc_path
+
+    result = asyncio.run(refresh_roster_doc(_session_factory()))
+    if result.path is None:
+        typer.echo("등록된 명단이 없어 운영진 명단 문서를 지우고 색인에서 뺐습니다.")
+    else:
+        typer.echo(f"운영진 명단 문서: {roster_doc_path()}")
+    summary = getattr(result.report, "summary", None)
+    if callable(summary):
+        typer.echo(summary())
+    if not result.ok:
+        typer.echo(
+            "운영진 명단 문서를 만들지 못했거나 색인하지 못했습니다. 로그를 확인하세요.", err=True
+        )
+        raise typer.Exit(code=1)
+
+
 if __name__ == "__main__":
     app()
 
