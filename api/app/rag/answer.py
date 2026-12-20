@@ -131,14 +131,21 @@ def period_reminder(question: str) -> str | None:
     if match is None:
         return None
     period = re.sub(r"\s+", " ", match.group(0)).strip()
+    year_only = _YEAR_ONLY.fullmatch(period) is not None
+    same_year = (
+        " 연도만 물은 질문이면 같은 해의 1학기·2학기 자료도 이 시기 자료로 본다."
+        if year_only
+        else ""
+    )
     return (
-        f"시기 지침: 질문한 시기 — '{period}'. 자료 표시나 본문에서 이 시기의 값을 찾지 "
-        f"못하면 첫 문장을 '{period} 자료는 없습니다'로 쓴다. 다른 시기의 값은 그 시기를 "
+        f"시기 지침: 질문한 시기 — '{period}'.{same_year} 자료 표시나 본문에서 이 시기의 값을 "
+        f"찾지 못하면 첫 문장을 '{period} 자료는 없습니다'로 쓴다. 다른 시기의 값은 그 시기를 "
         f"밝혀 참고로만 쓰고, '{period}'의 값이라고 쓰지 않는다."
     )
 
 
 _LINE_LIMIT = re.compile(r"(한|두|세|네|다섯|\d+)\s*(줄|문장)(?!\s*씩)")
+_YEAR_ONLY = re.compile(r"(?:20)?\d{2}\s*년")
 
 
 def line_limit_reminder(question: str) -> str | None:
