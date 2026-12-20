@@ -58,6 +58,14 @@ export const KIND_LABELS: Record<UpdateKind, string> = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.9.3",
+    date: "2026-12-21",
+    title: "바뀔 수 있는 사실의 시점",
+    items: [
+      { kind: "better", text: "사람·직책·연락처·장소는 자료의 시점을 밝히고, 바뀌었을 수 있으면 확인을 권합니다." },
+    ],
+  },
+  {
     version: "1.9.2",
     date: "2026-12-21",
     title: "지금 맡은 사람 답 범위",
