@@ -30,6 +30,9 @@ const DEPARTMENT_PRESETS = ["회장단", "기획부", "집행부", "홍보부", 
 // 현재/미래 학기 명단 등록은 서버가 계정 임기를 자동 연장한다(S19) — 명세
 // S21대로 관리자에게 고지한다.
 const EXTENSION_NOTICE = "현재 학기 명단 등록 시 임기가 학기 시작+7개월로 연장됩니다";
+// The roster also feeds answers for staff and up (운하 2026-12-21, ADR-041).
+// 명단은 집행부 이상의 답 자료로도 쓰인다 (운하 2026-12-21, ADR-041).
+const ANSWER_NOTICE = "등록한 명단은 집행부 이상이 받는 답의 자료로도 쓰입니다";
 
 export function RosterTab({ users }: { users: AdminUserOut[] }) {
   const { rows, loading, addRow, updateRow, deleteRow } = useRoster();
@@ -207,6 +210,7 @@ export function RosterTab({ users }: { users: AdminUserOut[] }) {
       )}
 
       {!readOnly && <p className="text-caption text-taupe">{EXTENSION_NOTICE}</p>}
+      <p className="text-caption text-taupe">{ANSWER_NOTICE}</p>
       {actionError && !adding && !deleteTarget && (
         <p className="text-body-sm text-semantic-error">{actionError}</p>
       )}

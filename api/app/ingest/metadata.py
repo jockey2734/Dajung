@@ -99,6 +99,9 @@ _FRONTMATTER_DOC_TYPES = {
     # The one short club-basics note members may read (ADR-034 amendment 2026-12-12).
     # 일반 부원도 읽는 짧은 동아리 기본 정보 노트 (ADR-034 개정 2026-12-12).
     "club_basics",
+    # Generated roster note: staff and up read it; members do not (ADR-041).
+    # 생성 운영진 명단 노트: 집행부 이상이 읽고 부원은 못 본다 (ADR-041).
+    "staff_roster",
 }
 
 # CSV 학기: a full semester or a year only — the archive often knows the year but
@@ -256,6 +259,9 @@ def doc_id_for(source_path: str) -> str:
 # The 정보 page's generated file (ADR-035): the top authority among curated notes.
 # 정보 페이지가 만드는 파일 (ADR-035): 정리 자료 가운데 최우선.
 CURRENT_INFO_FILENAME = "현재_정보.md"
+# The roster note generated from staff_semesters (운하 2026-12-21, ADR-041).
+# 관리자 명단(staff_semesters)에서 만드는 운영진 명단 노트 (운하 2026-12-21, ADR-041).
+ROSTER_DOC_FILENAME = "운영진_명단.md"
 
 
 def curated_dir() -> Path:

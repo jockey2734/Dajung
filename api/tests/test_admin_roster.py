@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -20,8 +21,16 @@ FIXED_NOW = datetime(2026, 7, 13, tzinfo=UTC)
 
 
 @pytest.fixture(autouse=True)
-def _fixed_roster_time(monkeypatch: pytest.MonkeyPatch) -> None:
+def _fixed_roster_time(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(roster_routes, "roster_now", lambda: FIXED_NOW)
+    # Keep the generated roster note out of these term-extension tests.
+    # 임기 연장 테스트에서는 생성 명단 노트가 실제 파일·색인을 건드리지 않게 한다.
+    monkeypatch.setattr("api.app.core.config.settings.data_dir", tmp_path / "data")
+
+    async def _skip_refresh(*args: object, **kwargs: object) -> None:
+        return None
+
+    monkeypatch.setattr(roster_routes, "refresh_roster_doc", _skip_refresh)
 
 
 async def _seed_user(

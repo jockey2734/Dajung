@@ -10,7 +10,12 @@ from pathlib import Path
 from typing import Any
 
 from api.app.core.config import settings
-from api.app.ingest.metadata import CURRENT_INFO_FILENAME, curated_dir, doc_id_for
+from api.app.ingest.metadata import (
+    CURRENT_INFO_FILENAME,
+    ROSTER_DOC_FILENAME,
+    curated_dir,
+    doc_id_for,
+)
 
 # Old versions sit in a dot folder, which ingest never reads, so they stay out of answers.
 # 옛 판은 점 폴더에 둔다. 인제스트가 읽지 않아 답변에 나오지 않는다.
@@ -66,7 +71,7 @@ def is_editable(path: Path) -> bool:
         relative = path.relative_to(notes_root())
     except ValueError:
         return False
-    if path.suffix != ".md" or path.name == CURRENT_INFO_FILENAME:
+    if path.suffix != ".md" or path.name in (CURRENT_INFO_FILENAME, ROSTER_DOC_FILENAME):
         return False
     return not any(part.startswith(".") for part in relative.parts)
 
