@@ -177,6 +177,33 @@ def test_a_named_period_adds_a_closing_period_line(question: str, period: str) -
     assert reminder.startswith("답변 지침:")
 
 
+def test_year_only_period_accepts_either_semester_of_that_year() -> None:
+    from api.app.rag.answer import period_reminder
+
+    line = period_reminder("2027년 운영진 명단 알려줘")
+    assert line is not None
+    assert "같은 해의 1학기·2학기 자료도 이 시기 자료로 본다" in line
+    assert "같은 해의 1학기·2학기" not in (period_reminder("2027-1 운영진 알려줘") or "")
+    assert "같은 해의 1학기·2학기" not in (period_reminder("2027년 1학기 운영진 알려줘") or "")
+
+
+def test_roster_rule_14_is_in_both_backends(monkeypatch: pytest.MonkeyPatch) -> None:
+    from api.app.llm.anthropic_client import answer_rules
+
+    expected = (
+        "14. 관리자 명단 화면이 만든 운영진 명단 정리 자료(현재 정보로 표시)는 등록된 공식 "
+        "명단이다.\n"
+        "   운영진 명단을 물으면 이 표의 부서·직책·이름만 그대로 쓰고, 다른 자료의 옛 부서명·옛 "
+        "명단은\n"
+        "   언급하지 말고 이력으로도 적지 않는다. 표에 없는 직책은 없다고 쓴다."
+    )
+    assert expected in ANSWER_RULES
+    monkeypatch.setattr(settings, "answer_backend", "local")
+    assert expected in answer_rules()
+    monkeypatch.setattr(settings, "answer_backend", "anthropic")
+    assert expected in answer_rules()
+
+
 @pytest.mark.parametrize(
     "question",
     ["원두는 어떻게 보관해?", "물 85℃, 차:물 1:30이면 몇 g이야?", "3.14-1 계산", "010-1234-5678"],
