@@ -69,6 +69,7 @@ def test_render_orders_semesters_and_keeps_only_the_table() -> None:
     # Every semester section repeats the authority line (one per chunk).
     assert text.count(roster_doc.SECTION_AUTHORITY) == 2
     assert "빠진 사람이 있을 수 있다" not in text
+    assert "관리자" not in text
     assert str(linked) not in text
     assert "user_id" not in text
     assert "@" not in text

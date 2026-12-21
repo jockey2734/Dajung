@@ -107,6 +107,7 @@ def test_asked_year_or_term_is_answered_only_from_that_year() -> None:
     # 수치를 물은 해의 값처럼 답했다.
     assert "그 연도·학기\n   자료로만 답한다" in ANSWER_RULES
     assert '"○○ 자료는 없습니다"' in ANSWER_RULES
+    assert '두 자리 연도("27년")는 2027년을 뜻하고' in ANSWER_RULES
     assert "물은 연도·학기의 값처럼 쓰지 않는다" in ANSWER_RULES
 
 
