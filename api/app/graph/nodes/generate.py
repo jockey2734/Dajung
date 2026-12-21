@@ -58,12 +58,14 @@ def generate_node(state: State) -> dict[str, Any]:
         ),
         state.get("fx_block"),
     )
-    reminder = answer_reminder(state.get("question") or state["query"])
+    roster_line = roster_reminder(reranked)
+    reminder = answer_reminder(
+        state.get("question") or state["query"], has_roster=roster_line is not None
+    )
     # A follow-up found through its earlier question carries the rewritten question.
     # 앞 질문 덕에 자료를 찾은 후속 질문에는 다시 쓴 질문이 붙는다.
     hint = hint_line(state.get("answer_hint"))
     user_text = f"질문: {state['query']}{hint}\n\n{material}\n\n{reminder}\n{today_line()}"
-    roster_line = roster_reminder(reranked)
     if roster_line:
         user_text = f"{user_text}\n{roster_line}"
     try:

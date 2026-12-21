@@ -65,9 +65,11 @@ def generate_handover(state: State) -> dict[str, Any]:
     form = handover_format_for(state["query"])
     hint = hint_line(state.get("answer_hint"))
     question = f"{role_line}{semester_line}질문: {state['query']}{hint}"
-    reminder = answer_reminder(state.get("question") or state["query"])
-    body = f"{question}\n\n{material}\n\n{reminder}\n{today_line()}"
     roster_line = roster_reminder(reranked)
+    reminder = answer_reminder(
+        state.get("question") or state["query"], has_roster=roster_line is not None
+    )
+    body = f"{question}\n\n{material}\n\n{reminder}\n{today_line()}"
     if roster_line:
         body = f"{body}\n{roster_line}"
     user_text = f"{form}\n\n{body}" if form else body

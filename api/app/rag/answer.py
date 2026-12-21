@@ -117,12 +117,12 @@ def today_line(now: datetime | None = None) -> str:
 
 
 ROSTER_REMINDER = (
-    "운영진 명단 지침: 자료에 운영진_명단.md가 있으면 그 표가 관리자 명단 화면에 등록된 공식 "
-    "명단이다. 운영진·임원·부서를 물으면 이 표의 부서·직책·이름만 그대로 쓴다. 다른 자료의 "
-    "옛 부서명·옛 명단은 쓰지 않는다. 질문한 연도(두 자리 '27년'은 2027년)와 같은 해의 "
-    "1학기·2학기 표가 자료에 있으면 시작 전 학기라도 그 표를 답으로 쓴다. 그때는 '해당 연도 "
-    "등록 명단은 다음과 같습니다'로 시작하고 표의 부서·직책·이름을 모두 보여 준다. 표가 "
-    "있는데 '자료가 없다'거나 '미등록'이라고 쓰지 않는다."
+    "운영진 명단 지침: 자료에 운영진_명단.md가 있으면 그 표는 등록된 공식 운영진 명단이다. "
+    "운영진·임원·부서를 물으면 이 표의 부서·직책·이름만 그대로 쓴다. 다른 자료의 옛 부서명·"
+    "옛 명단은 쓰지 않는다. 질문한 연도(두 자리 '27년'은 2027년)와 같은 해의 1학기·2학기 "
+    "표가 자료에 있으면 시작 전 학기라도 그 표가 확정된 답이다. '2027년 운영진 명단은 "
+    "다음과 같습니다'처럼 표를 먼저 보여 준다. 답에는 '관리자 화면' 같은 내부 출처 표현을 "
+    "쓰지 않는다."
 )
 
 
@@ -206,19 +206,21 @@ HEALTH_REMINDER = (
 )
 
 
-def answer_reminder(question: str) -> str:
+def answer_reminder(question: str, *, has_roster: bool = False) -> str:
     """Closing instruction for the answer prompt: brief when the question limits the
     form, detailed otherwise, plus a line-count, period or health line when the question
-    calls for one.
+    calls for one. When the admin roster note is in the material, skip the generic
+    period line whose "자료는 없습니다" wording fights the registered roster.
 
     답변 프롬프트 마지막 지침. 질문이 형식을 한정하면 짧게, 아니면 자세히. 질문에
-    줄 수·시기·건강 표현이 있으면 그 지침을 한 줄씩 더한다.
+    줄 수·시기·건강 표현이 있으면 그 지침을 한 줄씩 더한다. 운영진 명단 노트가 자료에
+    있으면 "자료는 없습니다" 문구가 명단 표와 충돌하므로 일반 시기 지침은 뺀다.
     """
     lines = [BRIEF_REMINDER if _FORMAT_LIMIT.search(question) else DETAIL_REMINDER]
     limit = line_limit_reminder(question)
     if limit:
         lines.append(limit)
-    period = period_reminder(question)
+    period = None if has_roster else period_reminder(question)
     if period:
         lines.append(period)
     if _HEALTH_ASK.search(question):

@@ -505,6 +505,10 @@ def test_admin_roster_sources_add_the_roster_line_last(
     handover_mod.generate_handover({"query": "27년 운영진 알어?", "reranked": roster})
     assert captured["user_text"].endswith(f"{today_line()}\n{ROSTER_REMINDER}")
 
+    generate_mod.generate_node({"query": "2027년 운영진 명단 알려줘", "reranked": roster})
+    assert "'2027년 자료는 없습니다'" not in captured["user_text"]
+    assert captured["user_text"].endswith(f"{today_line()}\n{ROSTER_REMINDER}")
+
 
 @pytest.mark.parametrize("module", [generate_mod, handover_mod])
 def test_a_follow_up_found_by_retry_shows_its_rewrite_under_the_question(
