@@ -260,6 +260,24 @@ async def test_roster_routes_do_not_fail_when_ingest_fails(
     assert roster_doc.roster_doc_path().exists()
 
 
+def test_render_orders_by_department_and_position() -> None:
+    text = roster_doc.render_roster_doc(
+        [
+            _row("2026-2", "총무부", "이름8", "부장"),
+            _row("2026-2", "회장단", "이름2", "부회장"),
+            _row("2026-2", "기획부", "이름5", "차장"),
+            _row("2026-2", "운영지원부", "이름6", "부장"),
+            _row("2026-2", "홍보부", "이름7", "부장"),
+            _row("2026-2", "회장단", "이름1", "회장"),
+            _row("2026-2", "기획부", "이름4", "부장"),
+            _row("2026-2", "기타부", "이름9", "부장"),
+        ]
+    )
+    order = ["이름1", "이름2", "이름4", "이름5", "이름6", "이름7", "이름8", "이름9"]
+    positions = [text.index(name) for name in order]
+    assert positions == sorted(positions)
+
+
 def test_roster_note_is_labelled_current_info(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
