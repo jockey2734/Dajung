@@ -46,6 +46,19 @@ async def test_valid_json_parsed(monkeypatch: pytest.MonkeyPatch) -> None:
     assert out["followup_query"] is None
 
 
+async def test_a_roster_question_goes_to_knowledge_not_handover(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    raw = '{"route": "handover_query", "role_hint": null, "semester_hint": null}'
+    monkeypatch.setattr(router_mod._client, "chat", await _fake_chat_factory(raw))
+    out = await router_mod.router_node(_state("27년 운영진 알어?"))
+    assert out["route"] == Route.KNOWLEDGE_QUERY
+
+    monkeypatch.setattr(router_mod._client, "chat", await _fake_chat_factory(raw))
+    handover = await router_mod.router_node(_state("27년 운영진 인수인계 알려줘"))
+    assert handover["route"] == Route.HANDOVER_QUERY
+
+
 async def test_forced_route_also_clears_the_follow_up_search() -> None:
     state = _state("총무 인수인계")
     state["forced_route"] = Route.HANDOVER_QUERY

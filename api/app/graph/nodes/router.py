@@ -32,6 +32,12 @@ _client = OllamaClient(host=settings.ollama_base_url)
 
 _JSON_BLOB = re.compile(r"\{.*\}", re.DOTALL)
 _HANDOVER_HINT = re.compile(r"인수인계|물려받|신임|처음 맡")
+# Registered-roster questions ("27년 운영진 알어?") are knowledge lookups, not handover
+# overviews; send them to the roster-aware knowledge route unless they ask for handover.
+# 등록 명단 질문("27년 운영진 알어?")은 인수인계 개요가 아니라 지식 조회다. 인수인계를
+# 묻지 않으면 명단 노트를 쓰는 지식 라우트로 보낸다.
+_ROSTER_ASK = re.compile(r"운영진|임원|명단")
+_HANDOVER_INTENT = re.compile(r"인수인계|물려받|신임|처음 맡|할 일|해야 할 일")
 
 ROUTER_PROMPT = """다음 사용자 질문을 분류하고, 인수인계 질문이면 힌트를 추출하세요.
 JSON 형식으로 응답:
@@ -175,6 +181,12 @@ async def router_node(state: State) -> dict[str, Any]:
             "semester_hint": data.get("semester_hint"),
             "topic_hint": data.get("topic_hint"),
         }
+        if (
+            route == Route.HANDOVER_QUERY
+            and _ROSTER_ASK.search(query)
+            and not _HANDOVER_INTENT.search(query)
+        ):
+            route = Route.KNOWLEDGE_QUERY
     except Exception as exc:
         backend = "keyword"
         route = keyword_route(query)
