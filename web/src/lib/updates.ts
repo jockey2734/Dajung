@@ -58,6 +58,18 @@ export const KIND_LABELS: Record<UpdateKind, string> = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.10.5",
+    date: "2026-12-21",
+    title: "운영진 질문은 명단 쪽으로",
+    items: [
+      {
+        kind: "fix",
+        text: "운영진 명단을 묻는 질문이 인수인계 검색이 아니라 명단 자료로 가도록 다듬었어요.",
+        audience: "staff",
+      },
+    ],
+  },
+  {
     version: "1.10.4",
     date: "2026-12-21",
     title: "인수인계 쪽에서도 운영진 명단을",
