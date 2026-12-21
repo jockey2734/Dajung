@@ -24,7 +24,15 @@ from api.app.rag.qdrant_store import build_permission_filter, hybrid_search
 
 # Handover questions synthesize across these document kinds (system-design §3.3).
 # 인수인계 질문은 이 문서 종류들을 종합한다 (system-design §3.3).
-HANDOVER_DOC_TYPES = ["handover", "minutes", "budget", "checklist", "operation_rule", "admin_doc"]
+HANDOVER_DOC_TYPES = [
+    "handover",
+    "minutes",
+    "budget",
+    "checklist",
+    "operation_rule",
+    "admin_doc",
+    "staff_roster",
+]
 
 
 def build_handover_filter(user: dict[str, str]) -> Filter:

@@ -492,13 +492,17 @@ def test_admin_roster_sources_add_the_roster_line_last(
         captured["user_text"] = user_text
         return "답변 [1]"
 
-    monkeypatch.setattr(generate_mod, "complete", fake_complete)
+    for module in (generate_mod, handover_mod):
+        monkeypatch.setattr(module, "complete", fake_complete)
     generate_mod.generate_node({"query": "지금 운영진 누구야?", "reranked": _reranked()})
     assert ROSTER_REMINDER not in captured["user_text"]
 
     roster = _reranked()
     roster[0]["payload"]["doc_type"] = "staff_roster"
     generate_mod.generate_node({"query": "지금 운영진 누구야?", "reranked": roster})
+    assert captured["user_text"].endswith(f"{today_line()}\n{ROSTER_REMINDER}")
+
+    handover_mod.generate_handover({"query": "27년 운영진 알어?", "reranked": roster})
     assert captured["user_text"].endswith(f"{today_line()}\n{ROSTER_REMINDER}")
 
 
