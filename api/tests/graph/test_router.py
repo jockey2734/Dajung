@@ -46,17 +46,21 @@ async def test_valid_json_parsed(monkeypatch: pytest.MonkeyPatch) -> None:
     assert out["followup_query"] is None
 
 
-async def test_a_roster_question_goes_to_knowledge_not_handover(
+def test_router_prompt_describes_fact_lookups_as_knowledge() -> None:
+    assert "사람·직책·명단·연락처 같은 사실 조회" in router_mod.ROUTER_PROMPT
+    assert "지금 운영진 누구야" in router_mod.ROUTER_PROMPT
+    assert "새로 맡은 직책에서 할 일·준비·절차를 여러 문서로 종합해 묻는 질문" in (
+        router_mod.ROUTER_PROMPT
+    )
+
+
+async def test_handover_choice_is_not_overwritten_by_words(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     raw = '{"route": "handover_query", "role_hint": null, "semester_hint": null}'
     monkeypatch.setattr(router_mod._client, "chat", await _fake_chat_factory(raw))
-    out = await router_mod.router_node(_state("27년 운영진 알어?"))
-    assert out["route"] == Route.KNOWLEDGE_QUERY
-
-    monkeypatch.setattr(router_mod._client, "chat", await _fake_chat_factory(raw))
-    handover = await router_mod.router_node(_state("27년 운영진 인수인계 알려줘"))
-    assert handover["route"] == Route.HANDOVER_QUERY
+    out = await router_mod.router_node(_state("운영진이 학기 초에 뭐부터 해야 해?"))
+    assert out["route"] == Route.HANDOVER_QUERY
 
 
 async def test_forced_route_also_clears_the_follow_up_search() -> None:
