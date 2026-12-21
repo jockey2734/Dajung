@@ -39,6 +39,21 @@ SECTION_AUTHORITY = (
     "이 학기 명단은 등록된 운영진 명단 그대로다. "
     "부서·직책·이름은 이 표를 기준으로 하고, 다른 자료와 다르면 이 표를 따른다."
 )
+# Table order follows the club's reading order: 회장단, 기획부, 운영지원부, 홍보부, 총무부.
+# 표 순서는 동아리에서 읽는 순서를 따른다: 회장단, 기획부, 운영지원부, 홍보부, 총무부.
+DEPARTMENT_ORDER = ("회장단", "기획부", "운영지원부", "홍보부", "총무부")
+POSITION_ORDER = ("회장", "부회장", "부장", "차장")
+_DEPARTMENT_RANK = {name: rank for rank, name in enumerate(DEPARTMENT_ORDER)}
+_POSITION_RANK = {name: rank for rank, name in enumerate(POSITION_ORDER)}
+
+
+def _department_rank(department: str) -> int:
+    return _DEPARTMENT_RANK.get(department, len(DEPARTMENT_ORDER))
+
+
+def _position_rank(position: str | None) -> int:
+    return _POSITION_RANK.get(position or "", len(POSITION_ORDER))
+
 
 # One refresh at a time in this process, so rapid saves end on the newest file.
 # 이 프로세스에서 새로고침은 한 번에 하나. 빠르게 저장해도 마지막이 최신 파일을 남긴다.
@@ -92,9 +107,11 @@ def render_roster_doc(rows: Sequence[StaffSemester]) -> str:
         key=lambda row: (
             -semester_key(row.semester)[0],
             -semester_key(row.semester)[1],
+            _department_rank(row.department),
             row.department,
-            row.member_name,
+            _position_rank(row.position),
             row.position or "",
+            row.member_name,
         ),
     )
     lines = [
