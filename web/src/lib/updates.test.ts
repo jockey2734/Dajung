@@ -42,6 +42,37 @@ describe("RELEASES", () => {
     }
   });
 
+  // One Korean day = at most one version (운하 2026-12-22).
+  // 한국 날짜 하루 = 버전 하나까지 (운하 2026-12-22).
+  it("has at most one release per date", () => {
+    const dates = RELEASES.map((release) => release.date);
+    expect(new Set(dates).size).toBe(dates.length);
+  });
+
+  // Since launch, a minor version has something new and a patch version has nothing new.
+  // 출시 뒤로 가운데 번호 버전에는 새것이 있고, 끝 번호 버전에는 새것이 없다.
+  it("bumps minor exactly when the day brings something new", () => {
+    for (const release of RELEASES.filter(isLaunched)) {
+      const isPatch = release.version.split(".").length === 3;
+      const hasNew = release.items.some((item) => item.kind === "new");
+      expect(hasNew, release.version).toBe(!isPatch);
+    }
+  });
+
+  // Users read what they get, not how the code changed (운하 2026-12-22).
+  // 쓰는 사람은 코드가 어떻게 바뀌었는지가 아니라 무엇을 얻는지를 읽는다 (운하 2026-12-22).
+  it("uses no internal words", () => {
+    const internal = /지침|안내 문구|프롬프트|라우트|라우팅|색인|리랭|검색 쪽|\.md\b|\bPR\b/;
+    for (const release of RELEASES) {
+      expect(release.title).not.toMatch(internal);
+      for (const item of release.items) expect(item.text).not.toMatch(internal);
+    }
+  });
+
+  it("keeps each release to a dozen lines at most", () => {
+    for (const release of RELEASES) expect(release.items.length, release.version).toBeLessThanOrEqual(12);
+  });
+
   // The guide never states limits as numbers (they live in api config).
   // 안내에는 한도를 숫자로 쓰지 않는다 (api 설정에 있다).
   it("writes no limit numbers", () => {
