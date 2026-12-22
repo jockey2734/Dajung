@@ -1,5 +1,6 @@
 import Image from "next/image";
 import type { ReactNode } from "react";
+import { TeaDepthScene } from "@/components/scene/tea-depth-scene";
 
 // Shared look for the sign-in pages' fields and main button (운하 2026-12-13):
 // taller warm inputs with an espresso focus ring, and a full-width button.
@@ -22,6 +23,13 @@ export function AuthCard({ children, footer }: { children: ReactNode; footer?: R
         aria-hidden
         className="pointer-events-none absolute top-1/2 left-1/2 -z-10 size-[min(1100px,140vw)] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgba(224,178,91,0.22)_0%,rgba(160,150,90,0.08)_40%,transparent_70%)]"
       />
+      {/* The quiet tea depth scene sits over the glow and under the card; the card
+          itself never moves (운하 brief, 2026-12-23). Below md the card fills the screen
+          and the hanja would slip behind it, so phones keep only the glow.
+          조용한 찻자리 깊이 장면은 금빛 위, 카드 아래에 깔린다. 카드는 움직이지 않는다
+          (운하 브리프, 2026-12-23). md보다 좁으면 카드가 화면을 채워 한자가 뒤로 숨으므로
+          휴대폰은 금빛만 둔다. */}
+      <TeaDepthScene className="hidden md:block" />
       <div className="flex flex-1 flex-col items-center justify-center">
         <main className="w-full max-w-[420px] rounded-2xl border border-hairline bg-auth-card p-8 shadow-[0_8px_30px_rgba(61,46,30,0.06)] sm:p-10">
           <div className="mb-8 flex flex-col items-center gap-3 text-center">

@@ -71,6 +71,17 @@ export const KIND_LABELS: Record<UpdateKind, string> = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.8.2",
+    date: "2026-12-23",
+    title: "로그인 화면의 찻자리",
+    items: [
+      {
+        kind: "better",
+        text: "넓은 화면의 로그인 화면 뒤에 한옥 기둥의 주련처럼 茶正·多情 글씨와 찻잎이 은은하게 깔려요. 마우스를 움직이면 살짝 깊이가 느껴져요.",
+      },
+    ],
+  },
+  {
     version: "1.8.1",
     date: "2026-12-22",
     title: "새로 맡은 일 안내",

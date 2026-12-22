@@ -24,6 +24,18 @@ describe.each([
     expect(container.textContent).not.toContain("🍵");
   });
 
+  // Tea depth scene (운하 brief, 2026-12-23): decorative layers behind the card, never inside it.
+  // 찻자리 깊이 장면 (운하 브리프, 2026-12-23): 카드 안이 아니라 뒤에 깔리는 꾸밈 층.
+  it("lays the tea depth scene behind the card, hidden from screen readers", () => {
+    const { container } = render(<Page />);
+    const scene = container.querySelector("[data-tea-scene]");
+    expect(scene).toHaveAttribute("aria-hidden");
+    expect(container.querySelector("main")?.contains(scene)).toBe(false);
+    // Phones keep only the glow: the card fills the screen there.
+    // 휴대폰은 금빛만: 카드가 화면을 채운다.
+    expect(scene).toHaveClass("hidden", "md:block");
+  });
+
   it("puts the mascot in a medallion inside one card, with the club line from our records", () => {
     const { container } = render(<Page />);
     // The subtitle follows the persona and club basics (커피·차), 운하 2026-12-13.
