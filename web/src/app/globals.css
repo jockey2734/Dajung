@@ -467,6 +467,14 @@
      로그인 카드와 입력칸 (auth-card.tsx). */
   --color-auth-card: #FCF9F2;
   --color-auth-field: #F5EFE4;
+  /* Tea depth scene behind the sign-in card and on the welcome page (운하 brief,
+     2026-12-23): faint 주련 hanja, steam, and two leaf tones (green tea, aged puer).
+     로그인 카드 뒤와 첫 화면의 찻자리 깊이 장면 (운하 브리프, 2026-12-23): 옅은 주련 한자,
+     김, 두 가지 찻잎 색(녹차, 묵은 보이차). */
+  --color-scene-hanja: rgb(66 42 30 / 0.07);
+  --color-scene-steam: rgb(138 115 98 / 0.22);
+  --color-scene-leaf: rgb(63 107 84 / 0.24);
+  --color-scene-leaf-aged: rgb(122 84 24 / 0.2);
   /* 연혁: the dark 명예의 전당 door and its gold label, the glass edge of a year card,
      and the gold flash on an event picked on the graph.
      연혁: 짙은 명예의 전당 문과 금빛 글자, 연도 카드의 유리 테, 그래프에서 고른 사건의
@@ -485,6 +493,10 @@
   --color-room: #161310;
   --color-auth-card: #211D19;
   --color-auth-field: #2A2520;
+  --color-scene-hanja: rgb(255 245 218 / 0.05);
+  --color-scene-steam: rgb(255 245 218 / 0.1);
+  --color-scene-leaf: rgb(140 190 160 / 0.16);
+  --color-scene-leaf-aged: rgb(214 170 100 / 0.14);
   --color-hall-door: #3A2D1C;
   --color-hall-door-ink: #F1CD86;
   --color-glass-edge: rgba(255, 244, 230, 0.12);
