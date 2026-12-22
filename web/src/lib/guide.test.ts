@@ -96,7 +96,7 @@ describe("searchCards", () => {
 
   it("keeps a whole card when its title matches", () => {
     const [card] = searchCards(cards, "정보");
-    expect(searchCards(cards, "내 정보").find((c) => c.id === "account")?.points).toHaveLength(3);
+    expect(searchCards(cards, "내 정보").find((c) => c.id === "account")?.points).toHaveLength(4);
     expect(card).toBeDefined();
   });
 

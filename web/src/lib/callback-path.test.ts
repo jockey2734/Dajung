@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { safeCallbackPath } from "@/lib/callback-path";
 
 describe("safeCallbackPath", () => {
-  it("falls back to /chat when there is no callbackUrl", () => {
-    expect(safeCallbackPath(null)).toBe("/chat");
-    expect(safeCallbackPath("")).toBe("/chat");
+  it("falls back to the site root when there is no callbackUrl", () => {
+    expect(safeCallbackPath(null)).toBe("/");
+    expect(safeCallbackPath("")).toBe("/");
   });
 
   it("keeps a same-site path with its query and hash", () => {
@@ -22,11 +22,11 @@ describe("safeCallbackPath", () => {
     expect(safeCallbackPath("https://evil.example/phish")).toBe("/phish");
     expect(safeCallbackPath("//evil.example/phish")).toBe("/phish");
     expect(safeCallbackPath("/\\evil.example/phish")).toBe("/phish");
-    expect(safeCallbackPath("http://0.0.0.0:3000//evil.example")).toBe("/chat");
+    expect(safeCallbackPath("http://0.0.0.0:3000//evil.example")).toBe("/");
   });
 
   it("refuses non-web schemes", () => {
-    expect(safeCallbackPath("javascript:alert(1)")).toBe("/chat");
-    expect(safeCallbackPath("data:text/html,hi")).toBe("/chat");
+    expect(safeCallbackPath("javascript:alert(1)")).toBe("/");
+    expect(safeCallbackPath("data:text/html,hi")).toBe("/");
   });
 });

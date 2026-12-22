@@ -25,6 +25,12 @@ describe("login guard (middleware matcher)", () => {
   });
 });
 
+describe("login guard for the welcome page", () => {
+  it("covers /welcome, which sits outside app/(app)", () => {
+    expect(config.matcher).toContain("/welcome");
+  });
+});
+
 describe("login guard behind Caddy", () => {
   it("hands Auth.js the address the browser used, so HTTPS cookies and redirects match", () => {
     const req = new NextRequest("http://0.0.0.0:3000/chat", {

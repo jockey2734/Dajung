@@ -30,5 +30,8 @@ export const config = {
     "/history/:path*",
     "/activities/:path*",
     "/password",
+    // The once-a-day welcome page lives outside app/(app) but is for members only.
+    // 하루 한 번 첫 화면은 app/(app) 밖에 있지만 부원 전용이다.
+    "/welcome",
   ],
 };

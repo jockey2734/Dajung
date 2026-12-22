@@ -1,7 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { motion, useMotionValue, useReducedMotion, useSpring, useTransform } from "motion/react";
+import { useEffect, useState, type CSSProperties } from "react";
+import {
+  motion,
+  useMotionValue,
+  useReducedMotion,
+  useSpring,
+  useTransform,
+  type MotionValue,
+} from "motion/react";
 import { cn } from "@/lib/utils";
 
 // Same spring as the hall-of-fame TiltCard, so tilting feels the same across the app.
@@ -11,9 +18,9 @@ const SPRING = { stiffness: 220, damping: 22, mass: 0.6 };
 // 로그인 카드 뒤 조용한 장면은 이만큼까지만 기운다.
 const QUIET_TILT = { y: 2, x: 1.5 };
 
-type LeafTone = "green" | "aged";
+export type LeafTone = "green" | "aged";
 
-interface Leaf {
+export interface Leaf {
   left: string;
   top: string;
   size: number;
@@ -42,18 +49,22 @@ export function isTextField(el: EventTarget | null): boolean {
   );
 }
 
-// The tea-house depth scene (운하 brief, 2026-12-23): paper layers at different depths
-// — two 주련 hanja columns like the couplets on a hanok's pillars and a few tea leaves.
-// The welcome page adds steam; behind the sign-in card the card would cover it.
-// With a mouse the whole scene turns a little toward the cursor, so near layers shift
-// more than far ones. Touch screens, reduced motion and a focused field get a still
-// picture. Purely decorative: hidden from screen readers and clicks.
-// 찻자리 깊이 장면 (운하 브리프, 2026-12-23): 깊이가 다른 종이 층 — 한옥 기둥의 주련처럼
-// 선 한자 두 줄과 찻잎 몇 장. 김은 첫 화면에서 더한다(로그인 카드 뒤에선 카드가 가린다).
-// 마우스를 쓰면 장면 전체가 커서 쪽으로 살짝 돌아 가까운 층이 먼 층보다 더 움직인다.
-// 터치 화면·동작 줄이기·입력 중에는 멈춘 그림이다. 꾸밈일 뿐이라 화면 읽기 프로그램과
-// 클릭에서 숨긴다.
-export function TeaDepthScene({ className }: { className?: string }) {
+export interface SceneTilt {
+  // True only with a mouse and without reduced motion.
+  // 마우스가 있고 동작 줄이기가 꺼졌을 때만 참.
+  tilts: boolean;
+  rotateX: MotionValue<number>;
+  rotateY: MotionValue<number>;
+}
+
+/**
+ * Turn a scene toward the cursor on a spring, at most `max` degrees per axis. Touch
+ * screens, reduced motion and a focused text field keep it flat.
+ *
+ * 장면을 스프링으로 커서 쪽으로 축마다 최대 `max`도 돌린다. 터치 화면·동작 줄이기·
+ * 입력칸 초점에서는 평평하게 둔다.
+ */
+export function useSceneTilt(max: { x: number; y: number }): SceneTilt {
   const reduce = useReducedMotion();
   const [finePointer, setFinePointer] = useState(false);
   const [typing, setTyping] = useState(false);
@@ -63,8 +74,8 @@ export function TeaDepthScene({ className }: { className?: string }) {
   const pointerY = useMotionValue(0.5);
   const x = useSpring(pointerX, SPRING);
   const y = useSpring(pointerY, SPRING);
-  const rotateY = useTransform(x, [0, 1], [-QUIET_TILT.y, QUIET_TILT.y]);
-  const rotateX = useTransform(y, [0, 1], [QUIET_TILT.x, -QUIET_TILT.x]);
+  const rotateY = useTransform(x, [0, 1], [-max.y, max.y]);
+  const rotateX = useTransform(y, [0, 1], [max.x, -max.x]);
   const tilts = finePointer && !reduce;
 
   useEffect(() => {
@@ -115,6 +126,22 @@ export function TeaDepthScene({ className }: { className?: string }) {
     };
   }, [tilts, typing, pointerX, pointerY]);
 
+  return { tilts, rotateX, rotateY };
+}
+
+// The quiet tea-house depth scene behind the sign-in card (운하 brief, 2026-12-23):
+// paper layers at different depths — two 주련 hanja columns like the couplets on a
+// hanok's pillars and a few tea leaves. With a mouse the whole scene turns a little
+// toward the cursor, so near layers shift more than far ones. Purely decorative:
+// hidden from screen readers and clicks. The welcome page builds its own, fuller scene
+// from the same pieces (welcome-hero.tsx).
+// 로그인 카드 뒤 조용한 찻자리 깊이 장면 (운하 브리프, 2026-12-23): 깊이가 다른 종이 층 —
+// 한옥 기둥의 주련처럼 선 한자 두 줄과 찻잎 몇 장. 마우스를 쓰면 장면 전체가 커서 쪽으로
+// 살짝 돌아 가까운 층이 먼 층보다 더 움직인다. 꾸밈일 뿐이라 화면 읽기 프로그램과 클릭에서
+// 숨긴다. 첫 화면은 같은 조각으로 더 큰 장면을 만든다 (welcome-hero.tsx).
+export function TeaDepthScene({ className }: { className?: string }) {
+  const { tilts, rotateX, rotateY } = useSceneTilt(QUIET_TILT);
+
   return (
     <div
       aria-hidden
@@ -159,7 +186,58 @@ function Couplet({ text, className }: { text: string; className: string }) {
   );
 }
 
-function TeaLeaf({ leaf }: { leaf: Leaf }) {
+// The three steam strands; each drifts on its own beat when the scene lets it.
+// 김 세 줄기. 장면이 허락하면 줄기마다 박자를 달리해 오른다.
+const STEAM_STRANDS = [
+  { d: "M30 200C10 160 50 130 30 90S10 30 30 0", delay: "[animation-delay:0s]" },
+  { d: "M60 200C40 150 80 120 60 80S45 25 62 0", delay: "[animation-delay:-2.4s]" },
+  { d: "M90 200C70 165 110 135 90 95S75 40 92 5", delay: "[animation-delay:-4.8s]" },
+] as const;
+
+/**
+ * Three soft strands of steam that fade out at both ends. `drift` lets them rise and
+ * fade slowly (only under motion-safe); `paused` holds them where they are.
+ *
+ * 양 끝이 옅어지는 부드러운 김 세 줄기. `drift`면 천천히 오르며 옅어졌다 짙어지고
+ * (motion-safe일 때만), `paused`면 그 자리에 멈춘다.
+ */
+export function Steam({
+  className,
+  drift = false,
+  paused = false,
+}: {
+  className: string;
+  drift?: boolean;
+  paused?: boolean;
+}) {
+  return (
+    <svg
+      data-steam
+      viewBox="0 0 120 200"
+      fill="none"
+      className={cn(
+        "overflow-visible text-scene-steam [mask-image:linear-gradient(to_top,transparent,black_30%,black_60%,transparent)]",
+        className,
+      )}
+    >
+      {STEAM_STRANDS.map(({ d, delay }) => (
+        <g
+          key={d}
+          data-steam-strand
+          className={cn(
+            "[transform-box:fill-box] [transform-origin:center]",
+            drift && ["motion-safe:animate-steam-rise", delay],
+            paused && "[animation-play-state:paused]",
+          )}
+        >
+          <path d={d} stroke="currentColor" strokeWidth={5} strokeLinecap="round" />
+        </g>
+      ))}
+    </svg>
+  );
+}
+
+export function TeaLeaf({ leaf, style }: { leaf: Leaf; style?: CSSProperties }) {
   return (
     <svg
       data-leaf
@@ -170,7 +248,7 @@ function TeaLeaf({ leaf }: { leaf: Leaf }) {
         "absolute",
         leaf.tone === "green" ? "text-scene-leaf" : "text-scene-leaf-aged",
       )}
-      style={{ left: leaf.left, top: leaf.top, rotate: `${leaf.rotate}deg` }}
+      style={{ left: leaf.left, top: leaf.top, rotate: `${leaf.rotate}deg`, ...style }}
     >
       <path d="M20 2C34 10 36 28 20 38C4 28 6 10 20 2Z" fill="currentColor" />
       <path d="M20 7V33" className="stroke-room" strokeWidth={1.2} strokeLinecap="round" />

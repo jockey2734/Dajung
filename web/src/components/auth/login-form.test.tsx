@@ -65,12 +65,14 @@ describe("LoginForm", () => {
     ).toBeInTheDocument();
   });
 
-  it("navigates to /chat and refreshes on success, without showing an error", async () => {
+  // With no callbackUrl the site root decides: the day's welcome page or chat.
+  // callbackUrl이 없으면 사이트 첫 주소가 정한다: 그날의 첫 화면이나 채팅.
+  it("navigates to the site root and refreshes on success, without showing an error", async () => {
     signInMock.mockResolvedValue({ error: undefined, status: 200, ok: true, url: "/chat" });
 
     await fillAndSubmit("a@b.com", "correct-password");
 
-    await waitFor(() => expect(pushMock).toHaveBeenCalledWith("/chat"));
+    await waitFor(() => expect(pushMock).toHaveBeenCalledWith("/"));
     expect(refreshMock).toHaveBeenCalled();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });

@@ -1,7 +1,9 @@
 // Where to go after login: only a path on this site, never another origin.
 // 로그인 후 갈 곳: 이 사이트의 경로만 허용하고 다른 출처로는 보내지 않는다.
 
-const FALLBACK = "/chat";
+// The site root, which picks the once-a-day welcome page or chat (src/lib/welcome.ts).
+// 사이트 첫 주소. 하루 한 번 첫 화면이나 채팅을 고른다 (src/lib/welcome.ts).
+const FALLBACK = "/";
 // Placeholder origin for parsing relative paths; never navigated to.
 // 상대 경로 파싱용 자리표시 출처 — 실제로 이동하지 않는다.
 const PARSE_BASE = "http://callback.invalid";
