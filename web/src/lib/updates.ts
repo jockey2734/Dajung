@@ -81,6 +81,10 @@ export const RELEASES: Release[] = [
       },
       {
         kind: "new",
+        text: "처음 쓰는 기기에서 다정 AI를 열면 마스코트가 화면을 짧게 안내해요. 언제든 건너뛸 수 있고, 이용 안내에서 다시 볼 수 있어요.",
+      },
+      {
+        kind: "new",
         text: "정보 페이지의 수정 기록에서 필요 없는 지난 판을 지울 수 있어요.",
         audience: "admin",
       },

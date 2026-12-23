@@ -181,7 +181,7 @@ export function ChatExampleList({
   // narrow column.
   // 세로 목록: 긴 질문도 좁은 칸에서 줄바꿈되지 않고 한 줄에 들어간다.
   return (
-    <div className="flex w-full flex-col gap-2">
+    <div data-tutorial="ask examples" className="flex w-full flex-col gap-2">
       {examples.map((example) => {
         const style = ROUTE_ROW_STYLES[example.route];
         const Icon = style.icon;

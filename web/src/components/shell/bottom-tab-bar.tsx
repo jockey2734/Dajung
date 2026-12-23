@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { PAGES } from "@/components/shell/page-switcher";
+import { PAGES, tutorialTarget } from "@/components/shell/page-switcher";
 import { pageThemeFor } from "@/components/shell/page-theme";
 import { showsPage } from "@/lib/roles";
 import { cn } from "@/lib/utils";
@@ -22,6 +22,7 @@ export function BottomTabBar({ role }: { role: Role | null }) {
   return (
     <nav
       aria-label="페이지"
+      data-tutorial="pages"
       className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-canvas pb-[env(safe-area-inset-bottom)] sm:hidden"
     >
       {/* One column per page the role sees: 4 for members, 6 for executives.
@@ -37,6 +38,7 @@ export function BottomTabBar({ role }: { role: Role | null }) {
               key={href}
               href={href}
               aria-current={active ? "page" : undefined}
+              data-tutorial={tutorialTarget(href)}
               data-page={pageThemeFor(href) ?? "chat"}
               className={cn(
                 "flex flex-col items-center justify-center gap-1 text-caption transition-colors",
