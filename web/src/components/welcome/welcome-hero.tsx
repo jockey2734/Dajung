@@ -1,10 +1,10 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { motion, useReducedMotion, useScroll, useTransform } from "motion/react";
 import { ChevronDown, Pause, Play } from "lucide-react";
+import { MascotMedallion } from "@/components/scene/mascot-medallion";
 import { Steam, TeaLeaf, useSceneTilt, type Leaf } from "@/components/scene/tea-depth-scene";
 import { cn } from "@/lib/utils";
 import { welcomeDayKey, welcomeSeenCookie } from "@/lib/welcome";
@@ -120,20 +120,10 @@ export function WelcomeHero({ roomsId }: { roomsId: string }) {
         {/* The medallion turns with the scene like a coin catching the light.
             메달은 빛을 받는 동전처럼 장면과 함께 돈다. */}
         <div className="[perspective:800px]">
-          <motion.span
-            data-mascot-medallion
-            className="grid size-[120px] place-items-center overflow-hidden rounded-full border-[1.5px] border-medallion-rim/70 bg-cream shadow-[0_2px_10px_rgba(61,46,30,0.08)] sm:size-[160px]"
-            style={tilts ? { rotateX, rotateY } : undefined}
-          >
-            <Image
-              src="/icons/mascot-512.png"
-              alt="다정 마스코트"
-              width={160}
-              height={160}
-              unoptimized
-              className="size-full dark:brightness-[0.86]"
-            />
-          </motion.span>
+          <MascotMedallion
+            className="size-[120px] sm:size-[160px]"
+            tilt={tilts ? { rotateX, rotateY } : undefined}
+          />
         </div>
         <h1 className="text-display text-ink">다정 AI</h1>
         <p className="text-body-sm text-mocha">성균관대학교 커피·차 동아리 다정 전용 AI</p>

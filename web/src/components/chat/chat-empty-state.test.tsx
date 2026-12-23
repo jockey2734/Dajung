@@ -15,17 +15,45 @@ describe("ChatEmptyState (webapp-spec S12)", () => {
     // The 512px source keeps the bigger mascot sharp.
     // 512px 원본이라 큰 마스코트도 선명하다.
     expect(mascot.getAttribute("src")).toBe("/icons/mascot-512.png");
-    expect(mascot.getAttribute("width")).toBe("120");
+    // The shared medallion image; CSS sets the shown size (80px, 120px from sm).
+    // 같이 쓰는 메달 이미지. 보이는 크기는 CSS가 정한다 (80px, sm부터 120px).
+    expect(mascot.getAttribute("width")).toBe("160");
   });
 
-  // Dark mode (운하 brief, 2026-12-16): the cream square softens into a dimmed, rounded
-  // tile only in dark; light keeps the plain image.
-  // 다크 모드 (운하 브리프, 2026-12-16): 크림 사각형은 어둠에서만 둥글고 어두운 타일이 된다.
-  it("softens the mascot tile only in dark mode", () => {
-    render(<ChatEmptyState />);
-    const classes = screen.getByAltText("다정 마스코트").getAttribute("class")?.split(" ") ?? [];
-    expect(classes).toEqual(expect.arrayContaining(["dark:rounded-[22px]", "dark:brightness-[0.86]"]));
-    expect(classes.filter((c) => !c.startsWith("dark:") && /rounded|brightness/.test(c))).toEqual([]);
+  // New-chat medallion (운하 brief, 2026-12-23): the welcome page's gold-rimmed medallion,
+  // dimmed a little in dark mode instead of the old rounded tile.
+  // 새 채팅 메달 (운하 브리프, 2026-12-23): 첫 화면의 금테 메달. 어둠에서는 예전 둥근 타일
+  // 대신 살짝 어둡게만 한다.
+  it("shows the mascot in the gold-rimmed medallion", () => {
+    const { container } = render(<ChatEmptyState />);
+    const medallion = container.querySelector("[data-mascot-medallion]");
+    expect(medallion?.className).toContain("rounded-full");
+    expect(medallion?.className).toContain("border-medallion-rim/70");
+    expect(medallion?.className).toContain("size-20");
+    expect(medallion?.className).toContain("sm:size-[120px]");
+    expect(screen.getByAltText("다정 마스코트").getAttribute("class")).toContain(
+      "dark:brightness-[0.86]",
+    );
+  });
+
+  it("spreads three ripple rings once, only with a mouse and motion allowed", () => {
+    const { container } = render(<ChatEmptyState />);
+    const ripple = container.querySelector("[data-ripple]");
+    expect(ripple?.getAttribute("aria-hidden")).toBe("true");
+    const rings = Array.from(container.querySelectorAll("[data-ripple-ring]"));
+    expect(rings).toHaveLength(3);
+    for (const ring of rings) {
+      expect(ring.className).toContain("motion-safe:pointer-fine:animate-ripple-spread");
+      // No bare animate class: touch screens and reduced motion keep the rings still.
+      // 맨 animate 클래스가 없어야 터치·동작 줄이기에서 고리가 멈춰 있다.
+      expect(ring.className.split(" ")).not.toContain("animate-ripple-spread");
+    }
+  });
+
+  it("keeps the little scene flat without a fine pointer", () => {
+    const { container } = render(<ChatEmptyState />);
+    const scene = container.querySelector<HTMLElement>("[data-chat-scene]");
+    expect(scene?.style.transform ?? "").toBe("");
   });
 
   it("greets with a heading and names the topics chat can answer", () => {
