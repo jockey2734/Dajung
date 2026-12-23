@@ -18,7 +18,7 @@ import { Coffee } from "lucide-react";
 // 추가로 캐싱할 게 없게 한다(DESIGN.md Known Gaps).
 export default function OfflinePage() {
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-room px-6 text-center">
+    <div className="flex min-h-svh flex-col items-center justify-center gap-4 bg-room px-6 text-center">
       {/* A cup icon instead of the old 🍵 emoji (icons, not emoji; 운하 2026-12-18). It is
           inline SVG in the page itself, so it still draws with no network.
           예전 🍵 이모지 대신 컵 아이콘 (이모지 대신 아이콘, 운하 2026-12-18). 페이지 안의

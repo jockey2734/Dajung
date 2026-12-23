@@ -366,7 +366,7 @@ export function InfoEditor() {
               rows={8}
               aria-describedby="info-extra-hint"
               placeholder={"### 소제목\n- 목록 한 줄"}
-              className="max-h-[70vh] min-h-80 w-full resize-none overflow-y-auto rounded-md border border-hairline-soft bg-canvas/70 px-3 py-2 text-body-sm text-ink transition-colors outline-none placeholder:text-taupe/70 hover:border-primary/30 focus-visible:border-primary focus-visible:bg-canvas focus-visible:ring-3 focus-visible:ring-primary/15"
+              className="max-h-[70dvh] min-h-80 w-full resize-none overflow-y-auto rounded-md border border-hairline-soft bg-canvas/70 px-3 py-2 text-body-sm text-ink transition-colors outline-none placeholder:text-taupe/70 hover:border-primary/30 focus-visible:border-primary focus-visible:bg-canvas focus-visible:ring-3 focus-visible:ring-primary/15"
               onChange={(e) => setForm((f) => ({ ...f, extra: e.target.value }))}
             />
           )}

@@ -245,7 +245,7 @@ export function NoteEditor({ docId }: { docId: string }) {
                 value={draft.body}
                 maxLength={MAX_NOTE_CHARS}
                 spellCheck={false}
-                className="max-h-[70vh] min-h-80 w-full resize-none overflow-y-auto rounded-md border border-hairline bg-canvas px-3 py-2 text-body-sm leading-relaxed text-ink"
+                className="max-h-[70dvh] min-h-80 w-full resize-none overflow-y-auto rounded-md border border-hairline bg-canvas px-3 py-2 text-body-sm leading-relaxed text-ink"
                 onChange={(e) => setDraft((d) => ({ ...d, body: e.target.value }))}
               />
             )}
