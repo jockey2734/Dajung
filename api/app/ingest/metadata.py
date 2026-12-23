@@ -6,6 +6,7 @@ payload 메타데이터: CSV 매핑, 학기 추론, frontmatter (Dajung.md §8.5
 from __future__ import annotations
 
 import re
+import unicodedata
 import uuid
 from dataclasses import dataclass
 from datetime import datetime
@@ -286,6 +287,24 @@ def is_curated(path: Path) -> bool:
     return True
 
 
+def replaced_files(frontmatter: dict[str, Any]) -> list[str]:
+    """Raw file names a curated note replaces (`replaces:`), for rag/reranker.
+
+    정리 노트가 대신하는 원자료 파일 이름 목록(`replaces:`). rag/reranker가 쓴다.
+    One name or a list; anything else counts as none, so a typo never breaks ingest.
+    이름 하나나 목록을 받는다. 다른 값은 없는 것으로 봐서 오타가 인제스트를 막지 않는다.
+    """
+    value = frontmatter.get("replaces")
+    names = [value] if isinstance(value, str) else value
+    if not isinstance(names, list):
+        return []
+    return [
+        unicodedata.normalize("NFC", name.strip())
+        for name in names
+        if isinstance(name, str) and name.strip()
+    ]
+
+
 def build_payload(
     path: Path,
     csv_row: CsvRow | None,
@@ -354,6 +373,8 @@ def build_payload(
             payload["doc_type"] = fm_type
         if "restricted" in frontmatter:
             payload["restricted"] = bool(frontmatter["restricted"])
+        if payload["curated"]:
+            payload["replaces"] = replaced_files(frontmatter)
 
     if payload.get("doc_type") == "staff_roster":
         _apply_roster_doc_metadata(payload, chunk, path)

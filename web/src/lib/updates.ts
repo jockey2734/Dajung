@@ -83,6 +83,11 @@ export const RELEASES: Release[] = [
         kind: "better",
         text: "넓은 화면의 로그인 화면 뒤에 한옥 기둥의 주련처럼 茶正·多情 글씨와 찻잎이 은은하게 깔려요. 마우스를 움직이면 살짝 깊이가 느껴져요.",
       },
+      {
+        kind: "fix",
+        text: "회비 환불을 물으면 옛 회칙의 조건을 섞지 않고 지금 기준으로 답해요.",
+        audience: "staff",
+      },
     ],
   },
   {

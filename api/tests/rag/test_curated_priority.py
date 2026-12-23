@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import json
+import unicodedata
 from pathlib import Path
 from typing import Any
 
@@ -102,6 +103,81 @@ def test_rerank_adds_the_newest_and_then_the_curated_seat(monkeypatch: pytest.Mo
     monkeypatch.setattr(reranker, "_scores", lambda query, documents: [0.99, 0.98, 0.7, 0.6])
     picked = reranker.rerank("회비 얼마?", candidates)
     assert _names(picked) == ["2021 OT.pdf", "2022 OT.pdf", "2025 OT.pdf", "회비.md"]
+
+
+# --- replaced files ---
+
+
+def _note_payload(meta: dict[str, Any], *, folder: str = "knowledge") -> dict[str, Any]:
+    chunk = Chunk(text="본문", chunk_index=0, total_chunks=1, locator="sec:0")
+    return build_payload(settings.data_dir / folder / "a.md", None, chunk, "h", frontmatter=meta)
+
+
+def test_a_curated_note_carries_the_files_it_replaces() -> None:
+    nfd = unicodedata.normalize("NFD", "옛 규칙.pdf")
+    assert _note_payload({"replaces": [nfd, " b.docx ", "", 3]})["replaces"] == [
+        "옛 규칙.pdf",
+        "b.docx",
+    ]
+    assert _note_payload({"replaces": "a.pdf"})["replaces"] == ["a.pdf"]
+    assert _note_payload({"replaces": {"a": 1}})["replaces"] == []
+    assert "replaces" not in _note_payload({"replaces": ["a.pdf"]}, folder="etc")
+
+
+def _replacing(name: str, score: float, files: list[str]) -> dict[str, Any]:
+    item = _item(name, score, curated=True)
+    item["payload"]["replaces"] = files
+    return item
+
+
+def test_the_first_note_drops_only_the_raw_files_it_replaces() -> None:
+    nfd = unicodedata.normalize("NFD", "옛 규칙.pdf")
+    ranked = [
+        _replacing("회비.md", 0.9, ["옛 규칙.pdf", "변천.md"]),
+        _item(nfd, 0.8),
+        _item("변천.md", 0.7, curated=True),
+        _item("다른.pdf", 0.6),
+    ]
+    assert _names(reranker._without_replaced(ranked)) == ["회비.md", "변천.md", "다른.pdf"]
+
+
+@pytest.mark.parametrize(
+    "first",
+    [
+        # A question about the old rules ranks another source first.
+        # 옛 규칙을 묻는 질문은 다른 자료가 1위다.
+        _item("변천.md", 0.95, curated=True),
+        _item("옛 규칙.pdf", 0.95),
+    ],
+)
+def test_a_note_that_is_not_first_drops_nothing(first: dict[str, Any]) -> None:
+    ranked = [first, _replacing("회비.md", 0.9, ["옛 규칙.pdf"]), _item("옛 규칙.pdf", 0.8)]
+    assert reranker._without_replaced(ranked) == ranked
+
+
+def test_a_first_note_below_the_confident_line_drops_nothing() -> None:
+    ranked = [_replacing("회비.md", 0.4, ["옛 규칙.pdf"]), _item("옛 규칙.pdf", 0.3)]
+    assert reranker._without_replaced(ranked) == ranked
+    assert reranker._without_replaced([]) == []
+
+
+def test_a_replaced_file_does_not_return_as_the_newest_source(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    extras: list[tuple[str, dict[str, Any]]] = [
+        ("회비.md", {"curated": True, "replaces": ["옛 규칙.pdf"]}),
+        ("2020 OT.pdf", {"semester": "2020-1"}),
+        ("2021 OT.pdf", {"semester": "2021-1"}),
+        ("옛 규칙.pdf", {"semester": "2024"}),
+    ]
+    candidates = [
+        {"payload": {"source_file": n, "context_header": n, "text": n, **extra}, "score": 1.0}
+        for n, extra in extras
+    ]
+    monkeypatch.setattr(reranker, "_scores", lambda query, documents: [0.99, 0.9, 0.8, 0.7])
+    picked = reranker.rerank("환불돼?", candidates)
+    assert "옛 규칙.pdf" not in _names(picked)
+    assert _names(picked)[0] == "회비.md"
 
 
 # --- labels ---
