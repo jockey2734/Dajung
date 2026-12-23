@@ -247,6 +247,9 @@ export function guideCards(role: Role | null): GuideCard[] {
     // Once-a-day welcome page (운하 brief, 2026-12-23).
     // 하루 한 번 첫 화면 (운하 브리프, 2026-12-23).
     "그날 처음 다정 AI를 열면 첫 화면이 한 번 나옵니다. 방 타일을 누르면 바로 그 방으로 갑니다.",
+    // First-use tutorial (운하 brief, 2026-12-23).
+    // 첫 사용 튜토리얼 (운하 브리프, 2026-12-23).
+    "처음 쓰는 기기에서는 다정 AI 사용법을 짧게 안내합니다. 이 페이지 맨 위의 튜토리얼 다시 보기로 언제든 다시 볼 수 있습니다.",
   ];
   if (role === "staff" || role === null) {
     account.push(

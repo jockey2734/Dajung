@@ -478,6 +478,9 @@
   /* New-chat ripple rings behind the medallion: the tea's amber, very faint.
      새 채팅 메달 뒤 물결 고리: 찻물 호박색, 아주 옅게. */
   --color-scene-ripple: rgb(150 104 40 / 0.22);
+  /* First-use tutorial: the dim layer around the spotlight (운하 brief, 2026-12-23).
+     첫 사용 튜토리얼: 비추는 곳 둘레를 덮는 어두운 막 (운하 브리프, 2026-12-23). */
+  --color-tutorial-scrim: rgb(36 24 16 / 0.55);
   /* The mascot medallion's gold rim, the same in both themes (auth-card.tsx look).
      마스코트 메달의 금테. 두 테마 모두 같다 (auth-card.tsx 모양). */
   --color-medallion-rim: #E0B25B;
@@ -536,6 +539,7 @@
   --color-scene-leaf: rgb(140 190 160 / 0.16);
   --color-scene-leaf-aged: rgb(214 170 100 / 0.14);
   --color-scene-ripple: rgb(230 190 120 / 0.14);
+  --color-tutorial-scrim: rgb(0 0 0 / 0.6);
   --color-hall-door: #3A2D1C;
   --color-hall-door-ink: #F1CD86;
   --color-glass-edge: rgba(255, 244, 230, 0.12);

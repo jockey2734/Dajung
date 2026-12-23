@@ -86,6 +86,7 @@ export function ChatComposer({
 
   return (
     <div
+      data-tutorial="ask"
       className={cn(
         "flex flex-col gap-2",
         centered

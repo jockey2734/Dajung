@@ -29,7 +29,13 @@ vi.mock("@/lib/use-chat-stream", () => ({
     acceptOffer: vi.fn(),
   }),
 }));
-vi.mock("@/lib/role-context", () => ({ useRole: () => "owner", useMemoryEnabled: () => true }));
+// Consent not done keeps the first-use tutorial out of these layout tests.
+// 동의 전으로 두어 첫 사용 튜토리얼이 이 배치 테스트에 끼지 않게 한다.
+vi.mock("@/lib/role-context", () => ({
+  useRole: () => "owner",
+  useMemoryEnabled: () => true,
+  useConsented: () => false,
+}));
 vi.mock("@/components/chat/message-list", () => ({
   MessageList: () => <div data-testid="message-list" />,
 }));

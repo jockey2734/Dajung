@@ -19,6 +19,12 @@ export const PAGES = [
   { href: "/history", label: "연혁", icon: Landmark },
 ] as const;
 
+// The first-use tutorial spotlights the whole menu, and 정보·활동 for 집행부.
+// 첫 사용 튜토리얼이 메뉴 전체와, 집행부에게는 정보·활동을 비춘다.
+export function tutorialTarget(href: string): string | undefined {
+  return href === "/info" || href === "/activities" ? "staff-pages" : undefined;
+}
+
 // Wide screens only; phones get BottomTabBar instead (2026-12-09 mobile layout).
 // 넓은 화면 전용. 휴대폰은 대신 BottomTabBar를 쓴다 (2026-12-09 모바일 배치).
 export function PageSwitcher({ role }: { role: Role | null }) {
@@ -26,7 +32,7 @@ export function PageSwitcher({ role }: { role: Role | null }) {
   const pages = PAGES.filter(({ href }) => showsPage(role, href));
 
   return (
-    <div className="hidden items-center gap-0.5 rounded-[11px] border border-hairline-strong bg-canvas p-0.5 sm:flex">
+    <div data-tutorial="pages" className="hidden items-center gap-0.5 rounded-[11px] border border-hairline-strong bg-canvas p-0.5 sm:flex">
       {pages.map(({ href, label, icon: Icon }) => {
         const active = pathname.startsWith(href);
         return (
@@ -34,6 +40,7 @@ export function PageSwitcher({ role }: { role: Role | null }) {
             key={href}
             href={href}
             aria-current={active ? "page" : undefined}
+            data-tutorial={tutorialTarget(href)}
             // Each pill carries its own page's theme, so hovering 찻장 previews
             // green even while chat is open (globals.css [data-page]).
             // 버튼마다 제 페이지 테마를 달아, 채팅 중에도 찻장에 올리면 초록이 미리 보인다.

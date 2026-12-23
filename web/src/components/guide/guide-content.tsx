@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { TutorialReplayButton } from "@/components/tutorial/tutorial-replay-button";
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import {
   ArrowUpRight,
@@ -216,6 +217,7 @@ export function GuideContent({
         </div>
         <p className="text-body text-mocha">역할에 맞춰 다정 AI를 쓰는 법</p>
         <p className="text-body-sm text-taupe">{intro(role)}</p>
+        <TutorialReplayButton />
       </header>
 
       {/* Contents: a sticky column on desktop, a sticky search + pill bar on phones.

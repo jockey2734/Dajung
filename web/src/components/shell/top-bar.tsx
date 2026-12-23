@@ -43,6 +43,7 @@ export function TopBar({ userName, role }: { userName: string; role: Role | null
         {/* 모든 계정의 이용 안내, 다정 갈색 (운하 결정 2026-12-08). */}
         <Link
           href="/guide"
+          data-tutorial="guide"
           aria-label="이용 안내"
           title="이용 안내"
           className="inline-flex size-8 items-center justify-center rounded-lg text-primary transition-colors hover:bg-primary-soft"

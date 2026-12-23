@@ -61,7 +61,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           세로 flex라 페이지가 flex-1로 화면을 채운다 (h-full은 여기서 높이가 없어
           페이지 배경이 내용 끝에서 멈췄다). */}
       <main className="flex flex-1 flex-col pb-(--tabbar-h)">
-        <RoleProvider role={role} memoryEnabled={me?.memory_enabled ?? null}>
+        <RoleProvider role={role} memoryEnabled={me?.memory_enabled ?? null} consented={consent.consented}>
           {children}
         </RoleProvider>
       </main>

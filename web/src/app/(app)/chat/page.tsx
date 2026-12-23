@@ -6,6 +6,7 @@ import { SessionSidebar } from "@/components/chat/session-sidebar";
 import { MessageList } from "@/components/chat/message-list";
 import { ChatComposer } from "@/components/chat/chat-composer";
 import { ChatEmptyState, ChatExampleList } from "@/components/chat/chat-empty-state";
+import { FirstUseTutorial } from "@/components/tutorial/first-use-tutorial";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useRole } from "@/lib/role-context";
@@ -175,6 +176,9 @@ export default function ChatPage() {
           attaching={attaching}
           centered={isEmpty}
         />
+        {/* First-use tutorial (운하 brief, 2026-12-23): waits for an empty chat.
+            첫 사용 튜토리얼 (운하 브리프, 2026-12-23): 빈 채팅을 기다린다. */}
+        <FirstUseTutorial emptyChat={isEmpty} />
         {isEmpty && (
           <div className="flex flex-1 flex-col px-4 pt-4 pb-10 sm:px-6">
             <div className="mx-auto w-full max-w-2xl">
