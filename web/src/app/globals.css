@@ -475,6 +475,9 @@
   --color-scene-steam: rgb(138 115 98 / 0.22);
   --color-scene-leaf: rgb(63 107 84 / 0.24);
   --color-scene-leaf-aged: rgb(122 84 24 / 0.2);
+  /* New-chat ripple rings behind the medallion: the tea's amber, very faint.
+     새 채팅 메달 뒤 물결 고리: 찻물 호박색, 아주 옅게. */
+  --color-scene-ripple: rgb(150 104 40 / 0.22);
   /* The mascot medallion's gold rim, the same in both themes (auth-card.tsx look).
      마스코트 메달의 금테. 두 테마 모두 같다 (auth-card.tsx 모양). */
   --color-medallion-rim: #E0B25B;
@@ -489,6 +492,24 @@
     }
     50% {
       transform: translateY(-6px);
+      opacity: 1;
+    }
+  }
+  /* New-chat ripple (운하 2026-12-23): each ring spreads out once from the medallion
+     and stays; the resting state is the end state, so reduced motion shows still rings.
+     새 채팅 물결 (운하 2026-12-23): 고리마다 메달에서 한 번 퍼져 나가 그 자리에 머문다.
+     쉬는 모습이 끝 모습이라 동작 줄이기에선 멈춘 고리가 보인다. */
+  --animate-ripple-spread: ripple-spread 2.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+  @keyframes ripple-spread {
+    0% {
+      transform: scale(0.45);
+      opacity: 0;
+    }
+    35% {
+      opacity: 1;
+    }
+    100% {
+      transform: scale(1);
       opacity: 1;
     }
   }
@@ -514,6 +535,7 @@
   --color-scene-steam: rgb(255 245 218 / 0.1);
   --color-scene-leaf: rgb(140 190 160 / 0.16);
   --color-scene-leaf-aged: rgb(214 170 100 / 0.14);
+  --color-scene-ripple: rgb(230 190 120 / 0.14);
   --color-hall-door: #3A2D1C;
   --color-hall-door-ink: #F1CD86;
   --color-glass-edge: rgba(255, 244, 230, 0.12);

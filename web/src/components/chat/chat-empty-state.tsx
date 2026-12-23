@@ -1,5 +1,9 @@
-import Image from "next/image";
+"use client";
+
 import { KeyRound, Leaf, Users, type LucideIcon } from "lucide-react";
+import { motion } from "motion/react";
+import { MascotMedallion } from "@/components/scene/mascot-medallion";
+import { TeaLeaf, useSceneTilt, type Leaf as SceneLeaf } from "@/components/scene/tea-depth-scene";
 import { cn } from "@/lib/utils";
 
 // DESIGN.md `empty-state` (line 667) + `card-route-*` (line 601): chat's
@@ -67,26 +71,91 @@ const ROUTE_ROW_STYLES: Record<
   unclear: { bg: "bg-route-unclear", text: "text-route-unclear-ink", label: "동아리", icon: Users },
 };
 
+// The new-chat medallion turns less than the welcome one: this screen comes back on
+// every new chat, so it stays quiet.
+// 새 채팅 메달은 첫 화면보다 덜 돈다. 새 채팅마다 다시 나오는 화면이라 조용히 둔다.
+const CHAT_TILT = { y: 4, x: 3 };
+
+// Three rings, each larger, fainter and a beat later than the one inside it. Sizes are
+// shares of the ripple layer, which is three medallions wide.
+// 고리 셋. 바깥 고리일수록 크고 옅고 조금 늦게 퍼진다. 크기는 메달 세 개 너비인 물결 층에
+// 대한 비율.
+const RIPPLE_RINGS = [
+  { size: "size-[50%]", tone: "border-scene-ripple", delay: "[animation-delay:0s]" },
+  { size: "size-[68%]", tone: "border-scene-ripple/70", delay: "[animation-delay:0.35s]" },
+  { size: "size-[88%]", tone: "border-scene-ripple/45", delay: "[animation-delay:0.7s]" },
+] as const;
+
+// Three small leaves floating just in front of the medallion, clear of the heading.
+// 메달 바로 앞에 뜬 작은 찻잎 셋. 제목을 비켜 둔다.
+const MEDALLION_LEAVES: readonly SceneLeaf[] = [
+  { left: "-42%", top: "54%", size: 22, rotate: -30, tone: "green" },
+  { left: "120%", top: "2%", size: 18, rotate: 40, tone: "aged" },
+  { left: "112%", top: "70%", size: 16, rotate: 150, tone: "green" },
+];
+
+/**
+ * The new-chat medallion (운하 brief, 2026-12-23): the mascot in the welcome page's
+ * gold-rimmed medallion, with tea ripples behind it and a few leaves in front — a new
+ * chat is a fresh cup. With a mouse the rings spread out once when the screen opens
+ * and the little scene turns toward the cursor; a focused text field, touch screens
+ * and reduced motion keep it flat and still. Rings and leaves are decoration only.
+ *
+ * 새 채팅 메달 (운하 브리프, 2026-12-23): 첫 화면의 금테 메달 속 마스코트, 뒤에는 찻물
+ * 물결, 앞에는 찻잎 몇 장 — 새 채팅은 새 찻잔이다. 마우스를 쓰면 화면이 열릴 때 고리가
+ * 한 번 퍼지고 작은 장면이 커서 쪽으로 돈다. 입력칸 초점·터치 화면·동작 줄이기에서는
+ * 평평하고 멈춰 있다. 고리와 찻잎은 꾸밈일 뿐이다.
+ */
+function NewChatMedallion() {
+  const { tilts, rotateX, rotateY } = useSceneTilt(CHAT_TILT);
+  return (
+    <div className="[perspective:800px]">
+      <motion.div
+        data-chat-scene
+        className="relative [transform-style:preserve-3d]"
+        style={tilts ? { rotateX, rotateY } : undefined}
+      >
+        {/* A layer three medallions wide, centred on it (a mask clips everything outside
+            its own box). The rings fade out downward so they never cross the heading.
+            메달 세 개 너비의 층을 메달 가운데에 둔다 (마스크는 자기 상자 밖을 모두 자른다).
+            고리는 아래로 갈수록 사라져 제목 글자를 가로지르지 않는다. */}
+        <div
+          aria-hidden
+          data-ripple
+          className="pointer-events-none absolute top-1/2 left-1/2 size-[300%] -translate-x-1/2 -translate-y-1/2 [mask-image:linear-gradient(to_bottom,black_46%,transparent_66%)] [transform:translateZ(-60px)]"
+        >
+          {RIPPLE_RINGS.map((ring) => (
+            <span
+              key={ring.size}
+              data-ripple-ring
+              className={cn(
+                "absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border-[1.5px]",
+                ring.size,
+                ring.tone,
+                "motion-safe:pointer-fine:animate-ripple-spread",
+                ring.delay,
+              )}
+            />
+          ))}
+        </div>
+        <MascotMedallion className="size-20 sm:size-[120px]" />
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 [transform:translateZ(30px)]"
+        >
+          {MEDALLION_LEAVES.map((leaf) => (
+            <TeaLeaf key={`${leaf.left}-${leaf.top}`} leaf={leaf} />
+          ))}
+        </div>
+      </motion.div>
+    </div>
+  );
+}
+
 export function ChatEmptyState({ member = false }: { member?: boolean }) {
   return (
     <div className="flex flex-col items-center gap-3 text-center">
-      {/* unoptimized — see top-bar.tsx: no sharp in the standalone image. The
-          512px source keeps the mascot sharp at 120px; its cream background
-          matches the page, so it needs no cut-out. */}
-      {/* unoptimized — top-bar.tsx 참고: standalone 이미지에 sharp 없음. 512px 원본이라
-          120px에서도 선명하고, 배경이 페이지와 같은 크림색이라 따로 오려낼 필요가 없다. */}
-      {/* Dark (운하 brief, 2026-12-16): the PNG's cream square would glare on walnut, so it
-          becomes a rounded, slightly dimmed tile. Light mode is unchanged.
-          어둠 (운하 브리프, 2026-12-16): PNG의 크림 사각형이 호두색 위에서 눈부시므로 둥글고
-          살짝 어두운 타일이 된다. 밝은 모드는 그대로. */}
-      <Image
-        src="/icons/mascot-512.png"
-        alt="다정 마스코트"
-        width={120}
-        height={120}
-        unoptimized
-        className="size-20 sm:size-[120px] dark:rounded-[22px] dark:brightness-[0.86]"
-      />
+      <NewChatMedallion />
       <h1 className="text-heading-2 text-ink sm:text-heading-1">오늘은 무엇이 궁금하세요?</h1>
       <p className="text-body text-mocha">
         {member
