@@ -116,6 +116,15 @@ export function useInfo() {
     return result;
   }, []);
 
+  const removeVersion = useCallback(async (id: string): Promise<string | null> => {
+    try {
+      const res = await fetch(`/api/info/versions/${id}`, { method: "DELETE" });
+      return res.ok ? null : await errorMessage(res, "판을 지우지 못했습니다.");
+    } catch {
+      return "판을 지우지 못했습니다.";
+    }
+  }, []);
+
   return {
     info,
     loading,
@@ -125,5 +134,6 @@ export function useInfo() {
     listVersions,
     getVersion,
     restore,
+    removeVersion,
   };
 }

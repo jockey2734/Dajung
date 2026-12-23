@@ -75,7 +75,8 @@ function fromInfo(info: InfoOut): { form: InfoForm; base: Base } {
 }
 
 export function InfoEditor() {
-  const { info, loading, error, pollStopped, save, listVersions, getVersion, restore } = useInfo();
+  const { info, loading, error, pollStopped, save, listVersions, getVersion, restore, removeVersion } =
+    useInfo();
   const [form, setForm] = useState<InfoForm>({ fields: [], extra: "" });
   const [base, setBase] = useState<Base | null>(null);
   const [syncedKey, setSyncedKey] = useState<string | null>(null);
@@ -425,6 +426,7 @@ export function InfoEditor() {
             if (result.ok) adopt(result.info);
             return result;
           }}
+          onDelete={removeVersion}
         />
       </div>
     </div>

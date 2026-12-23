@@ -38,6 +38,7 @@ describe("InfoHistory GFM tables", () => {
         listVersions={async () => [summary(2), summary(1)]}
         getVersion={async (id: string) => versions[id]}
         onRestore={vi.fn()}
+        onDelete={vi.fn()}
       />,
     );
 

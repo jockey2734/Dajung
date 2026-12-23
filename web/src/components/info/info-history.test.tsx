@@ -42,6 +42,7 @@ function setup() {
       listVersions={async () => [summary(2), summary(1)]}
       getVersion={getVersion}
       onRestore={vi.fn()}
+      onDelete={vi.fn()}
     />,
   );
   return { getVersion, user: userEvent.setup() };
@@ -93,6 +94,7 @@ describe("InfoHistory compare", () => {
         listVersions={async () => [summary(4), summary(3)]}
         getVersion={getVersion}
         onRestore={vi.fn()}
+      onDelete={vi.fn()}
       />,
     );
     const user = userEvent.setup();
@@ -102,5 +104,56 @@ describe("InfoHistory compare", () => {
     expect(change).toHaveTextContent("이름 바뀜");
     expect(change).toHaveTextContent("‘회비’에서 이름이 바뀌었습니다. 내용은 같습니다.");
     expect(change.querySelector("[data-diff]")).toBeNull();
+  });
+});
+
+// Deleting a past version (운하 2026-12-23).
+// 지난 판 삭제 (운하 2026-12-23).
+describe("InfoHistory delete", () => {
+  function setupDelete(canRestore: boolean, result: string | null = null) {
+    let rows = [summary(3), summary(2), summary(1)];
+    const onDelete = vi.fn(async (id: string) => {
+      if (result === null) rows = rows.filter((v) => v.version_id !== id);
+      return result;
+    });
+    render(
+      <InfoHistory
+        canRestore={canRestore}
+        listVersions={async () => rows}
+        getVersion={async (id) => VERSIONS[id]}
+        onRestore={vi.fn()}
+        onDelete={onDelete}
+      />,
+    );
+    return { onDelete, user: userEvent.setup() };
+  }
+
+  it("offers delete on past versions only, after a confirm", async () => {
+    const { onDelete, user } = setupDelete(true);
+    await user.click(screen.getByRole("button", { name: "수정 기록 보기" }));
+    expect(screen.queryByRole("button", { name: "판 3 삭제" })).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "판 2 삭제" }));
+    expect(onDelete).not.toHaveBeenCalled();
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "삭제" }));
+    expect(onDelete).toHaveBeenCalledWith("v2");
+    expect(await screen.findByRole("button", { name: "판 1 삭제" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "판 2 보기" })).toBeNull();
+  });
+
+  it("hides delete from other 집행부", async () => {
+    const { user } = setupDelete(false);
+    await user.click(screen.getByRole("button", { name: "수정 기록 보기" }));
+    expect(screen.getByRole("button", { name: "판 1 보기" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /삭제/ })).toBeNull();
+  });
+
+  it("keeps the version and says why when the server refuses", async () => {
+    const { user } = setupDelete(true, "지금 판은 지울 수 없습니다.");
+    await user.click(screen.getByRole("button", { name: "수정 기록 보기" }));
+    await user.click(screen.getByRole("button", { name: "판 1 삭제" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "삭제" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("지금 판은 지울 수 없습니다.");
+    expect(screen.getByRole("button", { name: "판 1 보기" })).toBeInTheDocument();
   });
 });

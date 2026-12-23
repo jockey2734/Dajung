@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown, History } from "lucide-react";
+import { ChevronDown, History, Trash2 } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import { MARKDOWN_COMPONENTS, MARKDOWN_PLUGINS } from "@/lib/markdown";
 import { EmptyState } from "@/components/shell/empty-state";
@@ -25,11 +25,16 @@ type Props = {
   listVersions: () => Promise<InfoVersionSummary[]>;
   getVersion: (id: string) => Promise<InfoVersionOut>;
   onRestore: (id: string) => Promise<SaveResult>;
+  // Resolves to an error message, or null when the version is gone.
+  // 오류 문구를 주고, 지웠으면 null.
+  onDelete: (id: string) => Promise<string | null>;
 };
 
-// Past versions: anyone on the page can look; only owner and president restore (ADR-035).
-// 지난 판: 페이지의 누구나 보고, 되돌리기는 owner·회장만 (ADR-035).
-export function InfoHistory({ canRestore, listVersions, getVersion, onRestore }: Props) {
+// Past versions: anyone on the page can look; only owner and president restore, or delete one
+// that is not current (ADR-035, delete added by 운하 2026-12-23).
+// 지난 판: 페이지의 누구나 보고, 되돌리기와 지난 판 삭제는 owner·회장만 (ADR-035, 삭제는
+// 운하 2026-12-23).
+export function InfoHistory({ canRestore, listVersions, getVersion, onRestore, onDelete }: Props) {
   const [open, setOpen] = useState(false);
   const [versions, setVersions] = useState<InfoVersionSummary[]>([]);
   const [viewing, setViewing] = useState<InfoVersionOut | null>(null);
@@ -37,6 +42,7 @@ export function InfoHistory({ canRestore, listVersions, getVersion, onRestore }:
   // 보고 있는 판 바로 아래 판 (바뀐 점용). 가장 오래된 판이면 null.
   const [previous, setPrevious] = useState<InfoVersionOut | null>(null);
   const [target, setTarget] = useState<InfoVersionSummary | null>(null);
+  const [deleting, setDeleting] = useState<InfoVersionSummary | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -81,6 +87,24 @@ export function InfoHistory({ canRestore, listVersions, getVersion, onRestore }:
     setTarget(null);
     setViewing(null);
     setVersions(await listVersions().catch(() => versions));
+  }
+
+  async function confirmDelete() {
+    if (!deleting) return;
+    setBusy(true);
+    setMessage(null);
+    const failed = await onDelete(deleting.version_id);
+    setBusy(false);
+    setDeleting(null);
+    if (failed) {
+      setMessage(failed);
+      return;
+    }
+    // An open comparison may show the deleted version, so close it.
+    // 열어 둔 비교에 지운 판이 있을 수 있어 닫는다.
+    setViewing(null);
+    const rest = versions.filter((v) => v.version_id !== deleting.version_id);
+    setVersions(await listVersions().catch(() => rest));
   }
 
   return (
@@ -156,6 +180,19 @@ export function InfoHistory({ canRestore, listVersions, getVersion, onRestore }:
                       이 판으로 되돌리기
                     </Button>
                   )}
+                  {/* The current version has no delete: answers come from it.
+                      지금 판은 답변의 바탕이라 삭제가 없다. */}
+                  {canRestore && i > 0 && (
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label={`판 ${v.seq} 삭제`}
+                      className="text-taupe hover:text-semantic-error"
+                      onClick={() => setDeleting(v)}
+                    >
+                      <Trash2 aria-hidden className="size-4" />
+                    </Button>
+                  )}
                 </div>
               </div>
             </li>
@@ -206,6 +243,24 @@ export function InfoHistory({ canRestore, listVersions, getVersion, onRestore }:
             </Button>
             <Button disabled={busy} onClick={() => void confirmRestore()}>
               되돌리기
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={deleting !== null} onOpenChange={(o) => !o && !busy && setDeleting(null)}>
+        <DialogContent className="sm:max-w-[425px]">
+          <DialogHeader>
+            <DialogTitle>지난 판 삭제</DialogTitle>
+            <DialogDescription>
+              {deleting?.seq}번 판을 기록에서 완전히 지웁니다. 다시 살릴 수 없습니다. 지금 정보는 그대로입니다.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" disabled={busy} onClick={() => setDeleting(null)}>
+              취소
+            </Button>
+            <Button variant="destructive" disabled={busy} onClick={() => void confirmDelete()}>
+              {busy ? "삭제 중…" : "삭제"}
             </Button>
           </DialogFooter>
         </DialogContent>
