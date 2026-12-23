@@ -71,6 +71,17 @@ export const KIND_LABELS: Record<UpdateKind, string> = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.9.1",
+    date: "2026-12-24",
+    title: "답변 속 굵은 글씨",
+    items: [
+      {
+        kind: "fix",
+        text: "답변에서 굵게 쓴 말 바로 뒤에 '를'·'는' 같은 조사가 와도 별표 없이 굵은 글씨로 잘 보여요.",
+      },
+    ],
+  },
+  {
     version: "1.9",
     date: "2026-12-23",
     title: "하루 한 번 첫 화면",
