@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useEdgeFade } from "@/lib/use-edge-fade";
 import { Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -36,6 +37,9 @@ const ANSWER_NOTICE = "등록한 명단은 집행부 이상이 받는 답의 자
 
 export function RosterTab({ users }: { users: AdminUserOut[] }) {
   const { rows, loading, addRow, updateRow, deleteRow } = useRoster();
+  // Phones: fade the table's edge that still hides columns (운하 2026-12-23).
+  // 휴대폰: 아직 숨은 열이 있는 표 끝을 흐린다 (운하 2026-12-23).
+  const tableFade = useEdgeFade<HTMLDivElement>();
   const [semester, setSemester] = useState(currentSemester());
   const [adding, setAdding] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<RosterOut | null>(null);
@@ -143,7 +147,11 @@ export function RosterTab({ users }: { users: AdminUserOut[] }) {
           {semester} 명단이 비어 있습니다.
         </p>
       ) : (
-        <div className="overflow-x-auto border-b border-hairline">
+        <div
+          ref={tableFade.ref}
+          onScroll={tableFade.onScroll}
+          className={`overflow-x-auto border-b border-hairline ${tableFade.fadeClass}`}
+        >
           <table className="w-full border-collapse text-left text-body-sm">
             <thead>
               <tr className="border-b border-hairline-strong text-caption-bold text-taupe">

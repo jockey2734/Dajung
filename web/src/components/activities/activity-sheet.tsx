@@ -216,7 +216,7 @@ export function ActivitySheet({
     <Dialog open={open} onOpenChange={(next) => !next && !saving && onClose()}>
       <DialogContent
         showCloseButton={false}
-        className="max-h-[90dvh] scroll-pt-28 scroll-pb-20 gap-0 overflow-y-auto overscroll-contain p-0 sm:max-w-xl max-sm:top-auto max-sm:bottom-0 max-sm:max-w-full max-sm:translate-y-0 max-sm:rounded-b-none">
+        className="max-h-[85dvh] scroll-pt-28 scroll-pb-20 gap-0 overflow-y-auto overscroll-contain p-0 sm:max-w-xl max-sm:top-auto max-sm:bottom-0 max-sm:max-w-full max-sm:translate-y-0 max-sm:rounded-b-none">
         <DialogHeader className="sticky top-0 z-10 border-b border-hairline bg-popover px-5 pt-5 pr-12 pb-3">
           <DialogTitle className="font-heading text-xl">{activity ? "활동 기록 고치기" : "새 활동 기록"}</DialogTitle>
           <DialogDescription className="text-mocha">저장하면 모두에게 바로 보입니다. 이름은 적지 않습니다.</DialogDescription>
