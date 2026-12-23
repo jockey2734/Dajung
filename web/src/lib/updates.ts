@@ -71,10 +71,14 @@ export const KIND_LABELS: Record<UpdateKind, string> = {
 
 export const RELEASES: Release[] = [
   {
-    version: "1.8.2",
+    version: "1.9",
     date: "2026-12-23",
-    title: "로그인 화면의 찻자리",
+    title: "하루 한 번 첫 화면",
     items: [
+      {
+        kind: "new",
+        text: "그날 처음 다정 AI를 열면 찻자리 첫 화면이 한 번 나와요. 방 타일을 누르면 바로 그 방으로 가요.",
+      },
       {
         kind: "better",
         text: "넓은 화면의 로그인 화면 뒤에 한옥 기둥의 주련처럼 茶正·多情 글씨와 찻잎이 은은하게 깔려요. 마우스를 움직이면 살짝 깊이가 느껴져요.",

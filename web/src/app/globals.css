@@ -475,6 +475,23 @@
   --color-scene-steam: rgb(138 115 98 / 0.22);
   --color-scene-leaf: rgb(63 107 84 / 0.24);
   --color-scene-leaf-aged: rgb(122 84 24 / 0.2);
+  /* The mascot medallion's gold rim, the same in both themes (auth-card.tsx look).
+     마스코트 메달의 금테. 두 테마 모두 같다 (auth-card.tsx 모양). */
+  --color-medallion-rim: #E0B25B;
+  /* Welcome-page steam: each strand rises a little and breathes, on a slow loop.
+     첫 화면의 김: 줄기마다 조금 오르며 옅어졌다 짙어진다, 느린 반복. */
+  --animate-steam-rise: steam-rise 7s ease-in-out infinite;
+  @keyframes steam-rise {
+    0%,
+    100% {
+      transform: translateY(8px);
+      opacity: 0.6;
+    }
+    50% {
+      transform: translateY(-6px);
+      opacity: 1;
+    }
+  }
   /* 연혁: the dark 명예의 전당 door and its gold label, the glass edge of a year card,
      and the gold flash on an event picked on the graph.
      연혁: 짙은 명예의 전당 문과 금빛 글자, 연도 카드의 유리 테, 그래프에서 고른 사건의

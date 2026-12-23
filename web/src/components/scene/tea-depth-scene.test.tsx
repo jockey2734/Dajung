@@ -2,6 +2,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "@testing-library/react";
 import { TeaDepthScene, isTextField } from "./tea-depth-scene";
 
+// motion caches the reduced-motion answer from the first render, so tests set it here.
+// motion은 첫 렌더의 동작 줄이기 값을 캐시하므로 테스트는 여기서 정한다.
+let reducedMotion = false;
+vi.mock("motion/react", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("motion/react")>()),
+  useReducedMotion: () => reducedMotion,
+}));
+
 // matchMedia answering the given queries as matching; others do not.
 // 주어진 쿼리만 맞다고 답하는 matchMedia.
 function media(matching: string[]) {
@@ -21,6 +29,7 @@ function media(matching: string[]) {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  reducedMotion = false;
 });
 
 describe("TeaDepthScene", () => {
@@ -56,7 +65,8 @@ describe("TeaDepthScene", () => {
   });
 
   it("stays still with reduced motion, even with a mouse", () => {
-    media(["pointer: fine", "prefers-reduced-motion"]);
+    media(["pointer: fine"]);
+    reducedMotion = true;
     const { container } = render(<TeaDepthScene />);
     expect(container.querySelector("[data-tea-scene-tilt]")?.getAttribute("style") ?? "").not.toMatch(
       /rotate/,

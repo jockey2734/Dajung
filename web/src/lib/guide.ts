@@ -244,6 +244,9 @@ export function guideCards(role: Role | null): GuideCard[] {
   const account = [
     "오른쪽 위 이름을 누르면 '내 정보'에서 별명과 비밀번호를 바꿀 수 있습니다.",
     "메모리는 다정 AI가 내 대화에서 기억해 두는 요약입니다. 내 정보에서 고치거나 끌 수 있습니다.",
+    // Once-a-day welcome page (운하 brief, 2026-12-23).
+    // 하루 한 번 첫 화면 (운하 브리프, 2026-12-23).
+    "그날 처음 다정 AI를 열면 첫 화면이 한 번 나옵니다. 방 타일을 누르면 바로 그 방으로 갑니다.",
   ];
   if (role === "staff" || role === null) {
     account.push(
