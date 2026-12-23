@@ -16,6 +16,7 @@ import {
 import { flashToast } from "@/components/shell/toast-provider";
 import { formatRelativeTime } from "@/lib/relative-time";
 import { cn } from "@/lib/utils";
+import { useEdgeFade } from "@/lib/use-edge-fade";
 import type { AdminUserOut, PresidentTransferOut, PresidentUserOut, Role } from "@/types/admin";
 
 const TRANSFER_ERROR_FALLBACK = "권한 이양에 실패했습니다.";
@@ -34,6 +35,9 @@ export function TransferTab({
   onTransfer: (toUserId: string, note: string) => Promise<void>;
 }) {
   const router = useRouter();
+  // Phones: fade the table's edge that still hides columns (운하 2026-12-23).
+  // 휴대폰: 아직 숨은 열이 있는 표 끝을 흐린다 (운하 2026-12-23).
+  const tableFade = useEdgeFade<HTMLDivElement>();
   const [open, setOpen] = useState(false);
   // Two-step arming (webapp-spec S20): the first click only reveals the
   // warning; the actual API call needs a second click on the confirm copy.
@@ -130,7 +134,11 @@ export function TransferTab({
         {transfers.length === 0 ? (
           <p className="text-body-sm text-taupe">이양 기록이 없습니다.</p>
         ) : (
-          <div className="overflow-x-auto border-b border-hairline">
+          <div
+            ref={tableFade.ref}
+            onScroll={tableFade.onScroll}
+            className={cn("overflow-x-auto border-b border-hairline", tableFade.fadeClass)}
+          >
             <table className="w-full border-collapse text-left text-body-sm">
               <thead>
                 <tr className="border-b border-hairline-strong text-caption-bold whitespace-nowrap text-taupe">

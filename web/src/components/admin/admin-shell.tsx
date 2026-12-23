@@ -15,6 +15,8 @@ import { ChatsTab } from "@/components/admin/chats-tab";
 import { FeedbackTab } from "@/components/admin/feedback-tab";
 import { AdminPulse } from "@/components/admin/admin-pulse";
 import { useAdmin } from "@/lib/use-admin";
+import { useEdgeFade } from "@/lib/use-edge-fade";
+import { cn } from "@/lib/utils";
 import type { Role } from "@/types/admin";
 
 // Full tab surface (webapp-spec S20+S21): 권한 이양·계정·질문 한도 (2026-12-08)·
@@ -22,6 +24,9 @@ import type { Role } from "@/types/admin";
 // 전체 탭 구성 (webapp-spec S20+S21): 권한 이양·계정·질문 한도 (2026-12-08)·
 // 통과번호·학기별 명단·문서, 시스템 = owner 전용 백업 상태.
 export function AdminShell({ viewerId, viewerRole }: { viewerId: string; viewerRole: Role }) {
+  // Fade the edge that still hides content, so a cut pill reads as "swipe for more" (운하 2026-12-23).
+  // 아직 숨은 내용이 있는 끝을 흐려, 잘린 알약이 "밀면 더 있음"으로 읽히게 한다 (운하 2026-12-23).
+  const tabsFade = useEdgeFade<HTMLDivElement>();
   const {
     users,
     president,
@@ -56,7 +61,7 @@ export function AdminShell({ viewerId, viewerRole }: { viewerId: string; viewerR
       <Tabs defaultValue="transfer">
         {/* justify-start: centred tabs that overflow cut off the first tab on phones.
             justify-start: 넘치는 탭을 가운데 정렬하면 휴대폰에서 첫 탭이 잘린다. */}
-        <TabsList className="overflow-x-auto">
+        <TabsList ref={tabsFade.ref} onScroll={tabsFade.onScroll} className={cn("overflow-x-auto", tabsFade.fadeClass)}>
           <TabsTrigger value="transfer">권한 이양</TabsTrigger>
           <TabsTrigger value="accounts">계정</TabsTrigger>
           <TabsTrigger value="quota">질문 한도</TabsTrigger>

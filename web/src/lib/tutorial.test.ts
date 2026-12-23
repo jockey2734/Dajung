@@ -4,6 +4,7 @@ import {
   boxPlacement,
   readTutorialMark,
   shouldStartTutorial,
+  SPOTLIGHT_EDGE,
   spotlightBox,
   tutorialSteps,
 } from "./tutorial";
@@ -100,14 +101,28 @@ describe("spotlightBox", () => {
     ).toEqual({ top: 92, left: 192, width: 266, height: 106 });
   });
 
-  it("stays inside the screen and returns null when nothing is visible", () => {
+  it("stays inside the screen with room for the ring, and returns null when nothing is visible", () => {
+    // A tab bar touching the bottom edge: the ring keeps SPOTLIGHT_EDGE px on every side.
+    // 화면 아래 끝에 닿은 탭 바: 테두리가 모든 쪽에서 SPOTLIGHT_EDGE px 안에 남는다.
     expect(spotlightBox([{ top: 760, left: 0, width: 1000, height: 40 }], viewport)).toEqual({
       top: 752,
-      left: 0,
-      width: 1000,
-      height: 48,
+      left: SPOTLIGHT_EDGE,
+      width: 1000 - 2 * SPOTLIGHT_EDGE,
+      height: 800 - SPOTLIGHT_EDGE - 752,
     });
     expect(spotlightBox([{ top: 0, left: 0, width: 0, height: 0 }], viewport)).toBeNull();
+  });
+
+  it("keeps clear of the iPhone status bar, Dynamic Island and home bar", () => {
+    // A sideways iPhone: island on the left, home bar at the bottom.
+    // 가로 아이폰: 왼쪽에 아일랜드, 아래에 홈 바.
+    const safe = { top: 0, right: 62, bottom: 21, left: 62 };
+    expect(spotlightBox([{ top: 300, left: 0, width: 1000, height: 500 }], viewport, 8, safe)).toEqual({
+      top: 292,
+      left: 62 + SPOTLIGHT_EDGE,
+      width: 1000 - 2 * (62 + SPOTLIGHT_EDGE),
+      height: 800 - 21 - SPOTLIGHT_EDGE - 292,
+    });
   });
 });
 

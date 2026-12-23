@@ -58,10 +58,15 @@ function DialogContent({
   return (
     <DialogPortal>
       <DialogOverlay />
+      {/* At most 85% of the visible height and scrolls inside: on a sideways phone (or
+          an iPhone home-screen app) a taller box ran off the screen, under the status bar
+          and the home bar (운하 2026-12-23, iPhone check).
+          보이는 높이의 85%까지, 넘치면 안에서 스크롤: 가로 휴대폰(이나 아이폰 홈 화면 앱)에서
+          더 긴 상자가 화면 밖, 상태 표시줄과 홈 바 밑으로 나갔다 (운하 2026-12-23, 아이폰 점검). */}
       <DialogPrimitive.Content
         data-slot="dialog-content"
         className={cn(
-          "fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none sm:max-w-sm data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+          "fixed top-1/2 left-1/2 z-50 grid max-h-[85dvh] w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto overscroll-contain rounded-xl bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none sm:max-w-sm data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
           className
         )}
         {...props}

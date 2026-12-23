@@ -14,6 +14,7 @@ import {
 } from "@/lib/timeline";
 import { eventKey } from "@/components/timeline/timeline-view";
 import { cn } from "@/lib/utils";
+import { useEdgeFade } from "@/lib/use-edge-fade";
 import type { Timeline } from "@/types/timeline";
 
 interface Tip {
@@ -56,6 +57,9 @@ export function TimelineOverview({
     activeYear !== null && servesIn(start, end, activeYear);
   const dotTimes = spreadTimes(milestones.map((event) => eventTime(event.date)));
   const scrollerRef = useRef<HTMLDivElement>(null);
+  // Fade the edge that still hides content, so a cut pill reads as "swipe for more" (운하 2026-12-23).
+  // 아직 숨은 내용이 있는 끝을 흐려, 잘린 알약이 "밀면 더 있음"으로 읽히게 한다 (운하 2026-12-23).
+  const railFade = useEdgeFade(scrollerRef);
   const graphRef = useRef<HTMLDivElement>(null);
 
   // Phones: the graph is wider than the screen. Open it at the latest years, where
@@ -125,7 +129,7 @@ export function TimelineOverview({
           </div>
         </div>
       )}
-      <div ref={scrollerRef} className="overflow-x-auto pt-10 pb-2">
+      <div ref={scrollerRef} onScroll={railFade.onScroll} className={cn("overflow-x-auto pt-10 pb-2", railFade.fadeClass)}>
         {/* Side margin so the first and last year labels, and a name above a bar at
             either end, are not cut in half.
             첫·마지막 연도 글자와 양 끝 막대 위 이름이 반으로 잘리지 않게 양옆 여백. */}

@@ -129,24 +129,50 @@ export interface Box {
   height: number;
 }
 
+// Room kept between the spotlight and the screen edge so its 2px ring stays visible
+// (the bottom tab bar touches the bottom edge, and the ring used to fall off it).
+// 스포트라이트와 화면 끝 사이에 남기는 틈. 2px 테두리가 보이게 한다(아래 탭 바는 화면
+// 아래 끝에 닿아, 테두리가 화면 밖으로 빠졌었다).
+export const SPOTLIGHT_EDGE = 3;
+
+/** Safe-area insets in px (iPhone status bar, Dynamic Island, home bar); 0 elsewhere.
+ *  안전 영역 여백 px (아이폰 상태 표시줄·다이내믹 아일랜드·홈 바). 다른 기기는 0. */
+export interface Insets {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+}
+
+export const NO_INSETS: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
+
 /**
  * Join the visible boxes (zero-size ones are hidden elements, e.g. the phone tab bar on
- * a wide screen) into one, padded and kept inside the viewport. Null when none is visible.
+ * a wide screen) into one, padded and kept inside the safe part of the viewport with
+ * room for the ring. Null when none is visible.
  *
  * 보이는 상자들(크기 0은 숨은 요소, 예: 넓은 화면의 휴대폰 탭 바)을 하나로 합치고 여백을
- * 더해 화면 안에 둔다. 보이는 것이 없으면 null.
+ * 더해, 테두리가 보이도록 화면의 안전 영역 안에 둔다. 보이는 것이 없으면 null.
  */
 export function spotlightBox(
   boxes: Box[],
   viewport: { width: number; height: number },
   pad = 8,
+  safe: Insets = NO_INSETS,
 ): Box | null {
   const visible = boxes.filter((b) => b.width > 0 && b.height > 0);
   if (visible.length === 0) return null;
-  const top = Math.max(0, Math.min(...visible.map((b) => b.top)) - pad);
-  const left = Math.max(0, Math.min(...visible.map((b) => b.left)) - pad);
-  const bottom = Math.min(viewport.height, Math.max(...visible.map((b) => b.top + b.height)) + pad);
-  const right = Math.min(viewport.width, Math.max(...visible.map((b) => b.left + b.width)) + pad);
+  const edge = SPOTLIGHT_EDGE;
+  const top = Math.max(safe.top + edge, Math.min(...visible.map((b) => b.top)) - pad);
+  const left = Math.max(safe.left + edge, Math.min(...visible.map((b) => b.left)) - pad);
+  const bottom = Math.min(
+    viewport.height - safe.bottom - edge,
+    Math.max(...visible.map((b) => b.top + b.height)) + pad,
+  );
+  const right = Math.min(
+    viewport.width - safe.right - edge,
+    Math.max(...visible.map((b) => b.left + b.width)) + pad,
+  );
   return { top, left, width: right - left, height: bottom - top };
 }
 

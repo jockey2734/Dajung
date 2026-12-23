@@ -23,7 +23,7 @@ export function TimelineHero({ founded, still }: { founded: number | null; still
         };
 
   return (
-    <section className="relative flex min-h-[calc(100dvh-3.5rem-var(--tabbar-h))] flex-col items-center justify-center overflow-hidden px-6 text-center">
+    <section className="relative flex min-h-[calc(100dvh-var(--topbar-h,3.5rem)-var(--tabbar-h))] flex-col items-center justify-center overflow-hidden px-6 text-center">
       <Glow still={still} />
       <motion.p {...rise(0)} className="relative text-caption-bold tracking-[0.5em] text-taupe">
         茶正多情

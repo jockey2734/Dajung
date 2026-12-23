@@ -40,14 +40,19 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     // --tabbar-h is the phone bottom tab bar's height (0 on wide screens or when there
     // is no tab bar); main pads by it and the chat page subtracts it. dvh is the height
     // a phone actually shows, without the area under the browser's toolbars.
+    // --topbar-h is the top bar's height: 3.5rem plus the status-bar area when the
+    // home-screen app draws under it (0 elsewhere).
     // --tabbar-h는 휴대폰 아래 탭 바 높이(넓은 화면·탭 바 없음이면 0). main이 그만큼
     // 띄우고 채팅 페이지가 그만큼 뺀다. dvh는 브라우저 도구 막대 밑을 뺀 실제 높이.
+    // --topbar-h는 위 막대 높이: 3.5rem에 홈 화면 앱이 상태 표시줄 밑까지 그릴 때의
+    // 그 높이를 더한다(그 밖에는 0).
     <PageThemeScope
       className={cn(
         "flex min-h-dvh flex-col",
         // Every role has a tab bar now — members get 채팅 and 찻장 (ADR-034).
         // 이제 모든 역할에 탭 바가 있다 — 일반 부원은 채팅·찻장 (ADR-034).
         "[--tabbar-h:calc(4rem+env(safe-area-inset-bottom))] sm:[--tabbar-h:0px]",
+        "[--topbar-h:calc(3.5rem+env(safe-area-inset-top))]",
       )}
     >
       {/* Live from the DB so a new nickname shows on the next refresh (plan I-2).
@@ -60,7 +65,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           resolved to nothing here, and the page background stopped at its content).
           세로 flex라 페이지가 flex-1로 화면을 채운다 (h-full은 여기서 높이가 없어
           페이지 배경이 내용 끝에서 멈췄다). */}
-      <main className="flex flex-1 flex-col pb-(--tabbar-h)">
+      {/* Sideways iPhone: keep pages clear of the Dynamic Island and the rounded
+          corners (the insets are 0 everywhere else).
+          가로 아이폰: 페이지를 다이내믹 아일랜드와 둥근 모서리에서 띄운다(다른 곳은 0). */}
+      <main className="flex flex-1 flex-col pr-[env(safe-area-inset-right)] pb-(--tabbar-h) pl-[env(safe-area-inset-left)]">
         <RoleProvider role={role} memoryEnabled={me?.memory_enabled ?? null} consented={consent.consented}>
           {children}
         </RoleProvider>

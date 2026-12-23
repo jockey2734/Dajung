@@ -18,6 +18,7 @@ import {
   tutorialSteps,
   writeTutorialMark,
   type Box,
+  type Insets,
   type TutorialMark,
 } from "@/lib/tutorial";
 import { cn } from "@/lib/utils";
@@ -44,6 +45,25 @@ function targets(name: string): HTMLElement[] {
 function visible(el: HTMLElement): boolean {
   const r = el.getBoundingClientRect();
   return r.width > 0 && r.height > 0;
+}
+
+// The screen's safe-area insets, read off a hidden probe (CSS env() has no JS API).
+// 화면의 안전 영역 여백. 숨은 측정용 요소로 읽는다(CSS env()는 JS로 읽을 수 없다).
+function safeInsets(): Insets {
+  const probe = document.createElement("div");
+  probe.style.cssText =
+    "position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)";
+  document.body.appendChild(probe);
+  const style = getComputedStyle(probe);
+  const px = (value: string) => Number.parseFloat(value) || 0;
+  const insets = {
+    top: px(style.paddingTop),
+    right: px(style.paddingRight),
+    bottom: px(style.paddingBottom),
+    left: px(style.paddingLeft),
+  };
+  probe.remove();
+  return insets;
 }
 
 function boxOf(el: HTMLElement): Box {
@@ -135,10 +155,11 @@ export function FirstUseTutorial({ emptyChat }: { emptyChat: boolean }) {
     if (name) targets(name).find(visible)?.scrollIntoView?.({ block: "nearest" });
     const measure = () => {
       const viewport = { width: window.innerWidth, height: window.innerHeight };
+      const safe = safeInsets();
       setViewportHeight(viewport.height);
-      setHole(name ? spotlightBox(targets(name).map(boxOf), viewport) : null);
+      setHole(name ? spotlightBox(targets(name).map(boxOf), viewport, 8, safe) : null);
       setClickHole(
-        step.id === "ask" ? spotlightBox(targets("examples").map(boxOf), viewport, 0) : null,
+        step.id === "ask" ? spotlightBox(targets("examples").map(boxOf), viewport, 0, safe) : null,
       );
     };
     measure();
@@ -296,7 +317,10 @@ export function FirstUseTutorial({ emptyChat }: { emptyChat: boolean }) {
         className={cn(
           "pointer-events-auto absolute inset-x-3 mx-auto flex max-w-xl flex-col gap-3 rounded-2xl border border-medallion-rim/60 bg-auth-card p-4 shadow-[0_12px_40px_rgba(36,24,16,0.25)] sm:p-5",
           "motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-2 motion-safe:duration-200",
-          place === "bottom" && "bottom-[calc(var(--tabbar-h,0px)+1rem)]",
+          // Above the tab bar on phones; clear of the iPhone home bar when sideways.
+          // 휴대폰은 탭 바 위, 가로 아이폰은 홈 바 위.
+          place === "bottom" &&
+            "bottom-[max(calc(var(--tabbar-h,0px)+1rem),calc(env(safe-area-inset-bottom)+0.5rem))]",
           place === "center" && "top-1/2 -translate-y-1/2",
           // Short screens (landscape phones): a tighter box so it fits beside the spotlight.
           // 낮은 화면(가로 휴대폰): 비추는 곳 옆에 들어가게 상자를 줄인다.
@@ -359,7 +383,7 @@ export function FirstUseTutorial({ emptyChat }: { emptyChat: boolean }) {
         type="button"
         onClick={skip}
         data-tutorial-skip=""
-        className="pointer-events-auto absolute top-[6.75rem] right-3 inline-flex h-12 items-center gap-2 rounded-full border border-hairline-strong bg-auth-card/95 px-5 text-body-medium text-ink shadow-[0_4px_16px_rgba(36,24,16,0.18)] backdrop-blur-sm transition-colors hover:bg-auth-card focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 sm:top-[4.25rem]"
+        className="pointer-events-auto absolute top-[calc(var(--topbar-h,3.5rem)+3.25rem)] right-[max(0.75rem,env(safe-area-inset-right))] inline-flex h-12 items-center gap-2 rounded-full border border-hairline-strong bg-auth-card/95 px-5 text-body-medium text-ink shadow-[0_4px_16px_rgba(36,24,16,0.18)] backdrop-blur-sm transition-colors hover:bg-auth-card focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 sm:top-[calc(var(--topbar-h,3.5rem)+0.75rem)]"
       >
         건너뛰기
         <X aria-hidden className="size-4" />

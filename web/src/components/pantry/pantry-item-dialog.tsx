@@ -40,7 +40,7 @@ export function PantryItemDialog({
 }) {
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto overscroll-contain sm:max-w-[425px]">
+      <DialogContent className="sm:max-w-[425px]">
         {/* Keyed so each open starts from the item's saved values.
             열 때마다 항목의 저장된 값에서 시작하도록 key를 준다. */}
         {open && <ItemForm key={item?.id ?? "new"} item={item} onClose={onClose} onSave={onSave} onDeleteRequest={onDeleteRequest} />}

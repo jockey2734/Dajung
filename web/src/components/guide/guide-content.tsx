@@ -39,6 +39,7 @@ import { type SupportContact, telHref } from "@/lib/support";
 import { canAccessAdmin } from "@/lib/admin-access";
 import { isExecutive, showsPage } from "@/lib/roles";
 import { cn } from "@/lib/utils";
+import { useEdgeFade } from "@/lib/use-edge-fade";
 import type { Role } from "@/types/admin";
 
 // How to use Dajung AI, by role (ADR-034). A card-free handbook (운하 brief,
@@ -176,6 +177,9 @@ export function GuideContent({
     { id: "support", label: "문의" },
   ];
   const { active, jump } = useScrollSpy(items);
+  // Fade the edge that still hides content, so a cut pill reads as "swipe for more" (운하 2026-12-23).
+  // 아직 숨은 내용이 있는 끝을 흐려, 잘린 알약이 "밀면 더 있음"으로 읽히게 한다 (운하 2026-12-23).
+  const tocFade = useEdgeFade<HTMLElement>();
 
   const go = (event: MouseEvent<HTMLAnchorElement>, id: string) => {
     const target = document.getElementById(anchor(id));
@@ -250,7 +254,15 @@ export function GuideContent({
             </button>
           )}
         </label>
-        <nav aria-label="안내 목차" className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none] lg:mx-0 lg:overflow-visible lg:px-0">
+        <nav
+          ref={tocFade.ref}
+          onScroll={tocFade.onScroll}
+          aria-label="안내 목차"
+          className={cn(
+            "-mx-4 overflow-x-auto px-4 [scrollbar-width:none] lg:mx-0 lg:overflow-visible lg:px-0 lg:[mask-image:none]",
+            tocFade.fadeClass,
+          )}
+        >
           <ul className="flex gap-1.5 lg:flex-col lg:gap-0.5 lg:border-l lg:border-hairline">
             {items.map((item) => {
               const on = item.id === active;

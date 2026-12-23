@@ -10,7 +10,11 @@ import type { Role } from "@/types/admin";
 
 export function TopBar({ userName, role }: { userName: string; role: Role | null }) {
   return (
-    <header className="flex h-14 items-center justify-between border-b border-border bg-canvas px-3 sm:px-5">
+    // The bar's colour runs under the status bar and to the screen edges on iPhone; its
+    // content stays inside the safe area (all insets are 0 elsewhere).
+    // 아이폰에서 막대 색은 상태 표시줄 밑과 화면 끝까지 깔고, 내용은 안전 영역 안에 둔다
+    // (다른 곳은 여백이 모두 0).
+    <header className="flex h-[calc(3.5rem+env(safe-area-inset-top))] items-center justify-between border-b border-border bg-canvas pt-[env(safe-area-inset-top)] pr-[max(0.75rem,env(safe-area-inset-right))] pl-[max(0.75rem,env(safe-area-inset-left))] sm:pr-[max(1.25rem,env(safe-area-inset-right))] sm:pl-[max(1.25rem,env(safe-area-inset-left))]">
       <div className="flex min-w-0 items-center gap-4">
         <Link href="/chat" className="flex items-center gap-2 font-heading text-heading-3 font-bold text-ink">
           {/* unoptimized: sharp isn't in the standalone image (S8 Dockerfile) —

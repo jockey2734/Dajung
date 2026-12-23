@@ -26,7 +26,7 @@ export function FilePreviewPanel({ file, onClose }: { file: FileEntry | null; on
         <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-scrim/25 data-[state=open]:animate-in data-[state=open]:fade-in-0" />
         <DialogPrimitive.Content
           aria-describedby={undefined}
-          className="fixed inset-y-0 right-0 z-50 flex w-full flex-col border-l border-hairline bg-canvas shadow-xl outline-none sm:max-w-lg data-[state=open]:animate-in data-[state=open]:slide-in-from-right"
+          className="fixed inset-y-0 right-0 z-50 flex w-full flex-col border-l border-hairline bg-canvas pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] shadow-xl outline-none sm:max-w-lg data-[state=open]:animate-in data-[state=open]:slide-in-from-right"
         >
           {file && <PanelBody key={file.doc_id} file={file} />}
         </DialogPrimitive.Content>

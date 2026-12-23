@@ -48,11 +48,13 @@ export function ToastProvider() {
 
   if (message === null) return null;
 
+  // Phones: above the bottom tab bar and the iPhone home bar, not on top of them.
+  // 휴대폰: 아래 탭 바와 아이폰 홈 바 위에 띄운다(그 위를 덮지 않게).
   return (
     <div
       role="status"
       aria-live="polite"
-      className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-lg bg-espresso px-4 py-2.5 text-body-sm text-cream shadow-lg"
+      className="fixed bottom-[calc(var(--tabbar-h,0px)+1.5rem)] left-1/2 z-50 -translate-x-1/2 rounded-lg bg-espresso px-4 py-2.5 text-body-sm text-cream shadow-lg"
     >
       {message}
     </div>
