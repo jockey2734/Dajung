@@ -80,3 +80,28 @@ describe("ChatPage empty screen (option a: composer in the middle until the firs
     expect(input).toHaveValue("다음 질문");
   });
 });
+
+describe("ChatPage scrolling (2026-12-24)", () => {
+  const answer = {
+    id: "a1",
+    role: "assistant",
+    content: "테스트 답 [1]",
+    status: "done",
+    citationFeedbackMarkers: [],
+  } as unknown as ChatMessage;
+
+  it("follows new content to the bottom but stays put for a 안 맞아요 mark", () => {
+    const scroll = vi.mocked(Element.prototype.scrollIntoView);
+    stream.messages = [firstMessage, answer];
+    const { rerender } = render(<ChatPage />);
+    const before = scroll.mock.calls.length;
+
+    stream.messages = [firstMessage, { ...answer, citationFeedbackMarkers: [1] }];
+    rerender(<ChatPage />);
+    expect(scroll.mock.calls.length).toBe(before);
+
+    stream.messages = [firstMessage, { ...answer, citationFeedbackMarkers: [1], followUps: ["테스트"] }];
+    rerender(<ChatPage />);
+    expect(scroll.mock.calls.length).toBe(before + 1);
+  });
+});

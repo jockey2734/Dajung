@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { HoverCard as HoverCardPrimitive } from "radix-ui";
 import { FileText, Flag } from "lucide-react";
 import type { Citation, CitationFeedbackControls, DocCitation } from "@/lib/chat-types";
@@ -64,6 +64,7 @@ function SourceChip({
   citationFeedback?: CitationFeedbackControls;
 }) {
   const [open, setOpen] = useState(false);
+  const cardRef = useRef<HTMLDivElement>(null);
   const markers = group.citations.map((citation) => `[${citation.marker}]`).join("");
   return (
     <HoverCardPrimitive.Root openDelay={150} open={open} onOpenChange={setOpen}>
@@ -78,6 +79,13 @@ function SourceChip({
             if (event.pointerType !== "mouse") setOpen(true);
           }}
           onClick={() => setOpen(true)}
+          // Focus moving from the chip into its own card (a tap on 안 맞아요) keeps the
+          // card open, same as CitationBadge.
+          // 칩에서 자기 카드 안으로 옮겨 가는 초점(안 맞아요 탭)은 카드를 열어 둔다
+          // (CitationBadge와 같음).
+          onBlur={(event) => {
+            if (cardRef.current?.contains(event.relatedTarget)) event.preventDefault();
+          }}
           className="inline-flex h-7 max-w-full items-center gap-1.5 rounded-full border border-hairline bg-canvas px-2.5 text-caption text-mocha transition-colors hover:border-hairline-strong hover:text-ink focus-visible:outline-2 focus-visible:outline-ring data-[state=open]:border-primary data-[state=open]:text-ink"
         >
           <span className="shrink-0 text-[11px] font-medium text-taupe tabular-nums">{markers}</span>
@@ -87,6 +95,7 @@ function SourceChip({
       </HoverCardPrimitive.Trigger>
       <HoverCardPrimitive.Portal>
         <HoverCardPrimitive.Content
+          ref={cardRef}
           side="top"
           sideOffset={6}
           collisionPadding={8}
