@@ -18,7 +18,7 @@ export const AUTH_BUTTON = "h-11 w-full rounded-xl text-sm font-medium";
 // 넓은 모니터에서도 비어 보이지 않게 한다 (운하 2026-12-13).
 export function AuthCard({ children, footer }: { children: ReactNode; footer?: ReactNode }) {
   return (
-    <div className="relative isolate flex min-h-screen flex-col overflow-hidden bg-room px-4 py-10 sm:px-6">
+    <div className="relative isolate flex min-h-svh flex-col overflow-hidden bg-room px-4 py-10 sm:px-6">
       <div
         aria-hidden
         className="pointer-events-none absolute top-1/2 left-1/2 -z-10 size-[min(1100px,140vw)] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgba(224,178,91,0.22)_0%,rgba(160,150,90,0.08)_40%,transparent_70%)]"

@@ -793,6 +793,22 @@
   }
 }
 
+/* iPhone Safari zooms the whole page in when a field under 16px gets focus, and the page
+   stays zoomed, so its right side looks cut (운하 2026-12-23, iPhone check). On touch
+   screens every field is 16px. Unlayered on purpose: it must beat the size utilities
+   (text-sm, md:text-sm …), and no field is set larger than 16px, so nothing shrinks.
+   아이폰 사파리는 16px보다 작은 입력 칸을 누르면 화면 전체를 확대하고 그대로 두어 오른쪽이
+   잘려 보인다 (운하 2026-12-23, 아이폰 점검). 터치 화면에서는 모든 입력 칸을 16px로 한다.
+   크기 유틸리티(text-sm, md:text-sm …)를 이겨야 해서 일부러 레이어 밖에 둔다. 16px보다
+   크게 정한 칸은 없어 줄어드는 칸은 없다. */
+@media (pointer: coarse) {
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"], [type="hidden"]),
+  textarea,
+  select {
+    font-size: 16px;
+  }
+}
+
 /* Minimal markdown spacing for assistant messages (message-list.tsx) —
    no typography plugin installed (S4 names only react-markdown), so
    Tailwind's preflight reset otherwise collapses all block spacing. */

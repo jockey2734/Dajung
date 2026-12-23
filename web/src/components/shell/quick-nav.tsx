@@ -346,7 +346,7 @@ export function QuickNav({ role }: { role: Role | null }) {
             </button>
           </div>
 
-          <div className="max-h-[60vh] overflow-y-auto p-2">
+          <div className="max-h-[60dvh] overflow-y-auto p-2">
             {flat.length === 0 && shownGroups.length === 0 ? (
               <p className="px-3 py-8 text-center text-body-sm text-taupe">찾는 것이 없습니다.</p>
             ) : (

@@ -62,11 +62,15 @@ function DialogContent({
           an iPhone home-screen app) a taller box ran off the screen, under the status bar
           and the home bar (운하 2026-12-23, iPhone check).
           보이는 높이의 85%까지, 넘치면 안에서 스크롤: 가로 휴대폰(이나 아이폰 홈 화면 앱)에서
-          더 긴 상자가 화면 밖, 상태 표시줄과 홈 바 밑으로 나갔다 (운하 2026-12-23, 아이폰 점검). */}
+          더 긴 상자가 화면 밖, 상태 표시줄과 홈 바 밑으로 나갔다 (운하 2026-12-23, 아이폰 점검).
+          grid-cols-1 keeps the one column inside the box: with 16px touch fields the
+          quick-nav input's natural width pushed its close button off a phone screen.
+          grid-cols-1은 한 열을 상자 안에 묶는다. 터치 화면 입력 칸이 16px가 되자 빠른 이동
+          입력 칸의 기본 너비가 닫기 버튼을 휴대폰 화면 밖으로 밀어냈다. */}
       <DialogPrimitive.Content
         data-slot="dialog-content"
         className={cn(
-          "fixed top-1/2 left-1/2 z-50 grid max-h-[85dvh] w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto overscroll-contain rounded-xl bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none sm:max-w-sm data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+          "fixed top-1/2 left-1/2 z-50 grid max-h-[85dvh] w-full grid-cols-1 max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto overscroll-contain rounded-xl bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none sm:max-w-sm data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
           className
         )}
         {...props}
