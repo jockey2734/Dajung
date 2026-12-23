@@ -170,3 +170,55 @@ async def test_only_owner_and_president_restore(api_harness: ApiHarness) -> None
         "학기당 30,000원.",
         True,
     )
+
+
+async def test_only_owner_and_president_delete_a_past_version(api_harness: ApiHarness) -> None:
+    client, factory, _ = api_harness
+    staff = await _seed(factory, "staff")
+    owner = await _seed(factory, "owner")
+    president = await _seed(factory, "president")
+    ids: list[str] = []
+    for body in ("첫 판", "둘째 판", "셋째 판"):
+        saved = await client.put(
+            "/info",
+            headers=_headers(staff),
+            json={
+                "base_version_id": ids[-1] if ids else None,
+                "sections": [{"title": "회비", "body": body}],
+            },
+        )
+        ids.append(saved.json()["version_id"])
+
+    first = f"/info/versions/{ids[0]}"
+    assert (await client.delete(first, headers=_headers(staff))).status_code == 403
+    assert (await client.delete(first, headers=_headers(president))).status_code == 204
+    assert (await client.delete(first, headers=_headers(president))).status_code == 404
+    assert (await client.get(first, headers=_headers(staff))).status_code == 404
+
+    current = await client.delete(f"/info/versions/{ids[2]}", headers=_headers(owner))
+    assert current.status_code == 409
+    assert current.json()["error"]["code"] == "info_current_version"
+    assert (
+        await client.delete(f"/info/versions/{ids[1]}", headers=_headers(owner))
+    ).status_code == 204
+
+    listed = (await client.get("/info/versions", headers=_headers(staff))).json()
+    assert [v["seq"] for v in listed] == [3]
+    assert "셋째 판" in info_path().read_text(encoding="utf-8")
+
+
+async def test_a_version_restored_from_a_deleted_one_stays(api_harness: ApiHarness) -> None:
+    client, factory, _ = api_harness
+    president = await _seed(factory, "president")
+    headers = _headers(president)
+    first = (
+        await client.put(
+            "/info", headers=headers, json={"base_version_id": None, "sections": [_FEE]}
+        )
+    ).json()["version_id"]
+    await client.post(f"/info/versions/{first}/restore", headers=headers)
+    assert (await client.delete(f"/info/versions/{first}", headers=headers)).status_code == 204
+    listed = (await client.get("/info/versions", headers=headers)).json()
+    assert [(v["seq"], v["restored_from"]) for v in listed] == [(2, None)]
+    now = (await client.get("/info", headers=headers)).json()
+    assert now["sections"][0]["body"] == _FEE["body"]

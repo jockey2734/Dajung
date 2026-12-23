@@ -20,7 +20,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -54,6 +54,13 @@ class InfoInvalidError(ValueError):
     """A section breaks a limit; the message is shown to the editor.
 
     섹션이 한도를 어겼다. 메시지는 편집자에게 보인다.
+    """
+
+
+class InfoCurrentVersionError(Exception):
+    """The current version cannot be deleted.
+
+    지금 판은 지울 수 없다.
     """
 
 
@@ -251,3 +258,36 @@ async def restore_info(session: AsyncSession, *, actor: User, version_id: uuid.U
         sections=[SectionIn(title=str(s["title"]), body=str(s["body"])) for s in source.sections],
         restored_from=source.id,
     )
+
+
+async def delete_version(session: AsyncSession, *, actor: User, version_id: uuid.UUID) -> None:
+    """Erase one past version for good; the current one stays (운하 2026-12-23).
+
+    지난 판 하나를 완전히 지운다. 지금 판은 남긴다 (운하 2026-12-23).
+    The current version is what the file and the answers come from, and it holds the
+    highest seq, so a deleted number is never given out again. A version restored from
+    the deleted one keeps its text and only loses the link.
+    지금 판은 파일과 답변의 바탕이고 가장 큰 seq를 가지므로, 지운 번호가 다시 쓰이지
+    않는다. 지운 판에서 되돌린 판은 내용은 그대로 두고 연결만 잃는다.
+    """
+    version = await session.get(InfoVersion, version_id)
+    if version is None:
+        raise InfoNotFoundError(str(version_id))
+    latest = await latest_version(session)
+    if latest is not None and latest.id == version.id:
+        raise InfoCurrentVersionError
+    seq = version.seq
+    await session.execute(
+        update(InfoVersion)
+        .where(InfoVersion.restored_from == version_id)
+        .values(restored_from=None)
+    )
+    await session.delete(version)
+    try:
+        await session.commit()
+    except IntegrityError as exc:
+        # Someone restored this version at the same moment.
+        # 같은 순간에 누군가 이 판으로 되돌렸다.
+        await session.rollback()
+        raise InfoConflictError from exc
+    log.info("info version deleted", actor_id=str(actor.id), version_id=str(version_id), seq=seq)

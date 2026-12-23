@@ -1,6 +1,8 @@
-"""Current-info page routes: every 집행부 account edits, owner/president restore (ADR-035).
+"""Current-info page routes: every 집행부 account edits, owner/president restore
+and delete past versions (ADR-035).
 
-현재 정보 페이지 라우트: 집행부 누구나 고치고, owner·회장이 되돌린다 (ADR-035).
+현재 정보 페이지 라우트: 집행부 누구나 고치고, owner·회장이 되돌리고 지난 판을
+지운다 (ADR-035).
 """
 
 from __future__ import annotations
@@ -21,11 +23,13 @@ from api.app.info.service import (
     CONFLICT_MESSAGE,
     DEFAULT_TITLES,
     InfoConflictError,
+    InfoCurrentVersionError,
     InfoInvalidError,
     InfoNotFoundError,
     SectionIn,
     VersionView,
     current_view,
+    delete_version,
     get_version,
     list_versions,
     restore_info,
@@ -161,3 +165,21 @@ async def restore_version(
         raise ApiError(409, "info_conflict", CONFLICT_MESSAGE) from exc
     background_tasks.add_task(reindex_info, row.id, factory)
     return _out(VersionView(version=row, saver=current), current)
+
+
+@router.delete("/versions/{version_id}", status_code=204)
+async def delete_one_version(
+    version_id: uuid.UUID, current: AdminUser, session: SessionDep
+) -> None:
+    try:
+        await delete_version(session, actor=current, version_id=version_id)
+    except InfoNotFoundError as exc:
+        raise ApiError(404, "info_not_found", "그 판을 찾을 수 없습니다.") from exc
+    except InfoCurrentVersionError as exc:
+        raise ApiError(409, "info_current_version", "지금 판은 지울 수 없습니다.") from exc
+    except InfoConflictError as exc:
+        raise ApiError(
+            409,
+            "info_conflict",
+            "방금 이 판으로 되돌린 사람이 있습니다. 새로고침 후 다시 해 주세요.",
+        ) from exc
