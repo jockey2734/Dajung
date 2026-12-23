@@ -16,6 +16,7 @@ from __future__ import annotations
 import logging
 import math
 import re
+import unicodedata
 from typing import TYPE_CHECKING, Any
 
 import httpx
@@ -296,6 +297,32 @@ def _with_curated_source(
     return chosen if best is None else [*chosen, best]
 
 
+def _without_replaced(ranked: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Drop the raw files that the best-ranked curated note says it replaces.
+
+    1위 정리 노트가 대신한다고 적은 원자료를 뺀다.
+    qwen3.5:9b mixed old bylaw conditions into the current refund rule even with the old
+    chunks labelled and a closing rule against it; only leaving them out worked (live
+    2026-12-23). The note must rank first and be confident, so a question about the old
+    rules themselves, which ranks another source first, still gets the old files.
+    qwen3.5:9b는 옛 청크에 표시를 달고 섞지 말라는 지침을 붙여도 옛 회칙 조건을 지금 환불
+    기준에 섞었고, 아예 빼야만 고쳐졌다 (2026-12-23 실측). 노트가 1위이고 확신선 이상일
+    때만 빼므로, 옛 규칙 자체를 물어 다른 자료가 1위인 질문은 옛 자료를 그대로 받는다.
+    """
+    if not ranked or float(ranked[0]["rerank_score"]) < settings.rerank_confident:
+        return ranked
+    first = ranked[0]["payload"]
+    replaced = set(first.get("replaces") or []) if first.get("curated") else set()
+    if not replaced:
+        return ranked
+    return [
+        item
+        for item in ranked
+        if item["payload"].get("curated")
+        or unicodedata.normalize("NFC", str(item["payload"].get("source_file", ""))) not in replaced
+    ]
+
+
 def rerank(
     query: str, candidates: list[dict[str, Any]], *, minutes_first: bool = False
 ) -> list[dict[str, Any]]:
@@ -334,6 +361,9 @@ def rerank(
         key=lambda item: float(item["rerank_score"]),
         reverse=True,
     )
+    # Before the seats below, so a replaced file cannot come back as the newest source.
+    # 아래 자리 배정보다 먼저: 뺀 파일이 가장 최근 자료로 되돌아오지 않는다.
+    ranked = _without_replaced(ranked)
     if minutes_first:
         ranked = _minutes_ahead(ranked)
     return _with_curated_source(ranked, _with_newest_source(ranked))

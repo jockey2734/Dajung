@@ -40,6 +40,13 @@ def test_first_save_keeps_the_server_original_then_the_new_version(notes_root: P
     assert service.read_note(path).saved == history.get(v.id)
 
 
+def test_a_web_save_keeps_the_list_of_replaced_files(notes_root: Path) -> None:
+    path = _note(notes_root)
+    path.write_text("---\nreplaces:\n- 옛 규칙.pdf\n---\n\n본문\n", encoding="utf-8")
+    _save(path, "고친 본문")
+    assert service.read_note(path).frontmatter["replaces"] == ["옛 규칙.pdf"]
+
+
 def test_a_stale_base_is_a_conflict_and_nothing_changes(notes_root: Path) -> None:
     path = _note(notes_root)
     before = path.read_text(encoding="utf-8")
