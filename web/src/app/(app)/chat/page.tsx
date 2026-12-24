@@ -8,6 +8,8 @@ import { ChatComposer } from "@/components/chat/chat-composer";
 import { ChatEmptyState, ChatExampleList } from "@/components/chat/chat-empty-state";
 import { FirstUseTutorial } from "@/components/tutorial/first-use-tutorial";
 import { Button } from "@/components/ui/button";
+import type { ChatMessage } from "@/lib/chat-types";
+import { onlyFeedbackChanged } from "@/lib/chat-scroll";
 import { cn } from "@/lib/utils";
 import { useRole } from "@/lib/role-context";
 import { isExecutive } from "@/lib/roles";
@@ -49,8 +51,15 @@ export default function ChatPage() {
   const scrollAnchorRef = useRef<HTMLDivElement>(null);
   const isEmpty = messages.length === 0;
 
+  // Follow new content to the bottom, but not a 👍/👎 or “안 맞아요” mark: that would
+  // carry the answer (and its open source card) away from the reader.
+  // 새 내용은 맨 아래로 따라가되 👍/👎·“안 맞아요” 표시에는 움직이지 않는다. 움직이면 답과
+  // 열린 출처 카드가 읽던 자리에서 밀려난다.
+  const scrolledFor = useRef<ChatMessage[]>([]);
   useEffect(() => {
-    scrollAnchorRef.current?.scrollIntoView({ block: "end" });
+    const marksOnly = onlyFeedbackChanged(scrolledFor.current, messages);
+    scrolledFor.current = messages;
+    if (!marksOnly) scrollAnchorRef.current?.scrollIntoView({ block: "end" });
   }, [messages]);
 
   // /chat?ask=… (이용 안내 example pills, 운하 2026-12-15) fills the box once and never

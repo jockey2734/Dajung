@@ -1,6 +1,7 @@
 "use client";
 
-import ReactMarkdown, { type Components } from "react-markdown";
+import { createContext, useContext, type ComponentProps } from "react";
+import ReactMarkdown, { type Components, type ExtraProps } from "react-markdown";
 import { CitationBadge } from "@/components/chat/citation-badge";
 import { MARKDOWN_COMPONENTS, MARKDOWN_PLUGINS } from "@/lib/markdown";
 import type { Citation, CitationFeedbackControls, DocCitation } from "@/lib/chat-types";
@@ -39,35 +40,47 @@ function docCitationFor(citations: Citation[], marker: number): DocCitation | un
   return citations.find((c): c is DocCitation => c.kind !== "web" && c.marker === marker);
 }
 
-function citationComponents(
-  citations: Citation[],
-  citationFeedback?: CitationFeedbackControls,
-): Components {
-  return {
-    a({ href, children }) {
-      const match = href?.match(/^#cite-(\d+)$/);
-      if (match) {
-        const citation = docCitationFor(citations, Number(match[1]));
-        // A marker with no source stays plain text — a "#cite-n" link leads nowhere.
-        // 출처 없는 마커는 글자로 둔다 — "#cite-n" 링크는 갈 곳이 없다.
-        return citation ? (
-          <CitationBadge
-            citation={citation}
-            markedWrong={citationFeedback?.marked.includes(citation.marker)}
-            onMarkWrong={citationFeedback ? () => citationFeedback.onToggle(citation.marker) : undefined}
-          />
-        ) : (
-          <>[{match[1]}]</>
-        );
-      }
-      return (
-        <a href={href} target="_blank" rel="noreferrer">
-          {children}
-        </a>
-      );
-    },
-  };
+// The answer's sources and its “안 맞아요” controls, for the link renderer below.
+// 답의 출처와 “안 맞아요” 컨트롤. 아래 링크 렌더러가 읽는다.
+const CitationContext = createContext<{
+  citations: Citation[];
+  citationFeedback?: CitationFeedbackControls;
+}>({ citations: [] });
+
+// One fixed link renderer for every answer (2026-12-24). react-markdown uses
+// `components.a` as the element type, so the old per-render function remounted every
+// [n] badge whenever the chat re-rendered: saving “안 맞아요” (or follow-up chips
+// arriving) closed the open source card under the finger. A fixed component keeps
+// the badge, and its open card, across re-renders; the data comes through context.
+// 모든 답이 쓰는 고정 링크 렌더러 하나 (2026-12-24). react-markdown은 `components.a`를
+// 요소 타입으로 쓰므로, 렌더마다 새로 만든 예전 함수는 채팅이 다시 그려질 때마다 모든
+// [n] 배지를 다시 마운트했다. “안 맞아요” 저장(이나 후속 질문 칩 도착)이 손가락 아래 열린
+// 출처 카드를 닫았다. 고정 컴포넌트는 배지와 열린 카드를 그대로 두고, 데이터는 컨텍스트로 받는다.
+function CitationLink({ href, children }: ComponentProps<"a"> & ExtraProps) {
+  const { citations, citationFeedback } = useContext(CitationContext);
+  const match = href?.match(/^#cite-(\d+)$/);
+  if (match) {
+    const citation = docCitationFor(citations, Number(match[1]));
+    // A marker with no source stays plain text — a "#cite-n" link leads nowhere.
+    // 출처 없는 마커는 글자로 둔다 — "#cite-n" 링크는 갈 곳이 없다.
+    return citation ? (
+      <CitationBadge
+        citation={citation}
+        markedWrong={citationFeedback?.marked.includes(citation.marker)}
+        onMarkWrong={citationFeedback ? () => citationFeedback.onToggle(citation.marker) : undefined}
+      />
+    ) : (
+      <>[{match[1]}]</>
+    );
+  }
+  return (
+    <a href={href} target="_blank" rel="noreferrer">
+      {children}
+    </a>
+  );
 }
+
+const ANSWER_COMPONENTS: Components = { ...MARKDOWN_COMPONENTS, a: CitationLink };
 
 // An answer as chat shows it: markdown with [n] badges. Shared by the chat and the
 // operator's 피드백 tab (2026-12-13).
@@ -83,11 +96,10 @@ export function AnswerMarkdown({
   citationFeedback?: CitationFeedbackControls;
 }) {
   return (
-    <ReactMarkdown
-      remarkPlugins={MARKDOWN_PLUGINS}
-      components={{ ...MARKDOWN_COMPONENTS, ...citationComponents(citations, citationFeedback) }}
-    >
-      {withCitationLinks(content)}
-    </ReactMarkdown>
+    <CitationContext.Provider value={{ citations, citationFeedback }}>
+      <ReactMarkdown remarkPlugins={MARKDOWN_PLUGINS} components={ANSWER_COMPONENTS}>
+        {withCitationLinks(content)}
+      </ReactMarkdown>
+    </CitationContext.Provider>
   );
 }

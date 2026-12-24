@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { HoverCard as HoverCardPrimitive } from "radix-ui";
 import { Flag } from "lucide-react";
 import type { DocCitation } from "@/lib/chat-types";
@@ -21,6 +21,7 @@ export function CitationBadge({
   onMarkWrong?: () => void;
 }) {
   const [open, setOpen] = useState(false);
+  const cardRef = useRef<HTMLDivElement>(null);
   const meta = citationMeta(citation.category, citation.locator, citation.semester);
   const snippet = tidySnippet(citation.snippet ?? "", citation.source_file);
   return (
@@ -35,6 +36,15 @@ export function CitationBadge({
           onPointerDown={(event) => {
             if (event.pointerType !== "mouse") setOpen(true);
           }}
+          // A tap also focuses the badge (Android), so tapping 안 맞아요 moves focus into
+          // the card, and the hover card closes on that blur. Keep it open when focus goes
+          // into its own card; any other blur still closes it.
+          // 탭은 배지에 초점도 준다(안드로이드). 그래서 안 맞아요를 누르면 초점이 카드 안으로
+          // 옮겨 가고, 호버 카드는 그 blur에 닫힌다. 초점이 자기 카드 안으로 가면 열어 두고,
+          // 다른 blur는 그대로 닫는다.
+          onBlur={(event) => {
+            if (cardRef.current?.contains(event.relatedTarget)) event.preventDefault();
+          }}
           data-cite=""
           // A small superscript pill (2026-12-13); a badge right after another sits
           // close, so [1][2][3] read as one group.
@@ -47,6 +57,7 @@ export function CitationBadge({
       </HoverCardPrimitive.Trigger>
       <HoverCardPrimitive.Portal>
         <HoverCardPrimitive.Content
+          ref={cardRef}
           side="top"
           sideOffset={6}
           collisionPadding={8}
