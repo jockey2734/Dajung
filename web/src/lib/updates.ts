@@ -71,6 +71,17 @@ export const KIND_LABELS: Record<UpdateKind, string> = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.9.2",
+    date: "2026-12-25",
+    title: "로그인 화면의 茶亭 현판",
+    items: [
+      {
+        kind: "better",
+        text: "로그인과 가입 화면에 '차 마시며 쉬어 가는 정자'라는 뜻의 茶亭(다정) 현판이 걸리고, 넓은 화면에서는 옅은 기와지붕까지 더해 작은 정자처럼 보여요.",
+      },
+    ],
+  },
+  {
     version: "1.9.1",
     date: "2026-12-24",
     title: "이용 안내 영상과 굵은 글씨",
