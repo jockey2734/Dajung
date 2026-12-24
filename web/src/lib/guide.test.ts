@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { guideCards, ROLE_COLUMNS, searchCards, topicsFor } from "@/lib/guide";
 
@@ -92,6 +94,12 @@ describe("searchCards", () => {
     expect(found[0].points).toEqual([]);
     expect(found[0].callouts.map((c) => c.text)).toEqual([expect.stringMatching(/자정/)]);
     expect(found[0].demo).toBeUndefined();
+    expect(found[0].clips).toBeUndefined();
+  });
+
+  it("keeps the clips only when the card's title matches", () => {
+    expect(searchCards(cards, "질문하기")[0].clips).toHaveLength(2);
+    expect(searchCards(cards, "지난 대화")[0].clips).toBeUndefined();
   });
 
   it("keeps a whole card when its title matches", () => {
@@ -103,5 +111,32 @@ describe("searchCards", () => {
   it("returns everything for an empty query and nothing for a miss", () => {
     expect(searchCards(cards, "  ")).toBe(cards);
     expect(searchCards(cards, "없는기능")).toEqual([]);
+  });
+});
+
+describe("guide clips (운하 2026-12-24)", () => {
+  it("puts the phone clips on 질문하기 and 찻장 for every role", () => {
+    for (const role of ["member", "staff", "president", "owner", null] as const) {
+      const cards = guideCards(role);
+      const files = (id: string) => cards.find((card) => card.id === id)?.clips?.map((clip) => clip.file);
+      expect(files("ask")).toEqual(["ask-and-sources", "export-chat"]);
+      expect(files("pantry")).toEqual(["pantry-search"]);
+      expect(cards.filter((card) => card.clips).map((card) => card.id)).toEqual(["ask", "pantry"]);
+    }
+  });
+
+  it("ships every clip's video, poster, thumbnail and captions", () => {
+    for (const clip of guideCards("owner").flatMap((card) => card.clips ?? [])) {
+      for (const suffix of [".mp4", "-poster.jpg", "-thumb.jpg", ".vtt"]) {
+        const file = join(process.cwd(), "public/media/guide", clip.file + suffix);
+        expect(existsSync(file), file).toBe(true);
+      }
+    }
+  });
+
+  it("mentions the Markdown export that the export clip shows", () => {
+    for (const role of ["member", "staff"] as const) {
+      expect(text(role)).toMatch(/이름을 바꾸거나, Markdown 파일로 내보내거나, 지울 수 있습니다/);
+    }
   });
 });

@@ -17,6 +17,26 @@ export interface GuideCallout {
   text: string;
 }
 
+// A short silent phone clip of the real app, served from public/media/guide as
+// <file>.mp4, <file>-poster.jpg, <file>-thumb.jpg and <file>.vtt (Korean captions).
+// Recorded with a test account; the counter under the composer is removed because
+// limits differ by role and would go stale (운하 2026-12-24).
+// 실제 앱을 찍은 짧은 무음 휴대폰 영상. public/media/guide에 <file>.mp4, <file>-poster.jpg,
+// <file>-thumb.jpg, <file>.vtt(한국어 자막)로 둔다. 테스트 계정으로 찍었고, 입력창 아래 남은
+// 질문 수는 지웠다 — 한도는 역할마다 다르고 바뀌면 낡는다 (운하 2026-12-24).
+export interface GuideClip {
+  file: string;
+  title: string;
+  seconds: number;
+}
+
+const ASK_CLIPS: GuideClip[] = [
+  { file: "ask-and-sources", title: "질문하고 근거 보기", seconds: 14 },
+  { file: "export-chat", title: "대화를 Markdown으로 내보내기", seconds: 6 },
+];
+
+const PANTRY_CLIPS: GuideClip[] = [{ file: "pantry-search", title: "찻장에서 차 찾기", seconds: 8 }];
+
 export interface GuideCard {
   id: string;
   topic: GuideTopic;
@@ -32,6 +52,7 @@ export interface GuideCard {
   // The live [1] example inside the 질문하기 card.
   // 질문하기 카드 안의 [1] 예시.
   demo?: "citation";
+  clips?: GuideClip[];
 }
 
 export interface RoleColumn {
@@ -128,7 +149,7 @@ export function guideCards(role: Role | null): GuideCard[] {
     [member ? "사진 첨부" : "파일 첨부", attach],
     [
       "지난 대화 관리",
-      "왼쪽 목록(휴대폰은 ≡ 버튼)에서 지난 대화를 다시 열거나, 이름을 바꾸거나, 지울 수 있습니다.",
+      "왼쪽 목록(휴대폰은 ≡ 버튼)에서 지난 대화를 다시 열거나, 이름을 바꾸거나, Markdown 파일로 내보내거나, 지울 수 있습니다.",
     ],
   ];
   cards.push({
@@ -153,6 +174,7 @@ export function guideCards(role: Role | null): GuideCard[] {
           },
         ],
     demo: "citation",
+    clips: ASK_CLIPS,
   });
 
   if (executive) {
@@ -163,6 +185,7 @@ export function guideCards(role: Role | null): GuideCard[] {
         title: "찻장",
         points: ["동아리 차 재고(봉지·통 수, 남은 양)를 보고 기록합니다."],
         callouts: [],
+        clips: PANTRY_CLIPS,
       },
       {
         id: "info",
@@ -199,6 +222,7 @@ export function guideCards(role: Role | null): GuideCard[] {
         "운영자나 회장이 '찻장 편집'을 허락하면 직접 추가·수정할 수 있습니다.",
       ],
       callouts: [],
+      clips: PANTRY_CLIPS,
     });
   }
 
@@ -315,6 +339,6 @@ export function searchCards(cards: GuideCard[], query: string): GuideCard[] {
     const callouts = card.callouts.filter((callout) => hit(callout.text));
     const lead = card.lead && hit(card.lead) ? card.lead : undefined;
     if (points.length === 0 && callouts.length === 0 && !lead) return [];
-    return [{ ...card, lead, points, callouts, demo: undefined }];
+    return [{ ...card, lead, points, callouts, demo: undefined, clips: undefined }];
   });
 }
