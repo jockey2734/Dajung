@@ -475,6 +475,15 @@
   --color-scene-steam: rgb(138 115 98 / 0.22);
   --color-scene-leaf: rgb(63 107 84 / 0.24);
   --color-scene-leaf-aged: rgb(122 84 24 / 0.2);
+  /* The pavilion around the sign-in card (운하 brief, 2026-12-25): the 茶亭 signboard is
+     dark wood with cream letters, and the roof and its tile lines stay as faint as the
+     hanja. The signboard's rim is the medallion's gold.
+     로그인 카드를 두른 정자 (운하 브리프, 2026-12-25): 茶亭 현판은 짙은 나무에 크림 글씨이고,
+     지붕과 기와 골은 한자만큼 옅다. 현판의 테는 메달의 금색을 쓴다. */
+  --color-sign-wood: #422A1E;
+  --color-sign-ink: #FFF5DA;
+  --color-scene-roof: rgb(66 42 30 / 0.09);
+  --color-scene-tile: rgb(66 42 30 / 0.06);
   /* New-chat ripple rings behind the medallion: the tea's amber, very faint.
      새 채팅 메달 뒤 물결 고리: 찻물 호박색, 아주 옅게. */
   --color-scene-ripple: rgb(150 104 40 / 0.22);
@@ -538,6 +547,9 @@
   --color-scene-steam: rgb(255 245 218 / 0.1);
   --color-scene-leaf: rgb(140 190 160 / 0.16);
   --color-scene-leaf-aged: rgb(214 170 100 / 0.14);
+  --color-sign-wood: #3B271C;
+  --color-scene-roof: rgb(255 245 218 / 0.06);
+  --color-scene-tile: rgb(255 245 218 / 0.05);
   --color-scene-ripple: rgb(230 190 120 / 0.14);
   --color-tutorial-scrim: rgb(0 0 0 / 0.6);
   --color-hall-door: #3A2D1C;

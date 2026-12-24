@@ -28,13 +28,15 @@ export interface Leaf {
   tone: LeafTone;
 }
 
-// Four small leaves around the card, at the scene's nearest depth.
-// 카드 둘레의 작은 찻잎 넷, 장면에서 가장 가까운 깊이.
+// Four small leaves around the card, at the scene's nearest depth. The upper left one
+// hangs low enough to clear the roof's beam on large monitors.
+// 카드 둘레의 작은 찻잎 넷, 장면에서 가장 가까운 깊이. 왼쪽 위 잎은 큰 모니터에서 지붕
+// 들보에 걸치지 않을 만큼 내려 둔다.
 const QUIET_LEAVES: readonly Leaf[] = [
   { left: "12%", top: "68%", size: 40, rotate: -24, tone: "green" },
   { left: "84%", top: "26%", size: 34, rotate: 38, tone: "aged" },
   { left: "76%", top: "80%", size: 28, rotate: 142, tone: "green" },
-  { left: "20%", top: "18%", size: 30, rotate: 206, tone: "aged" },
+  { left: "20%", top: "28%", size: 30, rotate: 206, tone: "aged" },
 ];
 
 // Typing into a field stops the tilt, so nothing moves while someone signs in.
@@ -169,6 +171,62 @@ export function TeaDepthScene({ className }: { className?: string }) {
         </div>
       </motion.div>
     </div>
+  );
+}
+
+// Seventeen tile lines fan out from the ridge down to the eaves.
+// 용마루에서 처마로 퍼져 내려오는 기와 골 열일곱 줄.
+const TILE_LINES = Array.from({ length: 17 }, (_, i) => {
+  const at = (i + 1) / 18;
+  const top = 450 + 300 * at;
+  const end = 130 + 940 * at;
+  const x = (share: number) => Math.round(top + (end - top) * share);
+  return `M${x(0)} 132C${x(0.28)} 205 ${x(0.6)} 262 ${x(1)} ${Math.round(300 + 16 * Math.sin(Math.PI * at))}`;
+}).join("");
+
+/**
+ * The pavilion's tiled roof behind the sign-in card (운하 brief, 2026-12-25): raised
+ * eaves, faint tile lines, and a beam along the card's top edge. Put it in a `relative`
+ * box around the card, not in the tilting scene: it then hangs from the card on every
+ * screen height and never drifts from the signboard, which does not move. A window under
+ * 880px tall leaves only a strip above the card, so the same roof is drawn flatter there
+ * and its raised eaves stay in sight.
+ *
+ * 로그인 카드 뒤 정자의 기와지붕 (운하 브리프, 2026-12-25): 들린 처마, 옅은 기와 골, 카드
+ * 윗변을 따라 놓인 들보. 기우는 장면이 아니라 카드를 감싼 `relative` 상자에 넣는다. 그래야
+ * 화면 높이가 달라도 늘 카드에 걸리고, 움직이지 않는 현판에서 어긋나지 않는다. 높이가
+ * 880px보다 낮은 창은 카드 위에 좁은 띠만 남으므로, 같은 지붕을 더 납작하게 그려 들린
+ * 처마가 계속 보이게 한다.
+ */
+export function PavilionRoof({ className }: { className?: string }) {
+  return (
+    <svg
+      aria-hidden
+      data-pavilion-roof
+      viewBox="60 60 1080 296"
+      preserveAspectRatio="none"
+      fill="none"
+      className={cn(
+        "pointer-events-none absolute left-1/2 -z-10 w-screen -translate-x-1/2",
+        // The roof's lowest line, 8.78% up the drawing, sits on the card's top edge.
+        // 그림의 아래에서 8.78% 높이인 지붕의 가장 낮은 선이 카드 윗변에 놓인다.
+        "bottom-[calc(100%-var(--roof-h)*0.0878)] h-(--roof-h) [--roof-h:168px] [@media(min-height:880px)]:[--roof-h:262px]",
+        className,
+      )}
+    >
+      {/* Roof and beam share one path, so the faint colour does not double where they meet.
+          지붕과 들보를 한 경로로 그려, 겹치는 곳에서 옅은 색이 두 번 칠해지지 않게 한다. */}
+      <path
+        d="M430 112H770V128H756C830 214 948 268 1112 270L1100 304C930 318 770 330 600 330S270 318 100 304L88 270C252 268 370 214 444 128H430ZM196 321H1004V334H196Z"
+        className="fill-scene-roof"
+      />
+      <path
+        d={TILE_LINES}
+        className="stroke-scene-tile"
+        strokeWidth={1.5}
+        vectorEffect="non-scaling-stroke"
+      />
+    </svg>
   );
 }
 
