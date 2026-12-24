@@ -261,6 +261,23 @@ describe("GuideContent tiles (improve.md, 2026-12-15)", () => {
     expect(document.querySelector('[aria-labelledby="guide-ask"]')).not.toHaveAttribute("data-guide-tile");
   });
 
+  it("offers the phone clips under the 질문하기 tips and in 찻장 (운하 2026-12-24)", () => {
+    render(<GuideContent role="member" contact={contact} />);
+    const ask = document.querySelector('[aria-labelledby="guide-ask"]') as HTMLElement;
+    const tiles = within(ask).getAllByRole("button", { name: /초 영상$/ });
+    expect(tiles.map((tile) => tile.getAttribute("data-guide-clip"))).toEqual(["ask-and-sources", "export-chat"]);
+    expect(tiles[0]).toHaveAccessibleName("질문하고 근거 보기 14초 영상");
+    // Tips first, then the clips, then the [1] playground.
+    // 팁 다음에 영상, 그다음 [1] 놀이 패널.
+    const clips = ask.querySelector("[data-guide-clips]") as HTMLElement;
+    const playground = ask.querySelector("[data-guide-playground]") as HTMLElement;
+    expect(clips.compareDocumentPosition(playground) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // In the linked 찻장 row the tile sits above the row's link overlay.
+    // 링크가 걸린 찻장 줄에서는 타일이 줄 링크 덮개 위에 있다.
+    const pantry = document.querySelector('[aria-labelledby="guide-pantry"]') as HTMLElement;
+    expect(within(pantry).getByRole("button", { name: /찻장에서 차 찾기/ })).toHaveClass("relative", "z-10");
+  });
+
   it("puts a bold sub-label above each 질문하기 tip, without list dots", () => {
     render(<GuideContent role="staff" contact={contact} />);
     const tips = document.querySelector("[data-guide-tips]") as HTMLElement;

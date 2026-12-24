@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { exampleQuestions } from "@/components/chat/chat-empty-state";
 import { CitationDemo } from "@/components/guide/citation-demo";
+import { GuideClips } from "@/components/guide/guide-clips";
 import { WhatsNew } from "@/components/guide/whats-new";
 import {
   type GuideCallout,
@@ -470,6 +471,9 @@ function GuideSection({ card, role }: { card: GuideCard; role: Role | null }) {
               ))}
             </ul>
           )}
+          {card.clips && card.clips.length > 0 && (
+            <GuideClips clips={card.clips} className="pl-[2.375rem] max-sm:pl-0" />
+          )}
           {card.callouts.length > 0 && (
             <div className="flex flex-col gap-1.5 pl-[2.375rem] max-sm:pl-0">
               {card.callouts.map((callout) => (
@@ -510,6 +514,7 @@ function AskBody({ card, role }: { card: GuideCard; role: Role | null }) {
           )}
         </dl>
       )}
+      {card.clips && card.clips.length > 0 && <GuideClips clips={card.clips} />}
       {card.demo === "citation" && (
         <div
           data-guide-playground=""
