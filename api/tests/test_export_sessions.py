@@ -10,6 +10,7 @@ import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
+import pytest
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from api.app.core.security import create_access_token, hash_password
@@ -213,3 +214,24 @@ async def test_requires_login_and_a_non_empty_valid_body(api_harness: ApiHarness
     assert (
         await client.post(URL, headers=headers, json={"session_ids": [str(seeded.chat.id)] * 201})
     ).status_code == 422
+
+
+async def test_export_uses_the_korean_date(
+    api_harness: ApiHarness, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # 23:30 UTC is already the next morning in Korea; UTC used to name it a day early.
+    # UTC 23:30은 한국에선 이미 다음 날 아침이다. 예전엔 UTC라 하루 이른 날짜가 붙었다.
+    from api.app.core.clock import KST
+    from api.app.routes import sessions as sessions_mod
+
+    morning = datetime(2026, 12, 25, 23, 30, tzinfo=UTC).astimezone(KST)
+    monkeypatch.setattr(sessions_mod, "now_kst", lambda: morning)
+    client, factory, _ = api_harness
+    user, headers = await _user(factory, "staff@test.local")
+    seeded = await _chat(factory, user, title="아침 대화")
+
+    response = await client.post(URL, headers=headers, json={"session_ids": [str(seeded.chat.id)]})
+
+    assert response.status_code == 200
+    assert response.headers["content-disposition"] == 'attachment; filename="chat-2026-12-26.md"'
+    assert response.text.startswith("# 아침 대화\n- 내보낸 날: 2026-12-26")

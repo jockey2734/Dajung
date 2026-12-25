@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  extLabel,
+  formatBytes,
+  originalDownloadUrl,
   periodLabel,
+  sharedFileUrl,
   splitExt,
   UNKNOWN_YEAR,
   fileFormat,
@@ -107,5 +111,34 @@ describe("splitExt", () => {
     expect(splitExt("v1.2 예산.xlsx")).toEqual(["v1.2 예산", ".xlsx"]);
     expect(splitExt("README")).toEqual(["README", ""]);
     expect(splitExt(".env")).toEqual([".env", ""]);
+  });
+});
+
+// Download labels and addresses (ADR-042, 운하 2026-12-25).
+// 내려받기 표시와 주소 (ADR-042, 운하 2026-12-25).
+describe("download helpers", () => {
+  it("knows pictures, which only shared files have", () => {
+    expect(["로고.PNG", "a.jpeg", "b.webp", "c.gif"].map(fileFormat)).toEqual(["image", "image", "image", "image"]);
+  });
+
+  it("labels the extension in capitals", () => {
+    expect(extLabel("부스 안내.pdf")).toBe("PDF");
+    expect(extLabel("공지.hwp.txt")).toBe("TXT");
+    expect(extLabel("확장자없음")).toBe("");
+    expect(extLabel(".hidden")).toBe("");
+  });
+
+  it("formats sizes people can read, never 1024KB", () => {
+    expect(formatBytes(820)).toBe("820B");
+    expect(formatBytes(1100)).toBe("1KB");
+    expect(formatBytes(34_816)).toBe("34KB");
+    expect(formatBytes(1_048_000)).toBe("1MB");
+    expect(formatBytes(1_258_291)).toBe("1.2MB");
+    expect(formatBytes(72_351_744)).toBe("69MB");
+  });
+
+  it("builds the BFF addresses with encoded ids", () => {
+    expect(originalDownloadUrl("a b/c")).toBe("/api/files/a%20b%2Fc/download");
+    expect(sharedFileUrl("s-1", "thumbnail")).toBe("/api/shared-files/s-1/thumbnail");
   });
 });

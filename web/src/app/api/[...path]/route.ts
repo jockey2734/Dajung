@@ -14,6 +14,20 @@ const API_BASE_URL = process.env.API_BASE_URL ?? "http://api:8000";
 // 그대로 돌려주면 undici가 이미 압축을 푼 바디와 길이가 안 맞게 된다.
 const REQUEST_HEADERS_TO_FORWARD = ["content-type", "accept"];
 
+// Back to the browser: the body's type, plus what a file download needs (ADR-042,
+// 2026-12-25) — the attachment name (Korean names arrive as RFC 5987 filename*), no
+// caching of originals, and no type sniffing. Still never content-length/-encoding
+// (see above) and never set-cookie.
+// 브라우저로 돌려보내는 것: 바디 형식과 파일 내려받기에 필요한 것 (ADR-042, 2026-12-25) —
+// 첨부 파일 이름(한글 이름은 RFC 5987 filename*), 원본을 캐시하지 않기, 형식 짐작 막기.
+// content-length/-encoding(위 설명)과 set-cookie는 여전히 넘기지 않는다.
+const RESPONSE_HEADERS_TO_FORWARD = [
+  "content-type",
+  "content-disposition",
+  "cache-control",
+  "x-content-type-options",
+];
+
 type RouteParams = { params: Promise<{ path: string[] }> };
 
 async function proxy(request: NextRequest, params: Promise<{ path: string[] }>): Promise<Response> {
@@ -58,8 +72,10 @@ async function proxy(request: NextRequest, params: Promise<{ path: string[] }>):
   } as RequestInit);
 
   const responseHeaders = new Headers();
-  const contentType = upstream.headers.get("content-type");
-  if (contentType) responseHeaders.set("content-type", contentType);
+  for (const name of RESPONSE_HEADERS_TO_FORWARD) {
+    const value = upstream.headers.get(name);
+    if (value) responseHeaders.set(name, value);
+  }
 
   // SSE and everything else both just pipe the upstream body stream straight
   // through — no buffering, so `/chat/stream` tokens reach the browser as

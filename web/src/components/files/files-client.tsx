@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { useFiles } from "@/lib/use-files";
+import { useSharedFiles } from "@/lib/use-shared-files";
 import { useRole } from "@/lib/role-context";
 import { docTypeLabel } from "@/lib/doc-types";
 import {
@@ -25,9 +26,10 @@ import {
   type FileSort,
 } from "@/lib/files-view";
 import { cn } from "@/lib/utils";
-import { FormatIcon, RestrictedBadge, TypePill } from "./file-bits";
+import { FormatIcon, RestrictedBadge, SHEET, TypePill } from "./file-bits";
 import { FilePreviewPanel } from "./file-preview";
 import { KindStrip } from "./kind-strip";
+import { SharedFilesShelf } from "./shared-files-shelf";
 import type { FileEntry } from "@/types/files";
 
 // The 정보 page owns this curated file (ADR-035); its edit link goes there.
@@ -201,17 +203,6 @@ function RowCheck({ file, selection }: { file: FileEntry; selection: Selection }
     />
   );
 }
-
-// The list's sheet: translucent white with a soft blur, a bright 1px top edge and a
-// diffused shadow, so the page's mesh breathes behind it. No blur on phones: a big
-// blurred sheet over a scrolling list costs frames there for no visible gain.
-// 목록 시트: 옅게 흐린 반투명 흰색, 위쪽 1px 밝은 테두리, 퍼진 그림자. 페이지 메시가
-// 뒤에서 은은히 비친다. 휴대폰은 흐림 없음: 스크롤되는 긴 목록 위 큰 흐림은 보이는
-// 차이 없이 프레임만 먹는다.
-// After dark the white is the dark paper and the rim a faint warm line (운하 brief, 2026-12-16).
-// 어둠 속에선 흰색이 어두운 종이로, 테두리는 옅고 따뜻한 선으로 (운하 브리프, 2026-12-16).
-const SHEET =
-  "rounded-xl border border-sheet-edge/70 bg-canvas/80 shadow-[inset_0_1px_0_var(--color-sheet-glint),0_1px_2px_rgba(44,67,82,0.06),0_12px_32px_-12px_rgba(44,67,82,0.18)] sm:backdrop-blur-md";
 
 function FilesTable({
   files,
@@ -391,6 +382,9 @@ export function FilesClient({
 } = {}) {
   const [internalReload, setInternalReload] = useState(0);
   const { files, loading, error } = useFiles(reloadKey + internalReload);
+  // The 공유 파일 shelf belongs to the 자료 page; the admin tab gets its own view later.
+  // 공유 파일 칸은 자료 페이지 것이다. 관리 탭은 나중에 제 화면을 받는다.
+  const sharedFiles = useSharedFiles(!embedded);
   const [query, setQuery] = useState(initialQuery);
   // Type pills, year and sort (운하 2026-12-13); all on the client.
   // 종류 알약·연도·정렬 (운하 2026-12-13). 모두 브라우저에서.
@@ -591,6 +585,14 @@ export function FilesClient({
       ) : (
         <>
           <h1 className="sr-only">자료 목록</h1>
+          {sharedFiles.length > 0 && (
+            <>
+              <SharedFilesShelf files={sharedFiles} />
+              {/* Screen readers: the list is not part of the shelf above.
+                  화면 읽기: 아래 목록은 위 공유 파일 칸에 속하지 않는다. */}
+              <h2 className="sr-only">전체 자료</h2>
+            </>
+          )}
           <div data-files-toolbar="" className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:gap-3">
             <div className="flex items-center justify-between gap-3 lg:contents">
               {countLabel}
