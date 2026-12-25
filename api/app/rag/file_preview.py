@@ -2,11 +2,12 @@
 
 자료 미리 보기 창에 쓰는 문서 하나의 색인 글 (2026-12-13).
 Read with the same permission filter as search, then re-checked per chunk, so a
-restricted file shows text only to people chat would show it to. Original files
-never leave the server; only indexed text and the ingest description are sent.
+restricted file shows text only to people chat would show it to. The panel sends
+indexed text and the ingest description; the original file goes out only through the
+집행부 download, which asks this module the same question (load_access, ADR-042).
 검색과 같은 권한 필터로 읽고 청크마다 다시 확인한다. 제한 자료의 글은 채팅이
-보여 줄 사람에게만 보인다. 원본 파일은 서버 밖으로 나가지 않고, 색인된 글과
-ingest 때 만든 설명만 보낸다.
+보여 줄 사람에게만 보인다. 창은 색인된 글과 ingest 때 만든 설명을 보내고, 원본
+파일은 같은 질문(load_access)을 거치는 집행부 내려받기로만 나간다 (ADR-042).
 """
 
 from __future__ import annotations
@@ -36,6 +37,9 @@ _CHUNK_FIELDS = [
     "text",
     "context_header",
 ]
+# What the download check needs: access fields only, no text.
+# 내려받기 확인에 필요한 것: 접근 필드만, 본문은 없다.
+_ACCESS_FIELDS = [*_META_FIELDS, "doc_id", "allowed_users", "allowed_roles"]
 
 
 def _meta(doc_id: str, payload: dict[str, Any]) -> dict[str, Any]:
@@ -55,6 +59,40 @@ def _visible(payload: dict[str, Any], user: dict[str, str]) -> bool:
     if user.get("role") == MEMBER:
         return False
     return may_see(payload, user)
+
+
+def load_access(doc_id: str, user: dict[str, str]) -> dict[str, Any] | None:
+    """Name and curated flag of a document this user may read, else None (ADR-042).
+
+    이 사용자가 읽을 수 있는 문서의 이름과 정리 노트 여부. 못 읽으면 None (ADR-042).
+    The download uses it: same store filter and second check as the preview, so a
+    file is downloadable exactly when its preview would not be locked. All chunks of
+    a document carry the same access fields, so one chunk decides.
+    내려받기가 쓴다: 미리 보기와 같은 저장소 필터와 두 번째 확인이라, 미리 보기가
+    잠기지 않는 파일만 받을 수 있다. 한 문서의 청크는 접근 필드가 같아 하나로 정한다.
+    """
+    client = get_client()
+    if not client.collection_exists(settings.collection):
+        return None
+    same_doc = FieldCondition(key="doc_id", match=MatchValue(value=doc_id))
+    permission = build_permission_filter(user)
+    must: list[Any] = [same_doc] if permission is None else [same_doc, permission]
+    points, _ = client.scroll(
+        collection_name=settings.collection,
+        scroll_filter=Filter(must=must),
+        limit=1,
+        with_payload=_ACCESS_FIELDS,
+        with_vectors=False,
+    )
+    if not points:
+        return None
+    payload = points[0].payload or {}
+    if payload.get("doc_id") != doc_id or not _visible(payload, user):
+        return None
+    return {
+        "source_file": str(payload.get("source_file", "")),
+        "curated": bool(payload.get("curated", False)),
+    }
 
 
 def load_preview(doc_id: str, user: dict[str, str]) -> dict[str, Any] | None:

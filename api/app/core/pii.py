@@ -9,14 +9,16 @@ because they are the expected operating context.
 Two users share one set of number rules (운하 2026-12-15):
 - mask_pii: every messages.content insert (questions and answers), plus emails.
 - mask_numbers: ingest, before chunking and the header model. Chat, the file preview,
-  citation snippets and the header model all read chunk text, and original files never
-  leave the server, so this removes the numbers from the app for every role. It also
-  counts distinct numbers so ingest can spot rosters (is_roster).
+  citation snippets and the header model all read chunk text, so the numbers are gone
+  from everything the app shows. The original file still holds them, and since
+  2026-12-25 집행부 and up may download originals (ADR-042, 운하: "Staffs are insider,
+  not outsider."). It also counts distinct numbers so ingest can spot rosters (is_roster).
 두 곳이 같은 번호 규칙을 쓴다 (운하 2026-12-15):
 - mask_pii: 모든 messages.content 기록(질문·답변). 이메일도 가린다.
 - mask_numbers: 인제스트에서 청킹·헤더 모델 전에. 채팅·자료 미리 보기·인용 조각·헤더
-  모델은 모두 청크 글을 읽고 원본 파일은 서버 밖으로 나가지 않으므로, 모든 역할에게서
-  번호가 사라진다. 서로 다른 번호 개수도 세어 인제스트가 명단을 알아보게 한다 (is_roster).
+  모델은 모두 청크 글을 읽으므로 앱이 보여 주는 글에서는 번호가 사라진다. 원본 파일에는
+  번호가 그대로 있고, 2026-12-25부터 집행부 이상은 원본을 내려받는다 (ADR-042). 서로
+  다른 번호 개수도 세어 인제스트가 명단을 알아보게 한다 (is_roster).
 """
 
 from __future__ import annotations

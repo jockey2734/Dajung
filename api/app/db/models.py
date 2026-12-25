@@ -728,3 +728,45 @@ class KgEdge(Base):
     source: Mapped[str] = mapped_column(String(10))
     status: Mapped[str] = mapped_column(String(10), default="approved")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class SharedFile(Base):
+    """A server file that the owner or 회장 picked for 집행부 to download (ADR-042).
+
+    owner나 회장이 집행부가 내려받도록 고른 서버 파일 (ADR-042).
+    `path` is relative to data_dir, POSIX style, so it survives a moved data root.
+    `path`는 data_dir 기준 POSIX 상대 경로라 data 루트가 옮겨져도 유지된다.
+    """
+
+    __tablename__ = "shared_files"
+    __table_args__ = (UniqueConstraint("path", name="uq_shared_files_path"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True, default=uuid.uuid4)
+    path: Mapped[str] = mapped_column(Text())
+    note: Mapped[str | None] = mapped_column(String(200))
+    added_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class FileDownload(Base):
+    """One original-file download, kept so owner and 회장 can see who took what (ADR-042).
+
+    원본 파일 내려받기 한 번. owner와 회장이 누가 무엇을 받았는지 본다 (ADR-042).
+    `ref` is the document id or the shared-file id; `file_name` is kept because the
+    file itself can later be removed from the share or the index.
+    `ref`는 문서 id 또는 공유 파일 id. 파일이 나중에 공유나 색인에서 빠져도 알 수
+    있게 `file_name`을 함께 남긴다.
+    """
+
+    __tablename__ = "file_downloads"
+    __table_args__ = (
+        CheckConstraint("kind IN ('document', 'shared')", name="ck_file_downloads_kind"),
+        Index("ix_file_downloads_created_at", "created_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    kind: Mapped[str] = mapped_column(String(10))
+    ref: Mapped[str] = mapped_column(String(128))
+    file_name: Mapped[str] = mapped_column(Text())
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

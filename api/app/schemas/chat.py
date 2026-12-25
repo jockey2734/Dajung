@@ -124,6 +124,10 @@ class FilePreviewResponse(BaseModel):
     locked: bool
     description: str | None
     chunks: list[FilePreviewChunk]
+    # The original can be downloaded (ADR-042): not locked, not a curated note, on disk.
+    # 원본을 내려받을 수 있다 (ADR-042): 잠기지 않았고, 정리 노트가 아니고, 디스크에 있다.
+    downloadable: bool = False
+    file_size: int | None = None
 
 
 class PrivacyConsentRequest(BaseModel):

@@ -35,6 +35,7 @@ from api.app.routes import (
     admin_accounts,
     admin_chats,
     admin_docs,
+    admin_downloads,
     admin_feedback,
     admin_invitations,
     admin_quota,
@@ -52,6 +53,7 @@ from api.app.routes import (
     pantry,
     privacy,
     sessions,
+    shared_files,
     timeline,
     uploads,
 )
@@ -147,6 +149,7 @@ def create_app() -> FastAPI:
     app.include_router(admin.router)
     app.include_router(admin_accounts.router)
     app.include_router(admin_docs.router)
+    app.include_router(admin_downloads.router)
     app.include_router(admin_invitations.router)
     app.include_router(admin_quota.router)
     app.include_router(admin_feedback.router)
@@ -158,6 +161,7 @@ def create_app() -> FastAPI:
     app.include_router(follow_ups.router)
     app.include_router(sessions.router)
     app.include_router(files.router)
+    app.include_router(shared_files.router)
     app.include_router(info.router)
     app.include_router(me.router)
     app.include_router(notes.router)
