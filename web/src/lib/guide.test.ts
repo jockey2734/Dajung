@@ -36,12 +36,13 @@ describe("guide cards by role (ADR-034, 2026-12-13)", () => {
     expect(all).toMatch(/파일을 끌어다 놓거나/);
     expect(all).toMatch(/파일을\s업로드하시겠습니까\?/);
     expect(all).toMatch(/올린 자료를 지울 수 없습니다/);
-    // Originals (ADR-042, 운하 2026-12-25). The 공유 파일 shelf is named only once files can be
-    // picked (PR 3); until then it stays hidden, so the guide would point at nothing.
-    // 원본 내려받기 (ADR-042, 운하 2026-12-25). 공유 파일 칸은 고를 수 있게 된 뒤(PR 3)에 적는다.
-    // 그 전엔 칸이 숨어 있어 가리킬 곳이 없다.
+    // Originals and 공유 파일 (ADR-042, 운하 2026-12-25). The shelf is named now that 관리 can pick
+    // files; 집행부 never read about the picker or the record.
+    // 원본과 공유 파일 (ADR-042, 운하 2026-12-25). 관리에서 고를 수 있게 되어 칸을 적는다. 집행부는
+    // 고르는 화면이나 기록 이야기를 읽지 않는다.
     expect(all).toMatch(/원본 받기: .*원본을 내려받습니다/);
-    expect(all).not.toMatch(/공유\s파일/);
+    expect(all).toMatch(/공유 파일: 운영자와 회장이 골라 둔 파일이 있으면/);
+    expect(all).not.toMatch(/서버 폴더에서 파일을 골라|내려받기 기록/);
     expect(all).toMatch(/유료 모델\(Claude\)/);
     expect(all).toMatch(/임기가 끝나면 일반 부원/);
     expect(all).toMatch(/연혁은 화면에서 고칠 수 없습니다/);
@@ -51,6 +52,10 @@ describe("guide cards by role (ADR-034, 2026-12-13)", () => {
   it("adds admin work for the president, and 대화·시스템 for the owner only", () => {
     expect(topicsFor(guideCards("president"))).toContain("admin");
     expect(text("president")).toMatch(/통과번호:/);
+    // Both admins pick shared files and read the download record (ADR-042, 운하 2026-12-25).
+    // 두 관리자 모두 공유 파일을 고르고 내려받기 기록을 본다 (ADR-042, 운하 2026-12-25).
+    expect(text("president")).toMatch(/공유 파일: 서버 폴더에서 파일을 골라/);
+    expect(text("president")).toMatch(/내려받기 기록: 누가 어떤 파일을 언제/);
     expect(text("president")).not.toMatch(/시스템:|대화: 모든 사람/);
     expect(text("owner")).toMatch(/시스템:/);
     expect(text("owner")).toMatch(/대화: 모든 사람의 대화/);

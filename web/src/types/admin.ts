@@ -157,3 +157,59 @@ export interface QuotaUserPatch {
   unlimited: boolean;
   daily_limit: number | null;
 }
+
+// 관리 → 공유 파일 and 내려받기 기록 (ADR-042, 운하 2026-12-25); mirrors api/app/schemas/downloads.py.
+// 관리 → 공유 파일과 내려받기 기록 (ADR-042, 운하 2026-12-25). api/app/schemas/downloads.py와 같다.
+export interface AdminSharedFile {
+  id: string;
+  name: string;
+  // data-relative path, e.g. "추가/로고.png"
+  // data 기준 경로, 예: "추가/로고.png"
+  path: string;
+  note: string | null;
+  ext: string;
+  // null when the file went missing from the server.
+  // 서버에서 파일이 사라졌으면 null.
+  size: number | null;
+  available: boolean;
+  added_by: string;
+  created_at: string;
+}
+
+export interface AdminSharedFileList {
+  files: AdminSharedFile[];
+}
+
+export interface BrowseFile {
+  name: string;
+  path: string;
+  ext: string;
+  size: number;
+  // The file list's category and 비고 tags; shown, never enforced.
+  // 파일 목록의 분류와 비고 태그. 보여 주기만 하고 막지 않는다.
+  category: string;
+  tags: string[];
+  shared_id: string | null;
+}
+
+export interface BrowseResult {
+  path: string;
+  folders: string[];
+  files: BrowseFile[];
+}
+
+export type DownloadKind = "document" | "shared";
+
+export interface DownloadLogEntry {
+  id: string;
+  created_at: string;
+  kind: DownloadKind;
+  file_name: string;
+  user_name: string;
+  user_email: string;
+  user_role: Role;
+}
+
+export interface DownloadLog {
+  entries: DownloadLogEntry[];
+}
