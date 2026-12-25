@@ -36,10 +36,12 @@ describe("guide cards by role (ADR-034, 2026-12-13)", () => {
     expect(all).toMatch(/파일을 끌어다 놓거나/);
     expect(all).toMatch(/파일을\s업로드하시겠습니까\?/);
     expect(all).toMatch(/올린 자료를 지울 수 없습니다/);
-    // Originals and shared files (ADR-042, 운하 2026-12-25).
-    // 원본과 공유 파일 (ADR-042, 운하 2026-12-25).
+    // Originals (ADR-042, 운하 2026-12-25). The 공유 파일 shelf is named only once files can be
+    // picked (PR 3); until then it stays hidden, so the guide would point at nothing.
+    // 원본 내려받기 (ADR-042, 운하 2026-12-25). 공유 파일 칸은 고를 수 있게 된 뒤(PR 3)에 적는다.
+    // 그 전엔 칸이 숨어 있어 가리킬 곳이 없다.
     expect(all).toMatch(/원본 받기: .*원본을 내려받습니다/);
-    expect(all).toMatch(/공유\s파일'에서 받습니다/);
+    expect(all).not.toMatch(/공유\s파일/);
     expect(all).toMatch(/유료 모델\(Claude\)/);
     expect(all).toMatch(/임기가 끝나면 일반 부원/);
     expect(all).toMatch(/연혁은 화면에서 고칠 수 없습니다/);

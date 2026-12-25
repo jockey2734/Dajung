@@ -79,7 +79,7 @@ export const RELEASES: Release[] = [
     items: [
       {
         kind: "new",
-        text: "자료에서 파일을 누르면 원본을 바로 내려받을 수 있고, 운영자와 회장이 골라 둔 로고·서식 같은 공유 파일도 자료 맨 위에서 받을 수 있어요.",
+        text: "자료에서 파일을 누르면 원본을 바로 내려받을 수 있어요.",
         audience: "staff",
       },
       {
