@@ -25,6 +25,9 @@ describe("PrivacyConsentModal", () => {
     expect(within(summary).getByText(/기한 없이 보관/)).toBeInTheDocument();
     expect(within(summary).getByText(/Anthropic\(미국\).*질문과 관련 자료 일부가 전송/)).toBeInTheDocument();
     expect(within(summary).getByText(/답변 평가, 사용 기록/)).toBeInTheDocument();
+    // Who reads the download record must be up front too (ADR-042, 2026-12-25).
+    // 내려받기 기록을 누가 보는지도 처음부터 보여야 한다 (ADR-042, 2026-12-25).
+    expect(within(summary).getByText(/누가·무엇을·언제 받았는지 남고, 이 기록은 운영자와 회장이 봅니다/)).toBeInTheDocument();
   });
 
   it("keeps the full six items behind an expandable toggle", async () => {
@@ -40,6 +43,7 @@ describe("PrivacyConsentModal", () => {
     for (const title of ["모으는 것", "쓰는 곳", "처리하는 곳", "보는 사람", "보관 기간", "삭제 요청"]) {
       expect(within(details).getByText(title)).toBeInTheDocument();
     }
+    expect(within(details).getByText(/이 기록은 운영자와 회장이 봅니다/)).toBeInTheDocument();
   });
 
   it("starts only after the box is ticked, and the whole row ticks it", async () => {

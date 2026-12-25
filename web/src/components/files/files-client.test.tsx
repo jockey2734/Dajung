@@ -1,8 +1,9 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { useFiles } from "@/lib/use-files";
+import { useSharedFiles } from "@/lib/use-shared-files";
 import { RoleProvider } from "@/lib/role-context";
 import type { FileEntry } from "@/types/files";
 
@@ -11,9 +12,19 @@ import { FilesClient, splitPath } from "./files-client";
 vi.mock("@/lib/use-files", () => ({
   useFiles: vi.fn(),
 }));
+// The 공유 파일 shelf fetches on its own; keep it quiet unless a test fills it.
+// 공유 파일 칸은 따로 불러온다. 테스트가 채우지 않으면 비워 둔다.
+vi.mock("@/lib/use-shared-files", () => ({
+  useSharedFiles: vi.fn(() => []),
+}));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
 const mockUseFiles = vi.mocked(useFiles);
+const mockUseSharedFiles = vi.mocked(useSharedFiles);
+
+beforeEach(() => {
+  mockUseSharedFiles.mockReturnValue([]);
+});
 
 const FILES: FileEntry[] = [
   {
@@ -175,9 +186,9 @@ describe("FilesClient filters and preview (2026-12-13)", () => {
     expect(await screen.findByText("가상 설명입니다")).toBeInTheDocument();
     expect(screen.getByText("가상 본문 조각")).toBeInTheDocument();
     expect(screen.getByText("1번 조각 · 1쪽")).toBeInTheDocument();
-    // No download: original files stay on the server.
-    // 다운로드 없음: 원본은 서버에만.
-    expect(screen.queryByRole("button", { name: /다운로드/ })).toBeNull();
+    // An API without the downloadable flag gets no download link (ADR-042).
+    // 받을 수 있음 값이 없는 API에는 내려받기 링크가 없다 (ADR-042).
+    expect(screen.queryByRole("link", { name: /내려받기/ })).toBeNull();
   });
 
   it("shows 열람 제한 and no text for a locked file", async () => {
@@ -192,6 +203,46 @@ describe("FilesClient filters and preview (2026-12-13)", () => {
     await user.click(screen.getAllByRole("button", { name: "예산안.xlsx" })[0]);
     expect(await screen.findByText("열람 제한")).toBeInTheDocument();
     expect(screen.queryByText("AI 설명")).toBeNull();
+  });
+});
+
+// 공유 파일 on top of 자료 (ADR-042, 운하 2026-12-25).
+// 자료 위쪽의 공유 파일 (ADR-042, 운하 2026-12-25).
+describe("FilesClient 공유 파일", () => {
+  const SHARED = [
+    {
+      id: "s-1",
+      name: "테스트 서식.hwp",
+      note: null,
+      ext: "hwp",
+      size: 2048,
+      has_thumbnail: false,
+      created_at: "2026-12-25T00:00:00Z",
+    },
+  ];
+
+  it("shows the shelf above the list when something is shared", () => {
+    mockUseFiles.mockReturnValue({ files: FILES, loading: false, error: null, refetch: () => {} });
+    mockUseSharedFiles.mockReturnValue(SHARED);
+    render(<FilesClient />);
+    expect(mockUseSharedFiles).toHaveBeenCalledWith(true);
+    expect(screen.getByRole("heading", { name: "공유 파일" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /테스트 서식\.hwp/ })).toHaveAttribute(
+      "href",
+      "/api/shared-files/s-1/download",
+    );
+  });
+
+  it("leaves the shelf out when nothing is shared and in the admin tab", () => {
+    mockUseFiles.mockReturnValue({ files: FILES, loading: false, error: null, refetch: () => {} });
+    render(<FilesClient />);
+    expect(screen.queryByRole("heading", { name: "공유 파일" })).toBeNull();
+    cleanup();
+    mockUseSharedFiles.mockClear();
+    mockUseSharedFiles.mockReturnValue(SHARED);
+    render(<FilesClient embedded />);
+    expect(mockUseSharedFiles).toHaveBeenCalledWith(false);
+    expect(screen.queryByRole("heading", { name: "공유 파일" })).toBeNull();
   });
 });
 

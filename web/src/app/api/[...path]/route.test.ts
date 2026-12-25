@@ -72,4 +72,38 @@ describe("BFF proxy /api/[...path]", () => {
     expect(init.method).toBe("POST");
     expect(init.duplex).toBe("half");
   });
+
+  // File downloads need their name and no-cache headers; lengths and cookies stay out (ADR-042).
+  // 파일 내려받기는 이름과 캐시 금지 머리가 필요하다. 길이·쿠키는 넘기지 않는다 (ADR-042).
+  it("forwards the download headers and nothing that could break or leak", async () => {
+    getTokenMock.mockResolvedValue({ accessToken: "jwt-abc" });
+    const disposition = "attachment; filename*=utf-8''%ED%85%8C%EC%8A%A4%ED%8A%B8.pdf";
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        fakeUpstream("%PDF-1.4", {
+          status: 200,
+          headers: {
+            "content-type": "application/pdf",
+            "content-disposition": disposition,
+            "cache-control": "no-store",
+            "x-content-type-options": "nosniff",
+            "content-length": "999",
+            "set-cookie": "a=b",
+          },
+        }),
+      ),
+    );
+
+    const req = new NextRequest("http://localhost:3000/api/files/d1/download");
+    const res = await GET(req, { params: Promise.resolve({ path: ["files", "d1", "download"] }) });
+
+    expect(res.headers.get("content-type")).toBe("application/pdf");
+    expect(res.headers.get("content-disposition")).toBe(disposition);
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect(res.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(res.headers.get("content-length")).toBeNull();
+    expect(res.headers.get("set-cookie")).toBeNull();
+    expect(await res.text()).toBe("%PDF-1.4");
+  });
 });

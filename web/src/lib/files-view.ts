@@ -3,7 +3,9 @@ import type { FileEntry } from "@/types/files";
 // Pure helpers for the 자료 page: file format, filters and sorting (2026-12-13).
 // 자료 페이지용 순수 함수: 파일 형식, 거르기, 정렬 (2026-12-13).
 
-export type FileFormat = "pdf" | "word" | "sheet" | "slides" | "note" | "text" | "other";
+export type FileFormat = "pdf" | "word" | "sheet" | "slides" | "note" | "text" | "image" | "other";
+
+const IMAGE_EXTENSIONS = new Set(["png", "jpg", "jpeg", "jfif", "gif", "webp"]);
 
 // By extension; .md files are our curated notes.
 // 확장자 기준. .md는 우리 정리 노트다.
@@ -15,7 +17,39 @@ export function fileFormat(name: string): FileFormat {
   if (ext === "ppt" || ext === "pptx") return "slides";
   if (ext === "md") return "note";
   if (ext === "txt") return "text";
+  // Shared files can be pictures (the logo); the indexed list never has any.
+  // 공유 파일은 그림일 수 있다 (로고). 색인된 목록에는 그림이 없다.
+  if (IMAGE_EXTENSIONS.has(ext)) return "image";
   return "other";
+}
+
+// The extension in capitals for a download label ("부스 안내.pdf" → "PDF"); none → "".
+// 내려받기 표시용 대문자 확장자 ("부스 안내.pdf" → "PDF"). 없으면 "".
+export function extLabel(name: string): string {
+  const dot = name.lastIndexOf(".");
+  return dot > 0 && dot < name.length - 1 ? name.slice(dot + 1).toUpperCase() : "";
+}
+
+// File size for people: "820B", "34KB", "1.2MB", "69MB" (tenths only under 10MB).
+// 사람이 읽는 파일 크기: "820B", "34KB", "1.2MB", "69MB" (10MB 아래만 소수 한 자리).
+export function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes}B`;
+  const kb = bytes / 1024;
+  // Switch at 1000KB so a size never reads "1024KB".
+  // "1024KB"처럼 보이지 않게 1000KB에서 MB로 바꾼다.
+  if (Math.round(kb) < 1000) return `${Math.max(1, Math.round(kb))}KB`;
+  const mb = kb / 1024;
+  return mb < 10 ? `${mb.toFixed(1).replace(/\.0$/, "")}MB` : `${Math.round(mb)}MB`;
+}
+
+// Where the browser downloads an original or a shared file; the BFF adds the login.
+// 브라우저가 원본·공유 파일을 받는 주소. 로그인은 BFF가 붙인다.
+export function originalDownloadUrl(docId: string): string {
+  return `/api/files/${encodeURIComponent(docId)}/download`;
+}
+
+export function sharedFileUrl(id: string, part: "download" | "thumbnail"): string {
+  return `/api/shared-files/${encodeURIComponent(id)}/${part}`;
 }
 
 // "2025-1" / "2025" → "2025"; anything without a year → null (학기 미상).

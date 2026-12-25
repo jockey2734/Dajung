@@ -20,12 +20,13 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 
-// The notice itself (SECURITY.md §11, 운하 2026-12-09; summary added 2026-12-15). Changing
-// either list means bumping PRIVACY_POLICY_VERSION here and in api/app/routes/privacy.py,
+// The notice itself (SECURITY.md §11, 운하 2026-12-09; summary added 2026-12-15; the
+// download record line added 2026-12-25, ADR-042). Changing either list means bumping
+// PRIVACY_POLICY_VERSION in lib/privacy-consent.ts and in api/app/routes/privacy.py,
 // so everyone agrees again.
-// 고지문 본문 (SECURITY.md §11, 운하 2026-12-09; 요약은 2026-12-15 추가). 두 목록 중
-// 하나라도 바꾸면 여기와 api/app/routes/privacy.py의 PRIVACY_POLICY_VERSION을 올려
-// 모두가 다시 동의하게 한다.
+// 고지문 본문 (SECURITY.md §11, 운하 2026-12-09; 요약은 2026-12-15 추가; 내려받기 기록
+// 한 줄은 2026-12-25 추가, ADR-042). 두 목록 중 하나라도 바꾸면 lib/privacy-consent.ts와
+// api/app/routes/privacy.py의 PRIVACY_POLICY_VERSION을 올려 모두가 다시 동의하게 한다.
 
 // Always visible: what is collected and why, where it is processed (the US transfer),
 // how long it is kept, and who reads it and how to delete. These are the points a
@@ -51,12 +52,13 @@ const SUMMARY: { icon: LucideIcon; title: string; body: string }[] = [
   {
     icon: Eye,
     title: "열람 및 삭제",
-    body: "다른 사람의 대화는 운영자 한 명만 오류 확인·개선 목적으로 볼 수 있습니다. 대화나 계정 삭제는 이용 안내(위쪽 책 아이콘)의 문의처로 요청하면 운영자가 지웁니다.",
+    body: "다른 사람의 대화는 운영자 한 명만 오류 확인·개선 목적으로 볼 수 있습니다. 집행부가 자료 원본이나 공유 파일을 내려받으면 누가·무엇을·언제 받았는지 남고, 이 기록은 운영자와 회장이 봅니다. 대화나 계정 삭제는 이용 안내(위쪽 책 아이콘)의 문의처로 요청하면 운영자가 지웁니다.",
   },
 ];
 
-// The full six items, word for word as agreed on 2026-12-09, behind the details toggle.
-// 2026-12-09에 동의받은 여섯 항목 원문 그대로, 자세히 보기 안에 둔다.
+// The full six items as agreed on 2026-12-09 (plus the download record line, 2026-12-25),
+// behind the details toggle.
+// 2026-12-09에 동의받은 여섯 항목 (2026-12-25에 내려받기 기록 한 줄 추가), 자세히 보기 안에 둔다.
 const POLICY: { title: string; body: string }[] = [
   {
     title: "모으는 것",
@@ -72,7 +74,7 @@ const POLICY: { title: string; body: string }[] = [
   },
   {
     title: "보는 사람",
-    body: "다른 사람의 대화는 운영자 한 명만 볼 수 있습니다 (오류 확인·개선 목적).",
+    body: "다른 사람의 대화는 운영자 한 명만 볼 수 있습니다 (오류 확인·개선 목적). 집행부가 자료 원본이나 공유 파일을 내려받으면 누가·무엇을·언제 받았는지 남고, 이 기록은 운영자와 회장이 봅니다.",
   },
   {
     title: "보관 기간",

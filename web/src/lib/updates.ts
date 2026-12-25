@@ -71,13 +71,28 @@ export const KIND_LABELS: Record<UpdateKind, string> = {
 
 export const RELEASES: Release[] = [
   {
-    version: "1.9.2",
+    // Was 1.9.2 (the signboard alone); the download feature made the day a minor (rule above).
+    // 원래 1.9.2(현판만)였다. 내려받기 기능이 들어와 그날 버전이 가운데 번호로 올랐다 (위 규칙).
+    version: "1.10",
     date: "2026-12-25",
-    title: "로그인 화면의 茶亭 현판",
+    title: "자료 원본 내려받기",
     items: [
+      {
+        kind: "new",
+        text: "자료에서 파일을 누르면 원본을 바로 내려받을 수 있어요.",
+        audience: "staff",
+      },
       {
         kind: "better",
         text: "로그인과 가입 화면에 '차 마시며 쉬어 가는 정자'라는 뜻의 茶亭(다정) 현판이 걸리고, 넓은 화면에서는 옅은 기와지붕까지 더해 작은 정자처럼 보여요.",
+      },
+      {
+        kind: "better",
+        text: "개인정보 안내에 자료를 내려받은 기록을 누가 보는지 더했어요. 다음에 열 때 한 번 더 읽고 동의해 주세요.",
+      },
+      {
+        kind: "fix",
+        text: "아침 일찍 대화를 내보내도 파일 이름과 내보낸 날이 전날로 찍히지 않아요.",
       },
     ],
   },

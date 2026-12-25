@@ -1,4 +1,12 @@
-import { FileSpreadsheet, FileText, LockKeyhole, NotebookText, Presentation, type LucideIcon } from "lucide-react";
+import {
+  FileSpreadsheet,
+  FileText,
+  ImageIcon,
+  LockKeyhole,
+  NotebookText,
+  Presentation,
+  type LucideIcon,
+} from "lucide-react";
 
 import { docTypeLabel } from "@/lib/doc-types";
 import { fileFormat, type FileFormat } from "@/lib/files-view";
@@ -16,8 +24,20 @@ const FORMATS: Record<FileFormat, { icon: LucideIcon; tint: string; label: strin
   slides: { icon: Presentation, tint: "bg-chip-amber text-chip-amber-ink", label: "발표 자료" },
   note: { icon: NotebookText, tint: "bg-chip-slate text-chip-slate-ink", label: "정리 노트" },
   text: { icon: FileText, tint: "bg-surface text-taupe", label: "텍스트" },
+  image: { icon: ImageIcon, tint: "bg-chip-violet text-chip-violet-ink", label: "그림" },
   other: { icon: FileText, tint: "bg-surface text-taupe", label: "파일" },
 };
+
+// The list's sheet: translucent white with a soft blur, a bright 1px top edge and a
+// diffused shadow, so the page's mesh breathes behind it. No blur on phones: a big
+// blurred sheet over a scrolling list costs frames there for no visible gain.
+// 목록 시트: 옅게 흐린 반투명 흰색, 위쪽 1px 밝은 테두리, 퍼진 그림자. 페이지 메시가
+// 뒤에서 은은히 비친다. 휴대폰은 흐림 없음: 스크롤되는 긴 목록 위 큰 흐림은 보이는
+// 차이 없이 프레임만 먹는다.
+// After dark the white is the dark paper and the rim a faint warm line (운하 brief, 2026-12-16).
+// 어둠 속에선 흰색이 어두운 종이로, 테두리는 옅고 따뜻한 선으로 (운하 브리프, 2026-12-16).
+export const SHEET =
+  "rounded-xl border border-sheet-edge/70 bg-canvas/80 shadow-[inset_0_1px_0_var(--color-sheet-glint),0_1px_2px_rgba(44,67,82,0.06),0_12px_32px_-12px_rgba(44,67,82,0.18)] sm:backdrop-blur-md";
 
 export function FormatIcon({ name, className }: { name: string; className?: string }) {
   const format = FORMATS[fileFormat(name)];

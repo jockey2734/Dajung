@@ -2,11 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { Dialog as DialogPrimitive } from "radix-ui";
-import { LockKeyhole, Sparkles, X } from "lucide-react";
+import { Download, LockKeyhole, Sparkles, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import type { FileEntry, FilePreview } from "@/types/files";
 import { shownLocator } from "@/lib/citation-text";
+import { extLabel, formatBytes, originalDownloadUrl } from "@/lib/files-view";
 import { FormatIcon, RestrictedBadge, TypePill } from "./file-bits";
 
 type State =
@@ -14,11 +15,13 @@ type State =
   | { status: "ready"; preview: FilePreview }
   | { status: "error"; message: string };
 
-// A right-side panel with the file's ingest description and indexed text pieces
-// (운하 2026-12-13: no download; original files stay on the server). Restricted
-// files the viewer may not read arrive locked from the API, with no text.
-// 오른쪽 창: 파일의 ingest 설명과 색인된 글 조각 (운하 2026-12-13: 다운로드 없음,
-// 원본은 서버에만). 볼 수 없는 제한 자료는 API가 잠긴 채 보내고 본문이 없다.
+// A right-side panel with the file's ingest description and indexed text pieces.
+// Restricted files the viewer may not read arrive locked from the API, with no text.
+// Since 2026-12-25 the footer offers the original (운하 reversed the 2026-12-13
+// "no download" for 집행부 and up: "Staffs are insider, not outsider.", ADR-042).
+// 오른쪽 창: 파일의 ingest 설명과 색인된 글 조각. 볼 수 없는 제한 자료는 API가 잠긴
+// 채 보내고 본문이 없다. 2026-12-25부터 아래 줄에서 원본을 받는다 (운하가 집행부
+// 이상에게 2026-12-13의 "다운로드 없음"을 뒤집음, ADR-042).
 export function FilePreviewPanel({ file, onClose }: { file: FileEntry | null; onClose: () => void }) {
   return (
     <DialogPrimitive.Root open={file !== null} onOpenChange={(open) => !open && onClose()}>
@@ -81,7 +84,7 @@ function PanelBody({ file }: { file: FileEntry }) {
       </div>
 
       <footer className="flex items-center justify-between gap-3 border-t border-hairline-soft px-5 py-3">
-        <p className="text-caption text-taupe">원본 파일은 서버에만 보관합니다.</p>
+        <OriginalDownload state={state} />
         <DialogPrimitive.Close asChild>
           <Button variant="outline" size="sm">
             닫기
@@ -89,6 +92,38 @@ function PanelBody({ file }: { file: FileEntry }) {
         </DialogPrimitive.Close>
       </footer>
     </>
+  );
+}
+
+// The original, only when the API says it may go out. A plain link rather than fetch
+// and a blob: the browser streams big files itself, and the login cookie stays in this
+// window, which the iPhone home-screen app needs (a new tab there has no login).
+// Curated notes and missing files get a one-line reason; locked files get nothing.
+// 원본은 API가 내보내도 된다고 할 때만. fetch와 blob 대신 보통 링크를 쓴다: 큰 파일은
+// 브라우저가 직접 흘려받고, 로그인 쿠키가 이 창에 그대로 남는다 (아이폰 홈 화면 앱에서
+// 새 탭은 로그인이 없다). 정리 노트와 없는 파일은 이유 한 줄, 잠긴 파일은 아무것도 없다.
+function OriginalDownload({ state }: { state: State }) {
+  if (state.status !== "ready" || state.preview.locked) return <span />;
+  const { preview } = state;
+  if (preview.curated) {
+    return <p className="text-caption text-mocha">정리 노트는 앱에서 바로 읽습니다.</p>;
+  }
+  if (preview.downloadable === undefined) return <span />;
+  if (!preview.downloadable) {
+    return <p className="text-caption text-mocha">서버에서 원본 파일을 찾지 못했습니다. 운영자에게 알려 주세요.</p>;
+  }
+  const size = preview.file_size == null ? null : formatBytes(preview.file_size);
+  const meta = [extLabel(preview.source_file), size].filter(Boolean).join(" · ");
+  return (
+    <div className="flex min-w-0 items-center gap-2.5">
+      <Button asChild size="sm">
+        <a href={originalDownloadUrl(preview.doc_id)} download>
+          <Download aria-hidden className="size-3.5" />
+          원본 내려받기
+        </a>
+      </Button>
+      {meta && <span className="truncate text-caption text-mocha tabular-nums">{meta}</span>}
+    </div>
   );
 }
 

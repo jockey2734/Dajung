@@ -14,6 +14,7 @@ from typing import Literal, cast
 from fastapi import APIRouter, Response
 from sqlalchemy import Select, and_, select
 
+from api.app.core.clock import now_kst
 from api.app.core.deps import CurrentUser, SessionDep
 from api.app.core.errors import ApiError
 from api.app.core.quota import remaining_today
@@ -193,7 +194,9 @@ async def export_sessions(
     grouped: dict[uuid.UUID, list[Message]] = {session_id: [] for session_id in requested}
     for row in rows:
         grouped[row.session_id].append(row)
-    exported_on = datetime.now(UTC).strftime("%Y-%m-%d")
+    # The Korean date: UTC gave chats exported before 9 a.m. KST yesterday's date.
+    # 한국 날짜: UTC로는 오전 9시 전에 내보낸 대화에 전날 날짜가 붙었다.
+    exported_on = now_kst().strftime("%Y-%m-%d")
     markdown = build_export_markdown(
         [(by_id[session_id].title, grouped[session_id]) for session_id in requested],
         exported_on,
