@@ -147,6 +147,18 @@ def _manifest_source(doc_id: str, manifest: dict[str, str]) -> tuple[str, Path]:
     return key, resolved
 
 
+def document_source(doc_id: str) -> Path:
+    """The original file behind an indexed document, for the 집행부 download (ADR-042).
+
+    색인된 문서의 원본 파일. 집행부 내려받기에 쓴다 (ADR-042).
+    Raises DocumentNotFoundError when the manifest has no single match, the path
+    leaves data_dir, or the file is gone from disk.
+    매니페스트에 하나로 맞는 항목이 없거나, 경로가 data_dir 밖이거나, 파일이 디스크에
+    없으면 DocumentNotFoundError를 낸다.
+    """
+    return _manifest_source(doc_id, load_manifest())[1]
+
+
 def delete_document(doc_id: str) -> None:
     """Move a source to trash and remove manifest and vector state atomically enough to recover.
 

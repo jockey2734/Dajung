@@ -399,6 +399,75 @@ def test_preview_roster_stays_locked_for_staff(
     assert file_preview.load_preview("doc-1", president)["locked"] is False  # type: ignore[index]
 
 
+# --- 집행부 original download: the preview's rule, nothing looser (ADR-042, 2026-12-25) ---
+# --- 집행부 원본 내려받기: 미리 보기 규칙 그대로, 더 느슨하지 않게 (ADR-042, 2026-12-25) ---
+
+
+class _AccessClient:
+    """Fake store for the download check: hands back the given chunk, records the read.
+
+    내려받기 확인용 가짜 저장소: 주어진 청크를 돌려주고 읽기를 기록한다.
+    """
+
+    def __init__(self, chunk: dict[str, Any] | None) -> None:
+        self.chunk = chunk
+        self.filters: list[Any] = []
+        self.fields: list[Any] = []
+
+    def collection_exists(self, name: str) -> bool:
+        return True
+
+    def scroll(self, **kwargs: Any) -> tuple[list[Any], None]:
+        self.filters.append(kwargs.get("scroll_filter"))
+        self.fields.append(kwargs.get("with_payload"))
+        if self.chunk is None:
+            return [], None
+        return [type("P", (), {"payload": self.chunk})()], None
+
+
+def test_download_access_reads_with_the_search_permission_filter(
+    monkeypatch: pytest.MonkeyPatch, fake_user_staff: dict[str, str]
+) -> None:
+    from api.app.rag import file_preview
+
+    fake = _AccessClient(_preview_chunk())
+    monkeypatch.setattr(file_preview, "get_client", lambda: fake)
+    access = file_preview.load_access("doc-1", fake_user_staff)
+    assert access == {"source_file": "명부.xlsx", "curated": False}
+    assert build_permission_filter(fake_user_staff) in fake.filters[0].must
+    # The check reads access fields only, never text or the description.
+    # 확인은 접근 필드만 읽고 본문·설명은 읽지 않는다.
+    assert "text" not in fake.fields[0] and "context_header" not in fake.fields[0]
+
+
+def test_download_access_refuses_what_the_preview_would_lock(
+    monkeypatch: pytest.MonkeyPatch, fake_user_staff: dict[str, str]
+) -> None:
+    from api.app.rag import file_preview
+
+    leaked = _preview_chunk(restricted=True, allowed_users=["someone-else"])
+    roster = _preview_chunk(restricted=True, allowed_roles=["president"])
+    other_doc = _preview_chunk(doc_id="doc-2")
+    for chunk in (leaked, roster, other_doc, None):
+        monkeypatch.setattr(file_preview, "get_client", lambda c=chunk: _AccessClient(c))
+        assert file_preview.load_access("doc-1", fake_user_staff) is None, chunk
+    member = {"id": "m", "role": "member"}
+    monkeypatch.setattr(file_preview, "get_client", lambda: _AccessClient(_preview_chunk()))
+    assert file_preview.load_access("doc-1", member) is None
+
+
+def test_download_access_follows_role_grants(
+    monkeypatch: pytest.MonkeyPatch, fake_user_owner: dict[str, str]
+) -> None:
+    from api.app.rag import file_preview
+
+    roster = _preview_chunk(restricted=True, allowed_roles=["president"])
+    monkeypatch.setattr(file_preview, "get_client", lambda: _AccessClient(roster))
+    president = {"id": "p", "role": "president"}
+    assert file_preview.load_access("doc-1", president) is not None
+    assert file_preview.load_access("doc-1", fake_user_owner) is not None
+
+
 def test_preview_unknown_doc_is_none(
     monkeypatch: pytest.MonkeyPatch, fake_user_staff: dict[str, str]
 ) -> None:
