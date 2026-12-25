@@ -49,7 +49,7 @@ function SharedFileCard({ file }: { file: SharedFile }) {
       >
         <SharedThumb id={file.id} name={file.name} show={file.has_thumbnail} />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="line-clamp-2 text-body-sm font-medium break-all text-ink">{file.name}</span>
+          <span className="line-clamp-2 text-body-sm font-medium wrap-anywhere text-ink">{file.name}</span>
           <span className="truncate text-caption text-mocha tabular-nums">{meta}</span>
         </span>
         <span
