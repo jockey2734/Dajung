@@ -75,12 +75,22 @@ export const RELEASES: Release[] = [
     // 원래 1.9.2(현판만)였다. 내려받기 기능이 들어와 그날 버전이 가운데 번호로 올랐다 (위 규칙).
     version: "1.10",
     date: "2026-12-25",
-    title: "자료 원본 내려받기",
+    title: "자료 원본과 공유 파일 내려받기",
     items: [
       {
         kind: "new",
         text: "자료에서 파일을 누르면 원본을 바로 내려받을 수 있어요.",
         audience: "staff",
+      },
+      {
+        kind: "new",
+        text: "운영자와 회장이 파일을 골라 두면 자료 맨 위 '공유 파일'에서 바로 내려받을 수 있어요.",
+        audience: "staff",
+      },
+      {
+        kind: "new",
+        text: "관리에서 집행부와 나눌 파일을 서버 폴더에서 고르고, 누가 어떤 파일을 언제 내려받았는지 볼 수 있어요.",
+        audience: "admin",
       },
       {
         kind: "better",

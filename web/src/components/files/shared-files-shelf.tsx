@@ -47,7 +47,7 @@ function SharedFileCard({ file }: { file: SharedFile }) {
           SHEET,
         )}
       >
-        <Thumb file={file} />
+        <SharedThumb id={file.id} name={file.name} show={file.has_thumbnail} />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="line-clamp-2 text-body-sm font-medium break-all text-ink">{file.name}</span>
           <span className="truncate text-caption text-mocha tabular-nums">{meta}</span>
@@ -66,14 +66,16 @@ function SharedFileCard({ file }: { file: SharedFile }) {
 
 // next/image without its optimizer: the thumbnail sits behind the login proxy, so the
 // browser must fetch it with its own cookie. A broken picture falls back to the icon.
+// 관리 → 공유 파일 uses it too, so the owner sees the same picture 집행부 get.
 // 최적화기 없는 next/image: 미리 보기는 로그인 프록시 뒤에 있어 브라우저가 제 쿠키로
 // 받아야 한다. 그림을 못 불러오면 아이콘으로 바꾼다.
-function Thumb({ file }: { file: SharedFile }) {
+// 관리 → 공유 파일도 써서 운영자가 집행부와 같은 그림을 본다.
+export function SharedThumb({ id, name, show }: { id: string; name: string; show: boolean }) {
   const [failed, setFailed] = useState(false);
-  if (!file.has_thumbnail || failed) return <FormatIcon name={file.name} className="size-10" />;
+  if (!show || failed) return <FormatIcon name={name} className="size-10" />;
   return (
     <Image
-      src={sharedFileUrl(file.id, "thumbnail")}
+      src={sharedFileUrl(id, "thumbnail")}
       alt=""
       width={40}
       height={40}

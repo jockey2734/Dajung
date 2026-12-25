@@ -10,6 +10,8 @@ import { InvitationsTab } from "@/components/admin/invitations-tab";
 import { QuotaTab } from "@/components/admin/quota-tab";
 import { RosterTab } from "@/components/admin/roster-tab";
 import { DocsTab } from "@/components/admin/docs-tab";
+import { SharedFilesTab } from "@/components/admin/shared-files-tab";
+import { DownloadsTab } from "@/components/admin/downloads-tab";
 import { SystemTab } from "@/components/admin/system-tab";
 import { ChatsTab } from "@/components/admin/chats-tab";
 import { FeedbackTab } from "@/components/admin/feedback-tab";
@@ -20,9 +22,11 @@ import { cn } from "@/lib/utils";
 import type { Role } from "@/types/admin";
 
 // Full tab surface (webapp-spec S20+S21): 권한 이양·계정·질문 한도 (2026-12-08)·
-// 통과번호·학기별 명단·문서, 시스템 = owner-only backup status.
+// 통과번호·학기별 명단·문서·공유 파일·내려받기 기록 (ADR-042, 2026-12-25),
+// 시스템 = owner-only backup status.
 // 전체 탭 구성 (webapp-spec S20+S21): 권한 이양·계정·질문 한도 (2026-12-08)·
-// 통과번호·학기별 명단·문서, 시스템 = owner 전용 백업 상태.
+// 통과번호·학기별 명단·문서·공유 파일·내려받기 기록 (ADR-042, 2026-12-25),
+// 시스템 = owner 전용 백업 상태.
 export function AdminShell({ viewerId, viewerRole }: { viewerId: string; viewerRole: Role }) {
   // Fade the edge that still hides content, so a cut pill reads as "swipe for more" (운하 2026-12-23).
   // 아직 숨은 내용이 있는 끝을 흐려, 잘린 알약이 "밀면 더 있음"으로 읽히게 한다 (운하 2026-12-23).
@@ -71,6 +75,10 @@ export function AdminShell({ viewerId, viewerRole }: { viewerId: string; viewerR
               왼쪽은 사람·접근, 오른쪽은 자료·시스템 (2026-12-13). */}
           <span aria-hidden data-tab-divider className="mx-1 h-4 w-px shrink-0 self-center bg-hairline-strong" />
           <TabsTrigger value="docs">문서</TabsTrigger>
+          {/* Owner and 회장 pick 공유 파일 and read the download record (ADR-042, 운하 2026-12-25).
+              owner와 회장이 공유 파일을 고르고 내려받기 기록을 본다 (ADR-042, 운하 2026-12-25). */}
+          <TabsTrigger value="shared">공유 파일</TabsTrigger>
+          <TabsTrigger value="downloads">내려받기 기록</TabsTrigger>
           {/* Owner only: the privacy notice says only the operator reads others' chats.
               owner 전용: 개인정보 안내상 다른 사람의 대화는 운영자만 본다. */}
           {viewerRole === "owner" && <TabsTrigger value="chats">대화</TabsTrigger>}
@@ -119,6 +127,12 @@ export function AdminShell({ viewerId, viewerRole }: { viewerId: string; viewerR
         </TabsContent>
         <TabsContent value="docs" className="pt-2">
           <DocsTab />
+        </TabsContent>
+        <TabsContent value="shared" className="pt-2">
+          <SharedFilesTab />
+        </TabsContent>
+        <TabsContent value="downloads" className="pt-2">
+          <DownloadsTab />
         </TabsContent>
         {viewerRole === "owner" && (
           <TabsContent value="chats" className="pt-2">
