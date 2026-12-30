@@ -24,7 +24,7 @@ afterEach(() => {
 
 describe("AdminPulse (운하 2026-12-13)", () => {
   it("gives the operator four tiles, including 👎 of the last 7 days", async () => {
-    answer({ status: "ok", db: "ok", qdrant: "ok", ollama: "ok" });
+    answer({ status: "ok", db: "ok", qdrant: "ok", local_llm: "ok" });
     render(<AdminPulse users={users} owner />);
     expect(screen.getByText("2명")).toBeInTheDocument();
     expect(await screen.findByText("7회")).toBeInTheDocument();
@@ -37,7 +37,7 @@ describe("AdminPulse (운하 2026-12-13)", () => {
   });
 
   it("hands the 미처리 👎 count up for the 피드백 tab badge", async () => {
-    answer({ status: "ok", db: "ok", qdrant: "ok", ollama: "ok" });
+    answer({ status: "ok", db: "ok", qdrant: "ok", local_llm: "ok" });
     const seen: number[] = [];
     render(<AdminPulse users={users} owner onUnresolved={(n) => seen.push(n)} />);
     await screen.findByText("1건");
@@ -45,7 +45,7 @@ describe("AdminPulse (운하 2026-12-13)", () => {
   });
 
   it("gives the president three tiles and never asks for feedback", async () => {
-    answer({ status: "degraded", db: "ok", qdrant: "ok", ollama: "down" });
+    answer({ status: "degraded", db: "ok", qdrant: "ok", local_llm: "down" });
     render(<AdminPulse users={users} owner={false} />);
     expect(await screen.findByText("점검 필요")).toBeInTheDocument();
     expect(screen.getByText("점검 필요").closest("[title]")).toHaveAttribute("title", "멈춤: 로컬 모델");

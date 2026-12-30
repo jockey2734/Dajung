@@ -15,7 +15,7 @@ import pytest
 
 from api.app.core.config import settings
 from api.app.ingest.ocr import OCR_PROMPT, PICTURE_PROMPT, OcrError, ocr_pdf_pages, read_picture
-from api.app.llm import ollama_client
+from api.app.llm import local_llm
 
 
 def _pdf(tmp_path: Path, pages: int, width: float = 842, height: float = 595) -> Path:
@@ -30,9 +30,9 @@ def _pdf(tmp_path: Path, pages: int, width: float = 842, height: float = 595) ->
 
 
 class _FakeVision:
-    """Stands in for ollama_client.chat_once: records calls, replies in order or raises.
+    """Stands in for local_llm.chat_once: records calls, replies in order or raises.
 
-    ollama_client.chat_once 대역: 호출을 기록하고 차례로 답하거나 예외를 낸다.
+    local_llm.chat_once 대역: 호출을 기록하고 차례로 답하거나 예외를 낸다.
     """
 
     def __init__(self, replies: list[str], error: Exception | None = None) -> None:
@@ -51,7 +51,7 @@ class _FakeVision:
 def vision(monkeypatch: pytest.MonkeyPatch) -> _FakeVision:
     fake = _FakeVision(["첫 쪽 글자", "둘째 쪽 글자"])
     monkeypatch.setattr(settings, "pdf_ocr_backend", "local")
-    monkeypatch.setattr(ollama_client, "chat_once", fake)
+    monkeypatch.setattr(local_llm, "chat_once", fake)
     return fake
 
 
@@ -66,7 +66,7 @@ def test_pages_are_read_in_order_with_ocr_settings(vision: _FakeVision, tmp_path
     assert ocr_pdf_pages(_pdf(tmp_path, pages=2)) == ["첫 쪽 글자", "둘째 쪽 글자"]
     assert len(vision.calls) == 2
     for call in vision.calls:
-        assert call["args"] == (settings.ollama_base_url, settings.pdf_ocr_model, OCR_PROMPT)
+        assert call["args"] == (OCR_PROMPT,)
         assert call["kwargs"]["max_tokens"] == settings.max_tokens_ocr
         assert call["kwargs"]["timeout_s"] == settings.pdf_ocr_timeout_s
         assert len(call["kwargs"]["images"]) == 1
@@ -147,7 +147,7 @@ def test_picture_is_read_once_with_the_picture_prompt(
 
     assert text == "[사진 속 글자]\n正山小种\n[사진 설명]\n홍차 봉지."
     [call] = vision.calls
-    assert call["args"][2] == PICTURE_PROMPT
+    assert call["args"][0] == PICTURE_PROMPT
     assert call["kwargs"]["timeout_s"] == settings.picture_read_timeout_s
     assert _png_size(call["kwargs"]["images"][0]) == (400, 200)
 

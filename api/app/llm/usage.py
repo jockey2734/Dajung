@@ -3,13 +3,13 @@
 턴별 토큰 합계: 모든 모델 호출이 진행 중인 턴에 토큰 수를 더한다.
 
 `complete()` returns only text, so the counts travel through a context variable
-instead of every caller. A chat turn starts a tally; the Ollama and Anthropic
+instead of every caller. A chat turn starts a tally; the local and Anthropic
 clients record into it. Worker threads (`asyncio.to_thread`, LangGraph's sync
 nodes) copy the context, and the tally is one shared object, so their calls
 count too. Outside a turn (ingest headers, OCR) recording does nothing.
 
 `complete()`는 글자만 돌려주므로 토큰 수는 호출부마다 넘기지 않고 컨텍스트 변수로
-옮긴다. 채팅 턴이 합계를 시작하고, Ollama·Anthropic 클라이언트가 거기에 기록한다.
+옮긴다. 채팅 턴이 합계를 시작하고, 로컬·Anthropic 클라이언트가 거기에 기록한다.
 작업 스레드(`asyncio.to_thread`, LangGraph 동기 노드)는 컨텍스트를 복사하고 합계는
 하나의 공유 객체라 그 호출도 센다. 턴 밖(ingest 헤더·OCR)에서는 기록이 아무 일도
 하지 않는다.

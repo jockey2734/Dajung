@@ -1,8 +1,8 @@
 """MVP1 eval — 20 real questions through the graph (Dajung.md §8.18-a).
 
 MVP1 평가 — 실질문 20개를 그래프로 실행 (Dajung.md §8.18-a).
-Needs the live stack (Qdrant, Ollama, Anthropic key). Run:
-라이브 스택 필요 (Qdrant, Ollama, Anthropic 키). 실행:
+Needs the live stack (Qdrant, the local model, Anthropic key). Run:
+라이브 스택 필요 (Qdrant, the local model, Anthropic 키). 실행:
 
     uv run python scripts/eval_questions.py
 """

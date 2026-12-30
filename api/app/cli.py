@@ -379,9 +379,9 @@ def suggestions(
     dry_run: Annotated[bool, typer.Option("--dry-run", help="출력만 하고 저장하지 않는다")] = False,
     days: Annotated[int, typer.Option(help="며칠 전 대화부터 읽을지")] = 7,
 ) -> None:
-    """Print note suggestions from staff chats and 👎 reasons (local qwen, design §11.3).
+    """Print note suggestions from staff chats and 👎 reasons (local model, design §11.3).
 
-    집행부 대화와 👎 이유에서 노트 제안을 뽑아 출력한다 (로컬 qwen, 설계 §11.3).
+    집행부 대화와 👎 이유에서 노트 제안을 뽑아 출력한다 (로컬 모델, 설계 §11.3).
     Dry-run only for now: it reads chats regardless of the new consent and stores
     nothing, so only the owner runs it, on the server terminal.
     지금은 dry-run만: 새 동의와 관계없이 읽고 아무것도 저장하지 않으므로, owner만

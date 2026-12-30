@@ -9,13 +9,13 @@ export interface Health {
   status: string;
   db?: string;
   qdrant?: string;
-  ollama?: string;
+  local_llm?: string;
 }
 
 const PARTS: [keyof Health, string][] = [
   ["db", "DB"],
   ["qdrant", "검색 색인"],
-  ["ollama", "로컬 모델"],
+  ["local_llm", "로컬 모델"],
 ];
 
 export function activeAccounts(users: AdminUserOut[]): number {

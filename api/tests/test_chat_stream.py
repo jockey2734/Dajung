@@ -198,7 +198,7 @@ async def test_event_sequence_and_persistence(
     assert len(retrievals) == 1 and retrievals[0].message_id == rows[1].id
 
 
-async def test_local_model_reply_is_stored_with_the_ollama_provider(
+async def test_local_model_reply_is_stored_with_the_llama_cpp_provider(
     api_harness: ApiHarness, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # answer_backend=local: the run row must not claim Anthropic.
@@ -209,13 +209,13 @@ async def test_local_model_reply_is_stored_with_the_ollama_provider(
         app,
         {"router": {"route": "knowledge_query", "retries": 0}},
         {"rerank": {"reranked": [], "route_after": "generate"}},
-        {"generate": {"answer": "답변", "model_used": "qwen3.5:9b"}},
+        {"generate": {"answer": "답변", "model_used": "gemma-4"}},
     )
     resp = await client.post("/chat/stream", json={"query": "개완 사용법"}, headers=headers)
     assert resp.status_code == 200
     async with factory() as s:
         run = (await s.execute(select(ModelRun))).scalars().one()
-    assert (run.model_provider, run.model_name) == ("ollama", "qwen3.5:9b")
+    assert (run.model_provider, run.model_name) == ("llama_cpp", "gemma-4")
 
 
 def _source(rank: int, score: float) -> dict[str, Any]:
@@ -240,7 +240,7 @@ async def test_retrieval_log_marks_cited_sources_and_times_the_search(
             await asyncio.sleep(0.03)
             sources = [_source(1, 0.9), _source(2, 0.7), _source(3, 0.6)]
             yield {"rerank": {"reranked": sources, "route_after": "generate"}}
-            yield {"generate": {"answer": "답 [1] [3]", "model_used": "qwen3.5:9b"}}
+            yield {"generate": {"answer": "답 [1] [3]", "model_used": "gemma-4"}}
             yield {
                 "cite": {
                     "answer": "답 [1] [3]",
@@ -271,7 +271,7 @@ async def test_run_log_records_the_turns_token_counts(api_harness: ApiHarness) -
             yield {"rerank": {"reranked": [], "route_after": "generate"}}
             await asyncio.to_thread(usage.record, 1200, 300)
             usage.record(400, 50)
-            yield {"generate": {"answer": "답", "model_used": "qwen3.5:9b"}}
+            yield {"generate": {"answer": "답", "model_used": "gemma-4"}}
 
     app.dependency_overrides[chat_mod.get_graph] = lambda: CountingGraph()
     resp = await client.post("/chat/stream", json={"query": "개완 사용법"}, headers=headers)
@@ -811,7 +811,7 @@ async def test_memory_switched_off_is_not_sent_to_the_answer(
         ) -> AsyncIterator[dict[str, Any]]:
             seen_states.append(dict(state))
             yield {"router": {"route": "knowledge_query", "retries": 0}}
-            yield {"generate": {"answer": "답변", "model_used": "qwen3.5:9b"}}
+            yield {"generate": {"answer": "답변", "model_used": "gemma-4"}}
             yield {"cite": {"answer": "답변", "citations": []}}
 
     app.dependency_overrides[chat_mod.get_graph] = lambda: CapturingGraph()
@@ -822,15 +822,15 @@ async def test_memory_switched_off_is_not_sent_to_the_answer(
 
 
 class FailingLocalGraph:
-    """Fails like the local model when Ollama times out.
+    """Fails like the local model when it times out.
 
-    Ollama가 시간 초과될 때의 로컬 모델처럼 실패한다.
+    시간 초과될 때의 로컬 모델처럼 실패한다.
     """
 
     async def astream(
         self, state: Any, config: Any, stream_mode: str
     ) -> AsyncIterator[dict[str, Any]]:
-        raise httpx.ReadTimeout("ollama timed out")
+        raise httpx.ReadTimeout("local model timed out")
         yield {}
 
 

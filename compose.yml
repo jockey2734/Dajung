@@ -75,7 +75,6 @@ services:
       DAJUNG_DATABASE_URL: postgresql+asyncpg://${DAJUNG_POSTGRES_USER:-dajung}:${DAJUNG_POSTGRES_PASSWORD}@postgres:5432/${DAJUNG_POSTGRES_DB:-dajung}
       DAJUNG_QDRANT_URL: ${DAJUNG_QDRANT_URL:-http://qdrant:6333}
       DAJUNG_QDRANT_API_KEY: ${DAJUNG_QDRANT_API_KEY:-}
-      DAJUNG_OLLAMA_BASE_URL: ${DAJUNG_OLLAMA_BASE_URL:-http://ollama:11434}
       DAJUNG_JWT_SECRET: ${DAJUNG_JWT_SECRET}
       DAJUNG_ANTHROPIC_API_KEY: ${DAJUNG_ANTHROPIC_API_KEY:-}
       DAJUNG_KOREAEXIM_API_KEY: ${DAJUNG_KOREAEXIM_API_KEY:-}
@@ -88,11 +87,8 @@ services:
       DAJUNG_SONNET_EFFORT_OTHER: ${DAJUNG_SONNET_EFFORT_OTHER:-low}
       DAJUNG_ANTHROPIC_FALLBACKS: ${DAJUNG_ANTHROPIC_FALLBACKS:-true}
       DAJUNG_MAX_TOKENS_GENERATE: ${DAJUNG_MAX_TOKENS_GENERATE:-4096}
-      DAJUNG_ROUTER_MODEL: ${DAJUNG_ROUTER_MODEL:-qwen3.5:9b}
       DAJUNG_HEADER_BACKEND: ${DAJUNG_HEADER_BACKEND:-local}
-      DAJUNG_HEADER_MODEL: ${DAJUNG_HEADER_MODEL:-qwen3.5:9b}
       DAJUNG_ANSWER_BACKEND: ${DAJUNG_ANSWER_BACKEND:-anthropic}
-      DAJUNG_LOCAL_ANSWER_MODEL: ${DAJUNG_LOCAL_ANSWER_MODEL:-qwen3.5:9b}
       DAJUNG_KG_ENABLED: ${DAJUNG_KG_ENABLED:-true}
       DAJUNG_DAILY_CHAT_LIMIT: ${DAJUNG_DAILY_CHAT_LIMIT:-20}
       DAJUNG_SSE_CHUNK_CHARS: ${DAJUNG_SSE_CHUNK_CHARS:-60}
@@ -113,8 +109,6 @@ services:
       DAJUNG_RERANK_CONFIDENT: ${DAJUNG_RERANK_CONFIDENT:-0.5}
       DAJUNG_RERANK_BACKEND: ${DAJUNG_RERANK_BACKEND:-server}
       DAJUNG_RERANK_URL: ${DAJUNG_RERANK_URL:-http://reranker:8080}
-      DAJUNG_OLLAMA_NUM_GPU: ${DAJUNG_OLLAMA_NUM_GPU:-99}
-      DAJUNG_LOCAL_LLM_BACKEND: ${DAJUNG_LOCAL_LLM_BACKEND:-ollama}
       DAJUNG_LLAMA_CPP_BASE_URL: ${DAJUNG_LLAMA_CPP_BASE_URL:-http://llm:8080}
       DAJUNG_LLAMA_CPP_MODEL: ${DAJUNG_LLAMA_CPP_MODEL:-gemma-4-26B-A4B-it-qat-UD-Q4_K_XL}
       DAJUNG_MAX_RETRIES: ${DAJUNG_MAX_RETRIES:-2}
@@ -130,8 +124,6 @@ services:
         condition: service_healthy
       qdrant:
         condition: service_healthy
-      ollama:
-        condition: service_healthy
     networks:
       - backnet
     healthcheck:
@@ -143,7 +135,10 @@ services:
       interval: 30s
       timeout: 5s
       retries: 5
-      start_period: 30s
+      # healthz is ok only once the local model is loaded, which takes 2-3 minutes.
+      # healthz는 로컬 모델을 다 올린 뒤에야 ok다. 2~3분 걸린다.
+      start_period: 300s
+      start_interval: 5s
 
   postgres:
     image: postgres:16-alpine
@@ -179,42 +174,13 @@ services:
       timeout: 5s
       retries: 5
 
-  ollama:
-    image: ollama/ollama
-    restart: unless-stopped
-    environment:
-      # One context for router, headers, OCR and local replies: 6.0 GB, all on the 8 GB
-      # GPU (32768 spills 15% to CPU). Per-call sizes would reload the model each switch.
-      # 라우터·헤더·OCR·로컬 응답이 같은 컨텍스트를 쓴다: 6.0GB, 8GB GPU에 전부 올라간다
-      # (32768은 15%가 CPU로 넘친다). 호출마다 크기가 다르면 전환 때마다 모델을 다시 올린다.
-      OLLAMA_CONTEXT_LENGTH: "16384"
-    volumes:
-      - ollama_models:/root/.ollama
-    expose:
-      - "11434"
-    networks:
-      - backnet
-    deploy:
-      resources:
-        reservations:
-          devices:
-            - driver: nvidia
-              count: all
-              capabilities: ["gpu"]
-    healthcheck:
-      test: ["CMD-SHELL", "ollama list >/dev/null 2>&1"]
-      interval: 30s
-      timeout: 10s
-      retries: 5
-      start_period: 30s
-
   reranker:
-    # bge-reranker-v2-m3 on the GPU beside Ollama (ADR-032): llama.cpp server build 13004
+    # bge-reranker-v2-m3 on the GPU beside the llm service (ADR-032): llama.cpp server build 13004
     # (commit a105b192), pinned by digest. The model file comes from the official BAAI
     # weights via scripts/build_reranker_gguf.sh and lives in the gitignored models/.
     # The api falls back to its CPU reranker while this service is down, so the api does
     # not depend on it.
-    # Ollama 옆 GPU의 bge-reranker-v2-m3 (ADR-032): llama.cpp 서버 빌드 13004(커밋
+    # llm 서비스 옆 GPU의 bge-reranker-v2-m3 (ADR-032): llama.cpp 서버 빌드 13004(커밋
     # a105b192), 다이제스트 고정. 모델 파일은 공식 BAAI 가중치를
     # scripts/build_reranker_gguf.sh로 변환해 gitignore된 models/에 둔다. 이 서비스가
     # 내려가 있으면 api가 CPU 리랭커로 대신하므로 api는 이 서비스에 의존하지 않는다.
@@ -290,15 +256,13 @@ services:
     # (http://127.0.0.1:8081/v1, published only by the dev and live overlays). The 8 GB GPU
     # holds one large model, so both share this server; each gets one of its two slots.
     # MoE expert weights of the first LLM_N_CPU_MOE layers stay in system RAM.
-    # It needs the GPU memory Ollama uses, so it sits behind a profile: a plain `up` never
-    # starts it. The api calls it when DAJUNG_LOCAL_LLM_BACKEND=llama_cpp.
+    # The api does not wait for it: login and saved chats work while the model loads.
     # 다정 스택(http://llm:8080)과 호스트 프로그램(http://127.0.0.1:8081/v1, dev·live
     # 오버레이만 연다)이 같이 쓰는 로컬 LLM 하나. 8GB GPU에는 큰 모델이 하나만 들어가므로
     # 서버를 함께 쓰고, 슬롯 두 개를 하나씩 쓴다. 앞쪽 LLM_N_CPU_MOE개 층의 MoE 전문가
-    # 가중치는 시스템 RAM에 둔다. Ollama가 쓰는 GPU 메모리가 필요하므로 프로필 뒤에 둔다:
-    # 그냥 `up`으로는 뜨지 않는다. api는 DAJUNG_LOCAL_LLM_BACKEND=llama_cpp일 때 부른다.
+    # 가중치는 시스템 RAM에 둔다. api는 이 서비스를 기다리지 않는다: 모델을 올리는
+    # 동안에도 로그인과 저장된 대화는 된다.
     image: ghcr.io/ggml-org/llama.cpp:server-cuda@sha256:17fc3f82732424c3c12f015838fdfa1ddf3b61340e11c15872a8685364362df8
-    profiles: ["llm"]
     restart: unless-stopped
     command:
       - "-m"
@@ -370,7 +334,6 @@ networks:
 volumes:
   pgdata:
   qdrant_data:
-  ollama_models:
   hf_cache:
   reranker_cuda_cache:
   llm_cuda_cache:

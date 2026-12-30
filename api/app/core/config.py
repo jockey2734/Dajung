@@ -16,8 +16,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 # 5.5 모델이 받는 effort 단계.
 Effort = Literal["low", "medium", "high", "xhigh", "max"]
 
-# Who writes chat answers: Claude over the Anthropic API or the local Ollama model.
-# 채팅 답을 누가 쓰는가: Anthropic API의 Claude 또는 로컬 Ollama 모델.
+# Who writes chat answers: Claude over the Anthropic API or the local model.
+# 채팅 답을 누가 쓰는가: Anthropic API의 Claude 또는 로컬 모델.
 AnswerBackend = Literal["anthropic", "local"]
 
 
@@ -67,7 +67,6 @@ class Settings(BaseSettings):
     # 2026-12-01). "off"면 기존처럼 ParserEmptyError. 긴 변 1280px에서 qwen3.5:9b의
     # 한 쪽 프롬프트가 약 1,250토큰이었다 (합성 슬라이드).
     pdf_ocr_backend: Literal["local", "off"] = "local"
-    pdf_ocr_model: str = "qwen3.5:9b"
     pdf_ocr_max_side_px: int = 1280
     # Longer scans fail instead of tying up the GPU for hours.
     # 이보다 긴 스캔본은 GPU를 몇 시간씩 붙잡지 않도록 실패로 둔다.
@@ -109,14 +108,13 @@ class Settings(BaseSettings):
     header_context_max_chars: int = 100
     header_keep_max_acronyms: int = 5
     header_keep_max_terms: int = 3
-    # Which model writes ingest headers (ADR-031): "local" = Ollama header_model,
+    # Which model writes ingest headers (ADR-031): "local" = the local model,
     # "haiku" = model_haiku over the Anthropic API (set by hand only), "off" = no model.
-    # ingest 헤더를 쓰는 모델 (ADR-031): "local" = Ollama header_model,
+    # ingest 헤더를 쓰는 모델 (ADR-031): "local" = 로컬 모델,
     # "haiku" = Anthropic API의 model_haiku (손으로 설정할 때만), "off" = 모델 없음.
     header_backend: Literal["local", "haiku", "off"] = "local"
-    header_model: str = "qwen3.5:9b"
-    # One local header call; the first call also loads the model into VRAM (~14 s measured).
-    # 로컬 헤더 호출 1회 상한. 첫 호출은 모델을 VRAM에 올리는 시간도 포함한다 (실측 ~14초).
+    # One local header call.
+    # 로컬 헤더 호출 1회 상한.
     header_timeout_s: float = 60.0
     # Stop the run once this many files in a row fail on the header backend.
     # 헤더 백엔드 오류로 연속 이만큼 파일이 실패하면 실행을 멈춘다.
@@ -133,60 +131,33 @@ class Settings(BaseSettings):
     notes_locked_folders: tuple[str, ...] = ("tea", "coffee", "equipment")
 
     # --- local model server ---
-    # Which server runs the local model (router, answers, headers, OCR): "ollama" uses the
-    # model names below, "llama_cpp" uses llama_cpp_model for every call (ADR-043).
-    # 로컬 모델(라우터·답변·헤더·OCR)을 돌리는 서버: "ollama"는 아래 모델 이름들을,
-    # "llama_cpp"는 모든 호출에 llama_cpp_model을 쓴다 (ADR-043).
-    local_llm_backend: Literal["ollama", "llama_cpp"] = "ollama"
+    # One llama.cpp server runs the local model for router, answers, headers and OCR (ADR-043).
+    # llama.cpp 서버 하나가 라우터·답변·헤더·OCR의 로컬 모델을 돌린다 (ADR-043).
     llama_cpp_base_url: str = "http://localhost:8081"
     # Name stored with each reply; the server runs whatever GGUF it was started with.
     # 응답마다 저장하는 이름. 서버는 시작할 때 받은 GGUF를 돌린다.
     llama_cpp_model: str = "gemma-4-26B-A4B-it-qat-UD-Q4_K_XL"
 
-    # --- ollama ---
-    ollama_base_url: str = "http://localhost:11434"
-    # Layers of the local model to put on the GPU (Ollama option num_gpu). Ollama 0.31
-    # leaves ~2 GB of VRAM spare on its own, so beside the 0.47 GB reranker service it moved
-    # part of qwen3.5:9b to the CPU (57 -> 35 tok/s); 99 keeps all 33 layers on the GPU at
-    # 7.3 of 8 GB, OCR pages included (2026-12-06, ADR-032). Every call sends the same
-    # value, since a change reloads the model. None = let Ollama decide.
-    # 로컬 모델을 GPU에 올릴 층 수 (Ollama 옵션 num_gpu). Ollama 0.31은 스스로 VRAM을
-    # ~2GB 남기려 해서 리랭커 서비스(0.47GB) 옆에서 qwen3.5:9b 일부를 CPU로 보냈다
-    # (57 -> 35 tok/s). 99면 33층 전부 GPU, 8GB 중 7.3GB, OCR 쪽 포함 (2026-12-06,
-    # ADR-032). 값이 바뀌면 모델을 다시 올리므로 모든 호출이 같은 값을 보낸다.
-    # None = Ollama에 맡긴다.
-    ollama_num_gpu: int | None = 99
-    # Router and ingest headers share one local model, so the 8 GB GPU never swaps
-    # between them (ADR-031; owner decision 2026-11-04).
-    # 라우터와 ingest 헤더가 로컬 모델 하나를 같이 써 8GB GPU에서 교체가 없다
-    # (ADR-031, 운하 결정 2026-11-04).
-    router_model: str = "qwen3.5:9b"
     # Room for a request that shares the llama.cpp server with another one (ADR-043).
     # llama.cpp 서버를 다른 요청과 나눠 쓸 때의 여유 (ADR-043).
     router_timeout_s: float = 40.0
     # Which model writes chat replies (answers, titles, memory): "anthropic" = the Claude
-    # models above, "local" = Ollama local_answer_model (nothing leaves the server; web
-    # search is off). Same model as the router, so the 8 GB GPU never swaps.
-    # 채팅 응답(답변·제목·메모리)을 쓰는 모델: "anthropic" = 위 Claude 모델, "local" =
-    # Ollama local_answer_model (서버 밖으로 나가는 것 없음, 웹 검색 꺼짐). 라우터와 같은
-    # 모델이라 8GB GPU에서 교체가 없다.
+    # models above, "local" = the local model (nothing leaves the server; web search is off).
+    # 채팅 응답(답변·제목·메모리)을 쓰는 모델: "anthropic" = 위 Claude 모델, "local" = 로컬
+    # 모델 (서버 밖으로 나가는 것 없음, 웹 검색 꺼짐).
     answer_backend: AnswerBackend = "anthropic"
-    local_answer_model: str = "qwen3.5:9b"
-    # One local reply; the first call after idle also loads the model.
-    # 로컬 응답 1회 상한. 유휴 뒤 첫 호출은 모델 적재 시간도 포함한다.
+    # One local reply.
+    # 로컬 응답 1회 상한.
     local_answer_timeout_s: float = 180.0
     local_answer_temperature: float = 0.3
-    # Prompt cap for local replies. Ollama runs with a 16,384-token context
-    # (compose OLLAMA_CONTEXT_LENGTH) and Korean is ~1.8 chars per qwen token, so
-    # 20,000 chars (~11k tokens) leaves room for the reply; Ollama would otherwise
-    # silently cut the prompt.
-    # 로컬 응답의 프롬프트 상한. Ollama 컨텍스트는 16,384토큰(compose
-    # OLLAMA_CONTEXT_LENGTH)이고 한국어는 qwen 토큰당 약 1.8자라, 20,000자(약 1.1만
-    # 토큰)면 답변 자리가 남는다. 넘치면 Ollama가 말없이 프롬프트를 자른다.
+    # Prompt cap for local replies. Each llama.cpp slot holds 16,384 tokens (compose llm), so
+    # 20,000 chars leave room for the reply; a longer prompt would be refused.
+    # 로컬 응답의 프롬프트 상한. llama.cpp 슬롯 하나가 16,384토큰(compose llm)이라 20,000자면
+    # 답변 자리가 남는다. 더 길면 서버가 거절한다.
     local_answer_max_prompt_chars: int = 20000
-    # Follow-up question chips after an answer (운하 결정 2026-12-19): local qwen only,
+    # Follow-up question chips after an answer (운하 결정 2026-12-19): local model only,
     # called after the answer is shown; a new question cancels it.
-    # 답 뒤 후속 질문 칩 (운하 결정 2026-12-19): 로컬 qwen만, 답이 표시된 뒤 호출하고
+    # 답 뒤 후속 질문 칩 (운하 결정 2026-12-19): 로컬 모델만, 답이 표시된 뒤 호출하고
     # 새 질문이 오면 취소한다.
     max_tokens_followups: int = 120
     followups_timeout_s: float = 30.0
@@ -238,8 +209,8 @@ class Settings(BaseSettings):
     # 로컬 답변 + 수리)도 이보다 훨씬 짧다. 그런 행은 세션을 막지 않고 실패로 읽힌다
     # (2026-12-05).
     chat_turn_stale_s: int = 900
-    # Health-probe timeout for qdrant/ollama.
-    # qdrant/ollama 헬스 프로브 타임아웃.
+    # Health-probe timeout for qdrant and the local model.
+    # qdrant·로컬 모델 헬스 프로브 타임아웃.
     health_probe_timeout_s: float = 2.0
     # Uploads are conversation attachments, not knowledge-base ingestion (S2).
     # 업로드는 대화 첨부이며 지식베이스 ingest가 아니다 (S2).
@@ -286,8 +257,8 @@ class Settings(BaseSettings):
     memory_input_chars: int = 30000
     memory_output_chars: int = 1000
     max_tokens_memory: int = 1000
-    # Note suggestions from chats (note-suggestions design §8). Local qwen only.
-    # 대화에서 노트 제안 (노트 제안 설계 §8). 로컬 qwen만.
+    # Note suggestions from chats (note-suggestions design §8). Local model only.
+    # 대화에서 노트 제안 (노트 제안 설계 §8). 로컬 모델만.
     suggestions_window_days: int = 7
     suggestions_max_per_run: int = 30
     suggestions_turn_chars: int = 4000

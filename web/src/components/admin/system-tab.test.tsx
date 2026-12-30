@@ -38,7 +38,7 @@ const FRESH: BackupStatusOut = {
 
 const fetchMock = vi.fn();
 
-const OK_HEALTH = { status: "ok", db: "ok", qdrant: "ok", ollama: "ok" };
+const OK_HEALTH = { status: "ok", db: "ok", qdrant: "ok", local_llm: "ok" };
 
 function serve(body: BackupStatusOut | null, status = 200, health: Record<string, string> = OK_HEALTH) {
   fetchMock.mockImplementation(async (input: RequestInfo | URL) => {
@@ -147,7 +147,7 @@ describe("SystemTab polish (운하 2026-12-13)", () => {
   });
 
   it("counts what needs a look, including a stopped service", async () => {
-    serve({ ...FRESH, backup_stale: true }, 200, { status: "degraded", db: "ok", qdrant: "ok", ollama: "down" });
+    serve({ ...FRESH, backup_stale: true }, 200, { status: "degraded", db: "ok", qdrant: "ok", local_llm: "down" });
     render(<SystemTab />);
 
     expect(await screen.findByRole("status")).toHaveTextContent("확인 필요 2건");

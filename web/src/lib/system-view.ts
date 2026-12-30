@@ -19,10 +19,10 @@ export function checkBadge(s: BackupStatusOut): [Tone, string] {
   return s.check_stale ? ["warn", "지연"] : ["ok", "통과"];
 }
 
-export const SERVICES: { key: "db" | "qdrant" | "ollama"; label: string }[] = [
+export const SERVICES: { key: "db" | "qdrant" | "local_llm"; label: string }[] = [
   { key: "db", label: "DB" },
   { key: "qdrant", label: "검색 색인" },
-  { key: "ollama", label: "로컬 모델" },
+  { key: "local_llm", label: "로컬 모델" },
 ];
 
 // What needs a look: each warn badge, a failure banner, and each service not "ok".

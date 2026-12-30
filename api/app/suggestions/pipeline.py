@@ -2,11 +2,11 @@
 
 한 주의 재료를 노트 제안으로 만든다 (노트 제안 설계 §3).
 Gaps need no model: questions the club material could not answer, merged by
-meaning. Facts come from one local qwen call per turn, are matched to the closest
+meaning. Facts come from one local model call per turn, are matched to the closest
 curated note, deduplicated and capped. This module only builds the list; storing
 it is the job's work (design §10, PR 2).
 빈칸은 모델이 필요 없다: 동아리 자료로 답하지 못한 질문을 뜻으로 묶는다. 사실은
-턴마다 로컬 qwen 호출 한 번으로 뽑아, 가장 가까운 정리 노트에 붙이고, 중복을 거르고
+턴마다 로컬 모델 호출 한 번으로 뽑아, 가장 가까운 정리 노트에 붙이고, 중복을 거르고
 개수를 자른다. 이 모듈은 목록만 만든다 — 저장은 잡이 한다 (설계 §10, PR 2).
 """
 

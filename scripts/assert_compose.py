@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any, cast
 
 ROOT = Path(__file__).resolve().parents[1]
-EXPECTED_SERVICES = {"api", "caddy", "ollama", "postgres", "qdrant", "reranker", "web"}
+EXPECTED_SERVICES = {"api", "caddy", "llm", "postgres", "qdrant", "reranker", "web"}
 EXPECTED_QDRANT_TEST = [
     "CMD-SHELL",
     "bash -c ':> /dev/tcp/127.0.0.1/6333' || exit 1",
@@ -21,14 +21,7 @@ EXPECTED_QDRANT_TEST = [
 # api 이미지는 root로 실행되므로 huggingface_hub 캐시는 /root/.cache 아래에 생긴다.
 HF_CACHE_TARGET = "/root/.cache/huggingface"
 HF_CACHE_VOLUME = "hf_cache"
-# One context length for every Ollama caller: a per-call num_ctx would reload the model
-# (5-7 s) whenever the router and a local reply alternate. local_answer_max_prompt_chars
-# is sized for it.
-# 모든 Ollama 호출이 같은 컨텍스트 길이를 쓴다: 호출마다 num_ctx가 다르면 라우터와 로컬
-# 응답이 번갈아 올 때마다 모델을 다시 올린다(5-7초). local_answer_max_prompt_chars가
-# 이 값에 맞춰져 있다.
-OLLAMA_CONTEXT_LENGTH = "16384"
-ANSWER_ENV = ("DAJUNG_ANSWER_BACKEND", "DAJUNG_LOCAL_ANSWER_MODEL")
+ANSWER_ENV = ("DAJUNG_ANSWER_BACKEND", "DAJUNG_LLAMA_CPP_BASE_URL", "DAJUNG_LLAMA_CPP_MODEL")
 # Must match Settings.rerank_threshold / rerank_confident / rerank_top_k: compose passes
 # these to the api, so a stale value here silently overrides the code default.
 # Settings.rerank_threshold / rerank_confident / rerank_top_k와 같아야 한다: compose가
@@ -40,11 +33,9 @@ RERANK_ENV = {
 }
 # The GPU reranker service (ADR-032): a pinned image, the model read-only, reachable only
 # on backnet, and a healthcheck that sends a real rerank so it reports healthy only once
-# warm. The api env must point at it, and every Ollama call must keep qwen on the GPU
-# beside it.
+# warm. The api env must point at it.
 # GPU 리랭커 서비스 (ADR-032): 이미지 고정, 모델 읽기 전용, backnet에서만 접근, 실제
-# 리랭크를 보내는 헬스체크(데워진 뒤에만 healthy). api env가 이 서비스를 가리키고, 모든
-# Ollama 호출이 그 옆에서 qwen을 GPU에 둬야 한다.
+# 리랭크를 보내는 헬스체크(데워진 뒤에만 healthy). api env가 이 서비스를 가리켜야 한다.
 RERANKER_MODEL_TARGET = "/models"
 # The image compiles the RTX 2070's kernels on first use; a kept cache with room for them
 # turns a ~27 s first request into a 2 s start.
@@ -55,7 +46,6 @@ RERANKER_CACHE_VOLUME = "reranker_cuda_cache"
 RERANKER_ENV = {
     "DAJUNG_RERANK_BACKEND": "server",
     "DAJUNG_RERANK_URL": "http://reranker:8080",
-    "DAJUNG_OLLAMA_NUM_GPU": "99",
 }
 EXPECTED_MAKE_COMMANDS = {
     "ingest": "docker compose exec api dajung ingest $(or $(DIR),data/knowledge)",
@@ -74,14 +64,12 @@ def require(condition: bool, message: str) -> None:
         raise RuntimeError(message)
 
 
-def compose_config(*files: str, profile: str | None = None) -> dict[str, Any]:
+def compose_config(*files: str) -> dict[str, Any]:
     """Render a Compose configuration as structured JSON.
 
     Compose 설정을 구조화된 JSON으로 렌더링한다.
     """
     command = ["docker", "compose", "--env-file", ".env.example"]
-    if profile is not None:
-        command.extend(("--profile", profile))
     for file in files:
         command.extend(("-f", file))
     command.extend(("config", "--format", "json"))
@@ -162,16 +150,11 @@ def validate_model_cache(config: dict[str, Any]) -> None:
 
 
 def validate_local_answer(config: dict[str, Any]) -> None:
-    """Validate the local reply backend wiring: Ollama context and the api switch.
+    """Validate that the api gets the answer switch and the local model address.
 
-    로컬 응답 백엔드 배선 검증: Ollama 컨텍스트와 api 전환 설정.
+    api가 답변 전환 설정과 로컬 모델 주소를 받는지 검증한다.
     """
     services = config["services"]
-    ollama_env = services["ollama"].get("environment") or {}
-    require(
-        ollama_env.get("OLLAMA_CONTEXT_LENGTH") == OLLAMA_CONTEXT_LENGTH,
-        f"ollama must set OLLAMA_CONTEXT_LENGTH={OLLAMA_CONTEXT_LENGTH}",
-    )
     api_env = services["api"].get("environment") or {}
     missing = [name for name in ANSWER_ENV if name not in api_env]
     require(not missing, f"api environment is missing {missing}")
@@ -324,9 +307,9 @@ def main() -> None:
     for check in (validate_model_cache, validate_local_answer, validate_rerank, validate_reranker):
         check(live)
     validate_live(live)
-    validate_llm(compose_config("compose.yml", profile="llm"), published=False)
-    for overlay in ("compose.dev.yml", "compose.live.yml"):
-        validate_llm(compose_config("compose.yml", overlay, profile="llm"), published=True)
+    validate_llm(production, published=False)
+    validate_llm(development, published=True)
+    validate_llm(live, published=True)
     validate_makefile()
     print("compose assertions passed")
 

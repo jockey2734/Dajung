@@ -256,9 +256,9 @@ def prepend_borderline_note(material: str, borderline: bool | None) -> str:
 
 
 def pick_route(question: str, forced: str) -> str:
-    """Serial-mode route: forced flag or keyword shortcut (no Ollama yet).
+    """Serial-mode route: forced flag or keyword shortcut (no model call).
 
-    직렬 모드 라우팅: 강제 플래그 또는 키워드 지름길 (Ollama는 아직).
+    직렬 모드 라우팅: 강제 플래그 또는 키워드 지름길 (모델 호출 없음).
     """
     if forced in ("knowledge", "handover"):
         return forced

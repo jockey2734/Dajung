@@ -4,10 +4,10 @@
 
 A separate read-shaped call after the answer is shown: it never delays the answer.
 Only the owner's completed knowledge or handover answer gets chips; the result is
-stored in the answer's metadata so a reload returns it without calling qwen again.
+stored in the answer's metadata so a reload returns it without calling the model again.
 
 답이 표시된 뒤 따로 부르는 호출이라 답을 늦추지 않는다. 내 지식·인수인계 완료 답만
-칩을 받고, 결과는 답 메타데이터에 저장해 새로고침 때는 qwen을 다시 부르지 않는다.
+칩을 받고, 결과는 답 메타데이터에 저장해 새로고침 때는 모델을 다시 부르지 않는다.
 """
 
 from __future__ import annotations

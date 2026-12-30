@@ -180,13 +180,13 @@ def create_app() -> FastAPI:
         except Exception:  # noqa: BLE001 — health probe must never raise
             db_status = "down"
         qdrant_status = await _probe_qdrant()
-        ollama_status = await _probe_ollama()
-        all_ok = db_status == qdrant_status == ollama_status == "ok"
+        local_llm_status = await _probe_local_llm()
+        all_ok = db_status == qdrant_status == local_llm_status == "ok"
         return {
             "status": "ok" if all_ok else "degraded",
             "db": db_status,
             "qdrant": qdrant_status,
-            "ollama": ollama_status,
+            "local_llm": local_llm_status,
         }
 
     return app
@@ -208,21 +208,18 @@ async def _probe_qdrant() -> str:
         return "down"
 
 
-async def _probe_ollama() -> str:
-    """Whether the local model server answers; the healthz key stays "ollama" for the web.
+async def _probe_local_llm() -> str:
+    """Whether the local model server is ready; never raises.
 
-    로컬 모델 서버가 응답하는지. 웹이 읽는 healthz 키는 "ollama" 그대로다.
+    로컬 모델 서버가 준비됐는지. 예외를 던지지 않는다.
     """
     import httpx
 
-    from api.app.llm import llama_cpp_client
+    from api.app.llm import local_llm
 
-    url = f"{settings.ollama_base_url}/api/tags"
-    if llama_cpp_client.enabled():
-        url = llama_cpp_client.health_url()
     try:
         async with httpx.AsyncClient(timeout=settings.health_probe_timeout_s) as client:
-            resp = await client.get(url)
+            resp = await client.get(local_llm.health_url())
             resp.raise_for_status()
         return "ok"
     except Exception:  # noqa: BLE001 — health probe must never raise

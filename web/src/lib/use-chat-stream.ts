@@ -429,9 +429,9 @@ export function useChatStream() {
     }
   }, []);
 
-  // Uploads in flight. Pictures are read by local qwen at upload (~10 s each), so
+  // Uploads in flight. Pictures are read by the local model at upload (~10 s each), so
   // the composer holds sending until they land (ADR-034, 2026-12-10).
-  // 진행 중인 업로드 수. 사진은 업로드 때 로컬 qwen이 읽어(장당 약 10초) 끝날 때까지
+  // 진행 중인 업로드 수. 사진은 업로드 때 로컬 모델이 읽어(장당 약 10초) 끝날 때까지
   // 입력창이 보내기를 막는다 (ADR-034, 2026-12-10).
   const [attachingCount, setAttachingCount] = useState(0);
 

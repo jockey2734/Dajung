@@ -18,15 +18,12 @@ dependencies = [
     "langgraph>=0.2",
     "langgraph-checkpoint-postgres>=2.0",
     "psycopg[binary,pool]>=3.2",
-    # ── Local LLM — thin wrapper over Ollama REST API ─────────────────────
-    # Ollama 컨테이너가 GPU를 담당. 이 클라이언트는 HTTP만 쏜다.
-    "ollama>=0.4",
     # ── Vector DB ──────────────────────────────────────────────────────────
     "qdrant-client>=1.12",
     # ── Document parsing ───────────────────────────────────────────────────
     "docling>=2.5",
     # ── Embeddings + reranker — CPU 전용 ──────────────────────────────────
-    # BGE-M3 dense+sparse, bge-reranker-v2-m3. GPU는 Ollama에 양보.
+    # BGE-M3 dense+sparse, bge-reranker-v2-m3. GPU는 로컬 모델과 리랭커가 쓴다.
     # Direct declarations let uv pin transitive PyTorch packages to the CPU index.
     # 직접 선언해 transitive PyTorch 패키지를 CPU 인덱스에 고정한다.
     "torch==2.15.0",
@@ -122,5 +119,5 @@ testpaths = ["api/tests"]
 # 외부 서비스 테스트는 옵트인: `uv run pytest -m external`.
 addopts = "-m 'not external'"
 markers = [
-    "external: needs live services (Qdrant, Ollama, Anthropic API)",
+    "external: needs live services (Qdrant, llama.cpp, Anthropic API)",
 ]

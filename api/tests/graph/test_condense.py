@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 
 from api.app.graph.condense import standalone_question
-from api.app.llm import ollama_client
+from api.app.llm import local_llm
 
 _HISTORY = [
     {"role": "user", "content": "다정은 어떤 동아리예요?"},
@@ -23,13 +23,13 @@ _HISTORY = [
 def _fake(monkeypatch: pytest.MonkeyPatch, reply: str | Exception) -> list[str]:
     prompts: list[str] = []
 
-    def fake_chat_once(host: str, model: str, prompt: str, **kwargs: Any) -> str:
+    def fake_chat_once(prompt: str, **kwargs: Any) -> str:
         prompts.append(prompt)
         if isinstance(reply, Exception):
             raise reply
         return reply
 
-    monkeypatch.setattr(ollama_client, "chat_once", fake_chat_once)
+    monkeypatch.setattr(local_llm, "chat_once", fake_chat_once)
     return prompts
 
 
@@ -73,7 +73,7 @@ def test_no_rewrite_without_history_or_for_a_standalone_question(
         ),
         ("", None),
         ("가" * 300, None),
-        (RuntimeError("ollama down"), None),
+        (RuntimeError("local model down"), None),
     ],
     ids=["cleaned", "lead-in", "empty", "too-long", "model-down"],
 )

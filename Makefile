@@ -7,7 +7,7 @@
 # 로컬 개발과 품질 명령은 호스트 uv로 실행한다.
 
 .DEFAULT_GOAL := help
-.PHONY: help up down ps logs restart router models unload invite invites revoke ingest dry ask stats \
+.PHONY: help up down ps logs restart models unload load invite invites revoke ingest dry ask stats \
 	ingest-weekly pii-dry pii-reindex curated-mark minutes-restrict graph-load graph-check \
 	suggestions president president-set president-history backup restore-check \
 	test lint web-test check
@@ -39,14 +39,14 @@ logs: ## 로그 팔로우 (S=서비스명 지정 가능: make logs S=api)
 restart: ## 서비스 재시작 — api 코드 pull 뒤 등: make restart [S=api]
 	$(DC) restart $(or $(S),api)
 
-router: ## 로컬 모델 받기 — 라우터·ingest 헤더·스캔 PDF 판독 겸용 (최초 1회)
-	$(DC) exec ollama ollama pull qwen3.5:9b
+models: ## 로컬 모델 이름 확인 (LIVE=1 또는 dev에서 127.0.0.1:8081)
+	curl -s http://127.0.0.1:8081/v1/models
 
-models: ## GPU에 올라간 로컬 모델 확인
-	$(DC) exec -T ollama ollama ps
+unload: ## 로컬 모델 서버 멈추기 (GPU·RAM 비움, 그동안 로컬 답변은 안 됨)
+	$(DC) stop llm
 
-unload: ## 로컬 모델을 GPU에서 내리기 (서버는 그대로, 다음 질문 때 다시 올라감): make unload [MODEL=qwen3.5:9b]
-	$(DC) exec -T ollama ollama stop $(or $(MODEL),qwen3.5:9b)
+load: ## 로컬 모델 서버 켜기 (준비까지 약 2분)
+	$(DC) up -d --no-deps llm
 
 ## ── 통과번호 (가입 게이트, 서버에서) ─────────────────────────────────────
 

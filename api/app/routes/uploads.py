@@ -71,8 +71,8 @@ def _parse_upload_bytes(
     기존 parser dispatch로 업로드 바이트를 파싱한다.
     """
     if mime_type in _IMAGE_MIME:
-        # Read by local qwen vision; a failed read still lets the chat go on and say so.
-        # 로컬 qwen 비전이 읽는다. 실패해도 채팅은 계속되고 못 읽었다고 말한다.
+        # Read by the local vision model; a failed read still lets the chat go on and say so.
+        # 로컬 모델 비전이 읽는다. 실패해도 채팅은 계속되고 못 읽었다고 말한다.
         try:
             text = read_picture(data)
         except OcrError as exc:

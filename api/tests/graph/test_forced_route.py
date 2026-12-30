@@ -9,13 +9,14 @@ import pytest
 
 from api.app.graph.nodes import router as router_mod
 from api.app.graph.state import Route, State
+from api.app.llm import local_llm
 
 
-async def test_preset_route_skips_ollama(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_preset_route_skips_the_model(monkeypatch: pytest.MonkeyPatch) -> None:
     async def boom(*args: object, **kwargs: object) -> str:
-        raise AssertionError("Ollama must not be called when route is forced")
+        raise AssertionError("the model must not be called when route is forced")
 
-    monkeypatch.setattr(router_mod._client, "chat", boom)
+    monkeypatch.setattr(local_llm, "chat", boom)
     state: State = {
         "query": "아무 질문",
         "user": {"id": "u", "email": "e", "role": "staff"},

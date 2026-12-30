@@ -10,7 +10,7 @@ from typing import Any
 
 import pytest
 
-from api.app.llm import ollama_client
+from api.app.llm import local_llm
 from api.app.suggestions import extract
 from api.app.suggestions.collect import Turn
 from api.app.suggestions.extract import Fact, build_user_text, extract_facts, parse_facts
@@ -69,7 +69,7 @@ def test_facts_with_a_known_name_are_dropped(monkeypatch: pytest.MonkeyPatch) ->
             ' {"fact": "회비는 3만원이다", "topic": "회비"}]'
         )
 
-    monkeypatch.setattr(ollama_client, "chat_once", fake_chat)
+    monkeypatch.setattr(local_llm, "chat_once", fake_chat)
 
     facts = extract_facts(TURN, {"김다정", "가"})
 
@@ -81,5 +81,5 @@ def test_failed_call_gives_no_facts(monkeypatch: pytest.MonkeyPatch) -> None:
     def boom(*args: Any, **kwargs: Any) -> str:
         raise TimeoutError
 
-    monkeypatch.setattr(ollama_client, "chat_once", boom)
+    monkeypatch.setattr(local_llm, "chat_once", boom)
     assert extract_facts(TURN, set()) == []

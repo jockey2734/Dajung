@@ -20,7 +20,6 @@ def test_defaults_match_spec() -> None:
     assert s.model_opus == "claude-opus-5-5"
     # Router and ingest headers share one local model — no GPU swaps (ADR-031).
     # 라우터와 ingest 헤더가 로컬 모델 하나를 같이 쓴다 — GPU 교체 없음 (ADR-031).
-    assert s.router_model == "qwen3.5:9b"
     # Thinking counts toward max_tokens on the 5.5 models.
     # 5.5 모델에서는 생각도 max_tokens에 포함된다.
     assert s.max_tokens_generate == 4096
@@ -58,13 +57,11 @@ def test_defaults_match_spec() -> None:
     # Ingest headers run on the local model by default (ADR-031).
     # ingest 헤더는 기본으로 로컬 모델이 쓴다 (ADR-031).
     assert s.header_backend == "local"
-    assert s.header_model == "qwen3.5:9b"
     assert s.header_timeout_s == 60.0
     assert s.header_abort_after_failures == 3
     # Text-less PDFs are read page by page with the local vision model (ADR-030 revision).
     # 텍스트 없는 PDF는 로컬 비전 모델이 쪽마다 판독한다 (ADR-030 개정).
     assert s.pdf_ocr_backend == "local"
-    assert s.pdf_ocr_model == "qwen3.5:9b"
     assert s.pdf_ocr_max_side_px == 1280
     assert s.pdf_ocr_max_pages == 60
     assert s.pdf_ocr_timeout_s == 120.0
@@ -100,10 +97,8 @@ def test_pdf_parser_env_override(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_header_backend_env_override(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("DAJUNG_HEADER_BACKEND", "off")
-    monkeypatch.setenv("DAJUNG_HEADER_MODEL", "qwen3.5:4b")
     s = Settings(_env_file=None)  # type: ignore[call-arg]
     assert s.header_backend == "off"
-    assert s.header_model == "qwen3.5:4b"
 
 
 def test_header_backend_rejects_unknown_value(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -124,7 +119,6 @@ def test_answer_backend_defaults_to_anthropic() -> None:
     # 로컬 전환은 직접 켤 때만. 문서상 답변 모델은 Claude다.
     s = Settings(_env_file=None)  # type: ignore[call-arg]
     assert s.answer_backend == "anthropic"
-    assert s.local_answer_model == "qwen3.5:9b"
     assert s.local_answer_timeout_s == 180.0
     assert s.local_answer_temperature == 0.3
     assert s.local_answer_max_prompt_chars == 20000
@@ -132,10 +126,8 @@ def test_answer_backend_defaults_to_anthropic() -> None:
 
 def test_answer_backend_env_override(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("DAJUNG_ANSWER_BACKEND", "local")
-    monkeypatch.setenv("DAJUNG_LOCAL_ANSWER_MODEL", "qwen3.5:4b")
     s = Settings(_env_file=None)  # type: ignore[call-arg]
     assert s.answer_backend == "local"
-    assert s.local_answer_model == "qwen3.5:4b"
 
 
 def test_answer_backend_rejects_unknown_value(monkeypatch: pytest.MonkeyPatch) -> None:

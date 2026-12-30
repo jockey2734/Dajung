@@ -10,8 +10,8 @@ from typing import Any
 import pytest
 
 from api.app.graph import graph as graph_mod
-from api.app.graph.nodes import router as router_mod
 from api.app.graph.state import Route, State
+from api.app.llm import local_llm
 
 _USER = {"id": "u", "email": "e", "role": "staff"}
 _RERANKED: list[dict[str, Any]] = [
@@ -31,7 +31,7 @@ def _wire(monkeypatch: pytest.MonkeyPatch, replies: dict[str, str]) -> list[str]
         asked.append(query)
         return replies[query]
 
-    monkeypatch.setattr(router_mod._client, "chat", fake_chat)
+    monkeypatch.setattr(local_llm, "chat", fake_chat)
     monkeypatch.setattr(graph_mod, "retrieve_knowledge", lambda s: {"candidates": _RERANKED})
     monkeypatch.setattr(graph_mod, "retrieve_handover", lambda s: {"candidates": _RERANKED})
     monkeypatch.setattr(graph_mod, "permission_node", lambda s: {})
