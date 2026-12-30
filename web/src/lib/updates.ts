@@ -83,7 +83,7 @@ export const RELEASES: Release[] = [
       },
       {
         kind: "better",
-        text: "새 모델의 정확한 이름은 gemma-4-26B-A4B-it-qat-UD-Q4_K_XL이에요. 우리 서버에서 돌아가도록 4비트로 양자화한(크기를 줄인) 모델이에요.",
+        text: "정확한 모델 이름은 예전이 qwen3.5-9b Q4_K_M, 지금이 gemma-4-26B-A4B-it-qat UD-Q4_K_XL이에요. 둘 다 우리 서버에서 돌아가도록 4비트로 양자화한(크기를 줄인) 모델이에요.",
       },
     ],
   },
