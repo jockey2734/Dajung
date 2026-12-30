@@ -74,12 +74,14 @@ def require(condition: bool, message: str) -> None:
         raise RuntimeError(message)
 
 
-def compose_config(*files: str) -> dict[str, Any]:
+def compose_config(*files: str, profile: str | None = None) -> dict[str, Any]:
     """Render a Compose configuration as structured JSON.
 
     Compose 설정을 구조화된 JSON으로 렌더링한다.
     """
     command = ["docker", "compose", "--env-file", ".env.example"]
+    if profile is not None:
+        command.extend(("--profile", profile))
     for file in files:
         command.extend(("-f", file))
     command.extend(("config", "--format", "json"))
@@ -231,6 +233,24 @@ def validate_reranker(config: dict[str, Any]) -> None:
         require(api_env.get(name) == expected, f"api must set {name}={expected}")
 
 
+def validate_llm(config: dict[str, Any], *, published: bool) -> None:
+    """Validate the shared local LLM: pinned, read-only model, loopback-only port.
+
+    같이 쓰는 로컬 LLM 검증: 이미지 고정, 모델 읽기 전용, loopback 전용 포트.
+    """
+    llm = config["services"]["llm"]
+    require("@sha256:" in llm["image"], "llm image must be pinned by digest")
+    require(set(llm.get("networks") or {}) == {"backnet"}, "llm must join only backnet")
+    models = [volume for volume in llm.get("volumes", []) if volume.get("target") == "/models"]
+    require(
+        len(models) == 1 and models[0].get("read_only", False),
+        "llm must mount exactly one read-only /models volume",
+    )
+    ports = [(port.get("host_ip"), str(port.get("published"))) for port in llm.get("ports", [])]
+    expected = [("127.0.0.1", "8081")] if published else []
+    require(ports == expected, f"llm ports must be {expected}, got {ports}")
+
+
 def validate_dev_ports(config: dict[str, Any]) -> None:
     """Validate that every development port is loopback-only.
 
@@ -304,6 +324,9 @@ def main() -> None:
     for check in (validate_model_cache, validate_local_answer, validate_rerank, validate_reranker):
         check(live)
     validate_live(live)
+    validate_llm(compose_config("compose.yml", profile="llm"), published=False)
+    for overlay in ("compose.dev.yml", "compose.live.yml"):
+        validate_llm(compose_config("compose.yml", overlay, profile="llm"), published=True)
     validate_makefile()
     print("compose assertions passed")
 
