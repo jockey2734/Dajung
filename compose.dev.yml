@@ -29,6 +29,12 @@ services:
       - ./alembic.ini:/app/alembic.ini:ro
       - ./prompts:/app/prompts
 
+  # The shared local LLM for programs on this machine; loopback only.
+  # 이 컴퓨터의 프로그램이 같이 쓰는 로컬 LLM. loopback 전용.
+  llm:
+    ports:
+      - "127.0.0.1:8081:8080"
+
 volumes:
   web_node_modules:
   web_next:

@@ -282,6 +282,84 @@ services:
       start_period: 90s
       start_interval: 5s
 
+  llm:
+    # One local LLM for the Dajung stack (http://llm:8080) and for programs on the host
+    # (http://127.0.0.1:8081/v1, published only by the dev and live overlays). The 8 GB GPU
+    # holds one large model, so both share this server; each gets one of its two slots.
+    # MoE expert weights of the first LLM_N_CPU_MOE layers stay in system RAM.
+    # It needs the GPU memory Ollama uses, so it sits behind a profile: a plain `up` never
+    # starts it. The api does not call it yet.
+    # 다정 스택(http://llm:8080)과 호스트 프로그램(http://127.0.0.1:8081/v1, dev·live
+    # 오버레이만 연다)이 같이 쓰는 로컬 LLM 하나. 8GB GPU에는 큰 모델이 하나만 들어가므로
+    # 서버를 함께 쓰고, 슬롯 두 개를 하나씩 쓴다. 앞쪽 LLM_N_CPU_MOE개 층의 MoE 전문가
+    # 가중치는 시스템 RAM에 둔다. Ollama가 쓰는 GPU 메모리가 필요하므로 프로필 뒤에 둔다:
+    # 그냥 `up`으로는 뜨지 않는다. api는 아직 부르지 않는다.
+    image: ghcr.io/ggml-org/llama.cpp:server-cuda@sha256:17fc3f82732424c3c12f015838fdfa1ddf3b61340e11c15872a8685364362df8
+    profiles: ["llm"]
+    restart: unless-stopped
+    command:
+      - "-m"
+      - "/models/${LLM_MODEL:-gemma4-26b-qat/gemma-4-26B-A4B-it-qat-UD-Q4_K_XL.gguf}"
+      - "--mmproj"
+      - "/models/${LLM_MMPROJ:-gemma4-26b-qat/mmproj-F16.gguf}"
+      - "--no-mmproj-offload"
+      - "--alias"
+      - "${LLM_ALIAS:-dajung-local}"
+      - "--host"
+      - "0.0.0.0"
+      - "--port"
+      - "8080"
+      - "-ngl"
+      - "99"
+      - "--n-cpu-moe"
+      - "${LLM_N_CPU_MOE:-24}"
+      - "--load-mode"
+      - "none"
+      # Two slots of 16,384 tokens each.
+      # 16,384토큰 슬롯 두 개.
+      - "-np"
+      - "2"
+      - "-c"
+      - "32768"
+      - "-t"
+      - "6"
+      - "-b"
+      - "2048"
+      - "-ub"
+      - "1024"
+      - "-fa"
+      - "on"
+      # The default prompt cache may take 8 GB of RAM.
+      # 프롬프트 캐시 기본값은 RAM을 8GB까지 쓴다.
+      - "--cache-ram"
+      - "1024"
+    environment:
+      CUDA_CACHE_PATH: /cudacache
+      CUDA_CACHE_MAXSIZE: "4294967296"
+    volumes:
+      - ${LLM_MODELS_DIR:-./models/llm}:/models:ro
+      - llm_cuda_cache:/cudacache
+    expose:
+      - "8080"
+    networks:
+      - backnet
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: ["gpu"]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://127.0.0.1:8080/health >/dev/null"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      # A cold load from a hard disk took 160 s.
+      # 하드디스크에서 처음 올릴 때 160초 걸렸다.
+      start_period: 600s
+      start_interval: 5s
+
 networks:
   frontnet:
   backnet:
@@ -292,6 +370,7 @@ volumes:
   ollama_models:
   hf_cache:
   reranker_cuda_cache:
+  llm_cuda_cache:
   caddy_data:
   caddy_config:
   caddy_logs:
