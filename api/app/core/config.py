@@ -132,6 +132,17 @@ class Settings(BaseSettings):
     # (운하 2026-12-16, ADR-036 개정).
     notes_locked_folders: tuple[str, ...] = ("tea", "coffee", "equipment")
 
+    # --- local model server ---
+    # Which server runs the local model (router, answers, headers, OCR): "ollama" uses the
+    # model names below, "llama_cpp" uses llama_cpp_model for every call (ADR-043).
+    # 로컬 모델(라우터·답변·헤더·OCR)을 돌리는 서버: "ollama"는 아래 모델 이름들을,
+    # "llama_cpp"는 모든 호출에 llama_cpp_model을 쓴다 (ADR-043).
+    local_llm_backend: Literal["ollama", "llama_cpp"] = "ollama"
+    llama_cpp_base_url: str = "http://localhost:8081"
+    # Name stored with each reply; the server runs whatever GGUF it was started with.
+    # 응답마다 저장하는 이름. 서버는 시작할 때 받은 GGUF를 돌린다.
+    llama_cpp_model: str = "gemma-4-26B-A4B-it-qat-UD-Q4_K_XL"
+
     # --- ollama ---
     ollama_base_url: str = "http://localhost:11434"
     # Layers of the local model to put on the GPU (Ollama option num_gpu). Ollama 0.31
@@ -150,7 +161,9 @@ class Settings(BaseSettings):
     # 라우터와 ingest 헤더가 로컬 모델 하나를 같이 써 8GB GPU에서 교체가 없다
     # (ADR-031, 운하 결정 2026-11-04).
     router_model: str = "qwen3.5:9b"
-    router_timeout_s: float = 20.0
+    # Room for a request that shares the llama.cpp server with another one (ADR-043).
+    # llama.cpp 서버를 다른 요청과 나눠 쓸 때의 여유 (ADR-043).
+    router_timeout_s: float = 40.0
     # Which model writes chat replies (answers, titles, memory): "anthropic" = the Claude
     # models above, "local" = Ollama local_answer_model (nothing leaves the server; web
     # search is off). Same model as the router, so the 8 GB GPU never swaps.
@@ -176,7 +189,7 @@ class Settings(BaseSettings):
     # 답 뒤 후속 질문 칩 (운하 결정 2026-12-19): 로컬 qwen만, 답이 표시된 뒤 호출하고
     # 새 질문이 오면 취소한다.
     max_tokens_followups: int = 120
-    followups_timeout_s: float = 10.0
+    followups_timeout_s: float = 30.0
     followups_question_chars: int = 500
     followups_answer_chars: int = 1500
     followups_max: int = 3

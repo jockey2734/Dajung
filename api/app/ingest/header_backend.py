@@ -52,6 +52,8 @@ def check_header_backend() -> None:
         )
     except Exception as exc:
         raise HeaderBackendUnavailableError(f"Ollama unreachable: {type(exc).__name__}") from exc
+    if not pulled and settings.local_llm_backend == "llama_cpp":
+        raise HeaderBackendUnavailableError("the llm server is not ready")
     if not pulled:
         raise HeaderBackendUnavailableError(
             f"model {settings.header_model} is not pulled — "

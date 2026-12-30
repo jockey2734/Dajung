@@ -12,7 +12,7 @@ import os
 import httpx
 
 from api.app.core.config import settings
-from api.app.llm import usage
+from api.app.llm import llama_cpp_client, usage
 
 # ==========================================================================
 # Local Model Registry — Dajung Ark   (조사 기준: 2026-05)
@@ -110,6 +110,16 @@ class OllamaClient:
         None leaves the model's default.
         think=False는 기본으로 생각하는 모델(qwen3.5)의 생각을 끈다. None이면 모델 기본값.
         """
+        if llama_cpp_client.enabled():
+            async with httpx.AsyncClient(timeout=120.0) as client:
+                resp = await client.post(
+                    llama_cpp_client.chat_url(),
+                    json=llama_cpp_client.chat_body(
+                        messages, temperature=temperature, json_mode=format == "json"
+                    ),
+                )
+                resp.raise_for_status()
+                return llama_cpp_client.read_reply(resp.json())
         body: dict[str, object] = {
             "model": model,
             "messages": messages,
@@ -193,6 +203,16 @@ def chat_once(
     messages: list[dict[str, object]] = [message]
     if system:
         messages.insert(0, {"role": "system", "content": system})
+    if llama_cpp_client.enabled():
+        with _make_sync_client(timeout_s) as client:
+            resp = client.post(
+                llama_cpp_client.chat_url(),
+                json=llama_cpp_client.chat_body(
+                    messages, temperature=temperature, max_tokens=max_tokens
+                ),
+            )
+            resp.raise_for_status()
+            return llama_cpp_client.read_reply(resp.json())
     body: dict[str, object] = {
         "model": model,
         "messages": messages,
@@ -216,7 +236,12 @@ def has_model(host: str, model: str, *, timeout_s: float) -> bool:
     """Whether Ollama answers and has `model` pulled (exact tag, or `model:latest`).
 
     Ollama가 응답하고 `model`이 pull돼 있는지 (정확한 태그 또는 `model:latest`).
+    The llama.cpp server has one model, so there it only has to be ready.
+    llama.cpp 서버는 모델이 하나라 준비됐는지만 본다.
     """
+    if llama_cpp_client.enabled():
+        with _make_sync_client(timeout_s) as client:
+            return client.get(llama_cpp_client.health_url()).is_success
     with _make_sync_client(timeout_s) as client:
         resp = client.get(f"{host.rstrip('/')}/api/tags")
         resp.raise_for_status()
