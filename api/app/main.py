@@ -209,11 +209,20 @@ async def _probe_qdrant() -> str:
 
 
 async def _probe_ollama() -> str:
+    """Whether the local model server answers; the healthz key stays "ollama" for the web.
+
+    로컬 모델 서버가 응답하는지. 웹이 읽는 healthz 키는 "ollama" 그대로다.
+    """
     import httpx
 
+    from api.app.llm import llama_cpp_client
+
+    url = f"{settings.ollama_base_url}/api/tags"
+    if llama_cpp_client.enabled():
+        url = llama_cpp_client.health_url()
     try:
         async with httpx.AsyncClient(timeout=settings.health_probe_timeout_s) as client:
-            resp = await client.get(f"{settings.ollama_base_url}/api/tags")
+            resp = await client.get(url)
             resp.raise_for_status()
         return "ok"
     except Exception:  # noqa: BLE001 — health probe must never raise

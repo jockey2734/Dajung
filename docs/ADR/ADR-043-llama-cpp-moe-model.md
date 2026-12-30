@@ -44,7 +44,9 @@
 
 ## 운영
 
-- 켜기: 서버의 `.env`에 `LLM_MODELS_DIR`을 적고 Ollama를 멈춘 뒤 `docker compose --profile llm up -d llm`.
+- 켜기: 서버의 `.env`에 `LLM_MODELS_DIR`을 적고 Ollama를 멈춘 뒤 `docker compose --profile llm up -d llm`. healthy가 되면 `.env`에 `DAJUNG_LOCAL_LLM_BACKEND=llama_cpp`를 적고 api를 다시 만든다.
+- 커널 캐시가 빈 첫 요청은 50~70초 걸린다. 처음 켠 뒤 한 번 불러 데운다.
+- 되돌리기: `DAJUNG_LOCAL_LLM_BACKEND=ollama`로 바꾸고 `llm`을 멈춘 뒤 Ollama를 켜고 api를 다시 만든다. 모델 이름 설정(`DAJUNG_ROUTER_MODEL` 등)은 Ollama용이라 그대로 둔다.
 - 모델 파일은 커밋하지 않는다(`*.gguf`, `models/`).
 
 ## 영향

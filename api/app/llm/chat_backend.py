@@ -15,7 +15,7 @@ from typing import Any
 
 from api.app.core.config import AnswerBackend, Effort, settings
 from api.app.core.logging import get_logger
-from api.app.llm import anthropic_client, ollama_client
+from api.app.llm import anthropic_client, llama_cpp_client, ollama_client
 from api.app.llm.invented_basis import drop_invented_basis
 from api.app.llm.number_spacing import fix_number_spacing
 from api.app.llm.stray_words import LANGUAGE_RULE, accept_repair, repair_prompt, stray_words
@@ -36,17 +36,21 @@ def answer_model(model: str, backend: AnswerBackend | None = None) -> str:
 
     호출부가 `model`을 요청했을 때 실제로 답할 모델.
     """
-    return settings.local_answer_model if _backend(backend) == "local" else model
+    if _backend(backend) != "local":
+        return model
+    return settings.llama_cpp_model if llama_cpp_client.enabled() else settings.local_answer_model
 
 
 def provider_of(model_name: str) -> str:
-    """Provider label stored with each reply: anthropic, ollama or none.
+    """Provider label stored with each reply: anthropic, llama_cpp, ollama or none.
 
-    응답마다 저장하는 제공자 이름: anthropic, ollama, none.
+    응답마다 저장하는 제공자 이름: anthropic, llama_cpp, ollama, none.
     """
     if model_name in ("", "none"):
         return "none"
-    return "anthropic" if model_name.startswith("claude-") else "ollama"
+    if model_name.startswith("claude-"):
+        return "anthropic"
+    return "llama_cpp" if model_name == settings.llama_cpp_model else "ollama"
 
 
 def web_search_available() -> bool:

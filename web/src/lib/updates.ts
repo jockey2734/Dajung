@@ -71,6 +71,23 @@ export const KIND_LABELS: Record<UpdateKind, string> = {
 
 export const RELEASES: Release[] = [
   {
+    // Set the date to the Korean day this goes live.
+    // 날짜는 라이브에 올리는 한국 날짜로 맞춘다.
+    version: "1.10.1",
+    date: "2026-12-30",
+    title: "새 AI 모델 Gemma 4",
+    items: [
+      {
+        kind: "better",
+        text: "답을 쓰는 AI 모델을 qwen3.5:9b에서 Gemma 4 26B-A4B로 바꿨어요. 자료와 다르게 답하는 일이 줄고, 대신 답이 나오기까지 조금 더 걸려요.",
+      },
+      {
+        kind: "better",
+        text: "새 모델의 정확한 이름은 gemma-4-26B-A4B-it-qat-UD-Q4_K_XL이에요. 우리 서버에서 돌아가도록 4비트로 양자화한(크기를 줄인) 모델이에요.",
+      },
+    ],
+  },
+  {
     // Was 1.9.2 (the signboard alone); the download feature made the day a minor (rule above).
     // 원래 1.9.2(현판만)였다. 내려받기 기능이 들어와 그날 버전이 가운데 번호로 올랐다 (위 규칙).
     version: "1.10",

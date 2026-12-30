@@ -24,6 +24,7 @@ import httpx
 
 from api.app.core.config import settings
 from api.app.core.logging import get_logger
+from api.app.llm import llama_cpp_client
 
 log = get_logger(__name__)
 
@@ -105,13 +106,21 @@ async def generate_follow_ups(question: str, answer: str) -> list[str]:
         "keep_alive": "5m",
         "options": options,
     }
+    url = f"{settings.ollama_base_url.rstrip('/')}/api/chat"
+    if llama_cpp_client.enabled():
+        url = llama_cpp_client.chat_url()
+        body = llama_cpp_client.chat_body(
+            body["messages"],
+            temperature=settings.local_answer_temperature,
+            max_tokens=settings.max_tokens_followups,
+        )
     try:
         async with httpx.AsyncClient(timeout=settings.followups_timeout_s) as client:
-            response = await client.post(
-                f"{settings.ollama_base_url.rstrip('/')}/api/chat", json=body
-            )
+            response = await client.post(url, json=body)
             response.raise_for_status()
             data = response.json()
+            if llama_cpp_client.enabled():
+                return parse_questions(llama_cpp_client.read_reply(data))
     except Exception as exc:
         log.warning("follow-up generation failed", error=type(exc).__name__)
         return []

@@ -114,6 +114,9 @@ services:
       DAJUNG_RERANK_BACKEND: ${DAJUNG_RERANK_BACKEND:-server}
       DAJUNG_RERANK_URL: ${DAJUNG_RERANK_URL:-http://reranker:8080}
       DAJUNG_OLLAMA_NUM_GPU: ${DAJUNG_OLLAMA_NUM_GPU:-99}
+      DAJUNG_LOCAL_LLM_BACKEND: ${DAJUNG_LOCAL_LLM_BACKEND:-ollama}
+      DAJUNG_LLAMA_CPP_BASE_URL: ${DAJUNG_LLAMA_CPP_BASE_URL:-http://llm:8080}
+      DAJUNG_LLAMA_CPP_MODEL: ${DAJUNG_LLAMA_CPP_MODEL:-gemma-4-26B-A4B-it-qat-UD-Q4_K_XL}
       DAJUNG_MAX_RETRIES: ${DAJUNG_MAX_RETRIES:-2}
     volumes:
       - ./data:/app/data
@@ -288,12 +291,12 @@ services:
     # holds one large model, so both share this server; each gets one of its two slots.
     # MoE expert weights of the first LLM_N_CPU_MOE layers stay in system RAM.
     # It needs the GPU memory Ollama uses, so it sits behind a profile: a plain `up` never
-    # starts it. The api does not call it yet.
+    # starts it. The api calls it when DAJUNG_LOCAL_LLM_BACKEND=llama_cpp.
     # 다정 스택(http://llm:8080)과 호스트 프로그램(http://127.0.0.1:8081/v1, dev·live
     # 오버레이만 연다)이 같이 쓰는 로컬 LLM 하나. 8GB GPU에는 큰 모델이 하나만 들어가므로
     # 서버를 함께 쓰고, 슬롯 두 개를 하나씩 쓴다. 앞쪽 LLM_N_CPU_MOE개 층의 MoE 전문가
     # 가중치는 시스템 RAM에 둔다. Ollama가 쓰는 GPU 메모리가 필요하므로 프로필 뒤에 둔다:
-    # 그냥 `up`으로는 뜨지 않는다. api는 아직 부르지 않는다.
+    # 그냥 `up`으로는 뜨지 않는다. api는 DAJUNG_LOCAL_LLM_BACKEND=llama_cpp일 때 부른다.
     image: ghcr.io/ggml-org/llama.cpp:server-cuda@sha256:17fc3f82732424c3c12f015838fdfa1ddf3b61340e11c15872a8685364362df8
     profiles: ["llm"]
     restart: unless-stopped
