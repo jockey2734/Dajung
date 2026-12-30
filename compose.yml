@@ -130,15 +130,14 @@ services:
       test:
         [
           "CMD-SHELL",
-          "python -c \"import json,urllib.request,sys; data=json.load(urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3)); sys.exit(0 if data.get('status') == 'ok' else 1)\"",
+          "python -c \"import json,urllib.request,sys; data=json.load(urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3)); sys.exit(0 if data.get('db') == data.get('qdrant') == 'ok' else 1)\"",
         ]
       interval: 30s
       timeout: 5s
       retries: 5
-      # healthz is ok only once the local model is loaded, which takes 2-3 minutes.
-      # healthz는 로컬 모델을 다 올린 뒤에야 ok다. 2~3분 걸린다.
-      start_period: 300s
-      start_interval: 5s
+      # The web waits for this check, so it leaves out the local model (2-3 minutes to load).
+      # web이 이 검사를 기다리므로 로컬 모델(올리는 데 2~3분)은 보지 않는다.
+      start_period: 30s
 
   postgres:
     image: postgres:16-alpine
