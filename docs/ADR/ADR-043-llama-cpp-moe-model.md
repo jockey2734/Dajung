@@ -1,6 +1,6 @@
 # ADR-043: 로컬 모델을 Gemma 4 26B-A4B로 바꾸고 llama.cpp 서버 하나로 돌린다 (ADR-031의 모델 선택 개정)
 
-**상태:** 채택 (2026-12-30) · 결정 운하(2026-12-30 "Gemma 4") · 작성 Claude Code(Opus 5.6) · 구현 1/2 `feat/llm-server`(이 ADR 동봉), 2/2 api 연결
+**상태:** 채택 (2026-12-30) · 결정 운하(2026-12-30 "Gemma 4") · 작성 Claude Code(Opus 5.6) · 구현 #334·#335, Ollama 제거 `refactor/remove-ollama`
 
 ## 배경
 
@@ -24,8 +24,8 @@
 1. **로컬 모델은 `gemma-4-26B-A4B-it-qat-UD-Q4_K_XL.gguf`다.** Gemma 4 26B-A4B의 QAT(양자화를 염두에 둔 학습) 판을 Unsloth가 4비트 동적 양자화(UD-Q4_K_XL)한 파일이다. 이미지 판독용 `mmproj-F16.gguf`를 함께 쓴다.
 2. **`llm` 서비스(llama.cpp server-cuda, 리랭커와 같은 다이제스트)가 이 모델을 돌린다.** 앞쪽 24개 층의 전문가 가중치는 RAM에, 나머지는 GPU에 둔다.
 3. **다정과 운하의 개인 프로그램이 서버 하나를 같이 쓴다.** 다정은 `backnet`에서 `http://llm:8080`으로, 개인 프로그램은 `http://127.0.0.1:8081/v1`로 부른다. 16,384토큰 슬롯이 두 개라 한쪽이 다른 쪽을 막지 않는다. 동시에 쓰면 둘 다 느려진다.
-4. **`llm`은 compose 프로필 뒤에 둔다.** Ollama와 GPU 메모리를 같이 쓸 수 없으므로 그냥 `up`으로는 뜨지 않는다.
-5. **Ollama는 실제 서비스 시험이 끝날 때까지 남긴다.** 문제가 있으면 되돌릴 수 있어야 한다.
+4. **Ollama는 없앤다.** 2026-12-30 라이브를 바꾼 뒤 운하가 같은 날 지우기로 했다. 컨테이너·모델·코드·설정을 모두 지웠고, `llm`은 스택의 기본 서비스다.
+5. **로컬 모델 호출은 `api/app/llm/local_llm.py` 하나로 한다.** 용도별 모델 이름 설정은 없앴다. `healthz`의 `ollama` 키는 `local_llm`으로 바꿨다. 예전 실행 기록의 제공자 이름 `ollama`는 그대로 둔다.
 
 ## 실측 (2026-12-30, Ryzen 5 3600 · RAM 30GB · RTX 2070 SUPER 8GB)
 
@@ -44,9 +44,9 @@
 
 ## 운영
 
-- 켜기: 서버의 `.env`에 `LLM_MODELS_DIR`을 적고 Ollama를 멈춘 뒤 `docker compose --profile llm up -d llm`. healthy가 되면 `.env`에 `DAJUNG_LOCAL_LLM_BACKEND=llama_cpp`를 적고 api를 다시 만든다.
+- 켜기: 서버의 `.env`에 `LLM_MODELS_DIR`을 적고 `docker compose up -d llm`. 모델을 올리는 2~3분 동안 로컬 답변은 안 되지만 로그인과 저장된 대화는 된다.
 - 커널 캐시가 빈 첫 요청은 50~70초 걸린다. 처음 켠 뒤 한 번 불러 데운다.
-- 되돌리기: `DAJUNG_LOCAL_LLM_BACKEND=ollama`로 바꾸고 `llm`을 멈춘 뒤 Ollama를 켜고 api를 다시 만든다. 모델 이름 설정(`DAJUNG_ROUTER_MODEL` 등)은 Ollama용이라 그대로 둔다.
+- 모델을 바꾸려면 `.env`의 `LLM_MODEL`·`LLM_MMPROJ`·`DAJUNG_LLAMA_CPP_MODEL`을 함께 바꾼다. Ollama로 되돌리는 설정은 없다.
 - 모델 파일은 커밋하지 않는다(`*.gguf`, `models/`).
 
 ## 영향

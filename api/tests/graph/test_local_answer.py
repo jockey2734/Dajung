@@ -63,8 +63,8 @@ def test_reply_nodes_name_the_local_model(
     local: list[dict[str, Any]], node: Any, state: dict[str, Any]
 ) -> None:
     out = node(State(**state))  # type: ignore[typeddict-item]
-    assert out["model_used"] == settings.local_answer_model
-    assert local[0]["model"] == settings.local_answer_model
+    assert out["model_used"] == settings.llama_cpp_model
+    assert local[0]["model"] == settings.llama_cpp_model
 
 
 def test_reply_nodes_use_the_backend_switch() -> None:

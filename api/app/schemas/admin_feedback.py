@@ -51,8 +51,8 @@ class FeedbackItemOut(BaseModel):
     answer_status: str
     answered_at: datetime
     route: str | None
-    # "local" (qwen) or "anthropic" (paid fallback or the anthropic backend).
-    # "local"(qwen) 또는 "anthropic"(유료 대체나 anthropic 백엔드).
+    # "local" (the local model) or "anthropic" (paid fallback or the anthropic backend).
+    # "local"(로컬 모델) 또는 "anthropic"(유료 대체나 anthropic 백엔드).
     backend: str | None
     model: str | None
     # Cited source files in marker order, without repeats.

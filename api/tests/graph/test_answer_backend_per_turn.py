@@ -63,7 +63,7 @@ def test_generate_follows_the_setting_without_a_turn_backend(
     calls = _capture(monkeypatch, generate_mod)
     out = generate_mod.generate_node({"query": "개완 사용법", "reranked": _reranked()})
     assert calls[0]["backend"] is None
-    assert out["model_used"] == settings.local_answer_model
+    assert out["model_used"] == settings.llama_cpp_model
 
 
 def test_handover_uses_claude_on_a_paid_turn(monkeypatch: pytest.MonkeyPatch) -> None:

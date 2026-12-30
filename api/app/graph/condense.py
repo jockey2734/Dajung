@@ -24,7 +24,7 @@ import re
 from api.app.core.config import settings
 from api.app.core.logging import get_logger
 from api.app.graph.followup import looks_like_followup
-from api.app.llm import ollama_client
+from api.app.llm import local_llm
 
 log = get_logger(__name__)
 
@@ -84,9 +84,7 @@ def standalone_question(question: str, history: list[dict[str, str]]) -> str | N
     if not history or not looks_like_followup(question):
         return None
     try:
-        reply = ollama_client.chat_once(
-            settings.ollama_base_url,
-            settings.router_model,
+        reply = local_llm.chat_once(
             _PROMPT.format(turns=_turns(history), message=question.strip()),
             max_tokens=120,
             timeout_s=settings.router_timeout_s,

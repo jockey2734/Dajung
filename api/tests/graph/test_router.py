@@ -1,6 +1,6 @@
-"""Router node cases — Ollama mocked, fully offline (Dajung.md §9).
+"""Router node cases — local model mocked, fully offline (Dajung.md §9).
 
-라우터 노드 케이스 — Ollama 모킹, 완전 오프라인 (Dajung.md §9).
+라우터 노드 케이스 — 로컬 모델 모킹, 완전 오프라인 (Dajung.md §9).
 """
 
 from __future__ import annotations
@@ -11,9 +11,9 @@ from typing import Any
 import pytest
 
 from api.app.core.clock import KST
-from api.app.core.config import settings
 from api.app.graph.nodes import router as router_mod
 from api.app.graph.state import Route, State
+from api.app.llm import local_llm
 
 
 def _state(query: str) -> State:
@@ -34,7 +34,7 @@ async def test_valid_json_parsed(monkeypatch: pytest.MonkeyPatch) -> None:
         '{"route": "handover_query", "role_hint": "president",'
         ' "semester_hint": "2025-1", "topic_hint": null}'
     )
-    monkeypatch.setattr(router_mod._client, "chat", await _fake_chat_factory(raw))
+    monkeypatch.setattr(local_llm, "chat", await _fake_chat_factory(raw))
     out = await router_mod.router_node(_state("신임 회장 인수인계"))
     assert out["route"] == Route.HANDOVER_QUERY
     assert out["role_hint"] == "president"
@@ -58,7 +58,7 @@ async def test_handover_choice_is_not_overwritten_by_words(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     raw = '{"route": "handover_query", "role_hint": null, "semester_hint": null}'
-    monkeypatch.setattr(router_mod._client, "chat", await _fake_chat_factory(raw))
+    monkeypatch.setattr(local_llm, "chat", await _fake_chat_factory(raw))
     out = await router_mod.router_node(_state("운영진이 학기 초에 뭐부터 해야 해?"))
     assert out["route"] == Route.HANDOVER_QUERY
 
@@ -79,7 +79,7 @@ async def test_forced_route_clears_the_last_turns_hints(
     # 체크포인터가 턴 간 State를 보존하므로, 강제 턴이 앞 질문에서 모델이 고른 직책·학기로
     # 검색하면 안 된다.
     monkeypatch.setattr(
-        router_mod._client, "chat", await _fake_chat_factory(AssertionError("no model call"))
+        local_llm, "chat", await _fake_chat_factory(AssertionError("no model call"))
     )
     state = _state("예산안 항목")
     state["forced_route"] = Route.HANDOVER_QUERY
@@ -98,9 +98,7 @@ async def test_the_last_turns_route_does_not_force_this_one(
     # backend=forced, and an earlier "unclear" turn kept asking again until a restart.
     # 2026-12-06 실측: 인수인계 답 한 번 뒤 이어진 7턴이 모두 backend=forced였고, 앞서
     # unclear가 한 번 나오면 재시작 전까지 계속 되물었다.
-    monkeypatch.setattr(
-        router_mod._client, "chat", await _fake_chat_factory('{"route": "knowledge_query"}')
-    )
+    monkeypatch.setattr(local_llm, "chat", await _fake_chat_factory('{"route": "knowledge_query"}'))
     state = _state("25-1 예산안 항목들을 리스트로 뽑아봐.")
     state["route"] = Route.UNCLEAR
     out = await router_mod.router_node(state)
@@ -108,32 +106,28 @@ async def test_the_last_turns_route_does_not_force_this_one(
 
 
 async def test_broken_json_defaults_knowledge(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(router_mod._client, "chat", await _fake_chat_factory("응 나는 JSON 못해"))
+    monkeypatch.setattr(local_llm, "chat", await _fake_chat_factory("응 나는 JSON 못해"))
     out = await router_mod.router_node(_state("아무 질문"))
     assert out["route"] == Route.KNOWLEDGE_QUERY
 
 
 async def test_json_blob_salvaged(monkeypatch: pytest.MonkeyPatch) -> None:
     raw = '설명: 아래처럼요\n{"route": "handover_query"}\n끝!'
-    monkeypatch.setattr(router_mod._client, "chat", await _fake_chat_factory(raw))
+    monkeypatch.setattr(local_llm, "chat", await _fake_chat_factory(raw))
     out = await router_mod.router_node(_state("음"))
     assert out["route"] == Route.HANDOVER_QUERY
 
 
 async def test_invalid_route_value_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(
-        router_mod._client, "chat", await _fake_chat_factory('{"route": "budget_query"}')
-    )
+    monkeypatch.setattr(local_llm, "chat", await _fake_chat_factory('{"route": "budget_query"}'))
     out = await router_mod.router_node(_state("예산?"))
     # budget_query is MVP2 — unknown values fall back to the default route.
     # budget_query는 MVP2 — 미지 값은 기본 라우트로 처리한다.
     assert out["route"] == Route.KNOWLEDGE_QUERY
 
 
-async def test_ollama_down_keyword_fallback(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(
-        router_mod._client, "chat", await _fake_chat_factory(ConnectionError("down"))
-    )
+async def test_local_model_down_keyword_fallback(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(local_llm, "chat", await _fake_chat_factory(ConnectionError("down")))
     out = await router_mod.router_node(_state("신임 회장이 처음 맡으면?"))
     assert out["route"] == Route.HANDOVER_QUERY
     out = await router_mod.router_node(_state("개완 우리는 법"))
@@ -151,7 +145,7 @@ async def test_router_prompt_includes_only_latest_user_question(
         captured["prompt"] = messages[0]["content"]
         return '{"route": "knowledge_query"}'
 
-    monkeypatch.setattr(router_mod._client, "chat", fake_chat)
+    monkeypatch.setattr(local_llm, "chat", fake_chat)
     state = _state("그건 어떻게 해?")
     state["history"] = [
         {"role": "user", "content": "오래된 질문"},
@@ -177,7 +171,7 @@ async def test_router_prompt_includes_calculated_date_and_semester(
         captured["prompt"] = messages[0]["content"]
         return '{"route": "knowledge_query", "semester_hint": "2026-1"}'
 
-    monkeypatch.setattr(router_mod._client, "chat", fake_chat)
+    monkeypatch.setattr(local_llm, "chat", fake_chat)
     monkeypatch.setattr(
         router_mod,
         "now_kst",
@@ -199,25 +193,19 @@ def test_parse_router_json_pure() -> None:
     assert router_mod.parse_router_json("garbage") == {}
 
 
-async def test_router_calls_the_router_model_deterministically_without_thinking(
+async def test_router_asks_for_deterministic_json(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # qwen3.5 thinks by default; thinking would eat the 20 s router budget. Temperature 0
-    # matches the 2026-11-04 router comparison (route 18/18, JSON 20/20).
-    # qwen3.5는 기본으로 생각한다 — 생각하면 라우터 20초 예산을 다 쓴다. temperature 0은
-    # 2026-11-04 라우터 비교(route 18/18, JSON 20/20)와 같은 조건이다.
     captured: dict[str, object] = {}
 
     async def fake_chat(*args: object, **kwargs: object) -> str:
         captured.update(kwargs)
         return '{"route": "knowledge_query"}'
 
-    monkeypatch.setattr(router_mod._client, "chat", fake_chat)
+    monkeypatch.setattr(local_llm, "chat", fake_chat)
     await router_mod.router_node(_state("개완 우리는 법"))
-    assert captured["model"] == settings.router_model
-    assert captured["think"] is False
     assert captured["temperature"] == 0.0
-    assert captured["format"] == "json"
+    assert captured["json_mode"] is True
 
 
 def _recording_chat(replies: list[str], seen: list[str]):  # type: ignore[no-untyped-def]
@@ -240,7 +228,7 @@ async def test_an_unclear_message_is_answered_from_the_knowledge_sources(
     # Owner, 2026-12-06: answer every message instead of asking again (plan L (c)).
     # 운하 2026-12-06: 되묻지 말고 모든 말에 답한다 (L (c)).
     seen: list[str] = []
-    monkeypatch.setattr(router_mod._client, "chat", _recording_chat(['{"route": "unclear"}'], seen))
+    monkeypatch.setattr(local_llm, "chat", _recording_chat(['{"route": "unclear"}'], seen))
     out = await router_mod.router_node(_state("음"))
     assert out["route"] == Route.KNOWLEDGE_QUERY
     assert len(seen) == 1
@@ -255,7 +243,7 @@ async def test_an_unclear_follow_up_is_classified_again_with_the_earlier_questio
     # 분류했고, "앞 질문 + 메시지"로 다시 물으면 2/2 라우트됐다 (L (b)).
     seen: list[str] = []
     replies = ['{"route": "unclear"}', '{"route": "handover_query", "role_hint": "treasurer"}']
-    monkeypatch.setattr(router_mod._client, "chat", _recording_chat(replies, seen))
+    monkeypatch.setattr(local_llm, "chat", _recording_chat(replies, seen))
     state = _state("더 자세히 얘기해볼래")
     state["history"] = _HISTORY
     out = await router_mod.router_node(state)
@@ -270,7 +258,7 @@ async def test_a_still_unclear_follow_up_falls_back_to_knowledge(
 ) -> None:
     seen: list[str] = []
     replies = ['{"route": "unclear"}', '{"route": "unclear"}']
-    monkeypatch.setattr(router_mod._client, "chat", _recording_chat(replies, seen))
+    monkeypatch.setattr(local_llm, "chat", _recording_chat(replies, seen))
     state = _state("더 자세히 얘기해볼래")
     state["history"] = _HISTORY
     out = await router_mod.router_node(state)
@@ -282,7 +270,7 @@ async def test_a_standalone_unclear_question_is_not_asked_twice(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     seen: list[str] = []
-    monkeypatch.setattr(router_mod._client, "chat", _recording_chat(['{"route": "unclear"}'], seen))
+    monkeypatch.setattr(local_llm, "chat", _recording_chat(['{"route": "unclear"}'], seen))
     state = _state("동아리방 열쇠는 보통 누가 관리하고 어디에 두나요?")
     state["history"] = _HISTORY
     out = await router_mod.router_node(state)

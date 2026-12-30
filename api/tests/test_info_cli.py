@@ -125,7 +125,7 @@ def test_a_failed_index_keeps_the_fee_file(
     _, fee = env
 
     def broken(path: Path, dry_run: bool = False) -> IngestReport:
-        raise RuntimeError("ollama down")
+        raise RuntimeError("local model down")
 
     monkeypatch.setattr(indexing, "run_ingest_file", broken)
     result = runner.invoke(app, ["info", "init", "--from", str(fee)])

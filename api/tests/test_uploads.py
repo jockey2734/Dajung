@@ -70,8 +70,8 @@ def _chat_dependencies_ok(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture(autouse=True)
 def _fake_picture_reader(monkeypatch: pytest.MonkeyPatch) -> list[bytes]:
-    # Never call Ollama from tests; a picture reads as fixed text.
-    # 테스트에서 Ollama를 부르지 않는다. 사진은 고정 글로 읽힌다.
+    # Never call the local model from tests; a picture reads as fixed text.
+    # 테스트에서 로컬 모델을 부르지 않는다. 사진은 고정 글로 읽힌다.
     seen: list[bytes] = []
 
     def fake_read(data: bytes) -> str:

@@ -26,8 +26,8 @@ describe("admin pulse (2026-12-13)", () => {
   });
 
   it("names the parts that are down", () => {
-    expect(downParts({ status: "ok", db: "ok", qdrant: "ok", ollama: "ok" })).toEqual([]);
-    expect(downParts({ status: "degraded", db: "ok", qdrant: "down", ollama: "down" })).toEqual([
+    expect(downParts({ status: "ok", db: "ok", qdrant: "ok", local_llm: "ok" })).toEqual([]);
+    expect(downParts({ status: "degraded", db: "ok", qdrant: "down", local_llm: "down" })).toEqual([
       "검색 색인",
       "로컬 모델",
     ]);

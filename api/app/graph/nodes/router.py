@@ -1,8 +1,8 @@
-"""Router node — 3-way classification via local Ollama (Dajung.md §8.14).
+"""Router node — 3-way classification via the local model (Dajung.md §8.14).
 
-라우터 노드 — 로컬 Ollama 3분류 (Dajung.md §8.14).
-Fallback ladder: JSON parse retry → keyword heuristic on any Ollama failure.
-폴백 사다리: JSON 파싱 재시도 → Ollama 실패 시 키워드 휴리스틱.
+라우터 노드 — 로컬 모델 3분류 (Dajung.md §8.14).
+Fallback ladder: JSON parse retry → keyword heuristic on any model failure.
+폴백 사다리: JSON 파싱 재시도 → 모델 실패 시 키워드 휴리스틱.
 """
 
 from __future__ import annotations
@@ -20,15 +20,13 @@ from api.app.core.logging import get_logger
 from api.app.graph.followup import followup_search_text
 from api.app.graph.history import latest_user_question
 from api.app.graph.state import Route, State
-from api.app.llm.ollama_client import OllamaClient
+from api.app.llm import local_llm
 
 log = get_logger(__name__)
 
 # One request at a time on the single 8GB GPU (ARCHITECTURE.md §7).
 # 단일 8GB GPU라 한 번에 한 요청만 (ARCHITECTURE.md §7).
 _gpu_lock = asyncio.Lock()
-
-_client = OllamaClient(host=settings.ollama_base_url)
 
 _JSON_BLOB = re.compile(r"\{.*\}", re.DOTALL)
 _HANDOVER_HINT = re.compile(r"인수인계|물려받|신임|처음 맡")
@@ -72,9 +70,9 @@ def parse_router_json(raw: str) -> dict[str, Any]:
 
 
 def keyword_route(question: str) -> Route:
-    """Offline fallback when Ollama is down (Dajung.md §8.14).
+    """Offline fallback when the local model is down (Dajung.md §8.14).
 
-    Ollama 다운 시 오프라인 폴백 (Dajung.md §8.14).
+    로컬 모델 다운 시 오프라인 폴백 (Dajung.md §8.14).
     """
     return Route.HANDOVER_QUERY if _HANDOVER_HINT.search(question) else Route.KNOWLEDGE_QUERY
 
@@ -93,8 +91,7 @@ async def _classify(query: str, previous_question_line: str, current: datetime) 
     """
     async with _gpu_lock:
         raw = await asyncio.wait_for(
-            _client.chat(
-                model=settings.router_model,
+            local_llm.chat(
                 messages=[
                     {
                         "role": "user",
@@ -109,11 +106,8 @@ async def _classify(query: str, previous_question_line: str, current: datetime) 
                         ),
                     }
                 ],
-                format="json",
-                # Deterministic and thinking-free, as in the 2026-11-04 comparison.
-                # 2026-11-04 비교와 같이 결정적·생각 없음.
+                json_mode=True,
                 temperature=0.0,
-                think=False,
             ),
             timeout=settings.router_timeout_s,
         )
@@ -128,11 +122,11 @@ async def router_node(state: State) -> dict[str, Any]:
     assert "query" in state
     query = state["query"]
 
-    # A route picked for this turn (chat selector, CLI --route) skips Ollama (§8.2). Only
+    # A route picked for this turn (chat selector, CLI --route) skips the model (§8.2). Only
     # forced_route counts: `route` is the last turn's, kept by the session checkpoint
     # (live 2026-12-06: one handover answer forced the next 7 turns). Hints are cleared
     # for the same reason.
-    # 이번 턴에 고른 라우트(채팅 선택, CLI --route)면 Ollama를 건너뛴다 (§8.2).
+    # 이번 턴에 고른 라우트(채팅 선택, CLI --route)면 모델을 건너뛴다 (§8.2).
     # forced_route만 본다: `route`는 세션 체크포인트가 보존한 직전 턴 값이다(2026-12-06
     # 실측: 인수인계 답 한 번이 이어진 7턴을 강제). 같은 이유로 힌트도 비운다.
     forced = state.get("forced_route")

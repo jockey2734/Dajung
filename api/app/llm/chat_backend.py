@@ -1,11 +1,11 @@
-"""Who writes chat replies: Claude over the Anthropic API or the local Ollama model.
+"""Who writes chat replies: Claude over the Anthropic API or the local model.
 
-채팅 응답을 누가 쓰는가: Anthropic API의 Claude 또는 로컬 Ollama 모델.
+채팅 응답을 누가 쓰는가: Anthropic API의 Claude 또는 로컬 모델.
 settings.answer_backend: "anthropic" (default) passes every call to anthropic_client;
-"local" sends it to settings.local_answer_model, so nothing leaves the server. Callers
+"local" sends it to the local model, so nothing leaves the server. Callers
 keep picking Claude models; answer_model() names the model that will really reply.
 settings.answer_backend: "anthropic"(기본)은 모든 호출을 anthropic_client로 넘기고,
-"local"은 settings.local_answer_model로 보내 서버 밖으로 나가는 것이 없다. 호출부는
+"local"은 로컬 모델로 보내 서버 밖으로 나가는 것이 없다. 호출부는
 그대로 Claude 모델을 고르고, answer_model()이 실제로 답할 모델 이름을 알려 준다.
 """
 
@@ -15,7 +15,7 @@ from typing import Any
 
 from api.app.core.config import AnswerBackend, Effort, settings
 from api.app.core.logging import get_logger
-from api.app.llm import anthropic_client, llama_cpp_client, ollama_client
+from api.app.llm import anthropic_client, local_llm
 from api.app.llm.invented_basis import drop_invented_basis
 from api.app.llm.number_spacing import fix_number_spacing
 from api.app.llm.stray_words import LANGUAGE_RULE, accept_repair, repair_prompt, stray_words
@@ -36,21 +36,17 @@ def answer_model(model: str, backend: AnswerBackend | None = None) -> str:
 
     호출부가 `model`을 요청했을 때 실제로 답할 모델.
     """
-    if _backend(backend) != "local":
-        return model
-    return settings.llama_cpp_model if llama_cpp_client.enabled() else settings.local_answer_model
+    return settings.llama_cpp_model if _backend(backend) == "local" else model
 
 
 def provider_of(model_name: str) -> str:
-    """Provider label stored with each reply: anthropic, llama_cpp, ollama or none.
+    """Provider label stored with each reply: anthropic, llama_cpp or none.
 
-    응답마다 저장하는 제공자 이름: anthropic, llama_cpp, ollama, none.
+    응답마다 저장하는 제공자 이름: anthropic, llama_cpp, none.
     """
     if model_name in ("", "none"):
         return "none"
-    if model_name.startswith("claude-"):
-        return "anthropic"
-    return "llama_cpp" if model_name == settings.llama_cpp_model else "ollama"
+    return "anthropic" if model_name.startswith("claude-") else "llama_cpp"
 
 
 def web_search_available() -> bool:
@@ -110,9 +106,7 @@ def _drop_invented_basis(answer: str, prompt: str) -> str:
 
 
 def _local_chat(system: str, prompt: str, max_tokens: int, temperature: float) -> str:
-    return ollama_client.chat_once(
-        settings.ollama_base_url,
-        settings.local_answer_model,
+    return local_llm.chat_once(
         prompt,
         system=system,
         max_tokens=max_tokens,
@@ -148,9 +142,9 @@ def _fit(system: str, user_text: str) -> str:
     """Cut the prompt's tail so system + prompt stay under the local cap.
 
     system + 프롬프트가 로컬 상한을 넘지 않도록 프롬프트 끝을 자른다.
-    Ollama would cut silently, and from the front (the rules); the tail holds the
+    The server refuses a prompt that does not fit its context; the tail holds the
     lowest-ranked sources. Only sizes are logged — the prompt holds club documents.
-    Ollama는 말없이, 그것도 앞(규칙)부터 자른다. 끝에는 순위가 가장 낮은 자료가 있다.
+    서버는 컨텍스트에 안 들어가는 프롬프트를 거절한다. 끝에는 순위가 가장 낮은 자료가 있다.
     프롬프트에 동아리 문서가 들어 있어 크기만 로그에 남긴다.
     """
     cap = settings.local_answer_max_prompt_chars

@@ -11,7 +11,7 @@ import httpx
 import pytest
 
 from api.app.core.config import settings
-from api.app.llm import anthropic_client, chat_backend, ollama_client
+from api.app.llm import anthropic_client, chat_backend, local_llm
 from api.app.llm.stray_words import LANGUAGE_RULE
 
 _BLOCKS: list[dict[str, Any]] = [
@@ -28,12 +28,12 @@ def _never(*args: Any, **kwargs: Any) -> str:
 def _local(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
     calls: list[dict[str, Any]] = []
 
-    def fake_chat_once(host: str, model: str, prompt: str, **kwargs: Any) -> str:
-        calls.append({"host": host, "model": model, "prompt": prompt, **kwargs})
+    def fake_chat_once(prompt: str, **kwargs: Any) -> str:
+        calls.append({"prompt": prompt, **kwargs})
         return "로컬 답."
 
     monkeypatch.setattr(settings, "answer_backend", "local")
-    monkeypatch.setattr(ollama_client, "chat_once", fake_chat_once)
+    monkeypatch.setattr(local_llm, "chat_once", fake_chat_once)
     monkeypatch.setattr(anthropic_client, "complete", _never)
     return calls
 
@@ -46,7 +46,7 @@ def test_anthropic_backend_passes_the_call_through(monkeypatch: pytest.MonkeyPat
         return "클로드 답."
 
     monkeypatch.setattr(anthropic_client, "complete", fake_complete)
-    monkeypatch.setattr(ollama_client, "chat_once", _never)
+    monkeypatch.setattr(local_llm, "chat_once", _never)
     out = chat_backend.complete("claude-sonnet-5-5", _BLOCKS, "질문", 4096, "high")
     assert out == "클로드 답."
     assert seen == [("claude-sonnet-5-5", _BLOCKS, "질문", 4096, "high")]
@@ -60,8 +60,6 @@ def test_local_backend_sends_rules_as_system_to_the_local_model(
     assert out == "로컬 답."
     assert calls == [
         {
-            "host": settings.ollama_base_url,
-            "model": settings.local_answer_model,
             "prompt": "질문",
             "system": f"톤\n\n규칙\n\n{LANGUAGE_RULE}",
             "max_tokens": 200,
@@ -101,7 +99,7 @@ def test_local_prompt_under_the_cap_is_untouched(monkeypatch: pytest.MonkeyPatch
 
 @pytest.mark.parametrize(
     ("backend", "expected"),
-    [("anthropic", "claude-sonnet-5-5"), ("local", "qwen3.5:9b")],
+    [("anthropic", "claude-sonnet-5-5"), ("local", settings.llama_cpp_model)],
 )
 def test_answer_model_names_the_model_that_will_reply(
     monkeypatch: pytest.MonkeyPatch, backend: str, expected: str
@@ -112,7 +110,7 @@ def test_answer_model_names_the_model_that_will_reply(
 
 @pytest.mark.parametrize(
     ("model", "provider"),
-    [("claude-haiku-5-5", "anthropic"), ("qwen3.5:9b", "ollama"), ("none", "none"), ("", "none")],
+    [("claude-haiku-5-5", "anthropic"), ("gemma-4", "llama_cpp"), ("none", "none"), ("", "none")],
 )
 def test_provider_of(model: str, provider: str) -> None:
     assert chat_backend.provider_of(model) == provider
@@ -132,12 +130,12 @@ def _local_replies(monkeypatch: pytest.MonkeyPatch, *replies: str) -> list[dict[
     calls: list[dict[str, Any]] = []
     queue = list(replies)
 
-    def fake_chat_once(host: str, model: str, prompt: str, **kwargs: Any) -> str:
+    def fake_chat_once(prompt: str, **kwargs: Any) -> str:
         calls.append({"prompt": prompt, **kwargs})
         return queue.pop(0)
 
     monkeypatch.setattr(settings, "answer_backend", "local")
-    monkeypatch.setattr(ollama_client, "chat_once", fake_chat_once)
+    monkeypatch.setattr(local_llm, "chat_once", fake_chat_once)
     return calls
 
 
@@ -178,20 +176,20 @@ def test_failed_repair_keeps_the_answer(monkeypatch: pytest.MonkeyPatch) -> None
     original = "커피冲泡 시 벽면을 보세요 [1]."
     replies = iter([original])
 
-    def fake_chat_once(host: str, model: str, prompt: str, **kwargs: Any) -> str:
+    def fake_chat_once(prompt: str, **kwargs: Any) -> str:
         try:
             return next(replies)
         except StopIteration:
             raise httpx.ReadTimeout("slow") from None
 
     monkeypatch.setattr(settings, "answer_backend", "local")
-    monkeypatch.setattr(ollama_client, "chat_once", fake_chat_once)
+    monkeypatch.setattr(local_llm, "chat_once", fake_chat_once)
     assert chat_backend.complete("m", _BLOCKS, _SOURCES, 300) == original
 
 
 def test_anthropic_answers_are_never_checked(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(anthropic_client, "complete", lambda *args: "茶情 그대로.")
-    monkeypatch.setattr(ollama_client, "chat_once", _never)
+    monkeypatch.setattr(local_llm, "chat_once", _never)
     assert chat_backend.complete("claude-sonnet-5-5", _BLOCKS, "질문", 100) == "茶情 그대로."
 
 
@@ -204,7 +202,7 @@ def test_turn_backend_overrides_the_local_setting(monkeypatch: pytest.MonkeyPatc
 
     monkeypatch.setattr(settings, "answer_backend", "local")
     monkeypatch.setattr(anthropic_client, "complete", fake_complete)
-    monkeypatch.setattr(ollama_client, "chat_once", _never)
+    monkeypatch.setattr(local_llm, "chat_once", _never)
     out = chat_backend.complete("claude-haiku-5-5", _BLOCKS, "질문", 200, None, backend="anthropic")
     assert out == "클로드 답."
     assert seen == [("claude-haiku-5-5", _BLOCKS, "질문", 200, None)]
@@ -228,7 +226,7 @@ def test_answer_model_follows_the_turn_backend(
     monkeypatch: pytest.MonkeyPatch, setting: str, backend: str | None, local: bool
 ) -> None:
     monkeypatch.setattr(settings, "answer_backend", setting)
-    expected = settings.local_answer_model if local else "claude-sonnet-5-5"
+    expected = settings.llama_cpp_model if local else "claude-sonnet-5-5"
     assert chat_backend.answer_model("claude-sonnet-5-5", backend) == expected  # type: ignore[arg-type]
 
 
@@ -240,7 +238,7 @@ def test_local_answer_loses_authority_the_material_never_named(
     monkeypatch.setattr(settings, "answer_backend", "local")
     monkeypatch.setattr(anthropic_client, "complete", _never)
     monkeypatch.setattr(
-        ollama_client, "chat_once", lambda *a, **k: "동아리 규약상 물은 90℃로 씁니다 [1]."
+        local_llm, "chat_once", lambda *a, **k: "동아리 규약상 물은 90℃로 씁니다 [1]."
     )
     blocks: list[dict[str, Any]] = [{"type": "text", "text": "동아리 규약을 기준으로"}]
     out = chat_backend.complete("m", blocks, "[1] 물은 90℃", 200, None)
@@ -250,6 +248,6 @@ def test_local_answer_loses_authority_the_material_never_named(
 def test_anthropic_answers_are_left_alone(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(settings, "answer_backend", "anthropic")
     monkeypatch.setattr(anthropic_client, "complete", lambda *a, **k: "동아리 규약상 그렇습니다.")
-    monkeypatch.setattr(ollama_client, "chat_once", _never)
+    monkeypatch.setattr(local_llm, "chat_once", _never)
     out = chat_backend.complete("m", _BLOCKS, "질문", 200, None)
     assert out == "동아리 규약상 그렇습니다."

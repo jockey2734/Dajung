@@ -2,9 +2,9 @@
 
 로컬 비전 모델로 텍스트 없는 PDF 쪽을 판독한다 (ADR-030 개정, 2026-12-01).
 Each page is drawn to PNG with its long side at pdf_ocr_max_side_px and transcribed
-by settings.pdf_ocr_model through Ollama — nothing leaves the server. Vision models
+by the local model — nothing leaves the server. Vision models
 can misread, so callers mark the result as OCR.
-쪽마다 긴 변을 pdf_ocr_max_side_px로 맞춘 PNG로 그려 Ollama의 settings.pdf_ocr_model이
+쪽마다 긴 변을 pdf_ocr_max_side_px로 맞춘 PNG로 그려 로컬 모델이
 옮겨 적는다 — 서버 밖으로 나가는 것은 없다. 비전 모델은 잘못 읽을 수 있으므로
 호출부가 결과를 OCR로 표시한다.
 """
@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from api.app.core.config import settings
-from api.app.llm import ollama_client
+from api.app.llm import local_llm
 
 # Tuned on a synthetic Korean slide (2026-12-01): without the spacing and table rules
 # the model dropped every space and wrapped plain lines in a table.
@@ -92,9 +92,7 @@ def ocr_pdf_pages(path: Path) -> list[str]:
             )
         for number, page in enumerate(doc, start=1):
             try:
-                reply = ollama_client.chat_once(
-                    settings.ollama_base_url,
-                    settings.pdf_ocr_model,
+                reply = local_llm.chat_once(
                     OCR_PROMPT,
                     max_tokens=settings.max_tokens_ocr,
                     timeout_s=settings.pdf_ocr_timeout_s,
@@ -138,9 +136,7 @@ def read_picture(data: bytes) -> str:
     except Exception as exc:
         raise OcrError(f"picture decode failed: {type(exc).__name__}") from exc
     try:
-        reply = ollama_client.chat_once(
-            settings.ollama_base_url,
-            settings.pdf_ocr_model,
+        reply = local_llm.chat_once(
             PICTURE_PROMPT,
             max_tokens=settings.max_tokens_ocr,
             timeout_s=settings.picture_read_timeout_s,

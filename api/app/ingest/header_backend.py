@@ -1,10 +1,10 @@
 """Which model writes ingest headers, and whether it can run now (ADR-031).
 
 ingest 헤더를 어느 모델이 쓰는지, 지금 쓸 수 있는지 (ADR-031).
-settings.header_backend: "local" = Ollama header_model (default, nothing leaves the
+settings.header_backend: "local" = the local model (default, nothing leaves the
 server), "haiku" = model_haiku over the Anthropic API (set by hand only), "off" = no
 model — headers keep the metadata line only.
-settings.header_backend: "local" = Ollama header_model (기본, 서버 밖으로 나가는 것
+settings.header_backend: "local" = 로컬 모델 (기본, 서버 밖으로 나가는 것
 없음), "haiku" = Anthropic API의 model_haiku (손으로 설정할 때만), "off" = 모델 없음
 — 헤더는 메타데이터 줄만 남는다.
 """
@@ -12,7 +12,7 @@ settings.header_backend: "local" = Ollama header_model (기본, 서버 밖으로
 from __future__ import annotations
 
 from api.app.core.config import settings
-from api.app.llm import ollama_client
+from api.app.llm import local_llm
 from api.app.llm.anthropic_client import complete
 
 
@@ -45,20 +45,13 @@ def check_header_backend() -> None:
             )
         return
     try:
-        pulled = ollama_client.has_model(
-            settings.ollama_base_url,
-            settings.header_model,
-            timeout_s=settings.health_probe_timeout_s,
-        )
+        ready = local_llm.is_ready(timeout_s=settings.health_probe_timeout_s)
     except Exception as exc:
-        raise HeaderBackendUnavailableError(f"Ollama unreachable: {type(exc).__name__}") from exc
-    if not pulled and settings.local_llm_backend == "llama_cpp":
-        raise HeaderBackendUnavailableError("the llm server is not ready")
-    if not pulled:
         raise HeaderBackendUnavailableError(
-            f"model {settings.header_model} is not pulled — "
-            f"run: ollama pull {settings.header_model}"
-        )
+            f"local model unreachable: {type(exc).__name__}"
+        ) from exc
+    if not ready:
+        raise HeaderBackendUnavailableError("local model is not ready")
 
 
 def generate_text(prompt: str) -> str:
@@ -75,9 +68,7 @@ def generate_text(prompt: str) -> str:
         raise HeaderGenerationError("header backend is off")
     try:
         if backend == "local":
-            text = ollama_client.chat_once(
-                settings.ollama_base_url,
-                settings.header_model,
+            text = local_llm.chat_once(
                 prompt,
                 max_tokens=settings.max_tokens_header,
                 timeout_s=settings.header_timeout_s,

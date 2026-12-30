@@ -1,6 +1,6 @@
-"""Pull candidate club facts out of one turn with local qwen (note-suggestions §3).
+"""Pull candidate club facts out of one turn with the local model (note-suggestions §3).
 
-턴 하나에서 로컬 qwen으로 동아리 사실 후보를 뽑는다 (노트 제안 설계 §3).
+턴 하나에서 로컬 모델로 동아리 사실 후보를 뽑는다 (노트 제안 설계 §3).
 Only people's own words (the question and the 👎 reason) count as a source; the
 answer is shown for context but is AI text, so a model mistake cannot flow back
 into a note. Every candidate is filtered for people's names in code as well.
@@ -17,7 +17,7 @@ from html import escape
 
 from api.app.core.config import settings
 from api.app.core.logging import get_logger
-from api.app.llm import ollama_client
+from api.app.llm import local_llm
 from api.app.suggestions.collect import Turn
 
 log = get_logger(__name__)
@@ -87,14 +87,12 @@ def mentions_a_name(text: str, names: set[str]) -> bool:
 
 
 def extract_facts(turn: Turn, names: set[str]) -> list[Fact]:
-    """One local qwen call for one turn; a failed call yields no facts.
+    """One local model call for one turn; a failed call yields no facts.
 
-    턴 하나에 로컬 qwen 호출 한 번. 호출이 실패하면 사실 없음.
+    턴 하나에 로컬 모델 호출 한 번. 호출이 실패하면 사실 없음.
     """
     try:
-        reply = ollama_client.chat_once(
-            settings.ollama_base_url,
-            settings.local_answer_model,
+        reply = local_llm.chat_once(
             build_user_text(turn),
             system=load_prompt(),
             max_tokens=settings.max_tokens_suggestions,

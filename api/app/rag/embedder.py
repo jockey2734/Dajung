@@ -79,8 +79,8 @@ def _load_model(model_name: str = DEFAULT_MODEL) -> BGEM3FlagModel:
 
     임베딩 모델을 한 번만 로드해 캐시한다.
     """
-    # CPU-only by design — the GPU is reserved for Ollama (ARCHITECTURE.md §7).
-    # 설계상 CPU 전용 — GPU는 Ollama가 전담한다 (ARCHITECTURE.md §7).
+    # CPU-only by design — the GPU is reserved for the local model (ARCHITECTURE.md §7).
+    # 설계상 CPU 전용 — GPU는 로컬 모델과 리랭커가 전담한다 (ARCHITECTURE.md §7).
     # fp16 is a GPU optimization; keep fp32 on CPU (decided 2026-07-02).
     # fp16은 GPU 최적화라 CPU에서는 fp32를 쓴다 (2026-07-02 확정).
     return BGEM3FlagModel(model_name, use_fp16=False, devices="cpu")

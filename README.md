@@ -4,7 +4,7 @@
 
 - **문제** — 동아리 운영진은 1년마다 바뀌고, 그때마다 운영 노하우·예산 근거·인수인계 내용이 사라졌다.
 - **만든 것** — 동아리 자료를 근거로 인용하며 답하는 운영진용 AI. 설계·개발·운영을 혼자 맡았다 (2026.07–, 동아리 서버에서 실제 운영 중).
-- **비용** — 답변은 무료 로컬 모델(`qwen3.5:9b`)이 기본이고, 로컬이 연속으로 실패할 때만 운영진 계정에 한해 30분 동안 유료 모델로 바꾼다. 창은 늘어나지 않아 비용 상한을 미리 알 수 있다 ([ADR-033](docs/ADR/ADR-033-paid-fallback.md)).
+- **비용** — 답변은 무료 로컬 모델(Gemma 4)이 기본이고, 로컬이 연속으로 실패할 때만 운영진 계정에 한해 30분 동안 유료 모델로 바꾼다. 창은 늘어나지 않아 비용 상한을 미리 알 수 있다 ([ADR-033](docs/ADR/ADR-033-paid-fallback.md)).
 - **보안** — 문서 색인은 외부 호출 없이 서버 안에서 끝나고, 권한 밖 문서는 AI에 닿기 전에 걸러진다. 명부·영수증·사건 기록은 아예 색인하지 않는다.
 - **판단 기록** — 외화 가격 질문에는 한국수출입은행 환율을 붙이고 조회에 실패하면 추정하지 않는다 ([ADR-028](docs/ADR/ADR-028-exchange-rate.md)). 이런 설계 결정은 모두 ADR로 남겼다. 다음 단계는 운영진 승인(HITL)을 거치는 예산안 작성 에이전트다.
 
@@ -18,26 +18,26 @@
 
 ## Status · 현재 상태
 
-**EN** — MVP1 web serving complete: SSE chat with cited RAG answers, session history context, a consent-gated web-search fallback (Anthropic backend only), a three-tier admin surface (accounts, president transfer, invitations, semester rosters, document management, per-account daily question limits), an in-app usage guide, and PWA packaging. Normal club members can sign in too; their answers come only from the curated tea, coffee, equipment and club-basics notes — no other club documents ([ADR-034](docs/ADR/ADR-034-member-role.md)). Answers run on the local model by default on the club's server; when local answers keep failing for an executive account, that account gets Claude for a short window ([ADR-033](docs/ADR/ADR-033-paid-fallback.md)). The club archive is indexed with zero external calls: one local model (`qwen3.5:9b` on Ollama) routes questions, writes the contextual-retrieval headers ([ADR-031](docs/ADR/ADR-031-local-headers-and-document-graph.md)) and reads scanned PDFs page by page ([ADR-030](docs/ADR/ADR-030-pdf-parser-opendataloader.md)). A reviewed-list document graph (other names for the same thing, newest edition of a series — ADR-031) is rebuilt after every ingest and widens the search text at question time. Next: the MVP2 budget-drafting agent with human-in-the-loop approval.
+**EN** — MVP1 web serving complete: SSE chat with cited RAG answers, session history context, a consent-gated web-search fallback (Anthropic backend only), a three-tier admin surface (accounts, president transfer, invitations, semester rosters, document management, per-account daily question limits), an in-app usage guide, and PWA packaging. Normal club members can sign in too; their answers come only from the curated tea, coffee, equipment and club-basics notes — no other club documents ([ADR-034](docs/ADR/ADR-034-member-role.md)). Answers run on the local model by default on the club's server; when local answers keep failing for an executive account, that account gets Claude for a short window ([ADR-033](docs/ADR/ADR-033-paid-fallback.md)). The club archive is indexed with zero external calls: one local model (`gemma-4-26B-A4B-it-qat-UD-Q4_K_XL` on llama.cpp, [ADR-043](docs/ADR/ADR-043-llama-cpp-moe-model.md)) routes questions, writes the contextual-retrieval headers ([ADR-031](docs/ADR/ADR-031-local-headers-and-document-graph.md)) and reads scanned PDFs page by page ([ADR-030](docs/ADR/ADR-030-pdf-parser-opendataloader.md)). A reviewed-list document graph (other names for the same thing, newest edition of a series — ADR-031) is rebuilt after every ingest and widens the search text at question time. Next: the MVP2 budget-drafting agent with human-in-the-loop approval.
 
-**KO** — MVP1 웹 서빙 완료: 인용 포함 RAG 답변의 SSE 채팅, 세션 히스토리 맥락, 사용자 동의 기반 웹 검색 폴백(Anthropic 백엔드에서만), 3계층 관리자 기능(계정·회장 이양·통과번호·학기 명단·문서 관리·계정별 하루 질문 한도), 앱 안 이용 안내, PWA 패키징. 일반 부원도 로그인할 수 있으며, 차·커피·도구·동아리 기본 정보 정리 노트로만 답을 받는다 — 그 밖의 동아리 자료는 보지 않는다([ADR-034](docs/ADR/ADR-034-member-role.md)). 동아리 서버는 답변을 로컬 모델로 돌리고, 집행부 계정의 로컬 답이 거듭 실패하면 그 계정만 잠시 Claude로 답한다([ADR-033](docs/ADR/ADR-033-paid-fallback.md)). 동아리 자료 색인은 외부 호출 0회로 끝났다: 로컬 모델 하나(Ollama의 `qwen3.5:9b`)가 질문 라우팅, Contextual Retrieval 헤더 작성([ADR-031](docs/ADR/ADR-031-local-headers-and-document-graph.md)), 스캔 PDF 쪽별 판독([ADR-030](docs/ADR/ADR-030-pdf-parser-opendataloader.md))을 맡는다. 사람이 검토한 목록 기반 문서 그래프(같은 대상의 다른 이름, 시리즈 문서의 최신 판 — ADR-031)는 ingest마다 다시 만들어지고 질문 시점에 검색 문장을 넓힌다. 다음: 운영진 승인 루프(HITL)를 갖춘 MVP2 예산안 에이전트.
+**KO** — MVP1 웹 서빙 완료: 인용 포함 RAG 답변의 SSE 채팅, 세션 히스토리 맥락, 사용자 동의 기반 웹 검색 폴백(Anthropic 백엔드에서만), 3계층 관리자 기능(계정·회장 이양·통과번호·학기 명단·문서 관리·계정별 하루 질문 한도), 앱 안 이용 안내, PWA 패키징. 일반 부원도 로그인할 수 있으며, 차·커피·도구·동아리 기본 정보 정리 노트로만 답을 받는다 — 그 밖의 동아리 자료는 보지 않는다([ADR-034](docs/ADR/ADR-034-member-role.md)). 동아리 서버는 답변을 로컬 모델로 돌리고, 집행부 계정의 로컬 답이 거듭 실패하면 그 계정만 잠시 Claude로 답한다([ADR-033](docs/ADR/ADR-033-paid-fallback.md)). 동아리 자료 색인은 외부 호출 0회로 끝났다: 로컬 모델 하나(llama.cpp의 `gemma-4-26B-A4B-it-qat-UD-Q4_K_XL`, [ADR-043](docs/ADR/ADR-043-llama-cpp-moe-model.md))가 질문 라우팅, Contextual Retrieval 헤더 작성([ADR-031](docs/ADR/ADR-031-local-headers-and-document-graph.md)), 스캔 PDF 쪽별 판독([ADR-030](docs/ADR/ADR-030-pdf-parser-opendataloader.md))을 맡는다. 사람이 검토한 목록 기반 문서 그래프(같은 대상의 다른 이름, 시리즈 문서의 최신 판 — ADR-031)는 ingest마다 다시 만들어지고 질문 시점에 검색 문장을 넓힌다. 다음: 운영진 승인 루프(HITL)를 갖춘 MVP2 예산안 에이전트.
 
 ## Architecture · 아키텍처
 
 ### Service topology · 서비스 토폴로지
 
-**EN** — Only Caddy publishes a port, HTTPS 443 only (no plain HTTP); the dev overlay `compose.dev.yml` adds localhost-only ports (and keeps Caddy on localhost), the live overlay `compose.live.yml` runs the production web build behind a public Caddy, and every other service stays on the internal network. One GPU is shared by Ollama and the reranker service. The api container has no GPU, so BGE-M3 embeddings run on its CPU inside the api process (weights in the `hf_cache` volume, which also holds the reranker's CPU fallback model). The reranker is a llama.cpp GPU service; if it fails, the api scores on the CPU instead ([ADR-032](docs/ADR/ADR-032-gpu-reranker-service.md)).
+**EN** — Only Caddy publishes a port, HTTPS 443 only (no plain HTTP); the dev overlay `compose.dev.yml` adds localhost-only ports (and keeps Caddy on localhost), the live overlay `compose.live.yml` runs the production web build behind a public Caddy, and every other service stays on the internal network. One GPU is shared by the local model (`llm`) and the reranker service. The api container has no GPU, so BGE-M3 embeddings run on its CPU inside the api process (weights in the `hf_cache` volume, which also holds the reranker's CPU fallback model). The reranker is a llama.cpp GPU service; if it fails, the api scores on the CPU instead ([ADR-032](docs/ADR/ADR-032-gpu-reranker-service.md)).
 
 Outbound calls:
-- **Anthropic API** — writes answers when `DAJUNG_ANSWER_BACKEND=anthropic` (the code default) or during an executive's paid-fallback window, and runs web search. It receives the question, recent chat turns, the user's memory note and the retrieved passages. With `DAJUNG_ANSWER_BACKEND=local` (the club's server) answers come from Ollama and web search is off.
+- **Anthropic API** — writes answers when `DAJUNG_ANSWER_BACKEND=anthropic` (the code default) or during an executive's paid-fallback window, and runs web search. It receives the question, recent chat turns, the user's memory note and the retrieved passages. With `DAJUNG_ANSWER_BACKEND=local` (the club's server) answers come from the local model and web search is off.
 - **Korea Eximbank exchange-rate API** — only when a question needs a foreign price; sends the API key and a date, no chat text ([ADR-028](docs/ADR/ADR-028-exchange-rate.md)).
 - **Hugging Face Hub** — model files when the api loads BGE-M3; no club data.
 - **Let's Encrypt** — Caddy's TLS certificate when `PUBLIC_HOST` is a real domain.
 
-**KO** — 포트는 Caddy만 공개한다(HTTPS 443만, 평문 HTTP 없음). 개발용 `compose.dev.yml`은 localhost 전용 포트를 더하고(Caddy도 localhost), 라이브용 `compose.live.yml`은 공개 Caddy 뒤에서 운영 빌드 web을 돌린다, 나머지 서비스는 내부 네트워크 전용이다. GPU 하나를 Ollama와 리랭커 서비스가 나눠 쓴다. api 컨테이너에는 GPU가 없어 BGE-M3 임베딩은 api 프로세스 안에서 CPU로 돈다(가중치는 `hf_cache` 볼륨, 리랭커의 CPU 대체 모델도 여기). 리랭커는 llama.cpp GPU 서비스이며, 실패하면 api가 CPU로 점수를 낸다([ADR-032](docs/ADR/ADR-032-gpu-reranker-service.md)).
+**KO** — 포트는 Caddy만 공개한다(HTTPS 443만, 평문 HTTP 없음). 개발용 `compose.dev.yml`은 localhost 전용 포트를 더하고(Caddy도 localhost), 라이브용 `compose.live.yml`은 공개 Caddy 뒤에서 운영 빌드 web을 돌린다, 나머지 서비스는 내부 네트워크 전용이다. GPU 하나를 로컬 모델(`llm`)과 리랭커 서비스가 나눠 쓴다. api 컨테이너에는 GPU가 없어 BGE-M3 임베딩은 api 프로세스 안에서 CPU로 돈다(가중치는 `hf_cache` 볼륨, 리랭커의 CPU 대체 모델도 여기). 리랭커는 llama.cpp GPU 서비스이며, 실패하면 api가 CPU로 점수를 낸다([ADR-032](docs/ADR/ADR-032-gpu-reranker-service.md)).
 
 밖으로 나가는 호출:
-- **Anthropic API** — `DAJUNG_ANSWER_BACKEND=anthropic`(코드 기본값)이거나 집행부 유료 대체 창일 때 답변을 쓰고, 웹 검색을 한다. 질문·최근 대화·사용자 메모·검색된 단락을 받는다. `DAJUNG_ANSWER_BACKEND=local`(동아리 서버)이면 답변은 Ollama가 쓰고 웹 검색은 꺼진다.
+- **Anthropic API** — `DAJUNG_ANSWER_BACKEND=anthropic`(코드 기본값)이거나 집행부 유료 대체 창일 때 답변을 쓰고, 웹 검색을 한다. 질문·최근 대화·사용자 메모·검색된 단락을 받는다. `DAJUNG_ANSWER_BACKEND=local`(동아리 서버)이면 답변은 로컬 모델이 쓰고 웹 검색은 꺼진다.
 - **한국수출입은행 환율 API** — 질문에 외화 가격이 필요할 때만. API 키와 날짜만 보내고 대화 내용은 보내지 않는다([ADR-028](docs/ADR/ADR-028-exchange-rate.md)).
 - **Hugging Face Hub** — api가 BGE-M3를 올릴 때 모델 파일. 동아리 자료는 보내지 않는다.
 - **Let's Encrypt** — `PUBLIC_HOST`가 실제 도메인일 때 Caddy의 TLS 인증서.
@@ -50,7 +50,7 @@ flowchart LR
     A --> P[(PostgreSQL)]
     A --> Q[(Qdrant)]
     subgraph GPU["one GPU"]
-        O["Ollama · qwen3.5:9b<br/>router · ingest headers · scan OCR<br/>answers (local backend)"]
+        O["llama.cpp · Gemma 4 26B-A4B<br/>router · ingest headers · scan OCR<br/>answers (local backend)"]
         RS["reranker · llama.cpp<br/>bge-reranker-v2-m3"]
     end
     A --> O
@@ -69,7 +69,7 @@ flowchart LR
 ```mermaid
 flowchart TD
     IN["query + mode"] --> M{mode}
-    M -->|"rag (default)"| R["router · local qwen3.5:9b"]
+    M -->|"rag (default)"| R["router · local Gemma 4"]
     M -->|"web (anthropic backend)"| WG["web_generate · Anthropic web search"]
     M -->|"plain · members' web turns"| PG["plain_generate · no evidence"]
     R -->|"knowledge_query · handover_query"| FL{"file_list<br/>which files exist?"}
@@ -98,16 +98,16 @@ flowchart TD
 
 ### LangGraph — nodes & state channels · 노드·상태 상세
 
-**EN** — The same graph with every node annotated: what it reads from and writes to the shared `State` (a `TypedDict`; keys are set only when present). On the `anthropic` backend the only local-LLM calls at question time are the router and the standalone-question rewrite; on the `local` backend every model call in the turn goes to `qwen3.5:9b`. `file_list`, `clarify`, `club_basics` and `offer_web` are deterministic (no LLM at all).
+**EN** — The same graph with every node annotated: what it reads from and writes to the shared `State` (a `TypedDict`; keys are set only when present). On the `anthropic` backend the only local-LLM calls at question time are the router and the standalone-question rewrite; on the `local` backend every model call in the turn goes to Gemma 4. `file_list`, `clarify`, `club_basics` and `offer_web` are deterministic (no LLM at all).
 
-**KO** — 같은 그래프를 노드별로 주석화한 버전: 공유 `State`(`TypedDict`, 키는 있을 때만 설정)에서 무엇을 읽고 무엇을 쓰는지. `anthropic` 백엔드에서 질문 시점의 로컬 LLM 호출은 라우터와 단독 질문 재작성뿐이고, `local` 백엔드에서는 턴의 모든 모델 호출이 `qwen3.5:9b`로 간다. `file_list`·`clarify`·`club_basics`·`offer_web`은 결정적 노드(LLM 없음)다.
+**KO** — 같은 그래프를 노드별로 주석화한 버전: 공유 `State`(`TypedDict`, 키는 있을 때만 설정)에서 무엇을 읽고 무엇을 쓰는지. `anthropic` 백엔드에서 질문 시점의 로컬 LLM 호출은 라우터와 단독 질문 재작성뿐이고, `local` 백엔드에서는 턴의 모든 모델 호출이 Gemma 4로 간다. `file_list`·`clarify`·`club_basics`·`offer_web`은 결정적 노드(LLM 없음)다.
 
 ```mermaid
 flowchart TD
     IN["State in · 입력<br/>query · user · mode<br/>+ history? · user_memory?"] --> M{"mode entry<br/>(no retrieval for web/plain)"}
-    M -->|rag| R["router — qwen3.5:9b (local, no thinking); forced_route skips the model (members: knowledge)<br/>reads: query, history(last user q), forced_route?<br/>writes: route (unclear → knowledge_query), retries=0, followup_query?,<br/>role_hint? · semester_hint? · topic_hint?"]
+    M -->|rag| R["router — Gemma 4 (local, no thinking); forced_route skips the model (members: knowledge)<br/>reads: query, history(last user q), forced_route?<br/>writes: route (unclear → knowledge_query), retries=0, followup_query?,<br/>role_hint? · semester_hint? · topic_hint?"]
     M -->|web| WG["web_generate — Sonnet + web_search tool (anthropic backend only)<br/>reads: query, history, user_memory<br/>writes: answer(+disclaimer), citations kind:web"]
-    M -->|plain| PG["plain_generate — Sonnet or local qwen, no tools<br/>reads: query, history, user_memory<br/>writes: answer(+disclaimer), citations=[]"]
+    M -->|plain| PG["plain_generate — Sonnet or local Gemma 4, no tools<br/>reads: query, history, user_memory<br/>writes: answer(+disclaimer), citations=[]"]
     R -->|"knowledge_query · handover_query"| FL["file_list — metadata only<br/>reads: query, user<br/>writes: file_list_hit, answer, reranked(listed files)"]
     R -.->|"unclear (no longer reached)"| CL["clarify — deterministic re-ask<br/>writes: answer(fixed), citations=[]"]
     FL -->|"file_list_hit"| CT
@@ -121,7 +121,7 @@ flowchart TD
     RR -.->|"top < threshold ∧ new search text"| RH
     RR -->|"top ≥ threshold"| FX["fx_context — Korea Eximbank rate when needed<br/>reads: query, reranked<br/>writes: fx_block?"]
     FX --> CB["club_basics — deterministic, ADR-040<br/>reads: question, reranked, route_after<br/>writes: reranked(+ club-basics note last, when the question asks about the club);<br/>cut turn about the club: reranked=[note], route_after=generate"]
-    CB --> G["generate — local qwen, or Haiku/Sonnet by complexity<br/>generate_handover — local qwen or Sonnet, + role_hint, semester_hint<br/>reads: query, question, reranked, kg_block, fx_block, rerank_borderline,<br/>history, user_memory<br/>closing reminder: brief/detail + line count · period · health · club lines<br/>writes: answer, model_used"]
+    CB --> G["generate — local Gemma 4, or Haiku/Sonnet by complexity<br/>generate_handover — local Gemma 4 or Sonnet, + role_hint, semester_hint<br/>reads: query, question, reranked, kg_block, fx_block, rerank_borderline,<br/>history, user_memory<br/>closing reminder: brief/detail + line count · period · health · club lines<br/>writes: answer, model_used"]
     RR -->|"no new search text ∧ top < threshold"| CB
     CB -->|"cut ∧ not about the club"| OW["offer_web — deterministic<br/>pick or topic-less question: fixed re-ask (any backend)<br/>anthropic: consent prompt, offer=web_search<br/>local: fixed 'not in the documents' answer"]
     G --> CT["cite — marker mapping<br/>reads: answer, reranked<br/>writes: citations kind:doc"]
@@ -148,13 +148,13 @@ flowchart TD
     MH -->|"new or changed"| P{parse}
     P -->|"docx · xlsx · pptx"| MD["MarkItDown"]
     P -->|pdf| ODL["opendataloader-pdf<br/>+ PyMuPDF page fallback"]
-    ODL -->|"no text layer"| OCR["local vision OCR · qwen3.5:9b<br/>page → PNG → text"]
+    ODL -->|"no text layer"| OCR["local vision OCR · Gemma 4<br/>page → PNG → text"]
     P -->|"md · txt · csv"| TXT["read as text<br/>+ YAML frontmatter (curated md)"]
     MD --> CH["chunk by format<br/>pages · slides · sections · row blocks"]
     ODL --> CH
     OCR --> CH
     TXT --> CH
-    CH --> H["header · qwen3.5:9b<br/>metadata line + doc description + chunk role, term list"]
+    CH --> H["header · Gemma 4<br/>metadata line + doc description + chunk role, term list"]
     H --> E["BGE-M3 dense + sparse<br/>CPU, inside the api process"]
     E --> Q[("Qdrant — the file's old chunks replaced")]
     Q --> MF["manifest — content hash saved"]
@@ -211,7 +211,7 @@ flowchart TD
 - Python 3.12 · uv · typer CLI · LangGraph · FastAPI · PostgreSQL 16
 - Qdrant (hybrid dense + sparse, RRF) · BGE-M3 (CPU, in the api process) / bge-reranker-v2-m3 (GPU via llama.cpp, CPU fallback — ADR-032)
 - Parsers: MarkItDown (office) · opendataloader-pdf + PyMuPDF (PDF) · local vision OCR for scans
-- Ollama `qwen3.5:9b` (router, ingest headers, scan OCR, answers on the `local` backend) · Anthropic API — Haiku 5.5 / Sonnet 5.5 answers on the `anthropic` backend and in the paid fallback (ADR-033), Opus 5.5 planned for budgets
+- llama.cpp `gemma-4-26B-A4B-it-qat-UD-Q4_K_XL` (router, ingest headers, scan OCR, answers on the `local` backend) · Anthropic API — Haiku 5.5 / Sonnet 5.5 answers on the `anthropic` backend and in the paid fallback (ADR-033), Opus 5.5 planned for budgets
 - Korea Eximbank exchange-rate API (ADR-028) · document graph in PostgreSQL (ADR-031)
 - Next.js 15 PWA · Caddy · Docker Compose
 
@@ -230,7 +230,7 @@ data/       # local only, gitignored — real club documents
 
 ```sh
 uv sync
-uv run dajung ingest data/      # index local documents (needs Ollama with qwen3.5:9b;
+uv run dajung ingest data/      # index local documents (needs the llm service;
                                 # DAJUNG_HEADER_BACKEND=off skips the model) · 로컬 문서 인덱싱
 uv run dajung ask "질문"         # cited answer in terminal · 인용 포함 답변
 uv run pytest                   # quality gate (external services excluded)
@@ -242,7 +242,7 @@ uv run pytest                   # quality gate (external services excluded)
 cp .env.example .env              # fill secrets and PUBLIC_HOST before production
 docker compose config             # validate caddy-only public ports and env wiring
 docker compose up -d --build       # run on the server after docs/SECURITY.md §5.7 gates
-make router                        # pull qwen3.5:9b into Ollama once · 로컬 모델 1회 받기
+# put the Gemma 4 GGUF files in LLM_MODELS_DIR first · 먼저 LLM_MODELS_DIR에 Gemma 4 GGUF 파일을 둔다
 scripts/build_reranker_gguf.sh     # build models/reranker GGUF once (ADR-032) · 리랭커 모델 파일 1회 생성
 docker compose restart reranker    # load the new model file · 새 모델 파일 적재
 make dry DIR=data/knowledge        # parse without Qdrant upserts · Qdrant 업서트 없이 파싱

@@ -246,7 +246,7 @@ async def test_roster_routes_do_not_fail_when_ingest_fails(
     monkeypatch.setattr(settings, "data_dir", tmp_path / "data")
 
     def boom(path: Path, dry_run: bool = False) -> IngestReport:
-        raise RuntimeError("ollama down")
+        raise RuntimeError("local model down")
 
     monkeypatch.setattr(pipeline, "run_ingest_file", boom)
     owner = await _seed_owner(factory)

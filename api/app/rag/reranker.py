@@ -2,11 +2,11 @@
 
 GPU 리랭커 서비스의 bge-reranker-v2-m3, CPU 모델은 대체용 (ADR-032).
 
-The service is llama.cpp's llama-server on the same 8 GB GPU as Ollama. It returns raw
+The service is llama.cpp's llama-server on the same 8 GB GPU as the local model. It returns raw
 logits; FlagReranker(normalize=True) returns their sigmoid, so server scores go through
 the same sigmoid and the 0.2 / 0.5 answer lines keep their meaning. Pairs are cut the way
 FlagReranker cuts them before they are sent.
-서비스는 Ollama와 같은 8GB GPU의 llama.cpp llama-server다. 로짓을 그대로 주는데
+서비스는 로컬 모델과 같은 8GB GPU의 llama.cpp llama-server다. 로짓을 그대로 주는데
 FlagReranker(normalize=True)는 시그모이드를 주므로, 서버 점수도 같은 시그모이드를 거쳐
 답변 기준선 0.2 / 0.5의 의미가 그대로다. 보내기 전에 FlagReranker와 같은 방식으로 자른다.
 """

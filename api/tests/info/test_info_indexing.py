@@ -82,7 +82,7 @@ async def test_a_crashing_run_marks_it_failed(
     factory: async_sessionmaker[AsyncSession], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     def fake(path: Path, dry_run: bool = False) -> IngestReport:
-        raise RuntimeError("ollama down")
+        raise RuntimeError("local model down")
 
     monkeypatch.setattr(indexing, "run_ingest_file", fake)
     row = await _version(factory)

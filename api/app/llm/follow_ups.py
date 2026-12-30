@@ -2,11 +2,11 @@
 
 답 뒤 후속 질문 칩 (운하 결정 2026-12-19).
 
-Local qwen only, called after the answer has already been shown. Each session has at
+Local model only, called after the answer has already been shown. Each session has at
 most one running generation; a new question in the same session cancels it. Results
 are stored in the answer's metadata so a reload does not call the model again.
 
-로컬 qwen만, 답이 이미 표시된 뒤에 호출한다. 세션마다 도는 생성은 많아야 하나이고,
+로컬 모델만, 답이 이미 표시된 뒤에 호출한다. 세션마다 도는 생성은 많아야 하나이고,
 같은 세션에 새 질문이 오면 취소한다. 결과는 답 메타데이터에 저장해 새로고침 때 다시
 모델을 부르지 않는다.
 """
@@ -18,13 +18,10 @@ import json
 import re
 import uuid
 from html import escape
-from typing import Any
-
-import httpx
 
 from api.app.core.config import settings
 from api.app.core.logging import get_logger
-from api.app.llm import llama_cpp_client
+from api.app.llm import local_llm
 
 log = get_logger(__name__)
 
@@ -85,47 +82,24 @@ def parse_questions(reply: str) -> list[str]:
 
 
 async def generate_follow_ups(question: str, answer: str) -> list[str]:
-    """One local qwen call for follow-up questions; a failed call yields none.
+    """One local model call for follow-up questions; a failed call yields none.
 
-    로컬 qwen 호출 한 번으로 후속 질문. 실패하면 빈 목록.
+    로컬 모델 호출 한 번으로 후속 질문. 실패하면 빈 목록.
     """
-    options: dict[str, float | int] = {
-        "temperature": settings.local_answer_temperature,
-        "num_predict": settings.max_tokens_followups,
-    }
-    if settings.ollama_num_gpu is not None:
-        options["num_gpu"] = settings.ollama_num_gpu
-    body: dict[str, Any] = {
-        "model": settings.local_answer_model,
-        "messages": [
-            {"role": "system", "content": load_prompt()},
-            {"role": "user", "content": build_user_text(question, answer)},
-        ],
-        "stream": False,
-        "think": False,
-        "keep_alive": "5m",
-        "options": options,
-    }
-    url = f"{settings.ollama_base_url.rstrip('/')}/api/chat"
-    if llama_cpp_client.enabled():
-        url = llama_cpp_client.chat_url()
-        body = llama_cpp_client.chat_body(
-            body["messages"],
+    try:
+        reply = await local_llm.chat(
+            [
+                {"role": "system", "content": load_prompt()},
+                {"role": "user", "content": build_user_text(question, answer)},
+            ],
             temperature=settings.local_answer_temperature,
             max_tokens=settings.max_tokens_followups,
+            timeout_s=settings.followups_timeout_s,
         )
-    try:
-        async with httpx.AsyncClient(timeout=settings.followups_timeout_s) as client:
-            response = await client.post(url, json=body)
-            response.raise_for_status()
-            data = response.json()
-            if llama_cpp_client.enabled():
-                return parse_questions(llama_cpp_client.read_reply(data))
     except Exception as exc:
         log.warning("follow-up generation failed", error=type(exc).__name__)
         return []
-    content = data.get("message", {}).get("content", "") if isinstance(data, dict) else ""
-    return parse_questions(str(content))
+    return parse_questions(reply)
 
 
 async def cancel_follow_ups(session_id: uuid.UUID) -> None:

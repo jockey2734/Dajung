@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 
 from api.app.core.config import settings
-from api.app.llm import anthropic_client, chat_backend, ollama_client
+from api.app.llm import anthropic_client, chat_backend, local_llm
 from api.app.llm.number_spacing import fix_number_spacing
 
 
@@ -58,12 +58,12 @@ def test_skips_fenced_and_inline_code() -> None:
 def test_local_backend_applies_number_spacing(monkeypatch: pytest.MonkeyPatch) -> None:
     calls: list[str] = []
 
-    def fake_chat_once(host: str, model: str, prompt: str, **kwargs: Any) -> str:
+    def fake_chat_once(prompt: str, **kwargs: Any) -> str:
         calls.append(prompt)
         return "2026 년 1 월에 만나요 [1]."
 
     monkeypatch.setattr(settings, "answer_backend", "local")
-    monkeypatch.setattr(ollama_client, "chat_once", fake_chat_once)
+    monkeypatch.setattr(local_llm, "chat_once", fake_chat_once)
     monkeypatch.setattr(
         anthropic_client, "complete", lambda *args, **kwargs: pytest.fail("anthropic called")
     )
@@ -77,9 +77,7 @@ def test_local_backend_applies_number_spacing(monkeypatch: pytest.MonkeyPatch) -
 def test_anthropic_backend_is_not_changed(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(settings, "answer_backend", "anthropic")
     monkeypatch.setattr(anthropic_client, "complete", lambda *args, **kwargs: "2026 년 1 월")
-    monkeypatch.setattr(
-        ollama_client, "chat_once", lambda *args, **kwargs: pytest.fail("local called")
-    )
+    monkeypatch.setattr(local_llm, "chat_once", lambda *args, **kwargs: pytest.fail("local called"))
 
     assert (
         chat_backend.complete("m", [{"type": "text", "text": "규칙"}], "질문", 100)
