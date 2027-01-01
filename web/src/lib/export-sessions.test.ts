@@ -32,16 +32,15 @@ describe("chat export file names", () => {
   });
 });
 
-// 운하, 2027-01-01: Word, PDF, Markdown in that order; Word and Markdown are built,
-// and the pop-up starts on Word.
-// 운하 2027-01-01: Word, PDF, Markdown 순서. Word와 Markdown이 만들어져 있고 팝업은
-// Word에서 시작한다.
+// 운하, 2027-01-01: Word, PDF, Markdown in that order, and the pop-up starts on Word.
+// 운하 2027-01-01: Word, PDF, Markdown 순서. 팝업은 Word에서 시작한다.
 describe("export formats", () => {
-  it("keeps the order, marks Word and Markdown ready, and starts on Word", () => {
+  it("keeps the order, names each format, and starts on Word", () => {
     expect(EXPORT_FORMATS.map((option) => option.id)).toEqual(["docx", "pdf", "md"]);
-    expect(EXPORT_FORMATS.filter((option) => option.ready).map((option) => option.id)).toEqual(["docx", "md"]);
+    expect(EXPORT_FORMATS.map((option) => option.label)).toEqual(["Word", "PDF", "Markdown"]);
     expect(DEFAULT_EXPORT_FORMAT).toBe("docx");
     expect(exportFormatLabel("docx")).toBe("Word");
+    expect(exportFormatLabel("pdf")).toBe("PDF");
     expect(exportFormatLabel("md")).toBe("Markdown");
   });
 });

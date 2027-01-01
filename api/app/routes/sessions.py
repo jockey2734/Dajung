@@ -28,6 +28,7 @@ from api.app.export_conversations import (
     is_exportable,
 )
 from api.app.export_docx import DOCX_MEDIA_TYPE, build_export_docx
+from api.app.export_pdf import PDF_MEDIA_TYPE, build_export_pdf
 from api.app.jobs.answer_turn import stale_before
 from api.app.schemas.chat import (
     ExportFormat,
@@ -177,16 +178,21 @@ async def _export_response(
     exported_on = now_kst().strftime("%Y-%m-%d")
     filename = export_filename(len(conversations), exported_on, file_format)
     content: str | bytes
-    if file_format == "docx":
-        # Building a Word file is CPU work, so it runs off the event loop, on plain
-        # values rather than database rows.
-        # Word 파일 만들기는 CPU 작업이라 이벤트 루프 밖에서 돌린다. DB 행이 아니라 값만 넘긴다.
-        turns = [(title, export_turns(messages)) for title, messages in conversations]
-        content = await run_in_threadpool(build_export_docx, turns, exported_on)
-        media_type = DOCX_MEDIA_TYPE
-    else:
+    if file_format == "md":
         content = build_export_markdown(conversations, exported_on)
         media_type = "text/markdown; charset=utf-8"
+    else:
+        # Building a Word or PDF file is CPU work, so it runs off the event loop, on
+        # plain values rather than database rows.
+        # Word나 PDF 파일 만들기는 CPU 작업이라 이벤트 루프 밖에서 돌린다. DB 행이 아니라
+        # 값만 넘긴다.
+        turns = [(title, export_turns(messages)) for title, messages in conversations]
+        if file_format == "docx":
+            content = await run_in_threadpool(build_export_docx, turns, exported_on)
+            media_type = DOCX_MEDIA_TYPE
+        else:
+            content = await run_in_threadpool(build_export_pdf, turns, exported_on)
+            media_type = PDF_MEDIA_TYPE
     return Response(
         content=content,
         media_type=media_type,
@@ -198,9 +204,9 @@ async def _export_response(
 async def export_sessions(
     body: SessionExportRequest, current: CurrentUser, session: SessionDep
 ) -> Response:
-    """Download my selected conversations as one Markdown or Word file.
+    """Download my selected conversations as one Markdown, Word or PDF file.
 
-    내가 고른 대화들을 Markdown이나 Word 파일 하나로 내려받는다.
+    내가 고른 대화들을 Markdown, Word, PDF 가운데 한 가지 파일 하나로 내려받는다.
     """
     requested = list(dict.fromkeys(body.session_ids))
     chats = (
@@ -243,9 +249,9 @@ async def export_sessions(
 async def export_messages(
     session_id: uuid.UUID, body: MessageExportRequest, current: CurrentUser, session: SessionDep
 ) -> Response:
-    """Download the messages I picked in one conversation as one Markdown or Word file.
+    """Download the messages I picked in one conversation as one file.
 
-    대화 하나에서 내가 고른 메시지들을 Markdown이나 Word 파일 하나로 내려받는다
+    대화 하나에서 내가 고른 메시지들을 파일 하나로 내려받는다
     (운하 2027-01-01).
     """
     chat = await _owned_session(session_id, current, session)

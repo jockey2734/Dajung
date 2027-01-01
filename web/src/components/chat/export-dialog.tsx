@@ -29,9 +29,8 @@ const ROW_ON = "cursor-pointer hover:bg-surface has-checked:border-hairline-stro
 
 // The 내보내기 pop-up opened from a conversation's ⋯ menu (운하 2027-01-01): one place
 // to choose the range (whole conversation or picked messages) and the file format.
-// Formats that are not built yet stay visible but cannot be chosen.
 // 대화의 ⋯ 메뉴에서 여는 내보내기 팝업 (운하 2027-01-01): 범위(대화 전체·고른 메시지)와
-// 파일 형식을 한곳에서 고른다. 아직 만들지 않은 형식은 보이되 고를 수 없다.
+// 파일 형식을 한곳에서 고른다.
 export function ExportDialog({
   session,
   onClose,
@@ -99,22 +98,16 @@ export function ExportDialog({
           <fieldset className="flex flex-col gap-1">
             <legend className="mb-1 text-caption-bold text-mocha">파일 형식</legend>
             {EXPORT_FORMATS.map((option) => (
-              <label key={option.id} className={cn(ROW, "items-center", option.ready ? ROW_ON : "cursor-not-allowed")}>
+              <label key={option.id} className={cn(ROW, ROW_ON, "items-center")}>
                 <input
                   type="radio"
                   name="export-format"
                   value={option.id}
                   checked={format === option.id}
-                  disabled={!option.ready}
                   onChange={() => setFormat(option.id)}
                   className="size-4 shrink-0 accent-primary"
                 />
-                <span className={cn("font-medium", !option.ready && "text-mocha")}>{option.label}</span>
-                {!option.ready && (
-                  <span className="ml-auto rounded-full border border-hairline px-2 py-0.5 text-micro text-mocha">
-                    준비 중
-                  </span>
-                )}
+                <span className="font-medium">{option.label}</span>
               </label>
             ))}
           </fieldset>
