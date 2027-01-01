@@ -46,7 +46,7 @@ def _reranked() -> list[dict[str, Any]]:
                 "source_file": f"f{i}.md",
                 "locator": f"p.{i}",
                 "category": "인수인계",
-                "semester": "2025-1",
+                "semester": "2026-1",
                 "last_modified": "2026-07-20",
             },
             "rerank_score": 0.9 - i * 0.1,
@@ -56,9 +56,15 @@ def _reranked() -> list[dict[str, Any]]:
 
 
 def test_build_context_numbering() -> None:
-    ctx = build_context(_reranked())
+    # The year is pinned to 2027 and the material is from 2026: with the real clock the
+    # 2025 material turned into 옛 자료 on 2027-01-01 and the plain line below stopped
+    # matching (운하 2027-01-01). The label itself is covered in test_age_note.py.
+    # 연도를 2027로 고정하고 자료는 2026년 것으로 둔다. 실제 시계로는 2025년 자료가
+    # 2027-01-01에 옛 자료가 되어 아래의 표시 없는 줄이 맞지 않게 됐다 (운하 2027-01-01).
+    # 표시 자체는 test_age_note.py가 확인한다.
+    ctx = build_context(_reranked(), year=2027)
     assert "[1] [문서: f0.md]" in ctx and "[3] [문서: f2.md]" in ctx
-    assert "(학기: 2025-1, 수정: 2026-07-20)" in ctx
+    assert "(학기: 2026-1, 수정: 2026-07-20)" in ctx
 
 
 def test_build_context_uses_unknown_for_missing_freshness() -> None:
@@ -87,7 +93,7 @@ def test_render_footer() -> None:
     cites = citations_for("답 [1].", _reranked())
     text = render("답 [1].", "handover", cites)
     assert "―― 출처 ――" in text
-    assert "[1] f0.md · 인수인계 · 2025-1 · p.0" in text
+    assert "[1] f0.md · 인수인계 · 2026-1 · p.0" in text
     assert "(route: handover)" in text
 
 
