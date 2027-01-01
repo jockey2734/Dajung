@@ -116,6 +116,8 @@ services:
       DAJUNG_MAX_RETRIES: ${DAJUNG_MAX_RETRIES:-2}
       DAJUNG_STT_ENABLED: ${DAJUNG_STT_ENABLED:-false}
       DAJUNG_STT_URL: ${DAJUNG_STT_URL:-http://stt:8080}
+      DAJUNG_STT_MEMBERS: ${DAJUNG_STT_MEMBERS:-true}
+      DAJUNG_STT_DAILY_LIMIT: ${DAJUNG_STT_DAILY_LIMIT:-60}
     volumes:
       - ./data:/app/data
       # Downloaded BGE-M3 and reranker weights survive container recreates.
