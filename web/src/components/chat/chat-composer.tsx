@@ -4,7 +4,10 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import Link from "next/link";
 import { ImagePlus, Loader2, Paperclip, Send, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { COMPOSER_ICON_BUTTON, RecordingBar, VoiceButton } from "@/components/chat/voice-button";
+import { VoiceLangMenu } from "@/components/chat/voice-lang-menu";
 import { useMemoryEnabled } from "@/lib/role-context";
+import { VOICE_LANG_LABEL, useVoiceInput, type VoiceInput } from "@/lib/use-voice-input";
 import { cn } from "@/lib/utils";
 import type { AttachmentChip } from "@/lib/chat-types";
 
@@ -70,9 +73,24 @@ export function ChatComposer({
     textareaRef.current?.focus();
   }, [prefill]);
 
+  // Voice input (ADR-046): the heard text joins whatever is already typed, and the
+  // cursor goes to its end. Nothing is sent by itself.
+  // 음성 입력 (ADR-046): 들은 글은 이미 쓴 글 뒤에 붙고 커서는 끝으로 간다. 저절로 보내지 않는다.
+  const voice = useVoiceInput((heard) => {
+    setValue((current) => (current.trim() ? `${current.trimEnd()} ${heard}` : heard));
+    requestAnimationFrame(() => {
+      const box = textareaRef.current;
+      if (!box) return;
+      box.focus();
+      box.setSelectionRange(box.value.length, box.value.length);
+    });
+  });
+  const listening = voice.phase === "recording" || voice.phase === "starting";
+  const voiceBusy = voice.phase !== "idle";
+
   function handleSend() {
     const text = value.trim();
-    if (!text || busy || attaching) return;
+    if (!text || busy || attaching || voiceBusy) return;
     onSend(text);
     setValue("");
   }
@@ -105,6 +123,25 @@ export function ChatComposer({
         <p role="status" className="flex items-center gap-1.5 text-caption text-taupe">
           <Loader2 className="size-3 animate-spin" aria-hidden />
           첨부 준비 중… 사진은 글자를 읽느라 몇 초 걸립니다.
+        </p>
+      )}
+      {voice.phase === "transcribing" && (
+        <p role="status" className="flex items-center gap-1.5 text-caption text-taupe">
+          <Loader2 className="size-3 animate-spin" aria-hidden />
+          받아 적는 중…
+        </p>
+      )}
+      {voice.error && voice.phase === "idle" && (
+        <p role="alert" className="flex items-center gap-1.5 text-caption text-semantic-error">
+          {voice.error}
+          <button
+            type="button"
+            aria-label="알림 닫기"
+            onClick={voice.clearError}
+            className="text-taupe hover:text-ink"
+          >
+            <X className="size-3" />
+          </button>
         </p>
       )}
       {attachments.length > 0 && (
@@ -155,11 +192,22 @@ export function ChatComposer({
               size="icon"
               aria-label={picturesOnly ? "사진 첨부" : "파일 첨부"}
               onClick={() => fileInputRef.current?.click()}
+              className={COMPOSER_ICON_BUTTON}
             >
               {picturesOnly ? <ImagePlus className="size-4" /> : <Paperclip className="size-4" />}
             </Button>
           </>
         )}
+        {listening && (
+          <RecordingBar
+            elapsed={voice.elapsed}
+            maxSeconds={voice.maxSeconds}
+            langLabel={VOICE_LANG_LABEL[voice.lang]}
+            onCancel={voice.cancel}
+          />
+        )}
+        {/* Hidden, not removed, while recording: what was typed stays.
+            녹음 중에는 떼지 않고 숨기기만 한다: 쓰던 글이 남는다. */}
         <textarea
           ref={textareaRef}
           value={value}
@@ -169,13 +217,26 @@ export function ChatComposer({
           placeholder="질문을 입력하세요"
           // 16px on phones: iPhone Safari zooms in on any smaller input and stays zoomed.
           // 휴대폰은 16px: 아이폰 Safari는 그보다 작은 입력칸을 누르면 확대하고 그대로 둔다.
-          className="max-h-40 flex-1 resize-none bg-transparent text-base text-ink outline-none placeholder:text-taupe sm:text-body"
+          className={cn(
+            "max-h-40 flex-1 resize-none bg-transparent text-base text-ink outline-none placeholder:text-taupe sm:text-body",
+            listening && "hidden",
+          )}
         />
-        <Button type="button" size="icon" aria-label="전송" disabled={busy || attaching || !value.trim()} onClick={handleSend}>
+        {voice.available && (
+          <VoiceButton phase={voice.phase} onStart={() => void voice.start()} onStop={() => void voice.stop()} />
+        )}
+        <Button
+          type="button"
+          size="icon"
+          aria-label="전송"
+          disabled={busy || attaching || voiceBusy || !value.trim()}
+          onClick={handleSend}
+          className={COMPOSER_ICON_BUTTON}
+        >
           <Send className="size-4" />
         </Button>
       </div>
-      <ComposerFooter remaining={remaining} />
+      <ComposerFooter remaining={remaining} voice={voice} />
       {busy && (
         <p className="text-micro text-taupe">
           앞 질문에 답하는 중이에요. 새 채팅이나 다른 대화는 바로 쓸 수 있어요.
@@ -190,13 +251,14 @@ export function ChatComposer({
 // today's questions on the right (운하 2026-12-13: count only, no limit number).
 // 입력창 아래 조용한 한 줄: 왼쪽 개인 메모리(내 정보로), 오른쪽 오늘 질문 수
 // (운하 2026-12-13: 남은 수만, 한도 숫자 없음).
-function ComposerFooter({ remaining }: { remaining: number | null | undefined }) {
+// With voice input on, the spoken-language menu sits beside it on the left (운하 2027-01-02).
+// 음성 입력이 켜지면 왼쪽 메모리 옆에 음성 언어 메뉴가 붙는다 (운하 2027-01-02).
+function ComposerFooter({ remaining, voice }: { remaining: number | null | undefined; voice: VoiceInput }) {
   const memory = useMemoryEnabled();
   return (
     <div className="flex min-h-4 items-center justify-between gap-3 text-micro text-taupe">
-      {memory === null ? (
-        <span />
-      ) : (
+      <span className="flex items-center gap-3">
+      {memory === null ? null : (
         <Link
           href="/me"
           className="inline-flex items-center gap-1.5 rounded-sm hover:text-ink focus-visible:outline-2 focus-visible:outline-ring"
@@ -208,6 +270,10 @@ function ComposerFooter({ remaining }: { remaining: number | null | undefined })
           {memory ? "개인 메모리 켜짐" : "개인 메모리 꺼짐"}
         </Link>
       )}
+      {voice.available && (
+        <VoiceLangMenu lang={voice.lang} onChange={voice.setLang} disabled={voice.phase !== "idle"} />
+      )}
+      </span>
       {remaining === undefined ? null : remaining === null ? (
         <span>질문 제한 없음</span>
       ) : (
