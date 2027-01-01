@@ -126,6 +126,45 @@ export function groupByDepartment(members: RosterMember[]): [string, RosterMembe
   return [...groups];
 }
 
+// --- evidence ---
+// --- 근거 ---
+
+// FNV-1a, 32 bit, over UTF-8: the same as api/app/minutes/draft.py line_mark.
+// UTF-8 위의 FNV-1a 32비트. api/app/minutes/draft.py line_mark와 같다.
+export function lineMark(text: string): string {
+  let value = 0x811c9dc5;
+  for (const byte of new TextEncoder().encode(text.trim())) {
+    value = Math.imul(value ^ byte, 0x01000193) >>> 0;
+  }
+  return value.toString(16).padStart(8, "0");
+}
+
+export type MemoLine = { start: number; end: number; text: string };
+
+// Every memo line by its mark, with where it sits in the memo.
+// 메모의 줄을 표시값으로 찾는다. 메모 안의 자리도 함께.
+export function memoLines(memo: string): Map<string, MemoLine> {
+  const found = new Map<string, MemoLine>();
+  for (const match of memo.matchAll(/[^\r\n]+/g)) {
+    const text = match[0].trim();
+    if (text === "") continue;
+    const start = match.index + match[0].indexOf(text);
+    const mark = lineMark(text);
+    if (!found.has(mark)) found.set(mark, { start, end: start + text.length, text });
+  }
+  return found;
+}
+
+// The memo lines a row points at; empty when they were edited away. null = not from a memo.
+// 줄이 가리키는 메모 줄. 고쳐서 없어졌으면 빈 배열. null이면 메모에서 온 줄이 아니다.
+export function evidenceLines(evidence: string | null, lines: Map<string, MemoLine>): MemoLine[] | null {
+  if (!evidence?.startsWith("memo:")) return null;
+  return evidence
+    .slice("memo:".length)
+    .split(",")
+    .flatMap((mark) => lines.get(mark) ?? []);
+}
+
 // --- what the editor holds and what it sends ---
 // --- 편집기가 드는 것과 보내는 것 ---
 

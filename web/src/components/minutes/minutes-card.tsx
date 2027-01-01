@@ -8,6 +8,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { DEPARTMENTS, type Draft, MAX, isIsoDate, newLine, newTodo } from "@/lib/minutes";
 import { cn } from "@/lib/utils";
+import type { MinutesLine } from "@/types/minutes";
 
 const FIELD =
   "h-8 rounded-md border border-hairline bg-canvas px-2 text-caption text-ink outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:h-11";
@@ -19,9 +20,13 @@ const FIELD =
 export function MinutesCard({
   draft,
   edit,
+  evidence,
   className,
 }: {
   draft: Draft;
+  // The chip at the end of a row that leads to its memo lines.
+  // 줄 끝에서 메모의 그 줄로 가는 칩.
+  evidence: (row: MinutesLine, name: string) => ReactNode;
   edit: (change: (draft: Draft) => Draft) => void;
   className?: string;
 }) {
@@ -76,6 +81,7 @@ export function MinutesCard({
           rows={body.content}
           max={MAX.content}
           make={newLine}
+          after={evidence}
           onChange={(change) => setRows("content", change)}
         />
       </Part>
@@ -146,6 +152,7 @@ export function MinutesCard({
                   onChange={(e) => set({ due: e.target.value || null })}
                 />
               )}
+              {evidence(todo, name)}
             </div>
           )}
         />
@@ -158,6 +165,7 @@ export function MinutesCard({
           rows={body.etc}
           max={MAX.etc}
           make={newLine}
+          after={evidence}
           onChange={(change) => setRows("etc", change)}
         />
       </Part>

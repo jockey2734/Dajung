@@ -375,6 +375,13 @@ class Settings(BaseSettings):
     # 페이지가 다 될 때까지 꺼 둔다. 초안 단계와 개인정보 안내는 뒤 PR에서 온다. 꺼져
     # 있으면 상태 물음을 뺀 /minutes 경로가 모두 404이고 웹에 메뉴가 없다.
     minutes_enabled: bool = False
+    # The draft is one local call in one 16,384-token slot, memo and reply together. Live
+    # 2027-01-02: 7,660 characters took 109 s; 14,841 with 27 topics did not fit and failed.
+    # 초안은 16,384토큰 슬롯 하나에 메모와 답이 함께 들어가는 로컬 호출 한 번이다.
+    # 2027-01-02 라이브: 7,660자는 109초, 안건 27개짜리 14,841자는 다 안 들어가 실패했다.
+    minutes_draft_max_chars: int = 15_000
+    minutes_draft_max_tokens: int = 6_000
+    minutes_draft_timeout_s: float = 420.0
 
     # --- embedding / rerank ---
     embed_model: str = "BAAI/bge-m3"

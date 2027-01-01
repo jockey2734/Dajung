@@ -52,8 +52,10 @@ async def api_harness(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[ApiHarne
     # Answer turns outlive their request; none may touch the next test's database.
     # 답변 턴은 요청보다 오래 산다. 다음 테스트의 DB에 닿으면 안 된다.
     from api.app.jobs.answer_turn import cancel_turns
+    from api.app.jobs.minutes_draft import cancel_draft
 
     await cancel_turns()
+    await cancel_draft()
     await engine.dispose()
 
 
