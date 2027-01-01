@@ -101,6 +101,11 @@ export const RELEASES: Release[] = [
       },
       {
         kind: "new",
+        text: "채팅 답의 근거에 공유 파일이 적혀 있으면 답 아래에서 바로 내려받을 수 있어요.",
+        audience: "staff",
+      },
+      {
+        kind: "new",
         text: "기획부와 총무부는 자료에서 영수증과 장부를 내려받을 수 있어요. 명단에 계정이 연결되어 있어야 보여요.",
         audience: "staff",
       },

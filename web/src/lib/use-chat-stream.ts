@@ -71,6 +71,7 @@ interface SessionDetailApiResponse {
       paid_until?: string;
       followups?: string[];
       created_file?: unknown;
+      shared_files?: string[];
     };
     created_at: string;
     my_feedback: -1 | 1 | null;
@@ -107,6 +108,7 @@ function mapSessionMessages(messages: ApiMessage[], sessionId: string): ChatMess
       followUps: Array.isArray(m.metadata.followups)
         ? m.metadata.followups.filter((q): q is string => typeof q === "string")
         : undefined,
+      sharedFileIds: m.metadata.shared_files,
       createdAt: normalizeTimestamp(m.created_at),
       paidUntil: m.metadata.paid_until,
       createdFile: toCreatedFile(m.metadata.created_file, sessionId, m.id),
