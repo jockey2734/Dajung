@@ -181,4 +181,79 @@ describe("MinutesEditor", () => {
     await waitFor(() => expect(push).toHaveBeenCalledWith("/minutes"));
     expect(sent).toEqual([{ url: "/api/minutes/m1", method: "DELETE", body: {} }]);
   });
+
+  describe("the AI draft", () => {
+    // "다과 예산 3만원"
+    const evidence = "memo:1742e844";
+    const line = { text: "다과 예산은 3만원", evidence, by_ai: true };
+    const memo = "신입 모집 시작\n다과 예산 3만원";
+
+    it("asks first when something is written, sends what it started from, and loads the result", async () => {
+      let state = "idle";
+      answer = (url) => {
+        if (!url.endsWith("/draft")) return null;
+        state = "running";
+        return Response.json({ status: state, message: null }, { status: 202 });
+      };
+      open({ memo, body: { content: [{ text: "손으로 쓴 줄", evidence: null, by_ai: false }], todos: [], etc: [] } });
+      const plain = vi.mocked(fetch).getMockImplementation()!;
+      vi.mocked(fetch).mockImplementation(async (url, init) =>
+        String(url).endsWith("/draft") && !init?.method
+          ? Response.json({ status: state, message: null })
+          : plain(url, init),
+      );
+      fireEvent.click(await screen.findByRole("button", { name: "초안 쓰기" }));
+      expect(sent).toEqual([]);
+      fireEvent.click(screen.getByRole("button", { name: "새 초안 쓰기" }));
+
+      await waitFor(() => expect(sent).toHaveLength(1));
+      expect(sent[0]).toMatchObject({
+        url: "/api/minutes/m1/draft",
+        method: "POST",
+        body: { base_saved_at: DOC.saved_at, base_memo_rev: "rev-0" },
+      });
+      expect(screen.getByText(/초안을 쓰고 있어요/)).toBeInTheDocument();
+      expect(screen.getByRole("textbox", { name: "회의내용 1", hidden: true }).closest("[inert]")).not.toBeNull();
+
+      state = "done";
+      await waitFor(() => expect(screen.queryByText(/초안을 쓰고 있어요/)).toBeNull(), { timeout: 4000 });
+      expect(screen.getByRole("button", { name: "초안 쓰기" })).toBeEnabled();
+    });
+
+    it("says why when the draft fails, and has nothing to read without a memo", async () => {
+      open();
+      expect(await screen.findByRole("button", { name: "초안 쓰기" })).toBeDisabled();
+      cleanup();
+      answer = (url) =>
+        url.endsWith("/draft")
+          ? Response.json({ error: { code: "minutes_draft_busy", message: "다른 초안을 쓰고 있습니다." } }, { status: 409 })
+          : null;
+      open({ memo });
+      fireEvent.click(await screen.findByRole("button", { name: "초안 쓰기" }));
+      expect(await screen.findByText("다른 초안을 쓰고 있습니다.")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "초안 쓰기" })).toBeEnabled();
+    });
+
+    it("marks rows by what backs them, only for people who see the source", async () => {
+      const body = {
+        content: [
+          line,
+          { text: "지어낸 줄", evidence: null, by_ai: true },
+          { text: "옛 줄", evidence: "memo:deadbeef", by_ai: true },
+          { text: "사람이 쓴 줄", evidence: null, by_ai: false },
+        ],
+        todos: [],
+        etc: [],
+      };
+      open({ memo, body });
+      expect(await screen.findByRole("button", { name: "회의내용 1 근거 보기" })).toHaveAttribute("title", "다과 예산 3만원");
+      expect(screen.getAllByText("근거 없음")).toHaveLength(1);
+      expect(screen.getAllByText("메모가 바뀜")).toHaveLength(1);
+      cleanup();
+      open({ memo: null, can_see_source: false, body });
+      await screen.findByRole("textbox", { name: "회의내용 1" });
+      expect(screen.queryByText("근거 없음")).toBeNull();
+      expect(screen.queryByRole("button", { name: "초안 쓰기" })).toBeNull();
+    });
+  });
 });

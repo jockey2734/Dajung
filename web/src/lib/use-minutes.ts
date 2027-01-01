@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { type Changes, type Draft, changesSince, savedState, toDraft } from "@/lib/minutes";
 import type {
+  MinutesDraftState,
   MinutesKind,
   MinutesListItem,
   MinutesOut,
@@ -16,7 +17,9 @@ import type {
 // 회의록 페이지의 불러오기와 저장 (ADR-048).
 
 export const AUTOSAVE_MS = 1_000;
+export const DRAFT_POLL_MS = 2_000;
 
+const DRAFT_FAILED = "초안을 쓰지 못했습니다. 잠시 뒤에 다시 눌러 주세요.";
 const JSON_HEADERS = { "Content-Type": "application/json" };
 
 export class MinutesError extends Error {
@@ -224,6 +227,77 @@ export function useMinutes(id: string) {
     [touch],
   );
 
+  // --- the AI draft: started here, written on the server, asked about until it ends ---
+  // --- AI 초안: 여기서 시작하고 서버가 쓴다. 끝날 때까지 물어본다 ---
+  // Polling waits for "running": before the start is accepted the server still tells about
+  // the draft before this one.
+  // "running"이 되어야 묻기 시작한다. 시작이 받아들여지기 전에는 서버가 지난 초안을 말한다.
+  const [drafting, setDrafting] = useState<"starting" | "running" | null>(null);
+  const [draftError, setDraftError] = useState<string | null>(null);
+
+  const startDraft = useCallback(async () => {
+    setDraftError(null);
+    setDrafting("starting");
+    try {
+      await flush();
+      // Not everything was saved: the save message already says why.
+      // 다 저장되지 않았다. 까닭은 저장 안내가 이미 말한다.
+      const now = latest.current;
+      if (!now || blocked.current || pending()) {
+        setDrafting(null);
+        return;
+      }
+      await request<MinutesDraftState>(`${urlOf(id)}/draft`, DRAFT_FAILED, {
+        method: "POST",
+        headers: JSON_HEADERS,
+        body: JSON.stringify({ base_saved_at: now.doc.saved_at, base_memo_rev: now.doc.memo_rev }),
+      });
+      setDrafting("running");
+    } catch (e) {
+      setDraftError(e instanceof MinutesError ? e.message : DRAFT_FAILED);
+      setDrafting(null);
+    }
+  }, [flush, id, pending]);
+
+  // A page opened again while the draft is being written waits for it too.
+  // 초안을 쓰는 중에 다시 연 화면도 함께 기다린다.
+  const canDraft = doc?.can_see_source ?? false;
+  useEffect(() => {
+    if (!canDraft) return;
+    request<MinutesDraftState>(`${urlOf(id)}/draft`, DRAFT_FAILED)
+      .then((state) => state.status === "running" && setDrafting("running"))
+      .catch(() => undefined);
+  }, [canDraft, id]);
+
+  useEffect(() => {
+    if (drafting !== "running") return;
+    let stopped = false;
+    const poll = setInterval(async () => {
+      let state: MinutesDraftState;
+      try {
+        state = await request<MinutesDraftState>(`${urlOf(id)}/draft`, DRAFT_FAILED);
+      } catch {
+        // A dropped connection: ask again next time.
+        // 연결이 끊겼다. 다음 번에 다시 묻는다.
+        return;
+      }
+      if (stopped || state.status === "running") return;
+      stopped = true;
+      clearInterval(poll);
+      if (state.status === "done") {
+        // The memo may have been typed into meanwhile; save it before loading.
+        // 그 사이 메모를 더 적었을 수 있다. 불러오기 전에 저장한다.
+        await flush();
+        await load();
+      } else setDraftError(state.message ?? DRAFT_FAILED);
+      setDrafting(null);
+    }, DRAFT_POLL_MS);
+    return () => {
+      stopped = true;
+      clearInterval(poll);
+    };
+  }, [drafting, flush, id, load]);
+
   // Leaving for another page sends what is left; closing the tab asks first.
   // 다른 페이지로 가면 남은 것을 보낸다. 탭을 닫을 때는 먼저 묻는다.
   useEffect(
@@ -240,5 +314,18 @@ export function useMinutes(id: string) {
     return () => window.removeEventListener("beforeunload", warn);
   }, [unsaved]);
 
-  return { doc, draft, memo, save, loadError, edit, setMemo, flush, reload: load };
+  return {
+    doc,
+    draft,
+    memo,
+    save,
+    loadError,
+    edit,
+    setMemo,
+    flush,
+    reload: load,
+    drafting: drafting !== null,
+    draftError,
+    startDraft,
+  };
 }

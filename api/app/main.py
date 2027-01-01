@@ -29,6 +29,7 @@ from api.app.db.base import SessionLocal
 from api.app.info.indexing import fail_unfinished_index
 from api.app.jobs.answer_turn import cancel_turns, fail_unfinished_answers
 from api.app.jobs.memory import create_memory_scheduler
+from api.app.jobs.minutes_draft import cancel_draft
 from api.app.routes import (
     activities,
     admin,
@@ -115,6 +116,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             yield
     finally:
         await cancel_turns()
+        await cancel_draft()
         app.state.memory_scheduler.shutdown(wait=False)
         app.state.memory_scheduler = None
 

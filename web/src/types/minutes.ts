@@ -12,8 +12,10 @@ export interface Attendee {
 
 export interface MinutesLine {
   text: string;
-  // A transcript time ("03:12"), "memo", or null when no source was found.
-  // 전사문 시각("03:12")이나 "memo". 근거를 못 찾았으면 null.
+  // "memo:" and marks of memo lines (lib/minutes lineMark); null when no source was found
+  // or this account may not see the source.
+  // "memo:"와 메모 줄 표시값 (lib/minutes lineMark). 근거를 못 찾았거나 이 계정이 원문을
+  // 볼 수 없으면 null.
   evidence: string | null;
   by_ai: boolean;
 }
@@ -68,6 +70,11 @@ export interface MinutesOut extends MinutesState {
   can_see_source: boolean;
   memo: string | null;
   memo_rev: string | null;
+}
+
+export interface MinutesDraftState {
+  status: "idle" | "running" | "done" | "failed";
+  message: string | null;
 }
 
 export interface MinutesVersionSummary {

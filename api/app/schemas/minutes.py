@@ -16,7 +16,10 @@ MinutesStatus = Literal["draft", "final"]
 
 MEMO_MAX_CHARS = 200_000
 
-AgendaItem = Annotated[str, Field(min_length=1, max_length=200)]
+AGENDA_MAX_CHARS = 200
+LINE_MAX_CHARS = 1000
+
+AgendaItem = Annotated[str, Field(min_length=1, max_length=AGENDA_MAX_CHARS)]
 
 
 class _Stripped(BaseModel):
@@ -30,9 +33,12 @@ class Attendee(_Stripped):
 
 
 class MinutesLine(_Stripped):
-    text: str = Field(min_length=1, max_length=1000)
-    # Where the line came from: a transcript time ("03:12") or "memo". None = no source found.
-    # 줄의 근거: 전사문 시각("03:12")이나 "memo". None이면 근거를 찾지 못한 줄.
+    text: str = Field(min_length=1, max_length=LINE_MAX_CHARS)
+    # Where the line came from: "memo:" and the marks of up to three memo lines
+    # (minutes/draft.line_mark); a transcript time later. None = no source found, or the
+    # reader may not see the source.
+    # 줄의 근거: "memo:"와 메모 줄 표시값 최대 셋(minutes/draft.line_mark). 나중에는 전사문
+    # 시각도. None이면 근거를 찾지 못했거나, 읽는 사람이 원문을 볼 수 없다.
     evidence: str | None = Field(default=None, max_length=40)
     # Written by the draft and not touched by a person yet.
     # 초안이 썼고 아직 사람이 고치지 않은 줄.
@@ -91,6 +97,18 @@ class MinutesSourceUpdate(BaseModel):
     # The memo_rev this edit started from; the memo keeps no history. None = do not check.
     # 이 고침이 시작한 memo_rev. 메모는 지난 판이 남지 않는다. None이면 확인하지 않는다.
     base_memo_rev: str | None = Field(default=None, max_length=64)
+
+
+class MinutesDraftStart(BaseModel):
+    # What the page shows; the draft is refused when either moved on.
+    # 화면이 보고 있는 것. 어느 쪽이든 그 사이 바뀌었으면 초안을 쓰지 않는다.
+    base_saved_at: datetime
+    base_memo_rev: str = Field(max_length=64)
+
+
+class MinutesDraftOut(BaseModel):
+    status: Literal["idle", "running", "done", "failed"]
+    message: str | None = None
 
 
 class MinutesListItem(BaseModel):

@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, ScrollText, Trash2 } from "lucide-react";
 import { Segments } from "@/components/minutes/kind-toggle";
+import { EvidenceChip } from "@/components/minutes/evidence-chip";
 import { MinutesCard } from "@/components/minutes/minutes-card";
 import { MinutesHistory } from "@/components/minutes/minutes-history";
 import { SettingsCard } from "@/components/minutes/settings-card";
@@ -21,6 +22,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { canAccessAdmin } from "@/lib/admin-access";
+import { type MemoLine, evidenceLines, memoLines, toBody } from "@/lib/minutes";
 import { useRole } from "@/lib/role-context";
 import { type SaveState, deleteMinutes, getRoster, useMinutes } from "@/lib/use-minutes";
 import { cn } from "@/lib/utils";
@@ -55,7 +57,11 @@ function saveText(save: SaveState, savedAt: string): string {
  * 가운데 하나씩.
  */
 export function MinutesEditor({ id }: { id: string }) {
-  const { doc, draft, memo, save, loadError, edit, setMemo, flush, reload } = useMinutes(id);
+  const { doc, draft, memo, save, loadError, edit, setMemo, flush, reload, drafting, draftError, startDraft } =
+    useMinutes(id);
+  const [shown, setShown] = useState<MemoLine[]>([]);
+  const [asking, setAsking] = useState(false);
+  const lines = useMemo(() => memoLines(memo), [memo]);
   const [roster, setRoster] = useState<RosterMember[] | null>(null);
   const [rosterError, setRosterError] = useState<string | null>(null);
   const [tab, setTab] = useState<PhoneTab>("minutes");
@@ -84,6 +90,14 @@ export function MinutesEditor({ id }: { id: string }) {
         <BackLink />
       </div>
     );
+  }
+
+  const written = Object.values(toBody(draft.body)).some((rows) => rows.length > 0);
+
+  function writeDraft() {
+    setAsking(false);
+    setTab("minutes");
+    void startDraft();
   }
 
   // Whole class names, or Tailwind never sees them.
@@ -136,31 +150,85 @@ export function MinutesEditor({ id }: { id: string }) {
         </div>
       )}
 
+      {drafting && (
+        <p role="status" className="rounded-lg bg-primary-soft px-4 py-3 text-body-sm text-ink">
+          메모를 읽고 회의록 초안을 쓰고 있어요. 몇 분 걸릴 수 있고, 이 화면을 나가도 계속 써요. 끝날 때까지
+          회의록과 설정은 고칠 수 없어요.
+        </p>
+      )}
+      {draftError && (
+        <p role="alert" className="rounded-lg bg-semantic-error-soft px-4 py-3 text-body-sm text-ink">
+          {draftError}
+        </p>
+      )}
+
       <Segments label="볼 곳" options={PHONE_TABS} value={tab} onChange={setTab} className="flex lg:hidden" />
 
-      <SettingsCard
-        draft={draft}
-        semester={doc.semester}
-        roster={roster}
-        rosterError={rosterError}
-        edit={edit}
-        className={flex("settings")}
-      />
+      {/* An edit here would make the server drop the draft, so both wait for it.
+          여기서 고치면 서버가 초안을 버리므로 둘 다 끝날 때까지 기다린다. */}
+      <div inert={drafting} className={cn("contents", drafting && "*:opacity-60")}>
+        <SettingsCard
+          draft={draft}
+          semester={doc.semester}
+          roster={roster}
+          rosterError={rosterError}
+          edit={edit}
+          className={flex("settings")}
+        />
+      </div>
       <div
         className={cn(
           "grid grid-cols-1 items-start gap-4",
           doc.can_see_source && "lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]",
         )}
       >
-        <MinutesCard draft={draft} edit={edit} className={block("minutes")} />
+        <div inert={drafting} className={cn("min-w-0", block("minutes"), drafting && "opacity-60")}>
+          <MinutesCard
+            draft={draft}
+            edit={edit}
+            evidence={(row, name) =>
+              doc.can_see_source && (
+                <EvidenceChip
+                  row={row}
+                  name={name}
+                  lines={evidenceLines(row.evidence, lines)}
+                  onShow={(found) => {
+                    setTab("source");
+                    setShown([...found]);
+                  }}
+                />
+              )
+            }
+          />
+        </div>
         <SourceCard
           canSee={doc.can_see_source}
           semester={doc.semester}
           memo={memo}
           onChange={setMemo}
+          shown={shown}
+          drafting={drafting}
+          onDraft={() => (written ? setAsking(true) : writeDraft())}
           className={flex("source")}
         />
       </div>
+
+      <Dialog open={asking} onOpenChange={setAsking}>
+        <DialogContent className="sm:max-w-[425px]">
+          <DialogHeader>
+            <DialogTitle>지금 회의록을 새 초안으로 바꿀까요?</DialogTitle>
+            <DialogDescription>
+              회의내용, 할 일, 그 외가 바뀌어요. 지금 것은 수정 기록에 남아요.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setAsking(false)}>
+              취소
+            </Button>
+            <Button onClick={writeDraft}>새 초안 쓰기</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

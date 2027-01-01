@@ -128,9 +128,9 @@ export function LineList<T extends MinutesLine>({
                     wrapperClassName="flex-1 sm:min-w-48"
                     className={cn(
                       "py-2.5 text-body-sm text-ink sm:py-1",
-                      // Written by the draft and not touched yet: one step lighter.
-                      // 초안이 쓰고 아직 손대지 않은 줄은 한 단계 옅게.
-                      row.by_ai && "text-mocha",
+                      // Written by the draft, not from the memo and not touched yet: lighter.
+                      // 초안이 메모 밖에서 쓰고 아직 손대지 않은 줄은 한 단계 옅게.
+                      row.by_ai && !row.evidence?.startsWith("memo:") && "text-mocha",
                       struck?.(row) && "text-mocha line-through",
                     )}
                     onChange={(e) => {

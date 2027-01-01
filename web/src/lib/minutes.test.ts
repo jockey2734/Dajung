@@ -3,9 +3,12 @@ import {
   changesSince,
   dateProblem,
   dayLabel,
+  evidenceLines,
   groupBySemester,
   isPresent,
+  lineMark,
   listTitle,
+  memoLines,
   newLine,
   savedState,
   semesterRange,
@@ -94,5 +97,27 @@ describe("changesSince", () => {
   it("holds back a blank title and a date from another semester", () => {
     const draft = { ...toDraft(STATE), title: " ", meeting_date: "2027-03-02", agenda: [] };
     expect(changesSince(saved, draft, "2026-2")).toEqual({ agenda: [] });
+  });
+});
+
+describe("evidence", () => {
+  const memo = "신입 모집 시작\n\n  다과 예산 3만원  \r\n논의만 함";
+
+  it("marks a memo line the way the api does", () => {
+    // The same pair is in api/tests/test_minutes_draft.py.
+    // 같은 쌍이 api/tests/test_minutes_draft.py에도 있다.
+    expect(lineMark(" 다과 예산 3만원 ")).toBe("1742e844");
+  });
+
+  it("finds the lines a row points at, wherever they moved", () => {
+    const lines = memoLines(`새 줄\n${memo}`);
+    const [found] = evidenceLines("memo:1742e844", lines) ?? [];
+    expect(found.text).toBe("다과 예산 3만원");
+    expect(`새 줄\n${memo}`.slice(found.start, found.end)).toBe("다과 예산 3만원");
+  });
+
+  it("tells an edited-away line from a row with no memo source", () => {
+    expect(evidenceLines("memo:1742e844", memoLines("다과 예산 4만원"))).toEqual([]);
+    expect(evidenceLines(null, memoLines(memo))).toBeNull();
   });
 });
