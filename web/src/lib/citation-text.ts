@@ -75,12 +75,12 @@ export function shownLocator(locator: string | null | undefined): string {
   return value === "sec" ? "" : value;
 }
 
-// The index writes a place as "p.3", "slide:2" or "sheet:예산". The 자료 preview says it the
-// way a reader would: "3쪽", "슬라이드 2", "예산 시트" (운하 2027-01-01). Chat sources keep
-// the short form for now.
-// 색인은 위치를 "p.3", "slide:2", "sheet:예산"으로 쓴다. 자료 미리 보기는 읽는 사람이 말하는
-// 대로 보여 준다: "3쪽", "슬라이드 2", "예산 시트" (운하 2027-01-01). 채팅 출처는 아직 짧은
-// 표기를 쓴다.
+// The index writes a place as "p.3", "slide:2" or "sheet:예산". Every screen says it the way
+// a reader would: "3쪽", "슬라이드 2", "예산 시트" (운하 2027-01-01 자료 preview, 2027-01-02
+// chat sources and feedback).
+// 색인은 위치를 "p.3", "slide:2", "sheet:예산"으로 쓴다. 모든 화면이 읽는 사람이 말하는 대로
+// 보여 준다: "3쪽", "슬라이드 2", "예산 시트" (운하 2027-01-01 자료 미리 보기, 2027-01-02 채팅
+// 출처와 피드백).
 const PAGE_LOCATOR = /^p\.\s*(\d+)$/;
 const SLIDE_LOCATOR = /^slide:\s*(\d+)$/;
 const SHEET_LOCATOR = /^sheet(?::\s*(.+))?$/;
@@ -103,7 +103,7 @@ export function citationMeta(
   locator: string | null | undefined,
   semester: string | null | undefined,
 ): string {
-  return [category, shownLocator(locator), semester]
+  return [category, readableLocator(locator), semester]
     .map((part) => (part ?? "").trim())
     .filter(Boolean)
     .join(" · ");

@@ -6,6 +6,7 @@ import { Flag } from "lucide-react";
 
 import { EmptyState } from "@/components/shell/empty-state";
 import { useAdminEscalate } from "@/lib/admin-escalate";
+import { readableLocator } from "@/lib/citation-text";
 import { fixLink, plainPreview } from "@/lib/feedback-view";
 import { formatRelativeTime } from "@/lib/relative-time";
 import { ROLE_LABELS } from "@/lib/roles";
@@ -104,13 +105,14 @@ export function CitationFeedbackView({ files }: { files: Map<string, FileEntry> 
 
 function EntryRow({ entry }: { entry: CitationFeedbackEntryOut }) {
   const who = entry.rater.nickname ?? entry.rater.name;
+  const where = readableLocator(entry.locator);
   return (
     <li className="flex flex-col gap-1 py-2.5">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-caption text-taupe">
         <span className="rounded-full bg-primary-soft px-1.5 font-medium text-mocha tabular-nums">
           [{entry.marker}]
         </span>
-        {entry.locator && <span>{entry.locator}</span>}
+        {where && <span>{where}</span>}
         <span className="font-medium text-mocha">
           {who} · {ROLE_LABELS[entry.rater.role] ?? entry.rater.role}
         </span>

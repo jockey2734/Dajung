@@ -45,6 +45,28 @@ def test_rule_row_narrower_than_its_header_is_widened_and_extra_rules_dropped() 
     assert not has_broken_table(fixed)
 
 
+def test_one_cell_row_standing_alone_loses_its_bars() -> None:
+    # A boxed title as the vision model writes it: at the top, in the middle, above prose.
+    # 비전 모델이 적는 상자 안 제목: 맨 위, 가운데, 글 바로 위.
+    text = "| 가상 제목 |\n\n첫째 줄.\n\n| 가상 소제목 |\n둘째 줄."
+    assert has_broken_table(text)
+    fixed = repair_tables(text)
+    assert fixed == "가상 제목\n\n첫째 줄.\n\n가상 소제목\n둘째 줄."
+    assert not has_broken_table(fixed)
+
+
+def test_rows_that_are_not_alone_or_not_one_cell_keep_their_bars() -> None:
+    for text in (
+        "| 가상 하나 | 첫째 설명 |",  # two cells
+        "| 가상 하나 |\n| 가상 둘 |",  # a table row below
+        "가상 하나 | 첫째 설명\n| 가상 둘 |",  # a table line above
+        "| 가상 제목 |\n| --- |\n| 가상 값 |",  # a real one-column table
+        "|  |",  # nothing inside
+        "| 가상 글 \\|",  # the last bar is escaped text
+    ):
+        assert repair_tables(text) == text
+
+
 def test_rows_without_a_header_are_reported() -> None:
     assert has_broken_table("| 가상 하나 | 1000 |\n| 가상 둘 | 2000 |")
     # Half a row left by a character cut, then whole rows.

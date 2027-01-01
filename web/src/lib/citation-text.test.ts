@@ -31,10 +31,11 @@ describe("citation meta", () => {
     expect(shownLocator("sec")).toBe("");
     expect(shownLocator("p.3")).toBe("p.3");
     expect(citationMeta("행정/재등록", "sec", "2020")).toBe("행정/재등록 · 2020");
-    expect(citationMeta("지식/다도-다례", "slide: 3", null)).toBe("지식/다도-다례 · slide: 3");
+    expect(citationMeta("지식/다도-다례", "slide: 3", null)).toBe("지식/다도-다례 · 슬라이드 3");
+    expect(citationMeta("행정/회칙", "p.3", "2026-2")).toBe("행정/회칙 · 3쪽 · 2026-2");
   });
 
-  it("says a place the way a reader would in the 자료 preview", () => {
+  it("says a place the way a reader would", () => {
     expect(readableLocator("p.3")).toBe("3쪽");
     expect(readableLocator("slide:2")).toBe("슬라이드 2");
     expect(readableLocator("sheet:가상 예산")).toBe("가상 예산 시트");

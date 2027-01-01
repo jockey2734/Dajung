@@ -73,6 +73,17 @@ export const RELEASES: Release[] = [
   {
     // Set the date to the Korean day this goes live.
     // 날짜는 라이브에 올리는 한국 날짜로 맞춘다.
+    version: "1.11.1",
+    date: "2027-01-02",
+    title: "근거 위치 표기",
+    items: [
+      {
+        kind: "better",
+        text: "채팅 답의 근거에서 자료 위치를 3쪽, 슬라이드 2처럼 읽기 쉽게 보여 줘요.",
+      },
+    ],
+  },
+  {
     version: "1.11",
     date: "2027-01-01",
     title: "메시지 골라 내보내기",
