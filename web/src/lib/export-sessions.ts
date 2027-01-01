@@ -14,9 +14,11 @@ export function kstDate(now: Date = new Date()): string {
 }
 
 // File formats of the 내보내기 pop-up, in the order 운하 gave (2027-01-01). Only a
-// ready format can be picked; the others read 준비 중 until they are built.
+// ready format can be picked; the others read 준비 중 until they are built. Word is
+// built and is the one the pop-up starts on; PDF is next (운하 2027-01-01).
 // 내보내기 팝업의 파일 형식, 운하가 말한 순서 (2027-01-01). 준비된 형식만 고를 수 있고,
-// 나머지는 만들 때까지 "준비 중"이라고 보인다.
+// 나머지는 만들 때까지 "준비 중"이라고 보인다. Word는 만들어졌고 팝업이 처음 고르는
+// 형식이다. PDF가 다음이다 (운하 2027-01-01).
 export type ExportFormat = "docx" | "pdf" | "md";
 
 export interface ExportFormatOption {
@@ -26,12 +28,12 @@ export interface ExportFormatOption {
 }
 
 export const EXPORT_FORMATS: ExportFormatOption[] = [
-  { id: "docx", label: "Word", ready: false },
+  { id: "docx", label: "Word", ready: true },
   { id: "pdf", label: "PDF", ready: false },
   { id: "md", label: "Markdown", ready: true },
 ];
 
-export const DEFAULT_EXPORT_FORMAT: ExportFormat = "md";
+export const DEFAULT_EXPORT_FORMAT: ExportFormat = "docx";
 
 export function exportFormatLabel(format: ExportFormat): string {
   return EXPORT_FORMATS.find((option) => option.id === format)?.label ?? format;
@@ -39,19 +41,24 @@ export function exportFormatLabel(format: ExportFormat): string {
 
 // The server's name wins; the BFF forwards Content-Disposition since 2026-12-25.
 // 서버가 정한 이름을 쓴다. BFF는 2026-12-25부터 Content-Disposition을 넘긴다.
-export function filenameFromDisposition(header: string | null, count: number, now?: Date): string {
+export function filenameFromDisposition(
+  header: string | null,
+  count: number,
+  now?: Date,
+  format: ExportFormat = "md",
+): string {
   const match = header?.match(/filename="([^"]+)"/);
   if (match) return match[1];
   const date = kstDate(now);
-  return count === 1 ? `chat-${date}.md` : `dajung-chats-${date}.md`;
+  return count === 1 ? `chat-${date}.${format}` : `dajung-chats-${date}.${format}`;
 }
 
 // Hands the response body to the browser as a file download.
 // 응답 본문을 브라우저의 파일 내려받기로 넘긴다.
-async function saveAsFile(res: Response, count: number): Promise<void> {
+async function saveAsFile(res: Response, count: number, format: ExportFormat): Promise<void> {
   if (!res.ok) throw new Error("export failed");
   const blob = await res.blob();
-  const filename = filenameFromDisposition(res.headers.get("content-disposition"), count);
+  const filename = filenameFromDisposition(res.headers.get("content-disposition"), count, undefined, format);
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
   anchor.href = url;
@@ -62,14 +69,22 @@ async function saveAsFile(res: Response, count: number): Promise<void> {
   URL.revokeObjectURL(url);
 }
 
-export async function downloadSessionsMarkdown(sessionIds: string[]): Promise<void> {
+// Whole conversations as one file in the chosen format.
+// 대화 전체를 고른 형식의 파일 하나로 받는다.
+export async function downloadSessions(sessionIds: string[], format: ExportFormat): Promise<void> {
   if (sessionIds.length === 0) return;
   const res = await fetch("/api/sessions/export", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ session_ids: sessionIds }),
+    body: JSON.stringify({ session_ids: sessionIds, format }),
   });
-  await saveAsFile(res, sessionIds.length);
+  await saveAsFile(res, sessionIds.length, format);
+}
+
+// The 개인 페이지 export of several conversations stays Markdown (운하 2027-01-01).
+// 개인 페이지의 여러 대화 내보내기는 Markdown 그대로다 (운하 2027-01-01).
+export async function downloadSessionsMarkdown(sessionIds: string[]): Promise<void> {
+  await downloadSessions(sessionIds, "md");
 }
 
 // Only the messages picked in one conversation, as one file in conversation order.
@@ -77,7 +92,7 @@ export async function downloadSessionsMarkdown(sessionIds: string[]): Promise<vo
 export async function downloadPickedMessages(
   sessionId: string,
   messageIds: string[],
-  format: ExportFormat = DEFAULT_EXPORT_FORMAT,
+  format: ExportFormat,
 ): Promise<void> {
   if (messageIds.length === 0) return;
   const res = await fetch(`/api/sessions/${sessionId}/export`, {
@@ -85,5 +100,5 @@ export async function downloadPickedMessages(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ message_ids: messageIds, format }),
   });
-  await saveAsFile(res, 1);
+  await saveAsFile(res, 1, format);
 }

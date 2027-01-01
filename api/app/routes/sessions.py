@@ -8,10 +8,12 @@ Contract: webapp-plan §7. Others' resources → 404 (serving-plan §9).
 from __future__ import annotations
 
 import uuid
+from collections.abc import Sequence
 from datetime import UTC, datetime
 from typing import Literal, cast
 
 from fastapi import APIRouter, Response
+from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import Select, and_, select
 
 from api.app.core.clock import now_kst
@@ -20,13 +22,15 @@ from api.app.core.errors import ApiError
 from api.app.core.quota import remaining_today
 from api.app.db.models import ChatSession, CitationFeedback, Feedback, Message
 from api.app.export_conversations import (
-    build_conversation_markdown,
     build_export_markdown,
     export_filename,
+    export_turns,
     is_exportable,
 )
+from api.app.export_docx import DOCX_MEDIA_TYPE, build_export_docx
 from api.app.jobs.answer_turn import stale_before
 from api.app.schemas.chat import (
+    ExportFormat,
     MessageExportRequest,
     MessageOut,
     SessionDetailResponse,
@@ -161,13 +165,42 @@ async def get_session_detail(
     )
 
 
+async def _export_response(
+    conversations: Sequence[tuple[str, Sequence[Message]]], file_format: ExportFormat
+) -> Response:
+    """The download for these conversations in the asked format (운하 2027-01-01).
+
+    이 대화들을 요청한 형식의 내려받기로 만든다 (운하 2027-01-01).
+    """
+    # The Korean date: UTC gave chats exported before 9 a.m. KST yesterday's date.
+    # 한국 날짜: UTC로는 오전 9시 전에 내보낸 대화에 전날 날짜가 붙었다.
+    exported_on = now_kst().strftime("%Y-%m-%d")
+    filename = export_filename(len(conversations), exported_on, file_format)
+    content: str | bytes
+    if file_format == "docx":
+        # Building a Word file is CPU work, so it runs off the event loop, on plain
+        # values rather than database rows.
+        # Word 파일 만들기는 CPU 작업이라 이벤트 루프 밖에서 돌린다. DB 행이 아니라 값만 넘긴다.
+        turns = [(title, export_turns(messages)) for title, messages in conversations]
+        content = await run_in_threadpool(build_export_docx, turns, exported_on)
+        media_type = DOCX_MEDIA_TYPE
+    else:
+        content = build_export_markdown(conversations, exported_on)
+        media_type = "text/markdown; charset=utf-8"
+    return Response(
+        content=content,
+        media_type=media_type,
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
 @router.post("/export")
 async def export_sessions(
     body: SessionExportRequest, current: CurrentUser, session: SessionDep
 ) -> Response:
-    """Download my selected conversations as one Markdown file.
+    """Download my selected conversations as one Markdown or Word file.
 
-    내가 고른 대화들을 Markdown 파일 하나로 내려받는다.
+    내가 고른 대화들을 Markdown이나 Word 파일 하나로 내려받는다.
     """
     requested = list(dict.fromkeys(body.session_ids))
     chats = (
@@ -200,18 +233,9 @@ async def export_sessions(
     grouped: dict[uuid.UUID, list[Message]] = {session_id: [] for session_id in requested}
     for row in rows:
         grouped[row.session_id].append(row)
-    # The Korean date: UTC gave chats exported before 9 a.m. KST yesterday's date.
-    # 한국 날짜: UTC로는 오전 9시 전에 내보낸 대화에 전날 날짜가 붙었다.
-    exported_on = now_kst().strftime("%Y-%m-%d")
-    markdown = build_export_markdown(
+    return await _export_response(
         [(by_id[session_id].title, grouped[session_id]) for session_id in requested],
-        exported_on,
-    )
-    filename = export_filename(len(requested), exported_on)
-    return Response(
-        content=markdown,
-        media_type="text/markdown; charset=utf-8",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        body.format,
     )
 
 
@@ -219,9 +243,10 @@ async def export_sessions(
 async def export_messages(
     session_id: uuid.UUID, body: MessageExportRequest, current: CurrentUser, session: SessionDep
 ) -> Response:
-    """Download the messages I picked in one conversation as one Markdown file.
+    """Download the messages I picked in one conversation as one Markdown or Word file.
 
-    대화 하나에서 내가 고른 메시지들을 Markdown 파일 하나로 내려받는다 (운하 2027-01-01).
+    대화 하나에서 내가 고른 메시지들을 Markdown이나 Word 파일 하나로 내려받는다
+    (운하 2027-01-01).
     """
     chat = await _owned_session(session_id, current, session)
     requested = set(body.message_ids)
@@ -245,14 +270,7 @@ async def export_messages(
     # 실패했거나 아직 쓰는 답은 없는 것과 구분하지 않는다: 404.
     if len(rows) != len(requested) or not all(is_exportable(row) for row in rows):
         raise ApiError(404, "not_found", "메시지를 찾을 수 없습니다.")
-    exported_on = now_kst().strftime("%Y-%m-%d")
-    markdown = build_conversation_markdown(chat.title, rows, exported_on)
-    filename = export_filename(1, exported_on)
-    return Response(
-        content=markdown,
-        media_type="text/markdown; charset=utf-8",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
-    )
+    return await _export_response([(chat.title, rows)], body.format)
 
 
 @router.patch("/{session_id}")

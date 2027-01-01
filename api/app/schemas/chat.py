@@ -80,13 +80,19 @@ class SessionDetailResponse(BaseModel):
     messages: list[MessageOut]
 
 
-# Upper bound for one Markdown export request.
+# Upper bound for one export request.
 # 한 번에 내보내는 대화 수의 상한.
 MAX_EXPORT_SESSIONS = 200
 
 
+# File formats an export can be asked in (운하 2027-01-01). PDF joins when it is built.
+# 내보내기를 요청할 수 있는 파일 형식 (운하 2027-01-01). PDF는 만들 때 더한다.
+ExportFormat = Literal["md", "docx"]
+
+
 class SessionExportRequest(BaseModel):
     session_ids: list[uuid.UUID] = Field(min_length=1, max_length=MAX_EXPORT_SESSIONS)
+    format: ExportFormat = "md"
 
 
 # Upper bound for the messages picked in one conversation.
@@ -101,9 +107,7 @@ class MessageExportRequest(BaseModel):
     """
 
     message_ids: list[uuid.UUID] = Field(min_length=1, max_length=MAX_EXPORT_MESSAGES)
-    # Markdown only for now; Word and PDF join this when they are built.
-    # 지금은 Markdown만. Word와 PDF는 만들 때 여기에 더한다.
-    format: Literal["md"] = "md"
+    format: ExportFormat = "md"
 
 
 class FileEntry(BaseModel):

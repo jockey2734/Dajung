@@ -12,7 +12,7 @@ import { flashToast } from "@/components/shell/toast-provider";
 import { FirstUseTutorial } from "@/components/tutorial/first-use-tutorial";
 import { Button } from "@/components/ui/button";
 import { isPickableMessage, type ChatMessage, type SessionSummary } from "@/lib/chat-types";
-import { downloadPickedMessages, downloadSessionsMarkdown, type ExportFormat } from "@/lib/export-sessions";
+import { downloadPickedMessages, downloadSessions, type ExportFormat } from "@/lib/export-sessions";
 import { onlyFeedbackChanged } from "@/lib/chat-scroll";
 import { cn } from "@/lib/utils";
 import { useRole } from "@/lib/role-context";
@@ -112,7 +112,7 @@ export default function ChatPage() {
   function handleExport(session: SessionSummary, scope: ExportScope, format: ExportFormat) {
     setExportFor(null);
     if (scope === "pick") void startPicking(session.id, format);
-    else void downloadSessionsMarkdown([session.id]).catch(exportFailed);
+    else void downloadSessions([session.id], format).catch(exportFailed);
   }
 
   function togglePicked(messageId: string) {
