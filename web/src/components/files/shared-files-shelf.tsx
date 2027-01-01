@@ -42,7 +42,9 @@ const CARD =
 
 // A picture opens large first (운하 2027-01-01); any other file downloads at once.
 // 그림은 먼저 크게 열고 (운하 2027-01-01), 다른 파일은 바로 내려받는다.
-function SharedFileCard({ file }: { file: SharedFile }) {
+// Chat answers show the same card (components/chat/answer-files.tsx).
+// 채팅 답도 같은 카드를 쓴다 (components/chat/answer-files.tsx).
+export function SharedFileCard({ file }: { file: SharedFile }) {
   const meta = [file.note, extLabel(file.name), formatBytes(file.size)].filter(Boolean).join(" · ");
   const Icon = file.has_thumbnail ? Maximize2 : Download;
   const body = (

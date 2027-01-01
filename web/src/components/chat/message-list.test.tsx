@@ -3,6 +3,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MessageList, copyableAnswer, pickLabel } from "./message-list";
 import type { ChatMessage } from "@/lib/chat-types";
+import type { SharedFile } from "@/types/files";
 
 afterEach(() => {
   cleanup();
@@ -513,5 +514,45 @@ describe("MessageList picking for an export (2027-01-01)", () => {
   it("shortens a long message in the checkbox name", () => {
     const long = "가".repeat(60);
     expect(pickLabel({ ...question, content: `${long}\n둘째 줄` })).toBe(`내 질문: ${"가".repeat(40)}…`);
+  });
+});
+
+describe("MessageList shared files named in the cited notes (운하 2027-01-01)", () => {
+  const form: SharedFile = {
+    id: "form",
+    name: "신청서 서식.hwp",
+    note: null,
+    ext: "hwp",
+    size: 2048,
+    has_thumbnail: false,
+    created_at: "2027-01-01T00:00:00Z",
+  };
+
+  it("shows a download card under the answer that names the file, and only there", () => {
+    render(
+      <MessageList
+        messages={[doneAssistant({ sharedFileIds: ["form"] }), doneAssistant({ id: "real-id-2" })]}
+        sharedFiles={[form]}
+      />,
+    );
+    const links = screen.getAllByRole("link", { name: /신청서 서식\.hwp/ });
+    expect(links).toHaveLength(1);
+    expect(links[0]).toHaveAttribute("href", "/api/shared-files/form/download");
+  });
+
+  it("shows nothing for a file that is no longer shared", () => {
+    render(<MessageList messages={[doneAssistant({ sharedFileIds: ["gone"] })]} sharedFiles={[form]} />);
+    expect(screen.queryByText("자료에 나온 공유 파일")).not.toBeInTheDocument();
+  });
+
+  it("steps aside while messages are being picked", () => {
+    render(
+      <MessageList
+        messages={[doneAssistant({ sharedFileIds: ["form"] })]}
+        sharedFiles={[form]}
+        pick={{ picked: new Set(), onToggle: vi.fn() }}
+      />,
+    );
+    expect(screen.queryByRole("link", { name: /신청서 서식/ })).not.toBeInTheDocument();
   });
 });
