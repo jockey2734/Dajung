@@ -188,6 +188,61 @@ async def test_router_prompt_includes_calculated_date_and_semester(
     assert "직전 학기로 해석" not in captured["prompt"]
 
 
+def _member_state(query: str) -> State:
+    return {"query": query, "user": {"id": "u", "email": "e", "role": "member"}}
+
+
+async def test_a_members_question_is_classified_by_the_model(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # 운하 2027-01-01: members pass the router too, so the model is asked.
+    # 운하 2027-01-01: 부원도 라우터를 지나므로 모델에게 묻는다.
+    calls: list[object] = []
+
+    async def fake_chat(*args: object, **kwargs: object) -> str:
+        calls.append(kwargs.get("messages"))
+        return '{"route": "knowledge_query", "role_hint": null, "semester_hint": null}'
+
+    monkeypatch.setattr(local_llm, "chat", fake_chat)
+    out = await router_mod.router_node(_member_state("녹차는 몇 도에 우려요?"))
+
+    assert len(calls) == 1
+    assert out["route"] == Route.KNOWLEDGE_QUERY
+
+
+async def test_a_members_handover_result_becomes_a_knowledge_search(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Members have no handover search (ADR-034); the hints go with the route.
+    # 부원에게는 인수인계 검색이 없다 (ADR-034). 힌트도 라우트와 함께 버린다.
+    raw = (
+        '{"route": "handover_query", "role_hint": "president",'
+        ' "semester_hint": "2027-1", "topic_hint": "budget"}'
+    )
+    monkeypatch.setattr(local_llm, "chat", await _fake_chat_factory(raw))
+
+    member = await router_mod.router_node(_member_state("신임 회장 인수인계"))
+    staff = await router_mod.router_node(_state("신임 회장 인수인계"))
+
+    assert member["route"] == Route.KNOWLEDGE_QUERY
+    assert member["role_hint"] is None
+    assert member["semester_hint"] is None
+    assert member["topic_hint"] is None
+    assert member["followup_query"] is None
+    assert staff["route"] == Route.HANDOVER_QUERY
+    assert staff["role_hint"] == "president"
+
+
+async def test_a_members_handover_words_are_a_knowledge_search_when_the_model_is_down(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(local_llm, "chat", await _fake_chat_factory(ConnectionError("down")))
+
+    out = await router_mod.router_node(_member_state("신임 회장이 처음 맡으면?"))
+
+    assert out["route"] == Route.KNOWLEDGE_QUERY
+
+
 def test_parse_router_json_pure() -> None:
     assert router_mod.parse_router_json('{"route": "unclear"}')["route"] == "unclear"
     assert router_mod.parse_router_json("garbage") == {}

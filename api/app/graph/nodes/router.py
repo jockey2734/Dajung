@@ -17,6 +17,7 @@ from typing import Any
 from api.app.core.clock import now_kst, previous_semester_label, semester_label
 from api.app.core.config import settings
 from api.app.core.logging import get_logger
+from api.app.core.roles import MEMBER
 from api.app.graph.followup import followup_search_text
 from api.app.graph.history import latest_user_question
 from api.app.graph.state import Route, State
@@ -183,6 +184,17 @@ async def router_node(state: State) -> dict[str, Any]:
     if was_unclear:
         route = Route.KNOWLEDGE_QUERY
 
+    # A normal member has no handover search (ADR-034). A handover result, from the
+    # model or from the keyword rule, is searched as a knowledge question, and its
+    # hints are dropped (운하 2027-01-01: members pass the router too).
+    # 일반 부원에게는 인수인계 검색이 없다 (ADR-034). 모델이 냈든 키워드 규칙이 냈든
+    # 인수인계 결과는 지식 질문으로 검색하고 힌트는 버린다 (운하 2027-01-01: 부원도
+    # 라우터를 지난다).
+    member_clamped = route == Route.HANDOVER_QUERY and state.get("user", {}).get("role") == MEMBER
+    if member_clamped:
+        route = Route.KNOWLEDGE_QUERY
+        hints = {"role_hint": None, "semester_hint": None, "topic_hint": None}
+
     # Latency/backend logging feeds the API-fallback decision (Dajung.md §8.14-a).
     # latency·backend 로그가 API 폴백 활성화 판단의 데이터다 (Dajung.md §8.14-a).
     log.info(
@@ -191,6 +203,7 @@ async def router_node(state: State) -> dict[str, Any]:
         backend=backend,
         asked_again=asked_again,
         was_unclear=was_unclear,
+        member_clamped=member_clamped,
         latency_ms=int((time.monotonic() - started) * 1000),
     )
     return {
