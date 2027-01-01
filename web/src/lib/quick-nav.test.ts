@@ -28,6 +28,13 @@ describe("quickPages", () => {
     expect(quickPages("president", PAGES).map((page) => page.href)).toContain("/admin");
   });
 
+  it("lists 회의록 only when it is switched on, also for an unknown role", () => {
+    const pages = [...PAGES, { href: "/minutes", label: "회의록" }];
+    expect(quickPages("staff", pages, true).map((page) => page.href)).toContain("/minutes");
+    expect(quickPages("staff", pages).map((page) => page.href)).not.toContain("/minutes");
+    expect(quickPages(null, pages).map((page) => page.href)).not.toContain("/minutes");
+  });
+
   it("keeps every page when the role is unknown (me lookup failed)", () => {
     const hrefs = quickPages(null, PAGES).map((page) => page.href);
     expect(hrefs).toEqual(["/chat", "/pantry", "/files", "/activities", "/history", "/guide", "/guide/updates"]);

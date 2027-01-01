@@ -22,6 +22,20 @@ describe("BottomTabBar", () => {
     expect(screen.getByRole("link", { name: "채팅" })).not.toHaveAttribute("aria-current");
   });
 
+  // 회의록 has its own api switch (ADR-048): off by default, never for members.
+  // 회의록은 api에 자기 스위치가 있다 (ADR-048): 기본은 꺼짐, 일반 부원에게는 늘 없음.
+  it("adds 회의록 after 자료 for 집행부 once it is switched on", () => {
+    render(<BottomTabBar role="staff" minutes />);
+    const hrefs = screen.getAllByRole("link").map((link) => link.getAttribute("href"));
+    expect(hrefs).toEqual(["/chat", "/pantry", "/files", "/minutes", "/info", "/activities", "/history"]);
+    cleanup();
+    render(<BottomTabBar role="staff" />);
+    expect(screen.queryByRole("link", { name: "회의록" })).not.toBeInTheDocument();
+    cleanup();
+    render(<BottomTabBar role="member" minutes />);
+    expect(screen.queryByRole("link", { name: "회의록" })).not.toBeInTheDocument();
+  });
+
   it("gives normal members 채팅, 찻장, 활동 and 연혁 (ADR-034; 연혁 2026-12-12; 활동 2026-12-15)", () => {
     render(<BottomTabBar role="member" />);
     const links = screen.getAllByRole("link").map((link) => link.getAttribute("href"));

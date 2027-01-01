@@ -25,9 +25,13 @@ const GUIDE_PAGES: readonly QuickPage[] = [
 
 // Pages the top bar already lets this role open, in that order, then the extras.
 // 위 막대가 이 역할에 이미 보여 주는 페이지를 그 순서대로, 그다음 덧붙는 페이지.
-export function quickPages(role: Role | null, pages: readonly QuickPage[]): QuickPage[] {
+export function quickPages(
+  role: Role | null,
+  pages: readonly QuickPage[],
+  minutes = false,
+): QuickPage[] {
   const allowed = pages
-    .filter(({ href }) => showsPage(role, href))
+    .filter(({ href }) => showsPage(role, href, minutes))
     .map(({ href, label }) => ({ href, label }));
   const extras = GUIDE_PAGES.map(({ href, label }) => ({ href, label }));
   if (role !== null && canAccessAdmin(role)) extras.push({ href: "/admin", label: "관리자" });

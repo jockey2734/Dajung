@@ -38,6 +38,11 @@ def clock(monkeypatch: pytest.MonkeyPatch) -> dict[str, datetime]:
 
 
 @pytest.fixture(autouse=True)
+def switched_on(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(settings, "minutes_enabled", True)
+
+
+@pytest.fixture(autouse=True)
 def archive(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
     (tmp_path / MARKER_NAME).write_text("", encoding="utf-8")
     monkeypatch.setattr(settings, "archive_dir", tmp_path)
@@ -355,3 +360,92 @@ async def test_delete_is_for_admins_and_the_folder_stays(
     meta = json.loads((_folder(archive, minutes_id) / "meta.json").read_text(encoding="utf-8"))
     assert meta["deleted_by"]
     assert meta["deleted_at"] == START.isoformat()
+
+
+async def test_status_tells_the_web_whether_to_show_the_page(
+    api_harness: ApiHarness, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client, factory, _ = api_harness
+    staff = await _account(factory, "staff-status")
+    member = await _account(factory, "member-status", role="member")
+
+    assert (await client.get("/minutes/status", headers=staff)).json() == {"enabled": True}
+    assert (await client.get("/minutes/status", headers=member)).json() == {"enabled": False}
+    assert (await client.get("/minutes/status")).status_code == 401
+
+    monkeypatch.setattr(settings, "minutes_enabled", False)
+    assert (await client.get("/minutes/status", headers=staff)).json() == {"enabled": False}
+
+
+async def test_the_switch_off_hides_every_route(
+    api_harness: ApiHarness, monkeypatch: pytest.MonkeyPatch, archive: Path
+) -> None:
+    client, factory, _ = api_harness
+    listed = await _account(factory, "staff-switch", roster=("2026-2",))
+    made = (await client.post("/minutes", headers=listed, json=MEETING)).json()["id"]
+
+    monkeypatch.setattr(settings, "minutes_enabled", False)
+    calls = [
+        ("GET", "/minutes", None),
+        ("POST", "/minutes", MEETING),
+        ("GET", "/minutes/roster", None),
+        ("GET", f"/minutes/{made}", None),
+        ("PATCH", f"/minutes/{made}", {"title": "바뀐 제목"}),
+        ("PATCH", f"/minutes/{made}/source", {"memo": "메모"}),
+        ("GET", f"/minutes/{made}/versions", None),
+        ("GET", f"/minutes/{made}/versions/1", None),
+        ("DELETE", f"/minutes/{made}", None),
+    ]
+    for method, url, payload in calls:
+        refused = await client.request(method, url, headers=listed, json=payload)
+        assert refused.status_code == 404, (method, url)
+        assert refused.json()["error"]["code"] == "minutes_disabled"
+
+    # Nothing was changed or removed while it was off.
+    # 꺼져 있는 동안 바뀌거나 지워진 것이 없다.
+    monkeypatch.setattr(settings, "minutes_enabled", True)
+    kept = (await client.get(f"/minutes/{made}", headers=listed)).json()
+    assert kept["title"] == "2027-01-09 정기 회의"
+    assert (_folder(archive, made) / "meta.json").exists()
+
+
+async def test_a_page_left_open_cannot_write_over_a_newer_save(
+    api_harness: ApiHarness, clock: dict[str, datetime]
+) -> None:
+    client, factory, _ = api_harness
+    first = await _account(factory, "staff-first", roster=("2026-2",))
+    second = await _account(factory, "staff-second", roster=("2026-2",))
+    opened = (await client.post("/minutes", headers=first, json=MEETING)).json()
+    url = f"/minutes/{opened['id']}"
+
+    clock["at"] = START + timedelta(minutes=1)
+    base = {"base_saved_at": opened["saved_at"]}
+    newer = await client.patch(url, headers=second, json={"agenda": ["둘째"], **base})
+    assert newer.status_code == 200
+
+    stale = await client.patch(url, headers=first, json={"agenda": ["첫째"], **base})
+    assert stale.status_code == 409
+    assert stale.json()["error"]["code"] == "minutes_conflict"
+    assert (await client.get(url, headers=first)).json()["agenda"] == ["둘째"]
+
+    fresh = {"agenda": ["첫째"], "base_saved_at": newer.json()["saved_at"]}
+    assert (await client.patch(url, headers=first, json=fresh)).status_code == 200
+
+
+async def test_the_memo_refuses_a_stale_save(api_harness: ApiHarness) -> None:
+    client, factory, _ = api_harness
+    first = await _account(factory, "staff-memo-1", roster=("2026-2",))
+    second = await _account(factory, "staff-memo-2", roster=("2026-2",))
+    opened = (await client.post("/minutes", headers=first, json=MEETING)).json()
+    url = f"/minutes/{opened['id']}/source"
+    base = {"base_memo_rev": opened["memo_rev"]}
+
+    assert (await client.patch(url, headers=second, json={"memo": "둘째", **base})).json()[
+        "memo"
+    ] == "둘째"
+    stale = await client.patch(url, headers=first, json={"memo": "첫째", **base})
+    assert stale.status_code == 409
+    # The same text again is not a conflict: a retry after a lost answer must pass.
+    # 같은 글을 다시 보내는 것은 충돌이 아니다. 답을 못 받은 뒤의 재시도는 통과해야 한다.
+    again = await client.patch(url, headers=first, json={"memo": "둘째", **base})
+    assert again.status_code == 200

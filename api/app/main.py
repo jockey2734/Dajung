@@ -169,6 +169,7 @@ def create_app() -> FastAPI:
     app.include_router(budget_files.router)
     app.include_router(info.router)
     app.include_router(me.router)
+    app.include_router(minutes.status_router)
     app.include_router(minutes.router)
     app.include_router(notes.router)
     app.include_router(privacy.router)

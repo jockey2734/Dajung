@@ -9,14 +9,22 @@ import { WeatherChip } from "@/components/shell/weather-chip";
 import { canAccessAdmin } from "@/lib/admin-access";
 import type { Role } from "@/types/admin";
 
-export function TopBar({ userName, role }: { userName: string; role: Role | null }) {
+export function TopBar({
+  userName,
+  role,
+  minutes = false,
+}: {
+  userName: string;
+  role: Role | null;
+  minutes?: boolean;
+}) {
   return (
     // The bar's colour runs under the status bar and to the screen edges on iPhone; its
     // content stays inside the safe area (all insets are 0 elsewhere).
     // 아이폰에서 막대 색은 상태 표시줄 밑과 화면 끝까지 깔고, 내용은 안전 영역 안에 둔다
     // (다른 곳은 여백이 모두 0).
     <header className="flex h-[calc(3.5rem+env(safe-area-inset-top))] items-center justify-between border-b border-border bg-canvas pt-[env(safe-area-inset-top)] pr-[max(0.75rem,env(safe-area-inset-right))] pl-[max(0.75rem,env(safe-area-inset-left))] sm:pr-[max(1.25rem,env(safe-area-inset-right))] sm:pl-[max(1.25rem,env(safe-area-inset-left))]">
-      <div className="flex min-w-0 items-center gap-4">
+      <div className="flex min-w-0 items-center gap-2 md:gap-4">
         <Link href="/chat" className="flex items-center gap-2 font-heading text-heading-3 font-bold text-ink">
           {/* unoptimized: sharp isn't in the standalone image (S8 Dockerfile) —
               Next's optimizer needs it in prod, and this fixed-size 192px
@@ -36,14 +44,14 @@ export function TopBar({ userName, role }: { userName: string; role: Role | null
           />
           {/* Phones show the mascot only; the name would crowd the icons.
               휴대폰은 마스코트만 — 이름까지 두면 아이콘과 부딪힌다. */}
-          {/* Wordmark from md up: six page pills need the room at 640–767px (2026-12-15).
-              md부터 글자 로고: 640–767px에서는 페이지 버튼 6개가 자리를 쓴다 (2026-12-15). */}
-          <span className="hidden whitespace-nowrap md:inline">다정 AI</span>
+          {/* Wordmark from lg up: the page pills need the room below that (2027-01-02).
+              lg부터 글자 로고: 그 아래에서는 페이지 버튼이 자리를 쓴다 (2027-01-02). */}
+          <span className="hidden whitespace-nowrap lg:inline">다정 AI</span>
         </Link>
-        <PageSwitcher role={role} />
+        <PageSwitcher role={role} minutes={minutes} />
       </div>
       <div className="flex items-center gap-2">
-        <QuickNav role={role} />
+        <QuickNav role={role} minutes={minutes} />
         {/* The weather near the campus, left of the guide (owner decision 2027-01-02). */}
         {/* 캠퍼스 근처의 날씨, 이용 안내 왼쪽 (운하 결정 2027-01-02). */}
         <WeatherChip />

@@ -29,7 +29,11 @@ const MEMBER_PAGES: ReadonlySet<string> = new Set(["/chat", "/pantry", "/activit
 
 // A missing role (me lookup failed) shows every page; the API still refuses.
 // 역할을 모르면(me 조회 실패) 모든 페이지를 보인다. 어차피 API가 거절한다.
-export function showsPage(role: Role | null, href: string): boolean {
+// 회의록 has its own switch on the api (ADR-048), so it needs an explicit yes even when the
+// role is unknown.
+// 회의록은 api에 자기 스위치가 있다 (ADR-048). 역할을 모를 때도 따로 켜졌다고 해야 보인다.
+export function showsPage(role: Role | null, href: string, minutes = false): boolean {
+  if (href === "/minutes") return minutes && role !== "member";
   return role === null || isExecutive(role) || MEMBER_PAGES.has(href);
 }
 

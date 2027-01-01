@@ -368,6 +368,14 @@ class Settings(BaseSettings):
     stt_max_phrases: int = 200
     stt_max_phrase_chars: int = 40
 
+    # --- meeting minutes (ADR-048) ---
+    # Off until the page is whole: the draft step and the privacy notice come in a
+    # later PR. Off = every /minutes route but the status answers 404, and the web
+    # shows no menu entry.
+    # 페이지가 다 될 때까지 꺼 둔다. 초안 단계와 개인정보 안내는 뒤 PR에서 온다. 꺼져
+    # 있으면 상태 물음을 뺀 /minutes 경로가 모두 404이고 웹에 메뉴가 없다.
+    minutes_enabled: bool = False
+
     # --- embedding / rerank ---
     embed_model: str = "BAAI/bge-m3"
     rerank_model: str = "BAAI/bge-reranker-v2-m3"

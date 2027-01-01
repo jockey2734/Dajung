@@ -10,6 +10,7 @@ import { displayName } from "@/lib/display-name";
 import { getPrivacyConsentStatus, PRIVACY_POLICY_VERSION } from "@/lib/privacy-consent";
 import { RoleProvider } from "@/lib/role-context";
 import { getMe } from "@/lib/server-me";
+import { getMinutesEnabled } from "@/lib/server-minutes";
 import { cn } from "@/lib/utils";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -32,6 +33,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const gate = resolveAppGate(me);
   if (gate) redirect(gate);
   const role = me?.role ?? null;
+  const minutes = await getMinutesEnabled(role);
 
   return (
     // The page colour theme wraps the top bar too, so the selected page pill
@@ -60,6 +62,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <TopBar
         userName={me ? displayName(me) : (session?.user.name ?? "")}
         role={role}
+        minutes={minutes}
       />
       {/* A flex column, so a page can grow to fill the screen with flex-1 (h-full
           resolved to nothing here, and the page background stopped at its content).
@@ -73,7 +76,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           {children}
         </RoleProvider>
       </main>
-      <BottomTabBar role={role} />
+      <BottomTabBar role={role} minutes={minutes} />
       {!consent.consented && <PrivacyConsentModal version={PRIVACY_POLICY_VERSION} />}
       <ToastProvider />
     </PageThemeScope>

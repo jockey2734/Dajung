@@ -6,11 +6,12 @@ import { usePathname } from "next/navigation";
 // Page colour themes (globals.css [data-page]). Chat and every other page keep
 // the default logo espresso.
 // 페이지 색 테마 (globals.css [data-page]). 채팅과 나머지 페이지는 기본 로고 에스프레소.
-export type PageTheme = "pantry" | "files" | "info" | "history" | "hall" | "activities";
+export type PageTheme = "pantry" | "files" | "minutes" | "info" | "history" | "hall" | "activities";
 
 const THEMES: { prefix: string; theme: PageTheme }[] = [
   { prefix: "/pantry", theme: "pantry" },
   { prefix: "/files", theme: "files" },
+  { prefix: "/minutes", theme: "minutes" },
   { prefix: "/info", theme: "info" },
   { prefix: "/activities", theme: "activities" },
   // Before /history: the first matching prefix wins.
