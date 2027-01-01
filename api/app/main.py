@@ -50,6 +50,7 @@ from api.app.routes import (
     hall_of_fame,
     info,
     me,
+    minutes,
     notes,
     pantry,
     privacy,
@@ -167,6 +168,7 @@ def create_app() -> FastAPI:
     app.include_router(budget_files.router)
     app.include_router(info.router)
     app.include_router(me.router)
+    app.include_router(minutes.router)
     app.include_router(notes.router)
     app.include_router(privacy.router)
     app.include_router(pantry.router)
