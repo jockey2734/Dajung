@@ -1,13 +1,15 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ComponentProps } from "react";
+import ReactMarkdown, { type Components, type ExtraProps, type Options } from "react-markdown";
 import { Dialog as DialogPrimitive } from "radix-ui";
-import { Download, LockKeyhole, Sparkles, X } from "lucide-react";
+import { Download, ImageIcon, LockKeyhole, Sparkles, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import type { FileEntry, FilePreview } from "@/types/files";
+import type { FileEntry, FilePreview, FilePreviewChunk } from "@/types/files";
 import { shownLocator } from "@/lib/citation-text";
 import { extLabel, formatBytes, originalDownloadUrl } from "@/lib/files-view";
+import { MARKDOWN_COMPONENTS, MARKDOWN_PLUGINS } from "@/lib/markdown";
 import { FormatIcon, RestrictedBadge, TypePill } from "./file-bits";
 
 type State =
@@ -15,11 +17,15 @@ type State =
   | { status: "ready"; preview: FilePreview }
   | { status: "error"; message: string };
 
-// A right-side panel with the file's ingest description and indexed text pieces.
+// A right-side panel with the file's overview and indexed text pieces. The overview says
+// what the whole document is; each piece is led by the sentence that says what it is
+// within the document, and its text is shown as Markdown (운하 2027-01-01).
 // Restricted files the viewer may not read arrive locked from the API, with no text.
 // Since 2026-12-25 the footer offers the original (운하 reversed the 2026-12-13
 // "no download" for 집행부 and up: "Staffs are insider, not outsider.", ADR-042).
-// 오른쪽 창: 파일의 ingest 설명과 색인된 글 조각. 볼 수 없는 제한 자료는 API가 잠긴
+// 오른쪽 창: 파일 요약과 색인된 글 조각. 요약은 문서 전체가 무엇인지 말하고, 조각마다
+// 문서에서 어떤 부분인지 한 문장이 앞에 오며, 글은 마크다운으로 보인다 (운하 2027-01-01).
+// 볼 수 없는 제한 자료는 API가 잠긴
 // 채 보내고 본문이 없다. 2026-12-25부터 아래 줄에서 원본을 받는다 (운하가 집행부
 // 이상에게 2026-12-13의 "다운로드 없음"을 뒤집음, ADR-042).
 export function FilePreviewPanel({ file, onClose }: { file: FileEntry | null; onClose: () => void }) {
@@ -127,6 +133,148 @@ function OriginalDownload({ state }: { state: State }) {
   );
 }
 
+// Indexed text is the parser's Markdown, so it is shown as Markdown: tables, bold and
+// headings read as in the original instead of as raw marks (운하 2027-01-01).
+// 색인된 글은 파서가 만든 마크다운이라 마크다운으로 보여 준다: 표·굵은 글씨·제목이 기호
+// 그대로가 아니라 원본처럼 읽힌다 (운하 2027-01-01).
+function PieceLink({ href, children }: ComponentProps<"a"> & ExtraProps) {
+  return (
+    <a href={href} target="_blank" rel="noreferrer" className="text-primary underline underline-offset-2">
+      {children}
+    </a>
+  );
+}
+
+// Pictures are not indexed, so the text only holds where one was. A small mark says so
+// instead of a broken image; the picture's own description, when it has one, is the tooltip.
+// 그림은 색인하지 않아서 글에는 그림이 있던 자리만 남는다. 깨진 그림 대신 작은 표시를 두고,
+// 그림에 설명이 있으면 말풍선으로 보인다.
+function PiecePicture({ alt }: ComponentProps<"img"> & ExtraProps) {
+  return (
+    <span
+      title={alt || undefined}
+      className="inline-flex items-center gap-1 rounded-sm bg-surface px-1.5 py-0.5 align-middle text-micro text-mocha"
+    >
+      <ImageIcon aria-hidden className="size-3" />
+      그림
+    </span>
+  );
+}
+
+// The parsers write a line break inside a table cell as <br> and underlined text as <u>.
+// react-markdown shows raw HTML as plain characters, so <br> becomes a real break and the
+// <u> marks are dropped (their text stays).
+// 파서는 표 칸 안의 줄바꿈을 <br>로, 밑줄 글을 <u>로 쓴다. react-markdown은 HTML을 글자
+// 그대로 보여 주므로 <br>는 진짜 줄바꿈으로 바꾸고 <u> 표시는 뺀다 (안의 글은 남는다).
+type MarkdownNode = { type: string; value?: string; children?: MarkdownNode[] };
+
+const LINE_BREAK_TAG = /^<br\s*\/?>$/i;
+const UNDERLINE_TAG = /^<\/?u>$/i;
+
+function tidyParserHtml(node: MarkdownNode): void {
+  for (const child of node.children ?? []) {
+    if (child.type !== "html") {
+      tidyParserHtml(child);
+    } else if (LINE_BREAK_TAG.test(child.value ?? "")) {
+      child.type = "break";
+      delete child.value;
+    } else if (UNDERLINE_TAG.test(child.value ?? "")) {
+      child.type = "text";
+      child.value = "";
+    }
+  }
+}
+
+function remarkParserHtml() {
+  return (tree: MarkdownNode) => tidyParserHtml(tree);
+}
+
+const PIECE_PLUGINS: NonNullable<Options["remarkPlugins"]> = [...MARKDOWN_PLUGINS, remarkParserHtml];
+
+// A line break leaves the Markdown step as <br> followed by a newline character. Paragraphs
+// here keep their newlines, so that newline would show as a second, empty line; it is dropped.
+// 줄바꿈은 마크다운 단계를 나오면서 <br>와 그 뒤의 줄바꿈 글자가 된다. 여기서는 문단이
+// 줄바꿈을 그대로 보여 주므로 그 글자가 빈 줄 하나로 더 보인다. 그래서 뺀다.
+type HtmlNode = { type: string; tagName?: string; value?: string; children?: HtmlNode[] };
+
+function dropNewlineAfterBreak(node: HtmlNode): void {
+  const children = node.children ?? [];
+  children.forEach((child, index) => {
+    const next = children[index + 1];
+    if (child.type === "element" && child.tagName === "br" && next?.type === "text" && next.value?.startsWith("\n")) {
+      next.value = next.value.slice(1);
+    }
+    dropNewlineAfterBreak(child);
+  });
+}
+
+function rehypeSingleBreak() {
+  return (tree: HtmlNode) => dropNewlineAfterBreak(tree);
+}
+
+const PIECE_HTML_PLUGINS: NonNullable<Options["rehypePlugins"]> = [rehypeSingleBreak];
+
+// The panel's own headings are h2 (file name) and h3 (sections), so headings inside a
+// piece start at h4 and the outline stays in order.
+// 창의 제목이 h2(파일 이름)와 h3(구역)이라, 조각 안의 제목은 h4부터 시작해 차례가 맞는다.
+function PieceHeading({ children }: ComponentProps<"h4"> & ExtraProps) {
+  return <h4>{children}</h4>;
+}
+
+function PieceSubheading({ children }: ComponentProps<"h5"> & ExtraProps) {
+  return <h5>{children}</h5>;
+}
+
+const PIECE_COMPONENTS: Components = {
+  ...MARKDOWN_COMPONENTS,
+  a: PieceLink,
+  img: PiecePicture,
+  h1: PieceHeading,
+  h2: PieceHeading,
+  h3: PieceSubheading,
+  h4: PieceSubheading,
+  h5: PieceSubheading,
+  h6: PieceSubheading,
+};
+
+// One piece's text. Lines inside a paragraph keep their breaks, as plain-text files and
+// PDF pages were read line by line. The panel is narrow, so a table fills its width and long
+// cells wrap; a table with many columns still scrolls sideways inside its own box.
+// 조각 하나의 글. 문단 안의 줄바꿈은 그대로 둔다: 일반 글 파일과 PDF 쪽은 줄 단위로 읽혔다.
+// 창이 좁아서 표는 창 너비를 채우고 긴 칸은 줄을 바꾼다. 열이 많은 표는 지금처럼 자기 상자
+// 안에서 옆으로 넘긴다.
+export function PieceText({ text }: { text: string }) {
+  return (
+    <div className="markdown-content text-body-sm break-words text-ink [&_.markdown-table_table]:w-full! [&_.markdown-table_td]:min-w-24 [&_p]:whitespace-pre-line">
+      <ReactMarkdown remarkPlugins={PIECE_PLUGINS} rehypePlugins={PIECE_HTML_PLUGINS} components={PIECE_COMPONENTS}>
+        {text}
+      </ReactMarkdown>
+    </div>
+  );
+}
+
+// The line above a piece: where it is (page, slide, sheet) and what it is within the
+// document. A file with one piece needs neither a number nor a second description, and a
+// sentence the overview box already shows is not repeated; then the piece number stands in.
+// 조각 위의 한 줄: 어디인지(쪽·슬라이드·시트)와 문서에서 어떤 부분인지. 조각이 하나인
+// 파일에는 번호도 두 번째 설명도 필요 없고, 요약 칸에 이미 보이는 문장은 되풀이하지 않는다.
+// 그때는 조각 번호가 대신한다.
+function pieceLabel(chunk: FilePreviewChunk, preview: FilePreview): string {
+  const single = preview.chunks.length === 1;
+  const sentence = (chunk.context ?? "").trim();
+  const what =
+    !single && sentence && sentence !== (preview.description ?? "").trim()
+      ? sentence
+      : single
+        ? ""
+        : `${chunk.index + 1}번 조각`;
+  const where = shownLocator(chunk.locator);
+  // The sentence follows the place; the old number label leads it.
+  // 문장은 위치 뒤에, 옛 번호 이름은 위치 앞에 둔다.
+  const parts = what.endsWith("번 조각") ? [what, where] : [where, what];
+  return parts.filter(Boolean).join(" · ");
+}
+
 function PreviewContent({ preview }: { preview: FilePreview }) {
   return (
     <div className="flex flex-col gap-5">
@@ -147,14 +295,15 @@ function PreviewContent({ preview }: { preview: FilePreview }) {
           색인된 내용 · {preview.chunks.length}조각
         </h3>
         <ol className="flex flex-col divide-y divide-hairline-soft">
-          {preview.chunks.map((chunk) => (
-            <li key={chunk.index} className="flex flex-col gap-1 py-3 first:pt-0">
-              <span className="text-micro text-taupe">
-                {chunk.index + 1}번 조각{shownLocator(chunk.locator) ? ` · ${shownLocator(chunk.locator)}` : ""}
-              </span>
-              <p className="text-body-sm break-words whitespace-pre-wrap text-ink">{chunk.text}</p>
-            </li>
-          ))}
+          {preview.chunks.map((chunk) => {
+            const label = pieceLabel(chunk, preview);
+            return (
+              <li key={chunk.index} className="flex flex-col gap-1.5 py-3 first:pt-0">
+                {label && <p className="text-caption text-pretty text-mocha">{label}</p>}
+                <PieceText text={chunk.text} />
+              </li>
+            );
+          })}
         </ol>
       </section>
     </div>

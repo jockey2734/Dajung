@@ -111,6 +111,11 @@ export const RELEASES: Release[] = [
         audience: "admin",
       },
       {
+        kind: "better",
+        text: "자료에서 파일을 열면 문서 전체를 요약한 설명과 부분마다 무엇이 담겼는지가 보이고, 표와 굵은 글씨도 원래 모양대로 보여요.",
+        audience: "staff",
+      },
+      {
         kind: "fix",
         text: "대화를 보던 중에도 이용 안내의 튜토리얼 다시 보기를 누르면 새 채팅에서 바로 열려요.",
       },
