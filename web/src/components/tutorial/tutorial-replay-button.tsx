@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { RotateCcw } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
+import { storeSessionId } from "@/lib/active-session";
 import { clearTutorialMark, TUTORIAL_REPLAY_PARAM } from "@/lib/tutorial";
 import { cn } from "@/lib/utils";
 
@@ -19,6 +20,11 @@ export function TutorialReplayButton() {
       href={`/chat?${TUTORIAL_REPLAY_PARAM}=1`}
       data-tutorial-replay=""
       onClick={() => {
+        // Forget the chat this tab had open, so /chat lands on a new chat where the
+        // tutorial can open (운하 2027-01-01).
+        // 이 탭에 열려 있던 대화를 잊어, /chat이 튜토리얼이 열릴 수 있는 새 채팅으로 뜨게
+        // 한다 (운하 2027-01-01).
+        storeSessionId(null);
         try {
           clearTutorialMark(window.localStorage);
         } catch {
