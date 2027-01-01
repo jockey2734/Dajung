@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Check, Copy, Globe, ThumbsDown, ThumbsUp } from "lucide-react";
 import { FeedbackReasonBox } from "@/components/chat/feedback-reason-box";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { RagProgress } from "@/components/chat/rag-progress";
 import { RoutePill } from "@/components/chat/route-pill";
 import { AnswerMarkdown } from "@/components/chat/answer-markdown";
@@ -13,8 +14,10 @@ import { formatRelativeTime } from "@/lib/relative-time";
 import { cn } from "@/lib/utils";
 import {
   isPersistedMessageId,
+  isPickableMessage,
   type ChatMessage,
   type FallbackMode,
+  type MessagePickControls,
   type RagStage,
   type WebCitation,
 } from "@/lib/chat-types";
@@ -225,6 +228,65 @@ function FollowUpChips({
   );
 }
 
+// What a screen reader hears for a message's checkbox: whose message it is and how it
+// starts (the message itself is inert while picking).
+// 메시지 체크 칸을 화면 낭독기가 읽는 말: 누구의 메시지인지와 첫 부분 (고르는 동안 메시지
+// 본문은 inert라서).
+const PICK_PREVIEW_CHARS = 40;
+
+export function pickLabel(message: ChatMessage): string {
+  const who = message.role === "user" ? "내 질문" : "다정 AI 답";
+  const text = message.content.replace(/\s+/g, " ").trim();
+  const preview = text.length > PICK_PREVIEW_CHARS ? `${text.slice(0, PICK_PREVIEW_CHARS)}…` : text;
+  return `${who}: ${preview}`;
+}
+
+// One message while picking for an export (운하 2027-01-01): a checkbox on the left and
+// the whole row as its label, so a press anywhere on the message picks it. The message
+// is inert, so its links, source chips and buttons do not react. A message that cannot
+// be exported (still being written, failed) keeps an empty slot and is dimmed.
+// 내보낼 메시지를 고르는 동안의 메시지 한 줄 (운하 2027-01-01): 왼쪽에 체크 칸, 줄 전체가
+// 그 라벨이라 메시지 어디를 눌러도 골라진다. 메시지는 inert라 링크·출처 칩·버튼이 반응하지
+// 않는다. 내보낼 수 없는 메시지(작성 중·실패)는 빈 자리를 두고 흐리게 보인다.
+function PickRow({
+  message,
+  pick,
+  children,
+}: {
+  message: ChatMessage;
+  pick: MessagePickControls;
+  children: React.ReactNode;
+}) {
+  if (!isPickableMessage(message)) {
+    return (
+      <div inert className="flex items-start gap-3 px-2 py-2 opacity-50">
+        <span aria-hidden className="size-4 shrink-0" />
+        <div className="min-w-0 flex-1">{children}</div>
+      </div>
+    );
+  }
+  const checked = pick.picked.has(message.id);
+  return (
+    <label
+      data-picked={checked ? "" : undefined}
+      className={cn(
+        "flex cursor-pointer items-start gap-3 rounded-lg border px-2 py-2 transition-colors",
+        checked ? "border-hairline-strong bg-surface" : "border-transparent hover:bg-surface",
+      )}
+    >
+      <Checkbox
+        checked={checked}
+        onCheckedChange={() => pick.onToggle(message.id)}
+        aria-label={pickLabel(message)}
+        className="mt-1 bg-canvas"
+      />
+      <div inert className="pointer-events-none min-w-0 flex-1 select-none">
+        {children}
+      </div>
+    </label>
+  );
+}
+
 export function MessageList({
   messages,
   ragLabel,
@@ -236,6 +298,7 @@ export function MessageList({
   onFollowUp,
   onAcceptOffer,
   offerLocked = false,
+  pick,
 }: {
   messages: ChatMessage[];
   ragLabel?: string | null;
@@ -253,26 +316,44 @@ export function MessageList({
   onFollowUp?: (question: string) => void;
   onAcceptOffer?: (messageId: string, mode: FallbackMode) => void;
   offerLocked?: boolean;
+  // Set while messages are being picked for an export: every message gets a checkbox
+  // and the per-answer actions (copy, 👍/👎, follow-ups, offers) step aside.
+  // 내보낼 메시지를 고르는 동안에만 준다. 메시지마다 체크 칸이 붙고, 답마다 있던 동작
+  // (복사, 👍/👎, 후속 질문, 제안)은 비켜 준다.
+  pick?: MessagePickControls;
 }) {
   // The answer whose "why 👎" box is open; a new 👎 opens it, undoing 👎 closes it.
   // "왜 👎" 상자가 열린 답. 새 👎가 열고, 👎를 취소하면 닫힌다.
   const [reasonFor, setReasonFor] = useState<string | null>(null);
+  const picking = pick !== undefined;
+  // While picking, each message sits in a PickRow; otherwise the row is untouched.
+  // 고르는 동안에는 메시지를 PickRow에 넣고, 아니면 줄을 그대로 둔다.
+  const row = (message: ChatMessage, body: React.ReactElement) =>
+    pick ? (
+      <PickRow key={message.id} message={message} pick={pick}>
+        {body}
+      </PickRow>
+    ) : (
+      body
+    );
   return (
-    <div className="flex flex-col gap-4">
+    <div className={cn("flex flex-col", picking ? "gap-1" : "gap-4")}>
       {messages.map((message) => {
         if (message.role === "user") {
-          return (
+          return row(
+            message,
             <div key={message.id} className="flex flex-col items-end gap-1">
               <div className="max-w-[85%] rounded-lg bg-primary-soft sm:max-w-[75%] px-4 py-2.5 text-body text-ink">
                 {message.content}
               </div>
               <MessageTime createdAt={message.createdAt} />
-            </div>
+            </div>,
           );
         }
 
         if (message.status === "error") {
-          return (
+          return row(
+            message,
             <div key={message.id} className="flex justify-start">
               <div className="max-w-[85%] sm:max-w-[75%]">
                 <ErrorCard
@@ -280,26 +361,28 @@ export function MessageList({
                   onRetry={onRetry ? () => onRetry(message.id) : undefined}
                 />
               </div>
-            </div>
+            </div>,
           );
         }
 
         if (message.status === "streaming" && message.content === "") {
-          return (
+          return row(
+            message,
             <div key={message.id} className="flex justify-start">
               <RagProgress
                 label={ragLabel ?? "질문을 분류하고 있어요"}
                 stage={ragStage}
                 startedAt={message.createdAt}
               />
-            </div>
+            </div>,
           );
         }
 
         const webCitations = (message.citations ?? []).filter(
           (citation): citation is WebCitation => citation.kind === "web",
         );
-        const showFeedback = Boolean(onFeedback) && message.status === "done" && isPersistedMessageId(message.id);
+        const showFeedback =
+          !picking && Boolean(onFeedback) && message.status === "done" && isPersistedMessageId(message.id);
         const citationFeedback =
           onCitationFeedback && message.status === "done" && isPersistedMessageId(message.id)
             ? {
@@ -308,7 +391,8 @@ export function MessageList({
               }
             : undefined;
 
-        return (
+        return row(
+          message,
           <div key={message.id} className="flex justify-start">
             {/* No box: the answer sits on the page like a document (운하 2026-12-15),
                 its text capped at 48rem so lines stay readable in the 1024px column.
@@ -327,13 +411,14 @@ export function MessageList({
                 <SourceChips citations={message.citations ?? []} citationFeedback={citationFeedback} />
               )}
               {webCitations.length > 0 && <WebSourceList citations={webCitations} />}
-              {message.status === "done" &&
+              {!picking &&
+                message.status === "done" &&
                 onFollowUp &&
                 message.followUps &&
                 message.followUps.length > 0 && (
                   <FollowUpChips questions={message.followUps} onPick={onFollowUp} />
                 )}
-              {onAcceptOffer && message.status === "done" && message.offer === "web_search" && (
+              {!picking && onAcceptOffer && message.status === "done" && message.offer === "web_search" && (
                 <OfferButtons
                   consumed={message.offerConsumed === true}
                   locked={offerLocked}
@@ -358,7 +443,7 @@ export function MessageList({
                 <div className="flex min-h-6 items-center gap-2">
                   <MessageTime createdAt={message.createdAt} />
                   <PaidBadge paidUntil={message.paidUntil} />
-                  {message.content && <CopyButton content={message.content} />}
+                  {!picking && message.content && <CopyButton content={message.content} />}
                   {showFeedback && onFeedback && (
                     <FeedbackButtons
                       rating={message.myFeedback}
@@ -371,14 +456,14 @@ export function MessageList({
                   )}
                 </div>
               )}
-              {reasonFor === message.id && onFeedbackReason && (
+              {!picking && reasonFor === message.id && onFeedbackReason && (
                 <FeedbackReasonBox
                   onSend={(comment) => onFeedbackReason(message.id, comment)}
                   onClose={() => setReasonFor(null)}
                 />
               )}
             </div>
-          </div>
+          </div>,
         );
       })}
     </div>

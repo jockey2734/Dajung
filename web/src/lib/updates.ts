@@ -73,6 +73,17 @@ export const RELEASES: Release[] = [
   {
     // Set the date to the Korean day this goes live.
     // 날짜는 라이브에 올리는 한국 날짜로 맞춘다.
+    version: "1.11",
+    date: "2027-01-01",
+    title: "메시지 골라 내보내기",
+    items: [
+      {
+        kind: "new",
+        text: "대화 목록의 메뉴에서 내보내기를 누르면 대화 전체를 담을지, 필요한 메시지만 골라 담을지 정할 수 있어요.",
+      },
+    ],
+  },
+  {
     version: "1.10.1",
     date: "2026-12-30",
     title: "새 AI 모델 Gemma 4",

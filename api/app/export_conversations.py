@@ -21,6 +21,18 @@ def _title(value: str) -> str:
     return " ".join(value.split()) or "제목 없는 대화"
 
 
+def is_exportable(message: Message) -> bool:
+    """A turn that may leave in an export: not deleted, with text, mine or a finished answer.
+
+    내보내기에 나갈 수 있는 턴: 지워지지 않았고 글이 있으며, 내 글이거나 끝난 답.
+    """
+    if message.deleted_at is not None or not message.content.strip():
+        return False
+    if message.role == "user":
+        return True
+    return message.role == "assistant" and message.status == "completed"
+
+
 def build_conversation_markdown(title: str, messages: Sequence[Message], exported_on: str) -> str:
     """One conversation as Markdown: title, export date, then my and AI turns.
 
@@ -28,20 +40,10 @@ def build_conversation_markdown(title: str, messages: Sequence[Message], exporte
     """
     lines: list[str] = [f"# {_title(title)}", f"- 내보낸 날: {exported_on}", ""]
     for message in messages:
-        if message.deleted_at is not None:
+        if not is_exportable(message):
             continue
-        if message.role == "user":
-            body = message.content.strip()
-            if not body:
-                continue
-            lines.extend(["## 나", "", body, ""])
-        elif message.role == "assistant":
-            if message.status != "completed":
-                continue
-            body = message.content.strip()
-            if not body:
-                continue
-            lines.extend(["## 다정 AI", "", body, ""])
+        heading = "## 나" if message.role == "user" else "## 다정 AI"
+        lines.extend([heading, "", message.content.strip(), ""])
     return "\n".join(lines).rstrip() + "\n"
 
 

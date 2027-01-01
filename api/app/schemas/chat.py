@@ -89,6 +89,23 @@ class SessionExportRequest(BaseModel):
     session_ids: list[uuid.UUID] = Field(min_length=1, max_length=MAX_EXPORT_SESSIONS)
 
 
+# Upper bound for the messages picked in one conversation.
+# 대화 하나에서 골라 내보내는 메시지 수의 상한.
+MAX_EXPORT_MESSAGES = 1000
+
+
+class MessageExportRequest(BaseModel):
+    """Messages picked inside one conversation, and the file format (운하 2027-01-01).
+
+    대화 하나 안에서 고른 메시지와 파일 형식 (운하 2027-01-01).
+    """
+
+    message_ids: list[uuid.UUID] = Field(min_length=1, max_length=MAX_EXPORT_MESSAGES)
+    # Markdown only for now; Word and PDF join this when they are built.
+    # 지금은 Markdown만. Word와 PDF는 만들 때 여기에 더한다.
+    format: Literal["md"] = "md"
+
+
 class FileEntry(BaseModel):
     doc_id: str
     source_file: str

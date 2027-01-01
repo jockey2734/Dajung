@@ -17,7 +17,7 @@ afterEach(() => {
 describe("SessionSidebar collapse persistence (webapp-spec S4: localStorage `dajung.sidebar`)", () => {
   it("starts expanded when localStorage has no saved preference", () => {
     render(
-      <SessionSidebar sessions={SESSIONS} activeSessionId={null} onSelect={noop} onNewChat={noop} onDelete={noop} onRename={noop} />,
+      <SessionSidebar sessions={SESSIONS} activeSessionId={null} onSelect={noop} onNewChat={noop} onDelete={noop} onRename={noop} onExport={noop} />,
     );
     expect(screen.getByText("새 채팅")).toBeInTheDocument();
   });
@@ -25,7 +25,7 @@ describe("SessionSidebar collapse persistence (webapp-spec S4: localStorage `daj
   it("collapses on toggle click and writes the preference to localStorage", async () => {
     const user = userEvent.setup();
     render(
-      <SessionSidebar sessions={SESSIONS} activeSessionId={null} onSelect={noop} onNewChat={noop} onDelete={noop} onRename={noop} />,
+      <SessionSidebar sessions={SESSIONS} activeSessionId={null} onSelect={noop} onNewChat={noop} onDelete={noop} onRename={noop} onExport={noop} />,
     );
     await user.click(screen.getByLabelText("세션 사이드바 접기"));
     // The full list stays for the phone drawer but is hidden on wide screens.
@@ -38,7 +38,7 @@ describe("SessionSidebar collapse persistence (webapp-spec S4: localStorage `daj
   it("starts collapsed when localStorage already says collapsed", () => {
     window.localStorage.setItem("dajung.sidebar", "collapsed");
     render(
-      <SessionSidebar sessions={SESSIONS} activeSessionId={null} onSelect={noop} onNewChat={noop} onDelete={noop} onRename={noop} />,
+      <SessionSidebar sessions={SESSIONS} activeSessionId={null} onSelect={noop} onNewChat={noop} onDelete={noop} onRename={noop} onExport={noop} />,
     );
     expect(screen.getByLabelText("대화 목록")).toHaveClass("sm:hidden");
     expect(screen.getByLabelText("세션 사이드바 펼치기")).toBeInTheDocument();
@@ -48,7 +48,7 @@ describe("SessionSidebar collapse persistence (webapp-spec S4: localStorage `daj
     window.localStorage.setItem("dajung.sidebar", "collapsed");
     const user = userEvent.setup();
     render(
-      <SessionSidebar sessions={SESSIONS} activeSessionId={null} onSelect={noop} onNewChat={noop} onDelete={noop} onRename={noop} />,
+      <SessionSidebar sessions={SESSIONS} activeSessionId={null} onSelect={noop} onNewChat={noop} onDelete={noop} onRename={noop} onExport={noop} />,
     );
     await user.click(screen.getByLabelText("세션 사이드바 펼치기"));
     expect(screen.getByText("새 채팅")).toBeInTheDocument();
@@ -72,6 +72,7 @@ describe("SessionSidebar interactions", () => {
         onNewChat={noop}
         onDelete={noop}
         onRename={noop}
+        onExport={noop}
       />,
     );
     expect(screen.getAllByText("답변 중")).toHaveLength(1);
@@ -89,6 +90,7 @@ describe("SessionSidebar interactions", () => {
         onNewChat={noop}
         onDelete={noop}
         onRename={noop}
+        onExport={noop}
       />,
     );
     await user.click(screen.getByText("25-1 예산안 문의"));
@@ -106,6 +108,7 @@ describe("SessionSidebar interactions", () => {
         onNewChat={onNewChat}
         onDelete={noop}
         onRename={noop}
+        onExport={noop}
       />,
     );
     await user.click(screen.getByText("새 채팅"));
@@ -125,6 +128,7 @@ describe("SessionSidebar rename", () => {
         onNewChat={noop}
         onDelete={noop}
         onRename={onRename}
+        onExport={noop}
       />,
     );
     return onRename;
@@ -180,6 +184,31 @@ describe("SessionSidebar rename", () => {
   });
 });
 
+// 운하, 2027-01-01: the menu says 내보내기 and hands the conversation to the pop-up.
+// 운하 2027-01-01: 메뉴는 "내보내기"이고, 대화를 팝업에 넘긴다.
+describe("SessionSidebar export", () => {
+  it("asks for the export pop-up with that conversation", async () => {
+    const user = userEvent.setup();
+    const onExport = vi.fn();
+    render(
+      <SessionSidebar
+        sessions={SESSIONS}
+        activeSessionId="s1"
+        onSelect={noop}
+        onNewChat={noop}
+        onDelete={noop}
+        onRename={noop}
+        onExport={onExport}
+      />,
+    );
+    await user.click(screen.getByLabelText("25-1 예산안 문의 메뉴"));
+    expect(screen.queryByRole("menuitem", { name: /Markdown/ })).not.toBeInTheDocument();
+    await user.click(await screen.findByRole("menuitem", { name: "내보내기" }));
+    await vi.waitFor(() => expect(onExport).toHaveBeenCalledTimes(1));
+    expect(onExport).toHaveBeenCalledWith(SESSIONS[0]);
+  });
+});
+
 describe("SessionSidebar bookshelf", () => {
   // Fake "now" so the shelves are stable.
   // 선반이 흔들리지 않게 "지금"을 고정한다.
@@ -206,6 +235,7 @@ describe("SessionSidebar bookshelf", () => {
         onNewChat={noop}
         onDelete={noop}
         onRename={noop}
+        onExport={noop}
       />,
     );
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
@@ -226,6 +256,7 @@ describe("SessionSidebar bookshelf", () => {
         onNewChat={noop}
         onDelete={noop}
         onRename={noop}
+        onExport={noop}
       />,
     );
     const open = screen.getByText("어제 대화").closest("button");
@@ -240,7 +271,7 @@ describe("SessionSidebar bookshelf", () => {
 describe("SessionSidebar empty", () => {
   it("shows the mascot empty state when there are no chats", () => {
     render(
-      <SessionSidebar sessions={[]} activeSessionId={null} onSelect={noop} onNewChat={noop} onDelete={noop} onRename={noop} />,
+      <SessionSidebar sessions={[]} activeSessionId={null} onSelect={noop} onNewChat={noop} onDelete={noop} onRename={noop} onExport={noop} />,
     );
     expect(screen.getByRole("status")).toHaveTextContent("아직 대화가 없습니다");
   });
@@ -249,7 +280,7 @@ describe("SessionSidebar empty", () => {
   // 휴대폰 (2026-12-09 모바일 배치): 목록은 대화 위 서랍이다.
   it("is an off-screen drawer on phones until opened", () => {
     const { rerender } = render(
-      <SessionSidebar sessions={SESSIONS} activeSessionId={null} onSelect={noop} onNewChat={noop} onDelete={noop} onRename={noop} />,
+      <SessionSidebar sessions={SESSIONS} activeSessionId={null} onSelect={noop} onNewChat={noop} onDelete={noop} onRename={noop} onExport={noop} />,
     );
     expect(screen.getByLabelText("대화 목록")).toHaveClass("-translate-x-full", "max-sm:invisible");
     rerender(
@@ -260,6 +291,7 @@ describe("SessionSidebar empty", () => {
         onNewChat={noop}
         onDelete={noop}
         onRename={noop}
+        onExport={noop}
         mobileOpen
         onMobileClose={noop}
       />,
@@ -279,6 +311,7 @@ describe("SessionSidebar empty", () => {
         onNewChat={noop}
         onDelete={noop}
         onRename={noop}
+        onExport={noop}
         mobileOpen
         onMobileClose={close}
       />,

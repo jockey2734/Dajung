@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MessageList, copyableAnswer } from "./message-list";
+import { MessageList, copyableAnswer, pickLabel } from "./message-list";
 import type { ChatMessage } from "@/lib/chat-types";
 
 afterEach(() => {
@@ -448,5 +448,70 @@ describe("MessageList copy and citation spacing (2026-12-15)", () => {
     const { container } = render(<MessageList messages={[doneAssistant({ content: "가집니다 [2] .", citations: [doc(2)] })]} />);
     const paragraph = container.querySelector(".markdown-content p");
     expect(paragraph?.textContent).toBe("가집니다 [2].");
+  });
+});
+
+// 운하, 2027-01-01: while picking messages for an export each saved message has a
+// checkbox, and the per-answer actions step aside.
+// 운하 2027-01-01: 내보낼 메시지를 고르는 동안 저장된 메시지마다 체크 칸이 있고, 답마다
+// 있던 동작은 비켜 준다.
+describe("MessageList picking for an export (2027-01-01)", () => {
+  const question: ChatMessage = { id: "q1", role: "user", content: "녹차는 몇 도에 우려요?", status: "done" };
+  const answer = doneAssistant({ id: "a1", content: "70도 안팎이 좋습니다.", followUps: ["홍차는요?"] });
+
+  function renderPicking(messages: ChatMessage[], picked: string[] = [], onToggle = vi.fn()) {
+    render(
+      <MessageList
+        messages={messages}
+        onFeedback={vi.fn()}
+        onFollowUp={vi.fn()}
+        pick={{ picked: new Set(picked), onToggle }}
+      />,
+    );
+    return onToggle;
+  }
+
+  it("shows no checkbox outside picking", () => {
+    render(<MessageList messages={[question, answer]} onFeedback={vi.fn()} />);
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+  });
+
+  it("gives my question and a finished answer a checkbox named after the message", () => {
+    renderPicking([question, answer], ["a1"]);
+    expect(screen.getByRole("checkbox", { name: "내 질문: 녹차는 몇 도에 우려요?" })).not.toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "다정 AI 답: 70도 안팎이 좋습니다." })).toBeChecked();
+  });
+
+  it("toggles from the checkbox and from a press anywhere on the message", async () => {
+    const user = userEvent.setup();
+    const onToggle = renderPicking([question, answer]);
+    await user.click(screen.getByRole("checkbox", { name: /^내 질문/ }));
+    expect(onToggle).toHaveBeenLastCalledWith("q1");
+    await user.click(screen.getByText("70도 안팎이 좋습니다."));
+    expect(onToggle).toHaveBeenLastCalledWith("a1");
+    expect(onToggle).toHaveBeenCalledTimes(2);
+  });
+
+  it("makes the message itself inert and hides copy, 👍/👎 and follow-ups", () => {
+    renderPicking([question, answer]);
+    expect(screen.getByText("70도 안팎이 좋습니다.").closest("[inert]")).not.toBeNull();
+    expect(screen.queryByRole("button", { name: "답 복사" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "좋아요" })).not.toBeInTheDocument();
+    expect(screen.queryByText("홍차는요?")).not.toBeInTheDocument();
+  });
+
+  it("offers no checkbox for an answer still being written, a failed one, or an unsaved turn", () => {
+    renderPicking([
+      doneAssistant({ id: "a2", status: "streaming", content: "쓰는 중" }),
+      doneAssistant({ id: "a3", status: "error", content: "", errorMessage: "오류" }),
+      doneAssistant({ id: "turn-9-assistant" }),
+    ]);
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+    expect(screen.getByText("쓰는 중").closest("[inert]")).not.toBeNull();
+  });
+
+  it("shortens a long message in the checkbox name", () => {
+    const long = "가".repeat(60);
+    expect(pickLabel({ ...question, content: `${long}\n둘째 줄` })).toBe(`내 질문: ${"가".repeat(40)}…`);
   });
 });
