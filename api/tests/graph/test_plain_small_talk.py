@@ -108,3 +108,14 @@ def test_other_questions_still_reach_the_model(
     monkeypatch.setattr(plain_mod, "complete", lambda **_: "답")
     out = plain_mod.plain_generate_node(_picked(question, "member"))
     assert out["answer"] == f"{plain_mod.PLAIN_DISCLAIMER}\n답"
+
+
+def test_small_talk_is_answered_as_said_not_always_as_a_greeting() -> None:
+    # Live, 2027-01-02: "오늘 뭐 마실까?" was placed as chat and got "반갑습니다 ... 무엇을
+    # 도와드릴까요?" — the hint called every chat message a greeting.
+    # 2027-01-02 라이브: "오늘 뭐 마실까?"가 chat으로 가서 "반갑습니다 ... 무엇을
+    # 도와드릴까요?"를 받았다 — 힌트가 chat 메시지를 모두 인사라고 했다.
+    hint = plain_mod.SMALL_TALK_HINT
+    assert "인사·감사 말이다" not in hint
+    assert "무엇을 도와줄지 묻는다" not in hint
+    assert "그 물음에 짧게 답한다" in hint

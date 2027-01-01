@@ -21,12 +21,26 @@ from api.app.rag.answer import today_line
 from api.app.rag.needs_web import needs_web
 
 PLAIN_DISCLAIMER = "(동아리 자료·웹 근거 없음 — 일반 지식 답변)"
-# A greeting, thanks or small talk needs no disclaimer, just a short friendly line. The
-# router says which message is one; there is no phrase list (운하 2027-01-02).
-# 인사·감사·잡담에는 고지 없이 짧은 답만. 어떤 메시지가 그런 말인지는 라우터가 정한다.
+# A greeting, thanks, small talk or a light question needs no disclaimer, just a short
+# reply to what was said: a greeting for a greeting, a short answer for a light question.
+# The router says which message is one; there is no phrase list (운하 2027-01-02).
+# The wording before called every such message a greeting and told the model to ask how
+# it can help, so a member's "오늘 뭐 마실까?" got a greeting and a question back (live,
+# 2027-01-02: of 51 replies to 17 light messages, 39 of the 42 that were not greetings
+# asked how to help; with this wording, 5). Rules moved into the system message were
+# measured too and not taken: "아아랑 뜨아 중에 골라줘" got a wrong answer every time
+# (운하 2027-01-02).
+# 인사·감사·잡담·가벼운 물음에는 고지 없이 상대가 한 말에 맞는 짧은 답만. 인사에는
+# 인사로, 가벼운 물음에는 짧은 답으로. 어떤 메시지가 그런 말인지는 라우터가 정한다.
 # 문구 목록은 없다 (운하 2027-01-02).
+# 이전 문구는 이런 말을 모두 인사라고 하고 무엇을 도울지 묻게 해서, 부원의 "오늘 뭐
+# 마실까?"에 인사와 되묻기가 나왔다 (2027-01-02 라이브: 가벼운 말 17개의 답 51개 가운데
+# 인사가 아닌 42개 중 39개가 무엇을 도울지 물었고, 이 문구로는 5개). 규칙을 system
+# 메시지로 옮기는 안도 쟀지만 쓰지 않는다: "아아랑 뜨아 중에 골라줘"에 매번 틀린 답을
+# 했다 (운하 2027-01-02).
 SMALL_TALK_HINT = (
-    "(인사·감사 말이다. 한두 문장으로 답하고 무엇을 도와줄지 묻는다. "
+    "(찾아볼 자료가 없는 가벼운 말이다. 상대가 한 말에 맞춰 한두 문장으로 답한다. "
+    "인사에는 인사로 답하고, 가볍게 물으면 그 물음에 짧게 답한다. "
     "자료나 동아리 현황을 늘어놓지 않는다.)"
 )
 SMALL_TALK_MAX_TOKENS = 200

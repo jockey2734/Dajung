@@ -115,3 +115,16 @@ def test_disputes_rest_on_the_material_not_a_club_rulebook() -> None:
     tone = load_tone_prompt()
     assert "동아리 규약" not in tone
     assert "자료에 없는 규약이나 권장 기준을 근거로 대지 않는다" in tone
+
+
+def test_the_other_person_may_be_a_member() -> None:
+    # Live, 2027-01-02: a member's "오늘 뭐 마실까?" was answered "반갑습니다. 다정의
+    # 운영진님." and "너는 누구야" got "운영진 업무 보조 AI" — the persona said it talks
+    # with 운영진, and members use the chat too.
+    # 2027-01-02 라이브: 부원의 "오늘 뭐 마실까?"에 "반갑습니다. 다정의 운영진님."이라고
+    # 답했고 "너는 누구야"에는 "운영진 업무 보조 AI"라고 했다 — 페르소나가 운영진과
+    # 대화한다고 적었는데 부원도 채팅을 쓴다.
+    tone = load_tone_prompt()
+    assert "운영진의 업무 보조" not in tone
+    assert "너는 운영진과 채팅" not in tone
+    assert "부원이나 운영진과 채팅" in tone
