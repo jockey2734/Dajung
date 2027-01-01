@@ -8,7 +8,8 @@
 
 .DEFAULT_GOAL := help
 .PHONY: help up down ps logs restart models unload load invite invites revoke ingest dry ask stats \
-	ingest-weekly pii-dry pii-reindex curated-mark minutes-restrict graph-load graph-check \
+	ingest-weekly pii-dry pii-reindex table-dry table-reindex curated-mark minutes-restrict \
+	overview-dry overview-fill graph-load graph-check \
 	suggestions president president-set president-history backup restore-check \
 	test lint web-test check
 
@@ -85,11 +86,23 @@ pii-dry: ## 학번·전화·계좌가 남은 문서 수만 확인
 pii-reindex: ## 학번·전화·계좌가 남은 문서만 다시 인덱싱 (가리기·명단 잠금 적용)
 	$(DC) exec api dajung pii-reindex
 
+table-dry: ## 표가 깨져 기호로 보이는 문서 수만 확인
+	$(DC) exec api dajung table-reindex --dry-run
+
+table-reindex: ## 표가 깨진 문서만 다시 인덱싱 (줄 사이에서 자르고 머리줄 되풀이)
+	$(DC) exec api dajung table-reindex
+
 curated-mark: ## data/knowledge 노트에 정리 자료 표시 (재임베딩 없음, 다시 돌려도 안전)
 	$(DC) exec api dajung curated-mark
 
 minutes-restrict: ## 회의록을 회장만 보게 표시 (재임베딩 없음, 다시 돌려도 안전)
 	$(DC) exec api dajung minutes-restrict
+
+overview-dry: ## 자료 미리 보기 요약이 없는 문서 수만 확인
+	$(DC) exec api dajung overview-fill --dry-run
+
+overview-fill: ## 요약이 없는 문서에 요약 채우기 (재임베딩 없음, 다시 돌려도 안전)
+	$(DC) exec api dajung overview-fill
 
 graph-load: ## 문서 그래프를 목록·매니페스트로 다시 만들기
 	$(DC) exec api dajung graph load

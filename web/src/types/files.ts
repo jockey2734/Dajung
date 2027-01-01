@@ -20,6 +20,11 @@ export interface FilePreviewChunk {
   index: number;
   locator: string | null;
   text: string;
+  // What this piece is within the document, written when it was indexed (운하 2027-01-01).
+  // Optional so an older API simply shows the piece number.
+  // 이 조각이 문서에서 어떤 부분인지 색인할 때 쓴 문장 (운하 2027-01-01). 옛 API에서는 값이
+  // 없어 조각 번호가 보이도록 선택 항목으로 둔다.
+  context?: string | null;
 }
 
 export interface FilePreview {

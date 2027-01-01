@@ -23,6 +23,7 @@ from pathlib import Path
 from api.app.core.config import settings
 from api.app.core.logging import get_logger
 from api.app.ingest.ocr import OcrError, ocr_pdf_pages
+from api.app.ingest.tables import repair_tables
 
 log = get_logger(__name__)
 
@@ -108,6 +109,18 @@ def parse_file(path: Path, ocr: bool = False) -> ParsedDoc:
     ocr: 텍스트 없는 PDF를 로컬 비전 모델로 판독한다. 기본은 꺼짐 — dry-run과 대화
     첨부는 GPU 모델에 닿지 않는다.
     """
+    doc = _parse_by_format(path, ocr=ocr)
+    # A parser can write a merged-cell table whose header and rule row disagree, which
+    # then reads as raw marks instead of a table. Only such tables are rewritten.
+    # 파서는 칸이 합쳐진 표를 머리줄과 구분선의 칸 수가 다르게 쓸 때가 있고, 그러면 표가
+    # 아니라 기호 그대로 읽힌다. 그런 표만 고쳐 쓴다.
+    doc.text = repair_tables(doc.text)
+    if doc.pages is not None:
+        doc.pages = [repair_tables(page) for page in doc.pages]
+    return doc
+
+
+def _parse_by_format(path: Path, *, ocr: bool) -> ParsedDoc:
     ext = path.suffix.lower()
     if ext in _OFFICE_EXTS:
         return _parse_office(path)

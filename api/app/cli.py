@@ -479,6 +479,113 @@ def pii_reindex(
     typer.echo(report.summary())
 
 
+@app.command("table-reindex")
+def table_reindex(
+    dry_run: bool = typer.Option(False, "--dry-run", help="개수만 보고 색인하지 않음"),
+) -> None:
+    """Re-index files whose indexed text shows table marks instead of a table (one-off).
+
+    색인된 글이 표 대신 표 기호를 보여 주는 파일만 다시 색인한다 (일회성).
+    New ingests cut a long table between rows with its header repeated and repair a
+    header that disagrees with its rule row (ingest/tables.py); this applies both to
+    files indexed before. Safe to run again: an index with sound tables finds nothing.
+    새 인제스트는 긴 표를 줄 사이에서 자르며 머리줄을 되풀이하고, 구분선과 칸 수가 다른
+    머리줄을 고친다 (ingest/tables.py). 이 명령은 그 전에 색인된 파일에 둘을 입힌다.
+    다시 돌려도 안전하다: 표가 멀쩡한 색인에서는 아무것도 찾지 않는다.
+    """
+    from api.app.ingest.metadata import doc_id_for
+    from api.app.ingest.pipeline import load_manifest, reindex_files
+    from api.app.rag.qdrant_store import doc_ids_with_broken_tables
+
+    try:
+        broken = doc_ids_with_broken_tables()
+    except Exception as exc:
+        typer.echo(f"Qdrant 연결 실패 ({settings.qdrant_url}): {type(exc).__name__}")
+        raise typer.Exit(code=1) from exc
+    paths = [Path(key) for key in load_manifest() if doc_id_for(key) in broken]
+    missing = len(broken) - len(paths)
+    typer.echo(f"표가 깨진 문서: {len(broken)}개 (매니페스트에 없는 문서 {missing}개)")
+    if dry_run or not paths:
+        return
+    report = reindex_files(paths)
+    typer.echo(report.summary())
+
+
+# How often overview-fill prints its progress, in documents.
+# overview-fill이 진행 상황을 찍는 간격 (문서 수).
+_OVERVIEW_PROGRESS_EVERY = 25
+
+
+@app.command("overview-fill")
+def overview_fill(
+    dry_run: bool = typer.Option(False, "--dry-run", help="개수만 보고 쓰지 않음"),
+) -> None:
+    """Write the 자료 preview overview for documents indexed before it existed (one-off).
+
+    요약이 생기기 전에 색인된 문서에 자료 미리 보기용 요약을 쓴다 (일회성).
+    New ingests write it themselves; this fills older documents from their chunk
+    headers, without re-embedding. Safe to run again: only documents with no overview
+    are touched, so a stopped run continues where it left off (운하 2027-01-01).
+    새 인제스트는 스스로 쓴다. 이 명령은 그 전 문서를 청크 헤더만 보고 재임베딩 없이
+    채운다. 다시 돌려도 안전하다: 요약이 없는 문서만 건드리므로 멈춘 실행은 이어서
+    채운다 (운하 2027-01-01).
+    """
+    from api.app.ingest.context_header import context_of, overview_for_document
+    from api.app.ingest.header_backend import (
+        HeaderBackendUnavailableError,
+        check_header_backend,
+    )
+    from api.app.rag.qdrant_store import docs_missing_overview, set_doc_overview
+
+    try:
+        targets, total = docs_missing_overview()
+    except Exception as exc:
+        typer.echo(f"Qdrant 연결 실패 ({settings.qdrant_url}): {type(exc).__name__}")
+        raise typer.Exit(code=1) from exc
+    typer.echo(f"요약이 없는 문서: {len(targets)}개 (전체 {total}개)")
+    if dry_run or not targets:
+        return
+    if settings.header_backend == "off":
+        typer.echo("중단: 헤더 백엔드가 off라 요약을 쓸 수 없습니다.", err=True)
+        raise typer.Exit(code=1)
+    try:
+        check_header_backend()
+    except HeaderBackendUnavailableError as exc:
+        typer.echo(f"중단: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
+
+    filled = no_lines = failed = streak = 0
+    for number, target in enumerate(targets, 1):
+        if not any(context_of(header) for header in target.headers):
+            # Nothing to write from: the chunk headers hold the metadata line only.
+            # 쓸 재료가 없다: 청크 헤더에 메타데이터 줄만 있다.
+            no_lines += 1
+        else:
+            overview = overview_for_document(
+                target.source_file, target.category, target.semester, target.headers
+            )
+            if overview:
+                set_doc_overview(target.doc_id, overview)
+                filled += 1
+                streak = 0
+            else:
+                failed += 1
+                streak += 1
+        # A model that is down would otherwise time out once per remaining document.
+        # 모델이 내려가 있으면 남은 문서마다 시간 초과를 기다리게 된다.
+        if streak >= settings.header_abort_after_failures:
+            typer.echo(f"중단: 요약 호출이 연속 {streak}번 실패했습니다.", err=True)
+            break
+        if number % _OVERVIEW_PROGRESS_EVERY == 0:
+            typer.echo(f"  {number}/{len(targets)}")
+    typer.echo(
+        f"요약을 채운 문서: {filled}개 · 맥락 줄이 없는 문서: {no_lines}개 · 실패: {failed}개"
+    )
+    if failed:
+        typer.echo("실패한 문서는 다시 돌리면 이어서 채웁니다.")
+        raise typer.Exit(code=1)
+
+
 @app.command("roster-doc")
 def roster_doc() -> None:
     """Write the staff roster note from the admin roster and index it.

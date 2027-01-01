@@ -313,6 +313,7 @@ def build_payload(
     context_header: str = "",
     frontmatter: dict[str, Any] | None = None,
     roster: bool = False,
+    doc_overview: str = "",
 ) -> dict[str, Any]:
     """Assemble the Qdrant payload for one chunk (system-design §4.3).
 
@@ -321,6 +322,10 @@ def build_payload(
     president only whatever its file name says.
     roster: 문서 전체에 학번이나 전화번호가 많다 (core/pii.py). 파일 이름과 상관없이
     회장만 본다.
+    doc_overview: the whole document's overview for the 자료 preview, the same on every
+    chunk of the document; it is not embedded (운하 2027-01-01).
+    doc_overview: 자료 미리 보기에 쓰는 문서 전체 요약. 한 문서의 모든 청크에 같은 값이
+    들어가고 임베딩하지 않는다 (운하 2027-01-01).
     """
     category = csv_row.category if csv_row else ""
     doc_type, restricted, sensitivity = category_meta(category)
@@ -349,6 +354,7 @@ def build_payload(
         "tags": [],
         "text": chunk.text,
         "context_header": context_header,
+        "doc_overview": doc_overview,
         "doc_hash": doc_hash,
         # Curated notes outrank raw files when sources disagree (curated-priority spec).
         # 자료끼리 다르면 정리 자료가 원자료보다 앞선다 (정리 자료 우선 설계).

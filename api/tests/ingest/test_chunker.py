@@ -10,6 +10,7 @@ from pathlib import Path
 from api.app.core.config import settings
 from api.app.ingest.chunker import chunk_document
 from api.app.ingest.parsers import ParsedDoc
+from api.app.ingest.tables import has_broken_table
 
 
 def _doc(text: str, kind: str = "text", pages: list[str] | None = None) -> ParsedDoc:
@@ -122,3 +123,53 @@ def test_leading_small_markdown_section_is_kept() -> None:
     text = f"# 문서 제목\n\n한 줄 소개.\n\n## 본론\n\n{body}"
     chunks = chunk_document(_doc(text), ".md")
     assert "한 줄 소개." in chunks[0].text
+
+
+def _table(rows: int) -> str:
+    header = "| 번호 | 이름 | 소속 |\n| --- | --- | --- |"
+    body = "\n".join(f"| {n} | 가상 이름 {n} | 가상 소속 {n} |" for n in range(1, rows + 1))
+    return f"{header}\n{body}"
+
+
+def test_long_table_chunks_keep_their_header_and_whole_rows() -> None:
+    # 운하 2027-01-01: a table longer than one chunk was cut by character count, so later
+    # chunks held rows with no header, often half a row. Now it is cut between rows.
+    # 운하 2027-01-01: 청크 하나보다 긴 표를 글자 수로 잘라서 뒤 청크에 머리줄 없는 줄, 흔히
+    # 반쪽 줄이 남았다. 이제 줄 사이에서 자른다.
+    text = "표 앞의 글입니다.\n\n" + _table(200)
+    chunks = chunk_document(_doc(text, kind="office"), ".docx")
+    assert len(chunks) >= 3
+    rows: list[str] = []
+    for c in chunks:
+        assert not has_broken_table(c.text)
+        assert len(c.text) <= settings.chunk_max_chars + settings.chunk_min_chars
+        rows += [line for line in c.text.splitlines() if "가상 이름" in line]
+    # Every row is there once, whole and in order.
+    # 모든 줄이 온전한 채로 한 번씩, 차례대로 있다.
+    assert rows == _table(200).splitlines()[2:]
+    for c in chunks[1:]:
+        assert c.text.splitlines()[0] == "| 번호 | 이름 | 소속 |"
+
+
+def test_pdf_overlap_never_carries_table_rows() -> None:
+    page = "쪽 머리 글입니다.\n\n" + _table(120)
+    chunks = chunk_document(_doc(page, kind="pdf", pages=[page]), ".pdf")
+    assert len(chunks) >= 2
+    for c in chunks:
+        assert not has_broken_table(c.text)
+        assert c.locator == "p.1"
+
+
+def test_pdf_prose_overlap_is_unchanged() -> None:
+    paragraphs = [f"{n}번 문단입니다. " * 40 for n in range(1, 6)]
+    page = "\n\n".join(paragraphs)
+    chunks = chunk_document(_doc(page, kind="pdf", pages=[page]), ".pdf")
+    assert len(chunks) >= 2
+    tail = chunks[0].text[-settings.chunk_overlap_chars :]
+    assert chunks[1].text.startswith(tail + "\n")
+
+
+def test_long_prose_paragraph_is_still_hard_cut() -> None:
+    text = "가" * (settings.chunk_max_chars * 2 + 500)
+    chunks = chunk_document(_doc(text, kind="office"), ".docx")
+    assert [len(c.text) for c in chunks] == [settings.chunk_max_chars] * 2 + [500]

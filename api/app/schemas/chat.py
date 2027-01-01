@@ -128,6 +128,11 @@ class FilePreviewChunk(BaseModel):
     index: int
     locator: str | None
     text: str
+    # What this piece is within the document, written at ingest; None when the model
+    # part of its header failed (운하 2027-01-01).
+    # 이 조각이 문서에서 어떤 부분인지 ingest 때 쓴 문장. 헤더의 모델 부분이 실패했으면
+    # None (운하 2027-01-01).
+    context: str | None = None
 
 
 class FilePreviewResponse(BaseModel):

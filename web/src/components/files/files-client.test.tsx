@@ -180,7 +180,7 @@ describe("FilesClient filters and preview (2026-12-13)", () => {
         curated: false,
         locked: false,
         description: "가상 설명입니다",
-        chunks: [{ index: 0, locator: "1쪽", text: "가상 본문 조각" }],
+        chunks: [{ index: 0, locator: "p.1", text: "가상 본문 조각" }],
       }),
     );
     vi.stubGlobal("fetch", fetchMock);
@@ -189,7 +189,10 @@ describe("FilesClient filters and preview (2026-12-13)", () => {
     expect(fetchMock).toHaveBeenCalledWith("/api/files/doc-2");
     expect(await screen.findByText("가상 설명입니다")).toBeInTheDocument();
     expect(screen.getByText("가상 본문 조각")).toBeInTheDocument();
-    expect(screen.getByText("1번 조각 · 1쪽")).toBeInTheDocument();
+    // A file with one piece shows where it is, not a piece number (운하 2027-01-01).
+    // 조각이 하나인 파일은 조각 번호가 아니라 위치만 보인다 (운하 2027-01-01).
+    expect(screen.getByText("1쪽")).toBeInTheDocument();
+    expect(screen.queryByText(/번 조각/)).toBeNull();
     // An API without the downloadable flag gets no download link (ADR-042).
     // 받을 수 있음 값이 없는 API에는 내려받기 링크가 없다 (ADR-042).
     expect(screen.queryByRole("link", { name: /내려받기/ })).toBeNull();

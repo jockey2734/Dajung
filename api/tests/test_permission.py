@@ -330,7 +330,7 @@ def _preview_chunk(**extra: Any) -> dict[str, Any]:
         "allowed_users": [],
         "chunk_index": 0,
         "text": "가상 본문",
-        "context_header": "가상 설명",
+        "context_header": "[문서: 명부.xlsx | sheet:1 | 분류: 회원/명단-명부]\n[맥락: 가상 설명]",
     }
     return {**base, **extra}
 
@@ -363,6 +363,27 @@ def test_preview_drops_restricted_text_even_if_the_store_leaks_it(
     # The locked lookup reads metadata only, never text or the description.
     # 잠김 확인은 메타데이터만 읽고 본문·설명은 읽지 않는다.
     assert "text" not in fake.fields[-1] and "context_header" not in fake.fields[-1]
+    assert "doc_overview" not in fake.fields[-1]
+
+
+def test_preview_locked_file_gives_no_overview_or_chunk_sentence(
+    monkeypatch: pytest.MonkeyPatch, fake_user_staff: dict[str, str]
+) -> None:
+    # The overview and the chunk sentences are written from the content, so a file the
+    # viewer may not read gives neither (운하 2027-01-01).
+    # 요약과 조각 문장은 내용으로 쓴 글이라, 읽을 수 없는 파일에서는 둘 다 나가지 않는다
+    # (운하 2027-01-01).
+    from api.app.rag import file_preview
+
+    leaked = _preview_chunk(
+        restricted=True, allowed_roles=["president"], doc_overview="가상 문서 요약."
+    )
+    fake = _PreviewClient([leaked])
+    monkeypatch.setattr(file_preview, "get_client", lambda: fake)
+    preview = file_preview.load_preview("doc-1", fake_user_staff)
+    assert preview is not None and preview["locked"] is True
+    assert preview["description"] is None and preview["chunks"] == []
+    assert "가상" not in str(preview)
 
 
 def test_preview_owner_reads_restricted(
