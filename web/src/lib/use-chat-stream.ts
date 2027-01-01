@@ -14,7 +14,7 @@ import { toCreatedFile } from "@/lib/created-file";
 // 제안 버튼으로 시작한 턴은 동아리 자료를 검색하지 않으므로, 단계 라벨 대신 고정
 // 라벨 하나를 보여 준다 (webapp-spec S27 "진행표시 간소화").
 const MODE_LABELS: Record<FallbackMode, string> = {
-  web: "웹에서 검색하고 있어요",
+  web: "웹 검색 중...",
   plain: "답변을 생성하고 있어요",
 };
 // The route a button turn's answer row carries while it is written (운하
@@ -74,6 +74,11 @@ interface SessionDetailApiResponse {
       route?: string;
       citations?: Citation[];
       stage?: string;
+      // The line the stream showed for this stage, when the stage has its own
+      // (운하 2027-01-02: "웹 검색 중...").
+      // 이 단계에 자기 문구가 있을 때, 스트림이 보여 준 그 문구 (운하 2027-01-02:
+      // "웹 검색 중...").
+      stage_label?: string;
       paid_until?: string;
       followups?: string[];
       created_file?: unknown;
@@ -139,7 +144,7 @@ function restoredProgress(messages: ApiMessage[]): { label: string; stage: RagSt
   const mode = last.metadata.route ? BUTTON_ROUTE_MODES[last.metadata.route] : undefined;
   if (mode) return { label: MODE_LABELS[mode], stage: null };
   const stage = last.metadata.stage && isRagStage(last.metadata.stage) ? last.metadata.stage : "routing";
-  return { label: STAGE_LABELS[stage], stage };
+  return { label: last.metadata.stage_label ?? STAGE_LABELS[stage], stage };
 }
 
 interface UploadApiResponse {

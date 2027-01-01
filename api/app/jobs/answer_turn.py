@@ -75,6 +75,9 @@ _STATUS_LABELS = {
 # (운하 2027-01-01).
 # 제작 요청은 문서를 쓰는 동안 자기 문구를 보인다 (운하 2027-01-01).
 CREATING_LABEL = "문서를 만들고 있어요"
+# A web question shows this while the web is searched (운하 2027-01-02).
+# 웹 질문은 웹을 검색하는 동안 이 문구를 보인다 (운하 2027-01-02).
+WEB_SEARCHING_LABEL = "웹 검색 중..."
 # The archive refused the file: the document still reaches the person, as text.
 # 아카이브가 파일을 받지 못했다: 문서는 글로라도 전한다.
 SAVE_FAILED = "파일로 저장하지 못해 글로 보여 드려요."
@@ -195,12 +198,25 @@ async def _auto_title(question: str) -> str:
 
 
 async def _set_stage(
-    factory: async_sessionmaker[AsyncSession], message_id: uuid.UUID, stage: str
+    factory: async_sessionmaker[AsyncSession],
+    message_id: uuid.UUID,
+    stage: str,
+    label: str | None = None,
 ) -> None:
+    """Keep the row's stage current, with the line shown for it when it has its own.
+
+    행의 단계를 최신으로 둔다. 그 단계에 자기 문구가 있으면 함께 남긴다.
+    A page opened mid-answer reads both, so it shows the same line the stream sent.
+    답하는 도중에 연 화면은 둘 다 읽어서, 스트림이 보낸 것과 같은 문구를 보인다.
+    """
     async with factory() as session:
         row = await session.get(Message, message_id)
         if row is not None:
-            row.meta = {**row.meta, "stage": stage}
+            meta = {k: v for k, v in row.meta.items() if k != "stage_label"}
+            meta["stage"] = stage
+            if label is not None:
+                meta["stage_label"] = label
+            row.meta = meta
             await session.commit()
 
 
@@ -310,13 +326,27 @@ async def _relay(
             outcome.search_started = time.monotonic()
             await _set_stage(factory, turn.message_id, "retrieving")
             await feed.put(_status("retrieving"))
+        elif outcome.route == Route.WEB_QUERY.value:
+            # A web question says what it is doing instead (운하 2027-01-02).
+            # 웹 질문은 대신 지금 하는 일을 말한다 (운하 2027-01-02).
+            await _set_stage(factory, turn.message_id, "retrieving", WEB_SEARCHING_LABEL)
+            await feed.put(_status("retrieving", WEB_SEARCHING_LABEL))
+    elif node == "web_search":
+        # Found material is now written into an answer. "none" and "failed" are said
+        # at once, and without our own search the web is still being searched.
+        # 찾은 자료로 이제 답을 쓴다. "없음"과 "실패"는 바로 말하고, 자체 검색이 없으면
+        # 아직 웹을 검색하는 중이다.
+        if out.get("web_outcome") == "found":
+            await _set_stage(factory, turn.message_id, "generating")
+            await feed.put(_status("generating"))
     elif node == "rerank":
         outcome.reranked = list(out.get("reranked", []))
         if outcome.search_started is not None:
             outcome.search_ms = int((time.monotonic() - outcome.search_started) * 1000)
-        await _set_stage(factory, turn.message_id, "generating")
         creating = outcome.route == Route.CREATE_REQUEST.value
-        await feed.put(_status("generating", CREATING_LABEL if creating else None))
+        label = CREATING_LABEL if creating else None
+        await _set_stage(factory, turn.message_id, "generating", label)
+        await feed.put(_status("generating", label))
     elif node == "generate_document":
         # A document body is not streamed as the answer: it becomes a file after
         # cite (run_turn). What came out instead of one (a refusal) is the answer.

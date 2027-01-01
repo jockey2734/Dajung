@@ -40,6 +40,7 @@ from api.app.db.models import Attachment, ChatSession, Message, User, UserMemory
 from api.app.graph.history import truncate_history
 from api.app.graph.state import Route, State
 from api.app.jobs.answer_turn import TITLE_CHARS, Turn, stale_before, start_turn
+from api.app.llm.chat_backend import web_open_to
 from api.app.llm.follow_ups import cancel_follow_ups
 from api.app.schemas.chat import ChatStreamRequest
 
@@ -242,17 +243,20 @@ async def chat_stream(
     graph: GraphDep,
     factory: SessionFactoryDep,
 ) -> EventSourceResponse:
-    # Normal members search the curated tea/coffee/equipment/club-basics notes only, and
-    # web becomes a plain answer (ADR-034). Their questions pass the router like
+    # Normal members search the curated tea/coffee/equipment/club-basics notes only
+    # (ADR-034). They use web search where our own search is set up (운하 2027-01-02);
+    # elsewhere web becomes a plain answer. Their questions pass the router like
     # everyone's (운하 2027-01-01): a route a member sends is never taken as a choice,
     # and the router turns a handover result into a knowledge search.
-    # 일반 부원은 차·커피·도구·동아리 기본 정보 노트만 검색하고, 웹은 일반 답이 된다
-    # (ADR-034). 부원의 질문도 다른 사람처럼 라우터를 지난다 (운하 2027-01-01). 부원이
-    # 보낸 라우트는 선택으로 치지 않고, 라우터는 인수인계 결과를 지식 검색으로 바꾼다.
+    # 일반 부원은 차·커피·도구·동아리 기본 정보 노트만 검색한다 (ADR-034). 자체 검색이
+    # 갖춰진 곳에서는 부원도 웹 검색을 쓰고 (운하 2027-01-02), 그 밖에는 웹이 일반 답이
+    # 된다. 부원의 질문도 다른 사람처럼 라우터를 지난다 (운하 2027-01-01). 부원이 보낸
+    # 라우트는 선택으로 치지 않고, 라우터는 인수인계 결과를 지식 검색으로 바꾼다.
     if current.role == MEMBER:
-        body = body.model_copy(
-            update={"mode": "rag" if body.mode == "rag" else "plain", "route": "auto"}
-        )
+        mode = body.mode
+        if mode == "web" and not web_open_to({"role": current.role}):
+            mode = "plain"
+        body = body.model_copy(update={"mode": mode, "route": "auto"})
     # Daily budget first — cheap DB count (KST day, 2026-07-07: 20/day).
     # 일일 한도 먼저 — 값싼 DB 카운트 (KST 기준일, 2026-07-07 결정: 20회).
     # The limit may be the account's own number set by an admin (2026-12-08).

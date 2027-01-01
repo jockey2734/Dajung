@@ -9,10 +9,13 @@ const text = (role: Parameters<typeof guideCards>[0]) =>
     .join("\n");
 
 describe("guide cards by role (ADR-034, 2026-12-13)", () => {
-  it("never offers web search: the live backend answers that nothing was found", () => {
+  // 운하 2027-01-02: everyone has web search, members too.
+  // 운하 2027-01-02: 부원을 포함해 모두가 웹 검색을 쓴다.
+  it("tells every role what happens when the club material has no answer", () => {
     for (const role of ["member", "staff", "president", "owner", null] as const) {
-      expect(text(role)).not.toMatch(/웹 검색|일반 답변/);
-      expect(text(role)).toMatch(/찾지 못하면 그렇다고 알려 줍니다/);
+      expect(text(role)).toMatch(/찾지 못하면 웹에서 찾아볼지 물어봅니다/);
+      expect(text(role)).toMatch(/바로 웹에서 찾아 출처와 함께 답합니다/);
+      expect(text(role)).not.toMatch(/일반 답변/);
     }
   });
 

@@ -5,6 +5,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from api.app.core.security import create_access_token, hash_password
@@ -52,3 +54,13 @@ async def test_privacy_consent_round_trip(api_harness: ApiHarness) -> None:
 async def test_privacy_consent_requires_auth(api_harness: ApiHarness) -> None:
     client, *_ = api_harness
     assert (await client.get("/privacy-consent")).status_code == 401
+
+
+def test_the_web_app_asks_for_the_same_version() -> None:
+    # Everyone is asked again when the notice changes (운하 2027-01-02: web search words
+    # go to NAVER). Both sides must name the same version, or the prompt never closes.
+    # 안내가 바뀌면 모두에게 다시 묻는다 (운하 2027-01-02: 웹 검색의 검색어가 네이버로
+    # 간다). 두 쪽이 같은 버전을 적어야 한다. 다르면 동의 창이 닫히지 않는다.
+    assert PRIVACY_POLICY_VERSION == "2027-01-02"
+    web = Path(__file__).parents[2] / "web" / "src" / "lib" / "privacy-consent.ts"
+    assert f'PRIVACY_POLICY_VERSION = "{PRIVACY_POLICY_VERSION}"' in web.read_text(encoding="utf-8")

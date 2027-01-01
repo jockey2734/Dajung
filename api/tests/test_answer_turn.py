@@ -369,16 +369,80 @@ async def test_a_searching_turn_still_gets_the_search_step_and_record(
     assert await _retrieval_count(factory) == 1
 
 
-async def test_a_web_turn_has_no_search_step_or_record(api_harness: ApiHarness) -> None:
+async def _status_lines(feed: answer_turn.Feed) -> list[tuple[str, str]]:
+    lines: list[tuple[str, str]] = []
+    while (event := await feed.get()) is not None:
+        if event["event"] == "status":
+            data = json.loads(event["data"])
+            lines.append((str(data["stage"]), str(data["label"])))
+    return lines
+
+
+async def test_a_web_turn_says_it_is_searching_the_web_and_leaves_no_search_record(
+    api_harness: ApiHarness,
+) -> None:
+    # 운하 2027-01-02: "웹 검색 중..." while the web is searched. The row keeps the line
+    # too, so a page opened mid-answer shows the same words.
+    # 운하 2027-01-02: 웹을 검색하는 동안 "웹 검색 중...". 행에도 그 문구를 남겨서, 답하는
+    # 도중에 연 화면이 같은 말을 보인다.
+    _, factory, _ = api_harness
+    turn = await _seed_turn(factory)
+    seen: list[tuple[Any, Any]] = []
+
+    async def probe() -> None:
+        row = await _row(factory, turn.message_id)
+        seen.append((row.meta.get("stage"), row.meta.get("stage_label")))
+
+    class ProbingGraph:
+        async def astream(
+            self, state: Any, config: Any, stream_mode: str
+        ) -> AsyncIterator[dict[str, Any]]:
+            yield {"router": {"route": "web_query", "retries": 0}}
+            await probe()
+            yield {"web_search": {"web_outcome": "found", "web_material": []}}
+            await probe()
+            yield {"web_generate": {"answer": "웹 답", "model_used": "none", "citations": []}}
+
+    lines = await _status_lines(answer_turn.start_turn(turn, ProbingGraph(), factory))
+
+    assert lines == [
+        ("routing", "질문을 분류하고 있어요"),
+        ("retrieving", "웹 검색 중..."),
+        ("generating", "답변을 정리하고 있어요"),
+    ]
+    assert seen == [("retrieving", "웹 검색 중..."), ("generating", None)]
+    row = await _row(factory, turn.message_id)
+    assert row.meta["route"] == "web_query"
+    assert "stage" not in row.meta and "stage_label" not in row.meta
+    assert await _retrieval_count(factory) == 0
+
+
+@pytest.mark.parametrize("outcome", ["none", "failed", None])
+async def test_a_web_turn_without_found_material_has_no_writing_step(
+    api_harness: ApiHarness, outcome: str | None
+) -> None:
+    # "none" and "failed" are said at once; None is Anthropic's search, still searching.
+    # "없음"과 "실패"는 바로 말한다. None은 Anthropic의 검색이며 아직 검색 중이다.
     _, factory, _ = api_harness
     turn = await _seed_turn(factory)
     graph = FakeGraph(
         {"router": {"route": "web_query", "retries": 0}},
-        {"web_generate": {"answer": "웹 답", "model_used": "claude-sonnet-5", "citations": []}},
+        {"web_search": {"web_outcome": outcome, "web_material": []}},
+        {"web_generate": {"answer": "웹 답", "model_used": "none", "citations": []}},
     )
     stages = await _stages(answer_turn.start_turn(turn, graph, factory))
+    assert stages == ["routing", "retrieving"]
 
-    assert stages == ["routing"]
+
+async def test_a_create_request_keeps_its_own_line_on_the_row(api_harness: ApiHarness) -> None:
+    _, factory, _ = api_harness
+    turn = await _seed_turn(factory)
+    await answer_turn._set_stage(factory, turn.message_id, "generating", answer_turn.CREATING_LABEL)
     row = await _row(factory, turn.message_id)
-    assert row.meta["route"] == "web_query"
-    assert await _retrieval_count(factory) == 0
+    assert row.meta["stage_label"] == answer_turn.CREATING_LABEL
+    # The next stage without its own line drops the old one.
+    # 자기 문구가 없는 다음 단계는 앞 문구를 지운다.
+    await answer_turn._set_stage(factory, turn.message_id, "generating")
+    row = await _row(factory, turn.message_id)
+    assert (row.meta["stage"], row.meta.get("stage_label")) == ("generating", None)
+    assert row.meta["route"] == "auto"

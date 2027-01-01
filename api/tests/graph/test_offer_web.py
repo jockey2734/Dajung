@@ -8,6 +8,7 @@ from __future__ import annotations
 import pytest
 
 import api.app.graph.nodes.offer_web as ow
+from api.app.core.config import settings
 from api.app.graph.nodes.offer_web import (
     LOCAL_NO_DOCS_MEMBER_MESSAGE,
     LOCAL_NO_DOCS_STAFF_MESSAGE,
@@ -72,7 +73,7 @@ def _state(question: str) -> dict[str, object]:
 
 
 def test_the_local_backend_reasks_or_says_no_material(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(ow, "web_search_available", lambda: False)
+    monkeypatch.setattr(ow, "web_open_to", lambda user: False)
     out = offer_web_node(_state("오늘 뭐 마실까?"))  # type: ignore[arg-type]
     assert out == {"answer": RECOMMEND_REASK_MESSAGE, "model_used": "none", "citations": []}
     out = offer_web_node(_state("회칙 개정 이력"))  # type: ignore[arg-type]
@@ -94,7 +95,7 @@ def test_the_no_material_reply_says_where_to_ask(
     # Eval U6 2026-12-18: "no material" alone is a 3; members are sent to 집행부, 집행부
     # to the person in charge.
     # 평가 U6 2026-12-18: "자료 없음"만은 3점. 부원은 집행부에게, 집행부는 담당자에게.
-    monkeypatch.setattr(ow, "web_search_available", lambda: False)
+    monkeypatch.setattr(ow, "web_open_to", lambda user: False)
     state = {**_state("2027년 회비 얼마야?"), "user": {"id": "u-1", "role": role}}
     assert offer_web_node(state)["answer"] == message  # type: ignore[arg-type]
 
@@ -102,7 +103,7 @@ def test_the_no_material_reply_says_where_to_ask(
 def test_a_reask_comes_before_the_web_offer(monkeypatch: pytest.MonkeyPatch) -> None:
     # Web search cannot answer "그거 뭐였지?" either: ask first.
     # 웹 검색도 "그거 뭐였지?"에는 답할 수 없다: 먼저 되묻는다.
-    monkeypatch.setattr(ow, "web_search_available", lambda: True)
+    monkeypatch.setattr(ow, "web_open_to", lambda user: True)
     out = offer_web_node(_state("음… 그거 뭐였지?"))  # type: ignore[arg-type]
     assert out["answer"] == VAGUE_REASK_MESSAGE
     assert "offer" not in out
@@ -114,9 +115,34 @@ def test_a_reask_comes_before_the_web_offer(monkeypatch: pytest.MonkeyPatch) -> 
 def test_the_question_wins_over_a_query_with_attachments(monkeypatch: pytest.MonkeyPatch) -> None:
     # query may carry <attachment> blocks; the asker's words are in question.
     # query에는 <attachment> 블록이 붙을 수 있다. 묻는 말은 question에 있다.
-    monkeypatch.setattr(ow, "web_search_available", lambda: False)
+    monkeypatch.setattr(ow, "web_open_to", lambda user: False)
     state = {
         "query": "그거 뭐였지?\n<attachment>보이차 보관 메모</attachment>",
         "question": "그거 뭐였지?",
     }
     assert offer_web_node(state)["answer"] == VAGUE_REASK_MESSAGE  # type: ignore[arg-type]
+
+
+def test_a_member_is_offered_web_search_where_our_own_search_is_set_up(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # 운하 2027-01-02: the offer goes to everyone who can use web search.
+    # 운하 2027-01-02: 제안은 웹 검색을 쓸 수 있는 모두에게 간다.
+    monkeypatch.setattr(settings, "answer_backend", "local")
+    state = {**_state("회칙 개정 이력"), "user": {"id": "u-1", "role": "member"}}
+    assert offer_web_node(state)["answer"] == LOCAL_NO_DOCS_MEMBER_MESSAGE  # type: ignore[arg-type]
+    monkeypatch.setattr(settings, "naver_client_id", "id-test")
+    monkeypatch.setattr(settings, "naver_client_secret", "secret-test")
+    out = offer_web_node(state)  # type: ignore[arg-type]
+    assert out["answer"] == OFFER_WEB_MESSAGE
+    assert out["offer"] == "web_search"
+
+
+def test_anthropic_web_search_is_not_offered_to_a_member(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(settings, "answer_backend", "anthropic")
+    member = {**_state("회칙 개정 이력"), "user": {"id": "u-1", "role": "member"}}
+    staff = {**_state("회칙 개정 이력"), "user": {"id": "u-2", "role": "staff"}}
+    assert offer_web_node(member)["answer"] == LOCAL_NO_DOCS_MEMBER_MESSAGE  # type: ignore[arg-type]
+    assert offer_web_node(staff)["offer"] == "web_search"  # type: ignore[arg-type]

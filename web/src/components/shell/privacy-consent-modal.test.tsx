@@ -25,6 +25,9 @@ describe("PrivacyConsentModal", () => {
     expect(within(summary).getByText(/기한 없이 보관/)).toBeInTheDocument();
     expect(within(summary).getByText(/Anthropic\(미국\).*질문과 관련 자료 일부가 전송/)).toBeInTheDocument();
     expect(within(summary).getByText(/답변 평가, 사용 기록/)).toBeInTheDocument();
+    // Web search words going to NAVER must be up front too (운하 2027-01-02).
+    // 웹 검색의 검색어가 네이버로 간다는 것도 처음부터 보여야 한다 (운하 2027-01-02).
+    expect(within(summary).getByText(/웹 검색을 쓰면 검색어가 네이버 검색으로 전송됩니다\./)).toBeInTheDocument();
     // Who reads the download record must be up front too (ADR-042, 2026-12-25).
     // 내려받기 기록을 누가 보는지도 처음부터 보여야 한다 (ADR-042, 2026-12-25).
     expect(within(summary).getByText(/누가·무엇을·언제 받았는지 남고, 이 기록은 운영자와 회장이 봅니다/)).toBeInTheDocument();
@@ -44,6 +47,7 @@ describe("PrivacyConsentModal", () => {
       expect(within(details).getByText(title)).toBeInTheDocument();
     }
     expect(within(details).getByText(/이 기록은 운영자와 회장이 봅니다/)).toBeInTheDocument();
+    expect(within(details).getByText(/검색어가 네이버 검색으로 전송됩니다/)).toBeInTheDocument();
   });
 
   it("starts only after the box is ticked, and the whole row ticks it", async () => {

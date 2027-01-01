@@ -29,6 +29,7 @@ from api.app.graph.nodes.retrieve_handover import retrieve_handover
 from api.app.graph.nodes.retrieve_knowledge import retrieve_knowledge
 from api.app.graph.nodes.router import router_node
 from api.app.graph.nodes.web_generate import web_generate_node
+from api.app.graph.nodes.web_search import web_search_node
 from api.app.graph.state import Route, State
 
 _APP: Any = None
@@ -51,6 +52,7 @@ def build_graph() -> Any:
     graph.add_node("clarify", clarify_node)
     graph.add_node("cite", cite_node)
     graph.add_node("offer_web", offer_web_node)
+    graph.add_node("web_search", web_search_node)
     graph.add_node("web_generate", web_generate_node)
     graph.add_node("plain_generate", plain_generate_node)
     graph.add_node("fx_context", fx_context_node)
@@ -76,9 +78,11 @@ def build_graph() -> Any:
             # 제작 요청도 같은 길로 간다. file_list는 그대로 검색으로 넘긴다
             # (운하 2027-01-01).
             Route.CREATE_REQUEST: "file_list",
-            # Neither searches the club material (운하 2027-01-02).
-            # 둘 다 동아리 자료를 검색하지 않는다 (운하 2027-01-02).
-            Route.WEB_QUERY: "web_generate",
+            # Neither searches the club material: a web question is searched on the
+            # web first (운하 2027-01-02).
+            # 둘 다 동아리 자료를 검색하지 않는다: 웹 질문은 먼저 웹에서 검색한다
+            # (운하 2027-01-02).
+            Route.WEB_QUERY: "web_search",
             Route.CHAT: "plain_generate",
             Route.UNCLEAR: "clarify",
         },
@@ -143,6 +147,7 @@ def build_graph() -> Any:
     graph.add_edge("cite", END)
     graph.add_edge("clarify", END)
     graph.add_edge("offer_web", END)
+    graph.add_edge("web_search", "web_generate")
     graph.add_edge("web_generate", END)
     graph.add_edge("plain_generate", END)
 

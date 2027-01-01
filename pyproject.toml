@@ -70,6 +70,13 @@ dependencies = [
     "apscheduler>=3.10",
     "opendataloader-pdf==2.5.16",
     "pillow>=12",
+    # ── Web pages ──────────────────────────────────────────────────────────
+    # The main text of a page a web search found (운하 2027-01-02). beautifulsoup4 was
+    # already installed as a dependency of another package; now it is named.
+    # 웹 검색이 찾은 페이지의 본문 (운하 2027-01-02). beautifulsoup4는 다른 패키지에 딸려
+    # 이미 깔려 있었고, 이제 이름을 적는다.
+    "trafilatura>=2.0",
+    "beautifulsoup4>=4.12",
 ]
 
 [project.scripts]

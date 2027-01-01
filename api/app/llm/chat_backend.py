@@ -20,6 +20,7 @@ from api.app.llm import anthropic_client, local_llm
 from api.app.llm.invented_basis import drop_invented_basis
 from api.app.llm.number_spacing import fix_number_spacing
 from api.app.llm.stray_words import LANGUAGE_RULE, accept_repair, repair_prompt, stray_words
+from api.app.web import search as web_search
 
 log = get_logger(__name__)
 
@@ -51,22 +52,29 @@ def provider_of(model_name: str) -> str:
 
 
 def web_search_available() -> bool:
-    """Web search is an Anthropic server tool, so it exists only on that backend.
+    """Web search exists: our own search has its keys, or the backend is Anthropic,
+    whose server tool searches.
 
-    웹 검색은 Anthropic 서버 도구라 그 백엔드에서만 쓸 수 있다.
+    웹 검색이 있다: 자체 검색의 키가 있거나, 서버 도구로 검색하는 Anthropic 백엔드다.
     """
-    return settings.answer_backend == "anthropic"
+    return web_search.configured() or settings.answer_backend == "anthropic"
 
 
 def web_open_to(user: dict[str, str] | None) -> bool:
-    """Web search exists and this asker may use it: 집행부 and up (ADR-034).
+    """Web search exists and this asker may use it.
 
-    웹 검색이 있고 이 사람이 쓸 수 있다: 집행부 이상 (ADR-034).
-    A turn without a user (CLI) is an operator's.
-    사용자가 없는 턴(CLI)은 운영자의 것이다.
+    웹 검색이 있고 이 사람이 쓸 수 있다.
+    Our own search is open to everyone, members too (운하 2027-01-02). Anthropic's
+    is for 집행부 and up (ADR-034); a turn without a user (CLI) is an operator's.
+    자체 검색은 부원을 포함해 모두가 쓴다 (운하 2027-01-02). Anthropic의 검색은 집행부
+    이상만 쓴다 (ADR-034). 사용자가 없는 턴(CLI)은 운영자의 것이다.
     """
+    if not web_search_available():
+        return False
+    if web_search.configured():
+        return True
     role = (user or {}).get("role")
-    return web_search_available() and (role is None or is_executive(role))
+    return role is None or is_executive(role)
 
 
 def complete(

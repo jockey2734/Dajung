@@ -40,7 +40,7 @@ describe("RagProgress", () => {
   });
 
   it("hides the steps for mode turns, which skip routing", () => {
-    render(<RagProgress label="웹에서 검색하고 있어요" stage={null} />);
+    render(<RagProgress label="웹 검색 중..." stage={null} />);
     expect(screen.queryByRole("list", { name: "진행 단계" })).not.toBeInTheDocument();
   });
 
