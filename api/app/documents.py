@@ -11,7 +11,7 @@ from pathlib import Path
 from api.app.core.config import settings
 from api.app.core.logging import get_logger
 from api.app.ingest.lock import ingest_lock
-from api.app.ingest.metadata import doc_id_for
+from api.app.ingest.metadata import doc_id_for, final_minutes_id
 from api.app.ingest.pipeline import (
     flush_manifest,
     load_manifest,
@@ -181,6 +181,10 @@ def _delete_locked(doc_id: str) -> None:
     # 항목을 되살리지 못한다.
     manifest = load_manifest()
     key, source = _manifest_source(doc_id, manifest)
+    # Minutes are taken out on their own page, or the page would still say 확정.
+    # 회의록은 그 페이지에서 지운다. 아니면 페이지에는 확정으로 남는다.
+    if final_minutes_id(source) is not None:
+        raise DocumentNotFoundError(doc_id)
     stored_hash = manifest[key]
     trash_dir = settings.data_dir.resolve() / ".trash"
     trash_dir.mkdir(parents=True, exist_ok=True)

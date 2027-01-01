@@ -290,12 +290,17 @@ def restrict_category(category: str, roles: list[str]) -> None:
     한 카테고리의 정리 노트가 아닌 청크를 모두 이 역할에만 열리도록 표시한다.
     No re-embedding; used to apply a new access rule to already-indexed files.
     재임베딩 없음. 이미 색인된 파일에 새 접근 규칙을 입힐 때 쓴다.
+    Minutes confirmed on the 회의록 page stay open to all 집행부 (ADR-048).
+    회의록 페이지에서 확정한 회의록은 집행부 모두에게 열린 채로 둔다 (ADR-048).
     """
     get_client().set_payload(
         collection_name=settings.collection,
         payload={"restricted": True, "allowed_roles": roles},
         points=Filter(
-            must=[FieldCondition(key="category", match=MatchValue(value=category))],
+            must=[
+                FieldCondition(key="category", match=MatchValue(value=category)),
+                IsEmptyCondition(is_empty=PayloadField(key="minutes_id")),
+            ],
             must_not=[FieldCondition(key="curated", match=MatchValue(value=True))],
         ),
     )

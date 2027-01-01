@@ -30,6 +30,7 @@ from api.app.info.indexing import fail_unfinished_index
 from api.app.jobs.answer_turn import cancel_turns, fail_unfinished_answers
 from api.app.jobs.memory import create_memory_scheduler
 from api.app.jobs.minutes_draft import cancel_draft
+from api.app.minutes.final import fail_unfinished_minutes_index
 from api.app.routes import (
     activities,
     admin,
@@ -81,17 +82,18 @@ async def _fail_unfinished_answers() -> None:
 
 
 async def _fail_unfinished_info_index() -> None:
-    """Mark current-info versions the last process left unindexed as failed (ADR-035).
+    """Mark current info and minutes the last process left unindexed as failed.
 
-    지난 프로세스가 색인을 끝내지 못한 현재 정보 판을 실패로 표시한다 (ADR-035).
+    지난 프로세스가 색인을 끝내지 못한 현재 정보 판과 회의록을 실패로 표시한다.
     """
     try:
         count = await fail_unfinished_index(SessionLocal)
+        count += await fail_unfinished_minutes_index(SessionLocal)
     except Exception as exc:
         log.warning("unfinished info-index cleanup failed", error=type(exc).__name__)
         return
     if count:
-        log.info("unfinished info index marked failed", count=count)
+        log.info("unfinished index marked failed", count=count)
 
 
 @asynccontextmanager

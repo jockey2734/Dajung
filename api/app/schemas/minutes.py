@@ -99,6 +99,15 @@ class MinutesSourceUpdate(BaseModel):
     base_memo_rev: str | None = Field(default=None, max_length=64)
 
 
+IndexStatus = Literal["pending", "done", "failed"]
+
+
+class MinutesFinalize(BaseModel):
+    # What the page shows; refused when someone saved since.
+    # 화면이 보고 있는 것. 그 사이 누가 저장했으면 확정하지 않는다.
+    base_saved_at: datetime
+
+
 class MinutesDraftStart(BaseModel):
     # What the page shows; the draft is refused when either moved on.
     # 화면이 보고 있는 것. 어느 쪽이든 그 사이 바뀌었으면 초안을 쓰지 않는다.
@@ -144,6 +153,11 @@ class MinutesOut(BaseModel):
     # The source (memo, later the transcript and audio) is for that semester's roster only.
     # 원문(메모, 나중에는 전사문과 음성)은 그 학기 명단의 사람만 본다.
     can_see_source: bool
+    # Set once confirmed. final_outdated: edited since, so search and the files are behind.
+    # 확정하면 정해진다. final_outdated: 그 뒤 고쳐서 검색과 파일이 뒤처져 있다.
+    finalized_at: datetime | None
+    final_outdated: bool
+    index_status: IndexStatus | None
     memo: str | None
     # Changes when the memo does; sent back with the next memo save.
     # 메모가 바뀌면 바뀐다. 다음 메모 저장 때 돌려보낸다.

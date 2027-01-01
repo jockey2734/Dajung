@@ -68,6 +68,11 @@ export interface MinutesOut extends MinutesState {
   created_at: string;
   updated_at: string;
   can_see_source: boolean;
+  // Set once confirmed; final_outdated means it was edited after that.
+  // 확정하면 정해진다. final_outdated는 그 뒤에 고쳤다는 뜻.
+  finalized_at: string | null;
+  final_outdated: boolean;
+  index_status: "pending" | "done" | "failed" | null;
   memo: string | null;
   memo_rev: string | null;
 }

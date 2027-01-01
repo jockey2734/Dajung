@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useMemo, useState, type ReactNode } from "react";
 import { CircleHelp, Lock, NotebookPen, RefreshCw, Search, Trash2 } from "lucide-react";
 
@@ -165,6 +166,7 @@ function DeleteButton({
   onDeleteRequest: (file: FileEntry) => void;
   reveal?: boolean;
 }) {
+  if (file.minutes_id) return null;
   return (
     <Button
       variant="ghost"
@@ -196,6 +198,9 @@ interface Selection {
 }
 
 function RowCheck({ file, selection }: { file: FileEntry; selection: Selection }) {
+  // Minutes are deleted on their own page (ADR-048).
+  // 회의록은 제 페이지에서 지운다 (ADR-048).
+  if (file.minutes_id) return null;
   return (
     <Checkbox
       aria-label={`${file.source_file} 선택`}
@@ -405,6 +410,9 @@ export function FilesClient({
     setSelected(new Set());
   }
   const [previewing, setPreviewing] = useState<FileEntry | null>(null);
+  const router = useRouter();
+  const open = (file: FileEntry) =>
+    file.minutes_id ? router.push(`/minutes/${encodeURIComponent(file.minutes_id)}`) : setPreviewing(file);
   const role = useRole();
   const canEditRestricted = role === null || role === "owner" || role === "president";
 
@@ -413,7 +421,8 @@ export function FilesClient({
     [files, type, year, query, restrictedOnly, sort],
   );
   const restrictedCount = useMemo(() => files.filter((file) => file.restricted).length, [files]);
-  const picked = filteredFiles.filter((file) => selected.has(file.doc_id));
+  const pickable = filteredFiles.filter((file) => !file.minutes_id);
+  const picked = pickable.filter((file) => selected.has(file.doc_id));
   const selection: Selection | undefined = onBulkDeleteRequest
     ? {
         has: (file) => selected.has(file.doc_id),
@@ -424,10 +433,10 @@ export function FilesClient({
             else next.add(file.doc_id);
             return next;
           }),
-        all: picked.length === 0 ? false : picked.length === filteredFiles.length ? true : "indeterminate",
+        all: picked.length === 0 ? false : picked.length === pickable.length ? true : "indeterminate",
         toggleAll: () =>
           setSelected(
-            picked.length === filteredFiles.length ? new Set() : new Set(filteredFiles.map((file) => file.doc_id)),
+            picked.length === pickable.length ? new Set() : new Set(pickable.map((file) => file.doc_id)),
           ),
       }
     : undefined;
@@ -647,14 +656,14 @@ export function FilesClient({
               files={filteredFiles}
               onDeleteRequest={onDeleteRequest}
               canEditRestricted={canEditRestricted}
-              onOpen={setPreviewing}
+              onOpen={open}
               selection={selection}
             />
             <FilesCardList
               files={filteredFiles}
               onDeleteRequest={onDeleteRequest}
               canEditRestricted={canEditRestricted}
-              onOpen={setPreviewing}
+              onOpen={open}
               selection={selection}
             />
           </>

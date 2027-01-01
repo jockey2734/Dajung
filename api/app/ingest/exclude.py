@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from api.app.ingest.metadata import final_minutes_id
+
 # Image formats are excluded in MVP1; Vision captions are a PoC decision.
 # 이미지 포맷은 MVP1에서 제외. Vision 캡션은 PoC 결정 사항.
 _IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".jfif", ".gif"}
@@ -86,7 +88,13 @@ def is_excluded(
     # files people made in chat (ADR-048). A whole-folder ingest must not make them searchable.
     # 규칙 2c — 다정 아카이브에는 그 학기 집행부만 보는 회의 메모와 채팅에서 만든 파일이
     # 있다 (ADR-048). 폴더째 인제스트해도 검색에 들어가면 안 된다.
-    if archive is not None and path.resolve().is_relative_to(archive.resolve()):
+    # Confirmed minutes are the exception: a copy written for search.
+    # 확정한 회의록은 예외다: 검색에 쓰려고 만든 사본.
+    if (
+        archive is not None
+        and path.resolve().is_relative_to(archive.resolve())
+        and final_minutes_id(path, archive) is None
+    ):
         return True, "archive"
 
     # Rule 3 — image extensions (MVP1 policy).

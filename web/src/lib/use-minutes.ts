@@ -18,8 +18,10 @@ import type {
 
 export const AUTOSAVE_MS = 1_000;
 export const DRAFT_POLL_MS = 2_000;
+export const INDEX_POLL_MS = 3_000;
 
 const DRAFT_FAILED = "초안을 쓰지 못했습니다. 잠시 뒤에 다시 눌러 주세요.";
+const FINAL_FAILED = "확정하지 못했습니다. 잠시 뒤에 다시 눌러 주세요.";
 const JSON_HEADERS = { "Content-Type": "application/json" };
 
 export class MinutesError extends Error {
@@ -83,6 +85,8 @@ export function listVersions(id: string): Promise<MinutesVersionSummary[]> {
 export function getVersion(id: string, version: number): Promise<MinutesVersionOut> {
   return request(`${urlOf(id)}/versions/${version}`, "그 판을 불러오지 못했습니다.");
 }
+
+export const finalFileUrl = (id: string, format: "docx" | "pdf") => `${urlOf(id)}/files/${format}`;
 
 export type SaveState =
   | { kind: "saved" }
@@ -298,6 +302,58 @@ export function useMinutes(id: string) {
     };
   }, [drafting, flush, id, load]);
 
+  // --- confirming: Word, PDF and search take what is saved now ---
+  // --- 확정: 지금 저장된 것으로 Word와 PDF를 만들고 검색에 넣는다 ---
+  const [finalizing, setFinalizing] = useState(false);
+  const [finalError, setFinalError] = useState<string | null>(null);
+
+  const finalize = useCallback(async () => {
+    setFinalError(null);
+    setFinalizing(true);
+    try {
+      await flush();
+      const now = latest.current;
+      if (!now || blocked.current || pending()) return;
+      const out = await request<MinutesOut>(`${urlOf(id)}/final`, FINAL_FAILED, {
+        method: "POST",
+        headers: JSON_HEADERS,
+        body: JSON.stringify({ base_saved_at: now.doc.saved_at }),
+      });
+      now.doc = { ...out, memo: now.doc.memo, memo_rev: now.doc.memo_rev };
+      setDoc(now.doc);
+    } catch (e) {
+      const message = e instanceof MinutesError ? e.message : FINAL_FAILED;
+      if (e instanceof MinutesError && e.status === 409) {
+        blocked.current = true;
+        setSave({ kind: "conflict", message });
+      } else setFinalError(message);
+    } finally {
+      setFinalizing(false);
+    }
+  }, [flush, id, pending]);
+
+  // Search takes the confirmed minutes in the background; ask until it is done.
+  // 검색에는 뒤에서 들어간다. 끝날 때까지 물어본다.
+  const indexing = doc?.index_status === "pending";
+  useEffect(() => {
+    if (!indexing) return;
+    const poll = setInterval(async () => {
+      try {
+        const { index_status } = await request<MinutesOut>(urlOf(id), FINAL_FAILED);
+        const now = latest.current;
+        if (!now || index_status === "pending") return;
+        // Only this field: the rest would undo what is being typed.
+        // 이 항목만 받는다. 나머지를 받으면 적는 중인 것이 되돌아간다.
+        now.doc = { ...now.doc, index_status };
+        setDoc(now.doc);
+      } catch {
+        // A dropped connection: ask again next time.
+        // 연결이 끊겼다. 다음 번에 다시 묻는다.
+      }
+    }, INDEX_POLL_MS);
+    return () => clearInterval(poll);
+  }, [id, indexing]);
+
   // Leaving for another page sends what is left; closing the tab asks first.
   // 다른 페이지로 가면 남은 것을 보낸다. 탭을 닫을 때는 먼저 묻는다.
   useEffect(
@@ -327,5 +383,8 @@ export function useMinutes(id: string) {
     drafting: drafting !== null,
     draftError,
     startDraft,
+    finalizing,
+    finalError,
+    finalize,
   };
 }

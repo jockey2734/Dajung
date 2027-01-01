@@ -8,7 +8,7 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
-from qdrant_client.models import FieldCondition, Filter, MatchValue
+from qdrant_client.models import FieldCondition, Filter, IsEmptyCondition, MatchValue, PayloadField
 from typer.testing import CliRunner
 
 from api.app import cli
@@ -30,7 +30,12 @@ def test_restrict_category_skips_curated_notes(monkeypatch: pytest.MonkeyPatch) 
     [call] = fake.calls
     assert call["payload"] == {"restricted": True, "allowed_roles": ["president"]}
     assert call["points"] == Filter(
-        must=[FieldCondition(key="category", match=MatchValue(value="운영/회의록"))],
+        must=[
+            FieldCondition(key="category", match=MatchValue(value="운영/회의록")),
+            # Minutes confirmed on the page are open to all 집행부 (ADR-048).
+            # 페이지에서 확정한 회의록은 집행부 모두에게 열려 있다 (ADR-048).
+            IsEmptyCondition(is_empty=PayloadField(key="minutes_id")),
+        ],
         must_not=[FieldCondition(key="curated", match=MatchValue(value=True))],
     )
 

@@ -24,6 +24,7 @@ from __future__ import annotations
 import json
 import os
 import re
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -57,14 +58,14 @@ def folder(semester: str, minutes_id: str) -> Path:
     return settings.archive_dir / "minutes" / semester / minutes_id
 
 
-def _require_archive() -> None:
+def require_archive() -> None:
     # Without the marker the mount is missing, and nothing may be written there.
     # 표식이 없으면 디스크가 안 붙은 것이고, 거기에는 쓰면 안 된다.
     if not (settings.archive_dir / MARKER_NAME).is_file():
         raise MinutesArchiveError("archive marker missing")
 
 
-def _write(path: Path, text: str) -> None:
+def write_text(path: Path, text: str) -> None:
     # Write beside the file and swap, so a crash never leaves half a file.
     # 옆에 쓰고 바꿔치기한다. 중간에 죽어도 반쪽 파일이 남지 않는다.
     temporary = path.with_name(path.name + ".tmp")
@@ -73,7 +74,7 @@ def _write(path: Path, text: str) -> None:
 
 
 def _write_json(path: Path, data: dict[str, Any]) -> None:
-    _write(path, json.dumps(data, ensure_ascii=False, indent=2) + "\n")
+    write_text(path, json.dumps(data, ensure_ascii=False, indent=2) + "\n")
 
 
 def _read_json(path: Path) -> dict[str, Any]:
@@ -86,30 +87,42 @@ def _read_json(path: Path) -> dict[str, Any]:
     return data
 
 
-def _listed(items: list[str]) -> list[str]:
-    return [f"- {item}" for item in items] or ["(없음)"]
+def _as_typed(text: str) -> str:
+    return text
 
 
-def render_markdown(meta: Meta, body: Body) -> str:
-    """The minutes as a document, in the club form's order with 할 일 added.
+def render_sections(
+    meta: Meta,
+    body: Body,
+    *,
+    literal: Callable[[str], str] = _as_typed,
+    boxes: tuple[str, str] = ("[ ]", "[x]"),
+) -> str:
+    """The minutes below their title, in the club form's order with 할 일 added.
 
-    회의록을 문서로. 동아리 양식의 순서에 할 일 칸을 더했다.
+    제목 아래의 회의록. 동아리 양식의 순서에 할 일 칸을 더했다.
+    literal: how typed text is written, for a reader that takes Markdown marks seriously.
+    literal: 적은 글을 쓰는 방법. Markdown 기호를 알아듣는 쪽에 쓴다.
     """
-    names = [str(person["name"]) for person in meta["attendees"]]
+
+    def listed(items: list[str]) -> list[str]:
+        return [f"- {item}" for item in items] if items else ["(없음)"]
+
+    def texts(part: str) -> list[str]:
+        return [literal(str(line["text"])) for line in body[part]]
+
+    names = [literal(str(person["name"])) for person in meta["attendees"]]
     todos = []
-    for todo in body["todos"]:
-        parts = [str(todo["text"]), *(str(todo[key]) for key in ("department", "due") if todo[key])]
-        todos.append(f"[{'x' if todo['done'] else ' '}] " + " · ".join(parts))
+    for todo, text in zip(body["todos"], texts("todos"), strict=True):
+        extra = [literal(str(todo[key])) for key in ("department", "due") if todo[key]]
+        todos.append(f"{boxes[1 if todo['done'] else 0]} " + " · ".join([text, *extra]))
     lines = [
-        "# 다정 회의록",
-        "",
         f"- 날짜: {meta['meeting_date']}",
         f"- 종류: {KIND_LABELS.get(str(meta['kind']), str(meta['kind']))}",
-        f"- 제목: {meta['title']}",
         "",
         "## 회의안건",
         "",
-        *_listed([str(item) for item in meta["agenda"]]),
+        *listed([literal(str(item)) for item in meta["agenda"]]),
         "",
         "## 출석부",
         "",
@@ -117,22 +130,26 @@ def render_markdown(meta: Meta, body: Body) -> str:
         "",
         "## 회의내용",
         "",
-        *_listed([str(line["text"]) for line in body["content"]]),
+        *listed(texts("content")),
         "",
         "## 할 일",
         "",
-        *_listed(todos),
+        *listed(todos),
         "",
         "## 그 외",
         "",
-        *_listed([str(line["text"]) for line in body["etc"]]),
+        *listed(texts("etc")),
     ]
     return "\n".join(lines) + "\n"
 
 
+def render_markdown(meta: Meta, body: Body) -> str:
+    return f"# {meta['title']} 회의록\n\n{render_sections(meta, body)}"
+
+
 def _write_current(target: Path, meta: Meta, body: Body) -> None:
     _write_json(target / "minutes.json", body)
-    _write(target / "minutes.md", render_markdown(meta, body))
+    write_text(target / "minutes.md", render_markdown(meta, body))
     _write_json(target / "meta.json", meta)
 
 
@@ -141,13 +158,18 @@ def create(meta: Meta, body: Body) -> None:
 
     새 회의의 폴더를 만든다.
     """
-    _require_archive()
+    require_archive()
     target = folder(str(meta["semester"]), str(meta["id"]))
     try:
         target.mkdir(parents=True, exist_ok=False)
     except OSError as exc:
         raise MinutesArchiveError("cannot make the folder") from exc
     _write_current(target, meta, body)
+
+
+def write_meta(meta: Meta) -> None:
+    require_archive()
+    _write_json(folder(str(meta["semester"]), str(meta["id"])) / "meta.json", meta)
 
 
 def read(semester: str, minutes_id: str) -> tuple[Meta, Body]:
@@ -160,7 +182,7 @@ def save(meta: Meta, body: Body, previous: dict[str, Any] | None) -> None:
 
     지금 상태를 쓴다. `previous`는 밀려나는 판이고 history에 남긴다.
     """
-    _require_archive()
+    require_archive()
     target = folder(str(meta["semester"]), str(meta["id"]))
     if not target.is_dir():
         raise MinutesArchiveError("folder missing")
@@ -199,11 +221,11 @@ def read_memo(semester: str, minutes_id: str) -> str:
 
 
 def write_memo(semester: str, minutes_id: str, memo: str) -> None:
-    _require_archive()
+    require_archive()
     target = folder(semester, minutes_id)
     if not target.is_dir():
         raise MinutesArchiveError("folder missing")
-    _write(target / "memo.md", memo)
+    write_text(target / "memo.md", memo)
 
 
 def mark_deleted(semester: str, minutes_id: str, deleted_at: str, deleted_by: str) -> None:
@@ -211,7 +233,7 @@ def mark_deleted(semester: str, minutes_id: str, deleted_at: str, deleted_by: st
 
     지운 사실을 meta.json에 적는다. 폴더는 디스크에 남는다.
     """
-    _require_archive()
+    require_archive()
     target = folder(semester, minutes_id)
     meta = _read_json(target / "meta.json")
     meta["deleted_at"] = deleted_at

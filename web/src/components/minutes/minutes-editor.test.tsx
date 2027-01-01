@@ -25,6 +25,9 @@ const DOC: MinutesOut = {
   created_at: "2027-01-09T05:02:00Z",
   updated_at: "2027-01-09T05:02:00Z",
   can_see_source: true,
+  finalized_at: null,
+  final_outdated: false,
+  index_status: null,
   memo: "",
   memo_rev: "rev-0",
 };
@@ -255,5 +258,46 @@ describe("MinutesEditor", () => {
       expect(screen.queryByText("근거 없음")).toBeNull();
       expect(screen.queryByRole("button", { name: "초안 쓰기" })).toBeNull();
     });
+  });
+
+  it("confirms what is saved, waits for search, and offers Word and PDF", async () => {
+    let indexed: MinutesOut["index_status"] = "pending";
+    const rows = { content: [{ text: "첫 줄", evidence: null, by_ai: false }], todos: [], etc: [] };
+    const final = { ...DOC, body: rows, status: "final" as const, finalized_at: "2027-01-10T01:00:00Z" };
+    answer = (url) => (url.endsWith("/final") ? Response.json({ ...final, index_status: "pending" }) : null);
+    open({ body: rows });
+    const plain = globalThis.fetch;
+    vi.stubGlobal("fetch", (url: string, init?: RequestInit) =>
+      !init?.method && url === "/api/minutes/m1" && sent.length > 0
+        ? Promise.resolve(Response.json({ ...final, title: "다른 제목", index_status: indexed }))
+        : plain(url, init),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "확정" }));
+    expect(await screen.findByText(/답변 반영 중/)).toBeInTheDocument();
+    expect(sent).toEqual([
+      { url: "/api/minutes/m1/final", method: "POST", body: { base_saved_at: DOC.saved_at } },
+    ]);
+    expect(screen.getByText(/1월 10일 10:00 확정/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Word" })).toHaveAttribute("href", "/api/minutes/m1/files/docx");
+    expect(screen.getByRole("link", { name: "PDF" })).toHaveAttribute("href", "/api/minutes/m1/files/pdf");
+    expect(screen.queryByRole("button", { name: "확정" })).not.toBeInTheDocument();
+    indexed = "done";
+    expect(await screen.findByText(/답변에 반영됨/, {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(screen.queryByText("다른 제목")).not.toBeInTheDocument();
+  }, 10_000);
+
+  it("asks for 확정 again after an edit, and cannot confirm an empty meeting", async () => {
+    const view = open();
+    expect(await screen.findByRole("button", { name: "확정" })).toBeDisabled();
+    view.unmount();
+    open({
+      body: { content: [{ text: "첫 줄", evidence: null, by_ai: false }], todos: [], etc: [] },
+      status: "final",
+      finalized_at: "2027-01-10T01:00:00Z",
+      final_outdated: true,
+      index_status: "done",
+    });
+    expect(await screen.findByRole("button", { name: "확정" })).toBeEnabled();
+    expect(screen.getByText(/확정한 뒤에 고친 내용이 있어요/)).toBeInTheDocument();
   });
 });

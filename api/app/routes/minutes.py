@@ -24,31 +24,38 @@ import hashlib
 import uuid
 from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal, cast
 
-from fastapi import APIRouter, Depends, Path, Query, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, Path, Query, Response
+from fastapi.responses import FileResponse
 from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from starlette.concurrency import run_in_threadpool
 
 from api.app.activities.vocab import semester_of
-from api.app.core.clock import semester_label
+from api.app.core.clock import KST, semester_label
 from api.app.core.config import settings
 from api.app.core.deps import AdminUser, CurrentUser, SessionDep, StaffUser
 from api.app.core.errors import ApiError
+from api.app.core.logging import get_logger
 from api.app.core.roles import is_executive
+from api.app.created_files import download_name
 from api.app.db.base import get_session_factory
 from api.app.db.models import MeetingMinutes, StaffSemester, User
+from api.app.downloads import record_download
 from api.app.jobs import minutes_draft
-from api.app.minutes import draft, store
+from api.app.minutes import draft, final, store
 from api.app.roster_doc import DEPARTMENT_ORDER, POSITION_ORDER
+from api.app.routes.files import file_response
 from api.app.schemas.admin_roster import SEMESTER_PATTERN
 from api.app.schemas.minutes import (
+    IndexStatus,
     MinutesBody,
     MinutesCreate,
     MinutesDraftOut,
     MinutesDraftStart,
+    MinutesFinalize,
     MinutesListItem,
     MinutesOut,
     MinutesRosterMember,
@@ -59,6 +66,8 @@ from api.app.schemas.minutes import (
     MinutesVersionOut,
     MinutesVersionSummary,
 )
+
+log = get_logger(__name__)
 
 
 def _require_enabled() -> None:
@@ -114,8 +123,16 @@ async def _on_roster(session: AsyncSession, user_id: uuid.UUID, semester: str) -
     return (await session.execute(linked.limit(1))).first() is not None
 
 
-async def _row_or_404(session: AsyncSession, minutes_id: uuid.UUID) -> MeetingMinutes:
-    row = await session.get(MeetingMinutes, minutes_id)
+async def _row_or_404(
+    session: AsyncSession, minutes_id: uuid.UUID, *, lock: bool = False
+) -> MeetingMinutes:
+    """The row; lock=True makes other writers of these minutes wait until the commit.
+
+    행. lock=True면 이 회의록을 쓰려는 다른 요청이 커밋까지 기다린다.
+    A save that lands while the Word and PDF are being built would otherwise be half lost.
+    그러지 않으면 Word와 PDF를 만드는 사이에 들어온 저장이 반쯤 사라진다.
+    """
+    row = await session.get(MeetingMinutes, minutes_id, with_for_update=lock or None)
     if row is None:
         raise ApiError(404, "minutes_not_found", "회의록을 찾을 수 없습니다.")
     return row
@@ -200,6 +217,10 @@ async def _out(
         created_at=row.created_at,
         updated_at=row.updated_at,
         can_see_source=can_see_source,
+        finalized_at=row.finalized_at,
+        final_outdated=row.finalized_at is not None
+        and meta.get("final_saved_at") != meta["saved_at"],
+        index_status=cast(IndexStatus | None, row.index_status),
         memo=memo,
         memo_rev=None if memo is None else _memo_rev(memo),
     )
@@ -359,7 +380,10 @@ async def _save(
     now = minutes_now()
     recent = now - datetime.fromisoformat(str(meta["saved_at"])) < SAME_VERSION_WINDOW
     previous: dict[str, Any] | None = None
-    if new_version or not (meta["saved_by"] == str(editor) and recent):
+    # What was confirmed stays in the history as it was.
+    # 확정한 내용은 그대로 수정 기록에 남긴다.
+    confirmed = meta.get("final_saved_at") == meta["saved_at"]
+    if new_version or confirmed or not (meta["saved_by"] == str(editor) and recent):
         previous = {
             "version": meta["version"],
             "saved_at": meta["saved_at"],
@@ -392,7 +416,7 @@ async def update_minutes(
 
     회의 정보나 회의록을 고친다. 보내지 않은 항목은 그대로 둔다.
     """
-    row = await _row_or_404(session, minutes_id)
+    row = await _row_or_404(session, minutes_id, lock=True)
     meta, body = await _load(row)
     before = _state(meta, body)
 
@@ -428,7 +452,7 @@ async def update_minutes(
 async def _source_row(
     session: AsyncSession, minutes_id: uuid.UUID, user_id: uuid.UUID
 ) -> MeetingMinutes:
-    row = await _row_or_404(session, minutes_id)
+    row = await _row_or_404(session, minutes_id, lock=True)
     if not await _on_roster(session, user_id, row.semester):
         raise ApiError(403, "minutes_source_forbidden", "원문은 그 학기 집행부만 볼 수 있습니다.")
     return row
@@ -579,7 +603,7 @@ async def _save_draft(
     written: draft.Draft,
 ) -> None:
     async with factory() as session:
-        row = await _row_or_404(session, minutes_id)
+        row = await _row_or_404(session, minutes_id, lock=True)
         meta, body = await _load(row)
         if datetime.fromisoformat(str(meta["saved_at"])) != started_from:
             raise ApiError(
@@ -599,6 +623,74 @@ async def _save_draft(
         )
 
 
+@router.post("/{minutes_id}/final")
+async def finalize_minutes(
+    minutes_id: uuid.UUID,
+    asked: MinutesFinalize,
+    background: BackgroundTasks,
+    current: StaffUser,
+    session: SessionDep,
+    factory: SessionFactoryDep,
+) -> MinutesOut:
+    """Confirm the minutes as they are now: Word, PDF, and search in the background.
+
+    지금의 회의록을 확정한다: Word, PDF, 그리고 뒤에서 검색.
+    Pressed again after an edit, it does the same for the edited minutes (운하 2027-01-02).
+    고친 뒤 다시 누르면 고친 회의록으로 같은 일을 한다 (운하 2027-01-02).
+    """
+    row = await _row_or_404(session, minutes_id, lock=True)
+    meta, body = await _load(row)
+    if asked.base_saved_at != datetime.fromisoformat(str(meta["saved_at"])):
+        raise _changed_elsewhere()
+    if not any(body[part] for part in _BODY_PARTS):
+        raise ApiError(400, "minutes_empty", "회의록에 적힌 내용이 없어 확정할 수 없습니다.")
+    now = minutes_now().astimezone(UTC)
+    meta.update(
+        status="final",
+        final_title=meta["title"],
+        final_saved_at=meta["saved_at"],
+        finalized_at=now.isoformat(),
+        finalized_by=str(current.id),
+    )
+    try:
+        await _archive(final.write_files, meta, body, now.astimezone(KST).date().isoformat())
+    except ApiError:
+        raise
+    except Exception as exc:
+        log.error("minutes files failed", minutes_id=str(minutes_id), error=type(exc).__name__)
+        raise ApiError(
+            500, "minutes_files_failed", "Word와 PDF를 만들지 못해 확정하지 않았습니다."
+        ) from exc
+    await _archive(store.write_meta, meta)
+    row.status = "final"
+    row.finalized_at = now
+    row.index_status = "pending"
+    await session.commit()
+    background.add_task(final.index_final, row.semester, minutes_id, now, factory)
+    return await _out(session, current, row, meta, body)
+
+
+@router.get("/{minutes_id}/files/{file_format}")
+async def download_final(
+    minutes_id: uuid.UUID,
+    file_format: Literal["docx", "pdf"],
+    current: StaffUser,
+    session: SessionDep,
+) -> FileResponse:
+    """The confirmed minutes as Word or PDF, for every 집행부 account.
+
+    확정한 회의록을 Word나 PDF로. 집행부 계정 모두가 받는다.
+    """
+    row = await _row_or_404(session, minutes_id)
+    path = await _archive(final.file_path, row.semester, row.id.hex, file_format)
+    if row.finalized_at is None or path is None:
+        raise ApiError(404, "file_missing", "확정한 파일이 없습니다.")
+    meta, _ = await _load(row)
+    name = download_name(str(meta["final_title"]), file_format)
+    await record_download(session, current.id, "document", str(minutes_id), name)
+    return file_response(path, name)
+
+
 @router.delete("/{minutes_id}", status_code=204)
 async def delete_minutes(
     minutes_id: uuid.UUID, current: AdminUser, session: SessionDep
@@ -607,7 +699,18 @@ async def delete_minutes(
 
     회의록을 화면에서 지운다. 폴더는 아카이브 디스크에 남는다.
     """
-    row = await _row_or_404(session, minutes_id)
+    row = await _row_or_404(session, minutes_id, lock=True)
+    if row.finalized_at is not None:
+        # Before the row goes: if this fails the minutes stay and can be deleted again.
+        # 행을 지우기 전에. 실패하면 회의록이 남아 다시 지울 수 있다.
+        try:
+            await run_in_threadpool(final.drop_from_search, row.semester, row.id.hex)
+        except Exception as exc:
+            raise ApiError(
+                503,
+                "qdrant_down",
+                "검색에서 빼지 못해 지우지 않았습니다. 잠시 뒤 다시 해 주세요.",
+            ) from exc
     await _archive(
         store.mark_deleted, row.semester, row.id.hex, minutes_now().isoformat(), str(current.id)
     )

@@ -19,7 +19,8 @@ vi.mock("@/lib/use-budget-files", () => ({ useBudgetFiles: vi.fn() }));
 vi.mock("@/lib/use-shared-files", () => ({
   useSharedFiles: vi.fn(() => []),
 }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+const push = vi.hoisted(() => vi.fn());
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 
 const mockUseFiles = vi.mocked(useFiles);
 const mockUseSharedFiles = vi.mocked(useSharedFiles);
@@ -55,6 +56,20 @@ afterEach(() => {
 });
 
 describe("FilesClient", () => {
+  it("opens confirmed minutes on their own page and leaves deleting to it", async () => {
+    const user = userEvent.setup();
+    const minutes = { ...FILES[1], doc_id: "doc-3", source_file: "2027-01-09 정기 회의.md", minutes_id: "m1" };
+    mockUseFiles.mockReturnValue({ files: [FILES[0], minutes], loading: false, error: null, refetch: () => {} });
+    const onBulk = vi.fn();
+    render(<FilesClient embedded onDeleteRequest={() => {}} onBulkDeleteRequest={onBulk} />);
+    expect(screen.queryByRole("button", { name: "2027-01-09 정기 회의.md 삭제" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("checkbox", { name: "2027-01-09 정기 회의.md 선택" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("checkbox", { name: "보이는 자료 모두 선택" }));
+    expect(screen.getByText(/1개 선택/)).toBeInTheDocument();
+    await user.click(screen.getAllByRole("button", { name: "2027-01-09 정기 회의.md" })[0]);
+    expect(push).toHaveBeenCalledWith("/minutes/m1");
+  });
+
   it("filters the read-only list by source filename", async () => {
     const user = userEvent.setup();
     mockUseFiles.mockReturnValue({ files: FILES, loading: false, error: null, refetch: () => {} });
