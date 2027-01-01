@@ -83,7 +83,7 @@ export const RELEASES: Release[] = [
       },
       {
         kind: "new",
-        text: "내보낼 때 Word 파일도 고를 수 있어요.",
+        text: "내보낼 때 Word나 PDF 파일도 고를 수 있어요.",
       },
       {
         kind: "fix",

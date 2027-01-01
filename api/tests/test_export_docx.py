@@ -358,14 +358,14 @@ async def test_word_export_keeps_the_export_rules(api_harness: ApiHarness) -> No
         assert response.status_code == 404
         assert not response.content.startswith(b"PK")
 
-    # PDF is not built yet, and Markdown stays the default.
-    # PDF는 아직 만들지 않았고, 기본값은 그대로 Markdown이다.
+    # A format that does not exist is refused, and Markdown stays the default.
+    # 없는 형식은 거절하고, 기본값은 그대로 Markdown이다.
     for url, body in (
         (f"/sessions/{chat.id}/export", picked),
         ("/sessions/export", {"session_ids": [str(chat.id)]}),
     ):
         assert (
-            await client.post(url, headers=headers, json={**body, "format": "pdf"})
+            await client.post(url, headers=headers, json={**body, "format": "txt"})
         ).status_code == 422
         default = await client.post(url, headers=headers, json=body)
         assert default.status_code == 200

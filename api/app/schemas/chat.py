@@ -85,9 +85,9 @@ class SessionDetailResponse(BaseModel):
 MAX_EXPORT_SESSIONS = 200
 
 
-# File formats an export can be asked in (운하 2027-01-01). PDF joins when it is built.
-# 내보내기를 요청할 수 있는 파일 형식 (운하 2027-01-01). PDF는 만들 때 더한다.
-ExportFormat = Literal["md", "docx"]
+# File formats an export can be asked in (운하 2027-01-01).
+# 내보내기를 요청할 수 있는 파일 형식 (운하 2027-01-01).
+ExportFormat = Literal["md", "docx", "pdf"]
 
 
 class SessionExportRequest(BaseModel):

@@ -13,24 +13,21 @@ export function kstDate(now: Date = new Date()): string {
   return new Date(now.getTime() + KST_OFFSET_MS).toISOString().slice(0, 10);
 }
 
-// File formats of the 내보내기 pop-up, in the order 운하 gave (2027-01-01). Only a
-// ready format can be picked; the others read 준비 중 until they are built. Word is
-// built and is the one the pop-up starts on; PDF is next (운하 2027-01-01).
-// 내보내기 팝업의 파일 형식, 운하가 말한 순서 (2027-01-01). 준비된 형식만 고를 수 있고,
-// 나머지는 만들 때까지 "준비 중"이라고 보인다. Word는 만들어졌고 팝업이 처음 고르는
-// 형식이다. PDF가 다음이다 (운하 2027-01-01).
+// File formats of the 내보내기 pop-up, in the order 운하 gave (2027-01-01). All
+// three are built, and Word is the one the pop-up starts on (운하 2027-01-01).
+// 내보내기 팝업의 파일 형식, 운하가 말한 순서 (2027-01-01). 셋 다 만들어졌고, 팝업이
+// 처음 고르는 형식은 Word다 (운하 2027-01-01).
 export type ExportFormat = "docx" | "pdf" | "md";
 
 export interface ExportFormatOption {
   id: ExportFormat;
   label: string;
-  ready: boolean;
 }
 
 export const EXPORT_FORMATS: ExportFormatOption[] = [
-  { id: "docx", label: "Word", ready: true },
-  { id: "pdf", label: "PDF", ready: false },
-  { id: "md", label: "Markdown", ready: true },
+  { id: "docx", label: "Word" },
+  { id: "pdf", label: "PDF" },
+  { id: "md", label: "Markdown" },
 ];
 
 export const DEFAULT_EXPORT_FORMAT: ExportFormat = "docx";

@@ -35,10 +35,18 @@ from docx.oxml.ns import qn
 from docx.shared import Cm, Pt, RGBColor
 from docx.styles.style import ParagraphStyle
 from docx.text.paragraph import Paragraph
-from markdown_it import MarkdownIt
 from markdown_it.tree import SyntaxTreeNode
 
 from api.app.export_conversations import ExportTurn, conversation_title
+from api.app.export_markup import (
+    answer_parser,
+    answer_tree,
+    clean_text,
+    inline_children,
+    is_web_link,
+    loose_emphasis,
+    without_citations,
+)
 
 DOCX_MEDIA_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 
@@ -61,26 +69,6 @@ TABLE_LINE = "B8B0A6"
 LIST_STEP_CM = 0.63
 QUOTE_INDENT_CM = 0.5
 BULLETS = ("•", "◦", "▪")
-
-# Characters XML 1.0 cannot hold; lxml refuses a string that has one.
-# XML 1.0에 담을 수 없는 글자. 하나라도 있으면 lxml이 문자열을 거부한다.
-_XML_ILLEGAL = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]")
-
-# A citation number in an answer, with the spaces before it: "입니다 [1][2]." reads
-# "입니다." once they are gone. Every `[n]` in a stored answer is a citation marker
-# (cite.py removes the ones without a source), and code is never searched.
-# 답 안의 인용 번호와 그 앞의 빈칸. 지우고 나면 "입니다 [1][2]."가 "입니다."로 읽힌다.
-# 저장된 답의 `[n]`은 모두 인용 marker이고(출처 없는 것은 cite.py가 지운다), 코드 안은
-# 찾지 않는다.
-_CITATION = re.compile(r"[ \t]*(?:\[\d{1,3}\][ \t]*)*\[\d{1,3}\]")
-
-# Emphasis the CommonMark rules leave as literal marks: `**95℃**로` closes after a
-# symbol and before a particle, which the rules do not count as a closing. The chat
-# screen eases this next to Korean (remark-cjk-friendly), so the file does the same.
-# CommonMark 규칙이 글자로 남기는 강조. `**95℃**로`는 기호 뒤, 조사 앞에서 닫혀서 규칙상
-# 닫힘이 아니다. 채팅 화면은 한글 옆에서 이 규칙을 풀어 주므로(remark-cjk-friendly) 파일도
-# 똑같이 한다.
-_LOOSE_EMPHASIS = re.compile(r"\*\*(?=\S)(.+?)(?<=\S)\*\*|~~(?=\S)(.+?)(?<=\S)~~")
 
 # Schema order inside w:pPr, w:tblPr and w:tcPr: a new child goes before these.
 # w:pPr, w:tblPr, w:tcPr 안의 스키마 순서. 새 자식은 이것들 앞에 넣는다.
@@ -156,47 +144,6 @@ class _Block:
     quote: bool = False
 
 
-def _clean(text: str) -> str:
-    return _XML_ILLEGAL.sub("", text)
-
-
-def _is_cjk(char: str) -> bool:
-    return bool(char) and (
-        "\u1100" <= char <= "\u11ff"
-        or "\u3040" <= char <= "\u30ff"
-        or "\u3130" <= char <= "\u318f"
-        or "\u3400" <= char <= "\u9fff"
-        or "\uac00" <= char <= "\ud7a3"
-        or "\uf900" <= char <= "\ufaff"
-    )
-
-
-def _loose_emphasis(text: str) -> list[tuple[str, bool, bool]]:
-    """Split a text run into (text, bold, strike) where marks were left next to CJK.
-
-    글 조각을 (글, 굵게, 취소선)으로 나눈다. 한중일 글자 옆에 남은 표시만 서식으로 바꾼다.
-    """
-    parts: list[tuple[str, bool, bool]] = []
-    at = 0
-    for match in _LOOSE_EMPHASIS.finditer(text):
-        before = text[match.start() - 1] if match.start() else ""
-        after = text[match.end()] if match.end() < len(text) else ""
-        if not (_is_cjk(before) or _is_cjk(after)):
-            continue
-        if match.start() > at:
-            parts.append((text[at : match.start()], False, False))
-        bold = match.group(1) is not None
-        parts.append((match.group(1) if bold else match.group(2), bold, not bold))
-        at = match.end()
-    if at < len(text):
-        parts.append((text[at:], False, False))
-    return parts
-
-
-def _is_web_link(href: str) -> bool:
-    return href.startswith(("http://", "https://", "mailto:"))
-
-
 def _element(tag: str, **attrs: str) -> Any:
     element = OxmlElement(tag)
     for key, value in attrs.items():
@@ -239,12 +186,6 @@ def _hyperlink(paragraph: Paragraph, href: str) -> Any:
     link.set(qn("r:id"), relation)
     paragraph._p.append(link)
     return link
-
-
-def _inline_children(node: SyntaxTreeNode) -> list[SyntaxTreeNode]:
-    return [
-        child for inline in node.children if inline.type == "inline" for child in inline.children
-    ]
 
 
 def _paragraph_style(
@@ -321,9 +262,7 @@ class _Writer:
 
     def __init__(self, document: WordDocument) -> None:
         self.document = document
-        # Raw HTML stays text: the chat screen shows it as typed, too.
-        # HTML은 글자로 둔다. 채팅 화면도 쓴 그대로 보여 준다.
-        self.markdown = MarkdownIt("commonmark", {"html": False}).enable(["table", "strikethrough"])
+        self.markdown = answer_parser()
         self.last: Paragraph | None = None
         self.after_table = False
         # True until a line gets its first text: a citation taken from the very
@@ -365,7 +304,7 @@ class _Writer:
         return paragraph
 
     def _run(self, paragraph: Paragraph, text: str, look: _Inline, link: Any = None) -> None:
-        text = _clean(text)
+        text = clean_text(text)
         if self.line_start:
             text = text.lstrip(" \t")
         if not text:
@@ -396,7 +335,7 @@ class _Writer:
         for node in nodes:
             kind = node.type
             if kind == "text":
-                for text, bold, strike in _loose_emphasis(_CITATION.sub("", node.content)):
+                for text, bold, strike in loose_emphasis(without_citations(node.content)):
                     piece = replace(look, bold=look.bold or bold, strike=look.strike or strike)
                     self._run(paragraph, text, piece, link)
             elif kind == "strong":
@@ -413,8 +352,8 @@ class _Writer:
                 self._run(paragraph, "\n", look, link)
             elif kind == "link":
                 href = str(node.attrs.get("href", ""))
-                if link is None and _is_web_link(href):
-                    inside = _hyperlink(paragraph, _clean(href))
+                if link is None and is_web_link(href):
+                    inside = _hyperlink(paragraph, clean_text(href))
                     self._inline(paragraph, node.children, replace(look, link=True), inside)
                 else:
                     self._inline(paragraph, node.children, look, link)
@@ -431,7 +370,7 @@ class _Writer:
             kind = node.type
             if kind == "paragraph":
                 paragraph = self._paragraph(where, marker)
-                self._inline(paragraph, _inline_children(node), _Inline(muted=where.quote))
+                self._inline(paragraph, inline_children(node), _Inline(muted=where.quote))
                 marker = None
                 continue
             if marker is not None:
@@ -441,7 +380,7 @@ class _Writer:
                 marker = None
             if kind == "heading":
                 level = min(int(node.tag[1:]) + 1, 4)
-                self._inline(self._add(f"Heading {level}"), _inline_children(node), _Inline())
+                self._inline(self._add(f"Heading {level}"), inline_children(node), _Inline())
             elif kind in ("bullet_list", "ordered_list"):
                 self._list(node, where)
             elif kind in ("fence", "code_block"):
@@ -473,7 +412,7 @@ class _Writer:
         paragraph.paragraph_format.line_spacing = 1.0
         paragraph.paragraph_format.space_after = Pt(6)
         _shade(paragraph, CODE_FILL)
-        text = _clean(text.rstrip("\n"))
+        text = clean_text(text.rstrip("\n"))
         if text:
             run = paragraph.add_run(text)
             _set_fonts(run, CODE_FONT)
@@ -502,7 +441,7 @@ class _Writer:
                     paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
                 header = cell_node.type == "th"
                 self.line_start = True
-                self._inline(paragraph, _inline_children(cell_node), _Inline(bold=header))
+                self._inline(paragraph, inline_children(cell_node), _Inline(bold=header))
                 if header:
                     cell_properties: Any = cell._tc.get_or_add_tcPr()
                     cell_properties.insert_element_before(
@@ -526,7 +465,7 @@ class _Writer:
 
         내 턴: 빈 줄은 문단을 나누고, 줄바꿈은 줄바꿈으로 남는다.
         """
-        for block in re.split(r"\n[ \t]*\n+", _clean(text)):
+        for block in re.split(r"\n[ \t]*\n+", clean_text(text)):
             if block.strip():
                 self._add().add_run(block.strip("\n"))
 
@@ -534,7 +473,7 @@ class _Writer:
         self, title: str, turns: Sequence[ExportTurn], exported_on: str, *, first: bool
     ) -> None:
         heading = self._add("Title")
-        heading.add_run(_clean(conversation_title(title)))
+        heading.add_run(clean_text(conversation_title(title)))
         heading.paragraph_format.page_break_before = not first
         date_line = self._add()
         date = date_line.add_run(f"내보낸 날: {exported_on}")
@@ -546,8 +485,7 @@ class _Writer:
             if turn.mine:
                 self._typed(turn.text)
             else:
-                tree = SyntaxTreeNode(self.markdown.parse(_clean(turn.text)))
-                self._blocks(tree.children, _Block())
+                self._blocks(answer_tree(self.markdown, turn.text).children, _Block())
 
 
 def build_export_docx(
@@ -566,7 +504,7 @@ def build_export_docx(
     # 파일 속성에는 내보내기 정보만 담는다. 계정 이름도, 실제 시각도 넣지 않는다.
     properties = document.core_properties
     only = conversations[0][0] if len(conversations) == 1 else ""
-    properties.title = _clean(conversation_title(only)) if only else "다정 AI 대화"
+    properties.title = clean_text(conversation_title(only)) if only else "다정 AI 대화"
     properties.author = AUTHOR
     properties.last_modified_by = AUTHOR
     properties.comments = ""
