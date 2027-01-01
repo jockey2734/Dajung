@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { HoverCard as HoverCardPrimitive } from "radix-ui";
 import { FileText, Flag } from "lucide-react";
+import { SourceOriginalLink } from "@/components/chat/source-original-link";
 import type { Citation, CitationFeedbackControls, DocCitation } from "@/lib/chat-types";
 import { citationMeta, tidySnippet } from "@/lib/citation-text";
 import { cn } from "@/lib/utils";
@@ -101,7 +102,10 @@ function SourceChip({
           collisionPadding={8}
           className="z-50 flex w-80 flex-col gap-2.5 rounded-md border border-hairline bg-canvas p-3 text-body-sm text-ink shadow-md"
         >
-          <p className="font-medium break-all">{group.file}</p>
+          <div className="flex items-start justify-between gap-2">
+            <p className="min-w-0 font-medium break-all">{group.file}</p>
+            <SourceOriginalLink sourceFile={group.file} className="-mt-0.5" />
+          </div>
           {group.citations.map((citation) => {
             const meta = citationMeta(citation.category, citation.locator, citation.semester);
             const snippet = tidySnippet(citation.snippet ?? "", citation.source_file);

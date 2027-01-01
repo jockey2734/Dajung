@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { HoverCard as HoverCardPrimitive } from "radix-ui";
 import { Flag } from "lucide-react";
+import { SourceOriginalLink } from "@/components/chat/source-original-link";
 import type { DocCitation } from "@/lib/chat-types";
 import { citationMeta, tidySnippet } from "@/lib/citation-text";
 import { cn } from "@/lib/utils";
@@ -66,22 +67,29 @@ export function CitationBadge({
           <p className="font-medium">{citation.source_file}</p>
           {meta && <p className="text-micro text-taupe">{meta}</p>}
           {snippet && <p className="mt-2 text-body-sm text-mocha">{snippet}</p>}
-          {onMarkWrong && (
-            <button
-              type="button"
-              aria-pressed={markedWrong}
-              onClick={onMarkWrong}
-              className={cn(
-                "mt-2 inline-flex h-7 items-center gap-1 rounded-full border px-2.5 text-caption transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-                markedWrong
-                  ? "border-semantic-error/30 bg-semantic-error-soft text-semantic-error"
-                  : "border-hairline-strong text-mocha hover:bg-muted hover:text-ink",
-              )}
-            >
-              <Flag aria-hidden className="size-3.5" />
-              {markedWrong ? "안 맞아요 표시함" : "안 맞아요"}
-            </button>
-          )}
+          {/* 원본 받기 arrives a moment after the card opens; last in the row, it never
+              moves 안 맞아요 from under the finger.
+              원본 받기는 카드가 열리고 조금 뒤에 나타난다. 줄 끝에 두어 누르려던
+              안 맞아요가 손가락 아래에서 움직이지 않는다. */}
+          <div className="mt-2 flex min-h-7 flex-wrap items-center gap-1.5 empty:hidden">
+            {onMarkWrong && (
+              <button
+                type="button"
+                aria-pressed={markedWrong}
+                onClick={onMarkWrong}
+                className={cn(
+                  "inline-flex h-7 items-center gap-1 rounded-full border px-2.5 text-caption transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                  markedWrong
+                    ? "border-semantic-error/30 bg-semantic-error-soft text-semantic-error"
+                    : "border-hairline-strong text-mocha hover:bg-muted hover:text-ink",
+                )}
+              >
+                <Flag aria-hidden className="size-3.5" />
+                {markedWrong ? "안 맞아요 표시함" : "안 맞아요"}
+              </button>
+            )}
+            <SourceOriginalLink sourceFile={citation.source_file} />
+          </div>
         </HoverCardPrimitive.Content>
       </HoverCardPrimitive.Portal>
     </HoverCardPrimitive.Root>
