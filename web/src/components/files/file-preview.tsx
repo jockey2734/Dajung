@@ -7,7 +7,7 @@ import { Download, ImageIcon, LockKeyhole, Sparkles, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import type { FileEntry, FilePreview, FilePreviewChunk } from "@/types/files";
-import { shownLocator } from "@/lib/citation-text";
+import { readableLocator } from "@/lib/citation-text";
 import { extLabel, formatBytes, originalDownloadUrl } from "@/lib/files-view";
 import { MARKDOWN_COMPONENTS, MARKDOWN_PLUGINS } from "@/lib/markdown";
 import { FormatIcon, RestrictedBadge, TypePill } from "./file-bits";
@@ -268,7 +268,7 @@ function pieceLabel(chunk: FilePreviewChunk, preview: FilePreview): string {
       : single
         ? ""
         : `${chunk.index + 1}번 조각`;
-  const where = shownLocator(chunk.locator);
+  const where = readableLocator(chunk.locator);
   // The sentence follows the place; the old number label leads it.
   // 문장은 위치 뒤에, 옛 번호 이름은 위치 앞에 둔다.
   const parts = what.endsWith("번 조각") ? [what, where] : [where, what];

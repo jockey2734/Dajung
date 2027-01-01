@@ -88,7 +88,7 @@ describe("FilePreviewPanel overview and piece lines", () => {
       }),
     );
     expect(await screen.findByText("가상 문서 요약입니다.")).toBeInTheDocument();
-    expect(screen.getByText("p.1 · 회원 자격 부분.")).toBeInTheDocument();
+    expect(screen.getByText("1쪽 · 회원 자격 부분.")).toBeInTheDocument();
     // "sec" tells the reader nothing, so only the sentence shows.
     // "sec"는 읽는 사람에게 쓸모가 없어 문장만 보인다.
     expect(screen.getByText("임원 선출 부분.")).toBeInTheDocument();
@@ -109,8 +109,8 @@ describe("FilePreviewPanel overview and piece lines", () => {
         ],
       }),
     );
-    expect(await screen.findByText("1번 조각 · p.1")).toBeInTheDocument();
-    expect(screen.getByText("2번 조각 · p.2")).toBeInTheDocument();
+    expect(await screen.findByText("1번 조각 · 1쪽")).toBeInTheDocument();
+    expect(screen.getByText("2번 조각 · 2쪽")).toBeInTheDocument();
     expect(screen.getByText("3번 조각")).toBeInTheDocument();
     expect(screen.getAllByText("회원 자격 부분.")).toHaveLength(1);
   });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { citationMeta, shownLocator, tidySnippet } from "@/lib/citation-text";
+import { citationMeta, readableLocator, shownLocator, tidySnippet } from "@/lib/citation-text";
 
 describe("tidySnippet (운하 2026-12-13)", () => {
   it("turns an old raw table snippet into plain text without the title", () => {
@@ -32,5 +32,17 @@ describe("citation meta", () => {
     expect(shownLocator("p.3")).toBe("p.3");
     expect(citationMeta("행정/재등록", "sec", "2020")).toBe("행정/재등록 · 2020");
     expect(citationMeta("지식/다도-다례", "slide: 3", null)).toBe("지식/다도-다례 · slide: 3");
+  });
+
+  it("says a place the way a reader would in the 자료 preview", () => {
+    expect(readableLocator("p.3")).toBe("3쪽");
+    expect(readableLocator("slide:2")).toBe("슬라이드 2");
+    expect(readableLocator("sheet:가상 예산")).toBe("가상 예산 시트");
+    expect(readableLocator("sheet")).toBe("시트");
+    expect(readableLocator("sec")).toBe("");
+    expect(readableLocator(null)).toBe("");
+    // An unknown shape is shown as it is rather than guessed.
+    // 모르는 모양은 짐작하지 않고 그대로 보여 준다.
+    expect(readableLocator("가상 위치")).toBe("가상 위치");
   });
 });

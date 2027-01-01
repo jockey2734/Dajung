@@ -180,7 +180,7 @@ describe("FilesClient filters and preview (2026-12-13)", () => {
         curated: false,
         locked: false,
         description: "가상 설명입니다",
-        chunks: [{ index: 0, locator: "1쪽", text: "가상 본문 조각" }],
+        chunks: [{ index: 0, locator: "p.1", text: "가상 본문 조각" }],
       }),
     );
     vi.stubGlobal("fetch", fetchMock);
