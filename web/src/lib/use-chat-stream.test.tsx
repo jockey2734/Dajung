@@ -25,6 +25,7 @@ describe("useChatStream", () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
+    window.history.replaceState(null, "", "/");
   });
 
   it("uses server-provided done.remaining instead of local countdown", async () => {
@@ -825,6 +826,28 @@ describe("useChatStream", () => {
       await waitFor(() => expect(result.current.activeSessionId).toBe("s1"));
       expect(result.current.isStreaming).toBe(true);
       expect(result.current.ragStage).toBe("generating");
+    });
+
+    // 운하, 2027-01-01: 이용 안내's 튜토리얼 다시 보기 opened /chat on the chat this tab
+    // had open, so the tutorial (empty chat only) never showed. It now starts a new chat.
+    // 운하 2027-01-01: 이용 안내의 튜토리얼 다시 보기가 이 탭에 열려 있던 대화로 /chat을
+    // 열어서, 빈 채팅에서만 뜨는 튜토리얼이 안 나왔다. 이제 새 채팅으로 시작한다.
+    it("starts on a new chat, not the one on screen, for a tutorial replay", async () => {
+      window.sessionStorage.setItem("dajung.activeSession", "s1");
+      window.history.replaceState(null, "", "/chat?tutorial=1");
+      const fetchMock = vi.fn(async (url: string) =>
+        url === "/api/sessions/s1"
+          ? json(detail("s1", "completed"))
+          : json({ sessions: [{ id: "s1", title: "보던 대화", last_message_at: null, message_count: 2 }] }),
+      );
+      vi.stubGlobal("fetch", fetchMock);
+
+      const { result } = renderHook(() => useChatStream());
+      await waitFor(() => expect(result.current.sessions).toHaveLength(1));
+      expect(result.current.activeSessionId).toBeNull();
+      expect(result.current.messages).toHaveLength(0);
+      expect(fetchMock).not.toHaveBeenCalledWith("/api/sessions/s1");
+      expect(window.sessionStorage.getItem("dajung.activeSession")).toBeNull();
     });
 
     it("remembers the chat on screen for this tab only", async () => {

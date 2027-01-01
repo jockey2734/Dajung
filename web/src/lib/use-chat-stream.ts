@@ -2,6 +2,7 @@
 
 import { flashToast } from "@/components/shell/toast-provider";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { storedSessionId, storeSessionId } from "@/lib/active-session";
 import { readChatSSEStream } from "@/lib/sse-parser";
 import type { AttachmentChip, ChatMessage, Citation, FallbackMode, RagStage, SessionSummary } from "@/lib/chat-types";
 import { STAGE_LABELS, isPersistedMessageId, isRagStage } from "@/lib/chat-types";
@@ -27,31 +28,11 @@ const LIST_POLL_MS = 5000;
 // 새 대화의 서버 첫 제목: 질문 앞 30자.
 const SESSION_TITLE_CHARS = 30;
 const FAILED_MESSAGE = "응답 생성 중 오류가 발생했습니다.";
-// The chat on screen, per browser tab, so a refresh reopens it (sessionStorage).
-// 탭마다 화면에 떠 있는 대화. 새로고침하면 다시 연다 (sessionStorage).
-const ACTIVE_SESSION_KEY = "dajung.activeSession";
+
 // Only the two source-grounded answers get follow-up chips (운하 2026-12-19).
 // 자료에 근거한 두 답에만 후속 질문 칩을 붙인다 (운하 2026-12-19).
 const FOLLOW_UP_ROUTES = new Set(["knowledge_query", "handover_query"]);
 
-function storedSessionId(): string | null {
-  if (typeof window === "undefined") return null;
-  try {
-    return window.sessionStorage.getItem(ACTIVE_SESSION_KEY);
-  } catch {
-    return null;
-  }
-}
-
-function storeSessionId(id: string | null): void {
-  try {
-    if (id) window.sessionStorage.setItem(ACTIVE_SESSION_KEY, id);
-    else window.sessionStorage.removeItem(ACTIVE_SESSION_KEY);
-  } catch {
-    // Storage can be blocked (private mode); a refresh then opens a new chat.
-    // 저장소가 막힐 수 있다(사생활 모드). 그러면 새로고침 시 새 채팅이 열린다.
-  }
-}
 
 let turnCounter = 0;
 function nextTurnId(): string {
