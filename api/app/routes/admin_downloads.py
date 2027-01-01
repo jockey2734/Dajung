@@ -16,7 +16,7 @@ from __future__ import annotations
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, Response
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from starlette.concurrency import run_in_threadpool
@@ -27,6 +27,7 @@ from api.app.core.roles import PRESIDENT
 from api.app.db.models import FileDownload, SharedFile, User
 from api.app.downloads import (
     PERSONAL_DATA_TAG,
+    THUMBNAIL_MAX_PX,
     ShareError,
     browse,
     president_only,
@@ -34,6 +35,7 @@ from api.app.downloads import (
     shareable_file,
     stored_file,
 )
+from api.app.routes.shared_files import picture_response
 from api.app.schemas.downloads import (
     AdminSharedFileListOut,
     AdminSharedFileOut,
@@ -121,6 +123,26 @@ async def browse_files(
             for f in result.files
         ],
     )
+
+
+@router.get("/shared-files/thumbnail")
+async def picker_thumbnail(
+    current: AdminUser, path: Annotated[str, Query(min_length=1, max_length=1024)]
+) -> Response:
+    """A small picture for the picker, so the right file is shared.
+
+    알맞은 파일을 공유하도록 선택기에 보여 주는 작은 그림.
+    Only files the picker lists, and a personal-data picture only for 회장, who alone
+    may share it.
+    선택기에 나오는 파일만 준다. 개인정보가 든 그림은 공유할 수 있는 회장에게만 준다.
+    """
+    try:
+        target = await run_in_threadpool(shareable_file, path)
+    except ShareError as exc:
+        raise ApiError(404, "no_thumbnail", "미리 볼 수 없는 파일입니다.") from exc
+    if current.role != PRESIDENT and await run_in_threadpool(president_only, target):
+        raise ApiError(404, "no_thumbnail", "미리 볼 수 없는 파일입니다.")
+    return await picture_response(target, THUMBNAIL_MAX_PX)
 
 
 @router.post("/shared-files", status_code=201)

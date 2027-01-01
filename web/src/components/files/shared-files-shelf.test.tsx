@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 
 import { useSharedFiles } from "@/lib/use-shared-files";
 import type { SharedFile } from "@/types/files";
@@ -33,16 +33,12 @@ afterEach(() => {
 // The 공유 파일 shelf on 자료 (ADR-042, 운하 2026-12-25).
 // 자료의 공유 파일 칸 (ADR-042, 운하 2026-12-25).
 describe("SharedFilesShelf", () => {
-  it("lists each file as its own download link with note, type and size", () => {
+  it("downloads a document at once and shows note, type and size", () => {
     render(<SharedFilesShelf files={[LOGO, FORM]} />);
     expect(screen.getByRole("heading", { name: "공유 파일" })).toBeInTheDocument();
-    const links = screen.getAllByRole("link");
-    expect(links.map((link) => link.getAttribute("href"))).toEqual([
-      "/api/shared-files/s-1/download",
-      "/api/shared-files/s-2/download",
-    ]);
-    for (const link of links) expect(link).toHaveAttribute("download");
-    expect(links[0]).toHaveAccessibleName(/테스트 로고\.png.*내려받기/);
+    const link = screen.getByRole("link", { name: /테스트 신청서\.hwp.*내려받기/ });
+    expect(link).toHaveAttribute("href", "/api/shared-files/s-2/download");
+    expect(link).toHaveAttribute("download");
     expect(screen.getByText("지금 로고 · PNG · 1.2MB")).toBeInTheDocument();
     expect(screen.getByText("HWP · 34KB")).toBeInTheDocument();
   });
@@ -58,6 +54,32 @@ describe("SharedFilesShelf", () => {
     );
     expect(images[0]).toHaveAttribute("alt", "");
     expect(screen.getByText("문서")).toHaveClass("sr-only");
+  });
+
+  // A picture opens large first (운하 2027-01-01).
+  // 그림은 먼저 크게 열린다 (운하 2027-01-01).
+  it("opens a picture large, with its original one button away", async () => {
+    render(<SharedFilesShelf files={[LOGO]} />);
+    expect(screen.queryByRole("link")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /테스트 로고\.png.*크게 보기/ }));
+
+    const dialog = within(screen.getByRole("dialog", { name: "테스트 로고.png" }));
+    const picture = dialog.getByRole("img", { name: "테스트 로고.png, 지금 로고" });
+    expect(picture.getAttribute("src")).toContain("/api/shared-files/s-1/preview");
+    expect(dialog.getByRole("status")).toHaveTextContent("불러오는 중");
+    fireEvent.load(picture);
+    await waitFor(() => expect(dialog.queryByRole("status")).toBeNull());
+    const link = dialog.getByRole("link", { name: "원본 내려받기" });
+    expect(link).toHaveAttribute("href", "/api/shared-files/s-1/download");
+    expect(link).toHaveAttribute("download");
+  });
+
+  it("still offers the original when the large picture cannot load", () => {
+    render(<SharedFilesShelf files={[LOGO]} />);
+    fireEvent.click(screen.getByRole("button", { name: /크게 보기/ }));
+    fireEvent.error(screen.getByRole("img", { name: /테스트 로고/ }));
+    expect(screen.getByRole("alert")).toHaveTextContent("그림을 불러오지 못했습니다");
+    expect(screen.getByRole("link", { name: "원본 내려받기" })).toBeInTheDocument();
   });
 
   it("falls back to the picture icon when the thumbnail cannot load", () => {
