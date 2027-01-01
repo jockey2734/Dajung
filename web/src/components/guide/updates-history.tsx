@@ -7,6 +7,7 @@ import {
   RELEASES,
   type Release,
   type UpdateKind,
+  formatPeriodEnd,
   formatReleaseDate,
   isLaunched,
   visibleItems,
@@ -15,14 +16,17 @@ import { cn } from "@/lib/utils";
 import type { Role } from "@/types/admin";
 
 // The full service history (운하 brief, 2026-12-18): releases since the public launch open,
-// the pre-launch milestones folded below. Same ruled handbook look as 이용 안내.
+// the pre-launch milestones folded below. Same ruled handbook look as 이용 안내. One card is
+// one bundle, shown with its version and the days it covers (운하 2027-01-02).
 // 전체 서비스 기록 (운하 브리프, 2026-12-18): 공개 출시 이후는 펼쳐 두고, 출시 전 단계는 아래에
-// 접어 둔다. 이용 안내와 같은 줄 그은 안내서 모양.
+// 접어 둔다. 이용 안내와 같은 줄 그은 안내서 모양. 카드 하나가 묶음 하나이고, 버전과 그 묶음의
+// 기간을 함께 보인다 (운하 2027-01-02).
 export function UpdatesHistory({ role }: { role: Role | null }) {
   const launched = RELEASES.filter(isLaunched);
   const before = RELEASES.filter((release) => !isLaunched(release));
   const first = before.at(-1);
   const last = before[0];
+  const firstDay = first ? (first.since ?? first.date) : "";
 
   return (
     <div className="flex w-full max-w-3xl flex-col">
@@ -41,8 +45,8 @@ export function UpdatesHistory({ role }: { role: Role | null }) {
           <span className="font-semibold text-ink tabular-nums">{CURRENT_RELEASE.version}</span> 버전이에요.
         </p>
         <p className="text-body-sm text-taupe text-pretty">
-          버전 앞자리는 단계를 뜻해요(0은 출시 전, 1은 공개 출시 이후). 가운데 자리는 새 기능이 생긴 배포,
-          끝자리는 다듬기나 고침만 있는 배포예요.
+          버전 앞자리는 단계를 뜻해요(0은 출시 전, 1은 공개 출시 이후). 가운데 자리는 큰 새 기능이 나올 때
+          오르고, 끝자리는 그 뒤에 더하거나 다듬은 날마다 올라요.
         </p>
       </header>
 
@@ -59,7 +63,8 @@ export function UpdatesHistory({ role }: { role: Role | null }) {
             <span>출시 전</span>
             <span className="text-body-sm font-normal text-taupe">
               <span className="tabular-nums">
-                {first.version}–{last.version} · {formatReleaseDate(first.date)}–{formatReleaseDate(last.date)}
+                {first.version}–{last.version} · {formatReleaseDate(firstDay)}–
+                {formatPeriodEnd(firstDay, last.date)}
               </span>
               <span className="ml-2 text-primary group-open:hidden">펼치기</span>
               <span className="ml-2 hidden text-primary group-open:inline">접기</span>
@@ -88,15 +93,22 @@ function ReleaseRow({ release, role }: { release: Release; role: Role | null }) 
   return (
     <li
       data-release={release.version}
-      className="grid grid-cols-1 gap-x-6 gap-y-2 border-t border-hairline py-5 sm:grid-cols-[6.5rem_minmax(0,1fr)]"
+      className="grid grid-cols-1 gap-x-6 gap-y-2 border-t border-hairline py-5 sm:grid-cols-[7.5rem_minmax(0,1fr)]"
     >
       <p className="flex items-baseline gap-3 sm:flex-col sm:gap-0.5">
         <span className="font-heading text-heading-3 leading-none font-bold text-primary tabular-nums">
           {release.version}
         </span>
-        <time dateTime={release.date} className="text-caption text-taupe tabular-nums">
-          {formatReleaseDate(release.date)}
-        </time>
+        <span data-release-period="" className="text-caption whitespace-nowrap text-taupe tabular-nums">
+          {release.since && release.since !== release.date ? (
+            <>
+              <time dateTime={release.since}>{formatReleaseDate(release.since)}</time>–
+              <time dateTime={release.date}>{formatPeriodEnd(release.since, release.date)}</time>
+            </>
+          ) : (
+            <time dateTime={release.date}>{formatReleaseDate(release.date)}</time>
+          )}
+        </span>
       </p>
       <div className="flex min-w-0 flex-col gap-2">
         <h3 className="text-body font-semibold text-ink text-balance">{release.title}</h3>
