@@ -597,6 +597,7 @@ describe("useChatStream", () => {
       status: "streaming" | "completed" | "failed",
       stage?: string,
       route = "auto",
+      stageLabel?: string,
     ) {
       return {
         id,
@@ -616,7 +617,7 @@ describe("useChatStream", () => {
             role: "assistant",
             content: status === "completed" ? "답" : "",
             status,
-            metadata: stage ? { route, stage } : { route: "knowledge_query" },
+            metadata: stage ? { route, stage, stage_label: stageLabel } : { route: "knowledge_query" },
             created_at: "2026-12-05T06:00:00Z",
             my_feedback: null,
           },
@@ -643,7 +644,7 @@ describe("useChatStream", () => {
     // 운하 2027-01-02: 버튼 턴의 행은 쓰이는 동안 고른 라우트와 단계를 갖는다. 새로고침
     // 뒤에도 그 전과 같은 고정 라벨을 보여 준다.
     it.each([
-      ["web_query", "웹에서 검색하고 있어요"],
+      ["web_query", "웹 검색 중..."],
       ["chat", "답변을 생성하고 있어요"],
     ])("restores a %s button turn with its fixed label and no stage", async (route, label) => {
       const fetchMock = vi.fn();
@@ -679,6 +680,26 @@ describe("useChatStream", () => {
       });
       expect(result.current.ragLabel).toBe("질문을 분류하고 있어요");
       expect(result.current.ragStage).toBe("routing");
+    });
+
+    // 운하 2027-01-02: a web question the router placed shows "웹 검색 중..." while
+    // the web is searched; the row keeps that line, so a refresh shows it too.
+    // 운하 2027-01-02: 라우터가 웹으로 분류한 질문은 웹을 검색하는 동안 "웹 검색 중..."을
+    // 보인다. 행에 그 문구가 남아 있어 새로고침 뒤에도 같은 말이 보인다.
+    it("restores a stage with the line saved for it", async () => {
+      const fetchMock = vi.fn();
+      vi.stubGlobal("fetch", fetchMock);
+      fetchMock
+        .mockResolvedValueOnce(json({ sessions: [] }))
+        .mockResolvedValue(json(detail("s1", "streaming", "retrieving", "auto", "웹 검색 중...")));
+
+      const { result } = renderHook(() => useChatStream());
+      await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+      await act(async () => {
+        await result.current.selectSession("s1");
+      });
+      expect(result.current.ragLabel).toBe("웹 검색 중...");
+      expect(result.current.ragStage).toBe("retrieving");
     });
 
     // A refresh or a session switch lands on a chat whose answer is still being

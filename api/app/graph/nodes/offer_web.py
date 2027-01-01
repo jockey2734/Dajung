@@ -10,16 +10,18 @@ from typing import Any
 
 from api.app.core.roles import is_executive
 from api.app.graph.state import State
-from api.app.llm.chat_backend import web_search_available
+from api.app.llm.chat_backend import web_open_to
 
 OFFER_WEB_MESSAGE = "문서 검색에 실패했습니다. 웹 검색을 시도해보시겠습니까?"
-# Local backend (answer_backend=local): web search does not exist, so nothing to offer.
-# The reply says where to ask instead (eval U6 2026-12-18: "no material" alone scored 3,
-# "no material + where to go" is a 4; wording 운하 2026-12-19). Members ask 집행부;
-# 집행부 check with the person in charge and upload what they learn.
-# 로컬 백엔드(answer_backend=local): 웹 검색이 없으니 제안할 것도 없다. 대신 어디에
-# 물어볼지 알려 준다 (평가 U6 2026-12-18: "자료 없음"만은 3점, 갈 곳까지 알려 주면 4점.
-# 문구 운하 2026-12-19). 부원은 집행부에게, 집행부는 담당자에게 확인하고 자료를 올린다.
+# Where this asker has no web search there is nothing to offer (운하 2027-01-02: the
+# offer goes to everyone who can use web search). The reply says where to ask instead
+# (eval U6 2026-12-18: "no material" alone scored 3, "no material + where to go" is a
+# 4; wording 운하 2026-12-19). Members ask 집행부; 집행부 check with the person in
+# charge and upload what they learn.
+# 이 사람에게 웹 검색이 없으면 제안할 것도 없다 (운하 2027-01-02: 제안은 웹 검색을 쓸
+# 수 있는 모두에게 간다). 대신 어디에 물어볼지 알려 준다 (평가 U6 2026-12-18: "자료
+# 없음"만은 3점, 갈 곳까지 알려 주면 4점. 문구 운하 2026-12-19). 부원은 집행부에게,
+# 집행부는 담당자에게 확인하고 자료를 올린다.
 LOCAL_NO_DOCS_MEMBER_MESSAGE = (
     "관련 자료를 찾지 못했어요. 동아리 일이라면 집행부에게 물어봐 주세요."
 )
@@ -94,16 +96,16 @@ def local_no_docs_message(user: dict[str, str] | None) -> str:
 
 def offer_web_node(state: State) -> dict[str, Any]:
     """End the RAG turn: a re-ask for a pick or a topic-less question, else a web-search
-    offer (or "no material" on the local backend).
+    offer (or "no material" where this asker has no web search).
 
     RAG 턴을 끝낸다: 골라 달라는 말이나 주제 없는 질문이면 되묻고, 아니면 웹 검색을
-    제안한다(로컬 백엔드는 "자료 없음").
+    제안한다(이 사람에게 웹 검색이 없으면 "자료 없음").
     """
     assert "query" in state
     reask = reask_message(state.get("question") or state["query"])
     if reask is not None:
         return {"answer": reask, "model_used": "none", "citations": []}
-    if not web_search_available():
+    if not web_open_to(state.get("user")):
         return {
             "answer": local_no_docs_message(state.get("user")),
             "model_used": "none",

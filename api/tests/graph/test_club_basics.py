@@ -214,7 +214,7 @@ async def test_compiled_graph_routes_a_cut_turn_by_question(
         return {"answer": "아니요, 2015년입니다 [1].", "model_used": "fake"}
 
     low = [_chunk("핸드드립_기본.md")]
-    monkeypatch.setattr(ow, "web_search_available", lambda: False)
+    monkeypatch.setattr(ow, "web_open_to", lambda user: False)
     monkeypatch.setattr(
         graph_mod, "router_node", lambda s: {"route": Route.KNOWLEDGE_QUERY, "retries": 0}
     )

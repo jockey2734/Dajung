@@ -16,7 +16,11 @@ from api.app.schemas.chat import PrivacyConsentRequest, PrivacyConsentResponse
 
 router = APIRouter(tags=["privacy"])
 
-PRIVACY_POLICY_VERSION = "2026-12-25"
+# Changed whenever the notice says something new, so everyone is asked again:
+# 2027-01-02 added that the search words of a web search go to NAVER (운하 2027-01-02).
+# 안내에 새 내용이 들어갈 때마다 바꿔 모두에게 다시 묻는다: 2027-01-02에 웹 검색의
+# 검색어가 네이버로 간다는 문장을 더했다 (운하 2027-01-02).
+PRIVACY_POLICY_VERSION = "2027-01-02"
 
 
 @router.get("/privacy-consent")

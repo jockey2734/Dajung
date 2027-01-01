@@ -1070,3 +1070,40 @@ async def test_member_limit_message_names_the_member_cap(
     assert first.status_code == 200
     assert second.status_code == 429
     assert "1회" in second.json()["error"]["message"]
+
+
+async def test_a_member_web_request_stays_web_where_our_own_search_is_set_up(
+    api_harness: ApiHarness, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # 운하 2027-01-02: members search the web too, once our own search has its keys.
+    # 운하 2027-01-02: 자체 검색의 키가 있으면 부원도 웹 검색을 쓴다.
+    client, factory, app = api_harness
+    monkeypatch.setattr(chat_mod, "_qdrant_ready", lambda: False)
+    monkeypatch.setattr(settings, "naver_client_id", "id-test")
+    monkeypatch.setattr(settings, "naver_client_secret", "secret-test")
+    _, headers = await _seed_user(factory, role="member")
+    citations = [{"kind": "web", "title": "공식", "url": "https://example.test"}]
+    states = _capture_graph_states(
+        app,
+        {
+            "web_generate": {
+                "answer": "(웹 검색 결과 — 동아리 내부 자료 아님)\n공개 답변",
+                "model_used": "none",
+                "citations": citations,
+            }
+        },
+    )
+
+    response = await client.post(
+        "/chat/stream",
+        json={"query": "서울 카페쇼 일정", "mode": "web", "route": "handover"},
+        headers=headers,
+    )
+
+    assert response.status_code == 200
+    # Web stays web; the route a member sends is still not taken as a choice.
+    # 웹은 웹으로 간다. 부원이 보낸 라우트는 여전히 선택으로 치지 않는다.
+    assert states[0]["forced_route"] == Route.WEB_QUERY
+    answers = await _answers(factory)
+    assert answers[0].meta["route"] == "web_query"
+    assert answers[0].meta["citations"] == citations

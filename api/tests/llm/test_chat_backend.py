@@ -116,10 +116,39 @@ def test_provider_of(model: str, provider: str) -> None:
     assert chat_backend.provider_of(model) == provider
 
 
-def test_web_search_needs_the_anthropic_backend(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_without_search_keys_web_search_needs_the_anthropic_backend(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     assert chat_backend.web_search_available() is True
     monkeypatch.setattr(settings, "answer_backend", "local")
     assert chat_backend.web_search_available() is False
+    # One key alone is not a search.
+    # 키 하나만으로는 검색이 아니다.
+    monkeypatch.setattr(settings, "naver_client_id", "id-test")
+    assert chat_backend.web_search_available() is False
+    assert chat_backend.web_open_to({"id": "u-1", "role": "owner"}) is False
+
+
+def test_anthropic_web_search_stays_with_executives(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(settings, "answer_backend", "anthropic")
+    assert chat_backend.web_open_to({"id": "u-1", "role": "member"}) is False
+    assert chat_backend.web_open_to({"id": "u-1", "role": "staff"}) is True
+    assert chat_backend.web_open_to(None) is True
+
+
+@pytest.mark.parametrize("backend", ["local", "anthropic"])
+def test_our_own_search_opens_web_search_to_everyone(
+    monkeypatch: pytest.MonkeyPatch, backend: str
+) -> None:
+    # 운하 2027-01-02: members search the web too.
+    # 운하 2027-01-02: 부원도 웹 검색을 쓴다.
+    monkeypatch.setattr(settings, "answer_backend", backend)
+    monkeypatch.setattr(settings, "naver_client_id", "id-test")
+    monkeypatch.setattr(settings, "naver_client_secret", "secret-test")
+    assert chat_backend.web_search_available() is True
+    for role in ("member", "staff", "president", "owner"):
+        assert chat_backend.web_open_to({"id": "u-1", "role": role}) is True
+    assert chat_backend.web_open_to(None) is True
 
 
 def _local_replies(monkeypatch: pytest.MonkeyPatch, *replies: str) -> list[dict[str, Any]]:

@@ -30,6 +30,7 @@ def test_graph_compiles_with_mvp1_nodes() -> None:
         "clarify",
         "cite",
         "offer_web",
+        "web_search",
         "web_generate",
         "plain_generate",
     }
@@ -48,7 +49,8 @@ def test_graph_edges_route_correctly() -> None:
     assert ("router", "clarify") in edges
     # Web and chat turns leave the router without a search (운하 2027-01-02).
     # 웹 턴과 대화 턴은 검색 없이 라우터에서 나간다 (운하 2027-01-02).
-    assert ("router", "web_generate") in edges
+    assert ("router", "web_search") in edges
+    assert ("web_search", "web_generate") in edges
     assert ("router", "plain_generate") in edges
     assert ("fx_context", "club_basics") in edges
     assert ("club_basics", "generate") in edges

@@ -66,6 +66,15 @@ class State(TypedDict, total=False):
     model_used: str
     citations: list[dict[str, Any]]
     offer: Literal["web_search"]
+    # Written by web_search on every web turn (운하 2027-01-02): what the search gave
+    # ("found", "none", "failed"; None = no search keys, so Anthropic's own search
+    # answers), and the material for the answer — title, url, text, date, and `read`
+    # (the page was read; otherwise the text is the search summary).
+    # web_search가 웹 턴마다 쓴다 (운하 2027-01-02): 검색이 준 것("found", "none",
+    # "failed". None이면 검색 키가 없어 Anthropic의 검색이 답한다)과 답의 자료 — 제목,
+    # 주소, 글, 날짜, 그리고 `read`(페이지를 읽었는지. 아니면 글은 검색 요약이다).
+    web_outcome: str | None
+    web_material: list[dict[str, Any]]
     # Finished exchange-rate prompt block from fx_context (webapp-spec S30) — never raw numbers.
     # fx_context가 완성한 환율 프롬프트 블록 (webapp-spec S30) — 숫자를 따로 담지 않는다.
     fx_block: str | None

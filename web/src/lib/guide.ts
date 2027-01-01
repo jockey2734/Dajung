@@ -143,9 +143,15 @@ export function guideCards(role: Role | null): GuideCard[] {
       "근거 [1] 확인",
       "답 속 [1] 같은 번호는 근거 자료입니다. 마우스를 올리거나 누르면 어느 자료의 어느 부분인지 보입니다.",
     ],
-    // Live backend is local: no web-search offer; it says nothing was found.
-    // 라이브는 로컬 백엔드라 웹 검색 제안이 없고, 못 찾았다고 답한다.
-    ["답이 없을 때", "자료에서 답을 찾지 못하면 그렇다고 알려 줍니다. 질문을 바꿔 다시 물어봐 주세요."],
+    // Everyone has web search now (운하 2027-01-02): a question the club material
+    // cannot answer gets a web search offer, and one that belongs to the internet is
+    // searched on the web right away.
+    // 이제 모두가 웹 검색을 쓴다 (운하 2027-01-02): 동아리 자료로 답하지 못한 질문에는 웹
+    // 검색을 제안하고, 인터넷에서 찾아야 하는 질문은 바로 웹에서 검색한다.
+    [
+      "답이 없을 때",
+      "자료에서 답을 찾지 못하면 웹에서 찾아볼지 물어봅니다. 동아리 자료가 아니라 인터넷에서 찾아야 하는 질문은 바로 웹에서 찾아 출처와 함께 답합니다.",
+    ],
     [member ? "사진 첨부" : "파일 첨부", attach],
     [
       "파일로 받기",

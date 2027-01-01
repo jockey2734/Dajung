@@ -21,11 +21,13 @@ import {
 } from "@/components/ui/dialog";
 
 // The notice itself (SECURITY.md §11, 운하 2026-12-09; summary added 2026-12-15; the
-// download record line added 2026-12-25, ADR-042). Changing either list means bumping
+// download record line added 2026-12-25, ADR-042; the web search sentence added
+// 2027-01-02, 운하). Changing either list means bumping
 // PRIVACY_POLICY_VERSION in lib/privacy-consent.ts and in api/app/routes/privacy.py,
 // so everyone agrees again.
 // 고지문 본문 (SECURITY.md §11, 운하 2026-12-09; 요약은 2026-12-15 추가; 내려받기 기록
-// 한 줄은 2026-12-25 추가, ADR-042). 두 목록 중 하나라도 바꾸면 lib/privacy-consent.ts와
+// 한 줄은 2026-12-25 추가, ADR-042; 웹 검색 문장은 2027-01-02 추가, 운하). 두 목록 중
+// 하나라도 바꾸면 lib/privacy-consent.ts와
 // api/app/routes/privacy.py의 PRIVACY_POLICY_VERSION을 올려 모두가 다시 동의하게 한다.
 
 // Always visible: what is collected and why, where it is processed (the US transfer),
@@ -42,7 +44,7 @@ const SUMMARY: { icon: LucideIcon; title: string; body: string }[] = [
   {
     icon: Server,
     title: "처리하는 곳",
-    body: "답변은 동아리 서버의 로컬 AI가 만듭니다. 집행부 계정은 로컬 답이 연속으로 실패하면 잠시 Anthropic(미국)의 Claude가 대신 답하며, 이때 질문과 관련 자료 일부가 전송됩니다. Anthropic은 이 내용을 AI 학습에 쓰지 않습니다.",
+    body: "답변은 동아리 서버의 로컬 AI가 만듭니다. 집행부 계정은 로컬 답이 연속으로 실패하면 잠시 Anthropic(미국)의 Claude가 대신 답하며, 이때 질문과 관련 자료 일부가 전송됩니다. Anthropic은 이 내용을 AI 학습에 쓰지 않습니다. 웹 검색을 쓰면 검색어가 네이버 검색으로 전송됩니다.",
   },
   {
     icon: Archive,
@@ -70,7 +72,7 @@ const POLICY: { title: string; body: string }[] = [
   },
   {
     title: "처리하는 곳",
-    body: "답변은 동아리 서버의 로컬 AI가 만듭니다. 단 집행부 계정은 로컬 답이 연속으로 실패하면 잠시 Anthropic(미국)의 Claude가 대신 답하며, 이때 질문과 관련 자료 일부가 전송됩니다. Anthropic은 이 내용을 AI 학습에 쓰지 않습니다.",
+    body: "답변은 동아리 서버의 로컬 AI가 만듭니다. 단 집행부 계정은 로컬 답이 연속으로 실패하면 잠시 Anthropic(미국)의 Claude가 대신 답하며, 이때 질문과 관련 자료 일부가 전송됩니다. Anthropic은 이 내용을 AI 학습에 쓰지 않습니다. 웹 검색을 쓰면 검색어가 네이버 검색으로 전송됩니다.",
   },
   {
     title: "보는 사람",

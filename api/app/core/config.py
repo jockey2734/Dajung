@@ -242,6 +242,26 @@ class Settings(BaseSettings):
     # Anthropic server-side web search cost/latency bound (webapp-spec S26).
     # Anthropic 서버측 웹 검색 비용·지연 상한 (webapp-spec S26).
     web_search_max_uses: int = 3
+    # Web search through the NAVER API HUB search API, and reading the pages it finds
+    # (운하 2027-01-02). Keys come from .env only: DAJUNG_NAVER_CLIENT_ID and
+    # DAJUNG_NAVER_CLIENT_SECRET. Empty = no search of our own: web answers are then
+    # Anthropic's, and only where that backend is on.
+    # NAVER API HUB 검색 API로 하는 웹 검색과 찾은 페이지 읽기 (운하 2027-01-02). 키는
+    # .env로만 주입: DAJUNG_NAVER_CLIENT_ID, DAJUNG_NAVER_CLIENT_SECRET. 비어 있으면 자체
+    # 검색이 없다: 웹 답은 Anthropic이 쓰며, 그 백엔드가 켜진 곳에서만 나온다.
+    naver_client_id: str = ""
+    naver_client_secret: str = ""
+    # Starting numbers, to be looked at again with measurements: results asked for,
+    # pages read, characters kept per page, and the time and size limits of one call.
+    # 처음 숫자이며 실측으로 다시 본다: 요청하는 결과 수, 읽는 페이지 수, 페이지당 남기는
+    # 글자 수, 호출 한 번의 시간·크기 상한.
+    web_search_results: int = 8
+    web_search_timeout_s: float = 5.0
+    web_pages_max: int = 3
+    web_page_chars: int = 2000
+    web_fetch_timeout_s: float = 6.0
+    web_fetch_max_bytes: int = 2_000_000
+    web_fetch_max_redirects: int = 3
     # Conditional exchange-rate lookup via 한국수출입은행 오픈API (ADR-028, webapp-spec S30).
     # 한국수출입은행 오픈API 조건부 환율 조회 (ADR-028, webapp-spec S30).
     # Key comes from .env only: DAJUNG_KOREAEXIM_API_KEY. Empty = lookup reports no_key.
