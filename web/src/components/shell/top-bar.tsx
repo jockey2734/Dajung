@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { BookOpen, Shield } from "lucide-react";
+import { Clock } from "@/components/shell/clock";
 import { PageSwitcher } from "@/components/shell/page-switcher";
 import { QuickNav } from "@/components/shell/quick-nav";
 import { ThemeToggle } from "@/components/shell/theme-toggle";
@@ -44,9 +45,9 @@ export function TopBar({
           />
           {/* Phones show the mascot only; the name would crowd the icons.
               휴대폰은 마스코트만 — 이름까지 두면 아이콘과 부딪힌다. */}
-          {/* Wordmark from lg up: the page pills need the room below that (2027-01-02).
-              lg부터 글자 로고: 그 아래에서는 페이지 버튼이 자리를 쓴다 (2027-01-02). */}
-          <span className="hidden whitespace-nowrap lg:inline">다정 AI</span>
+          {/* Wordmark from xl up: the page pills and the clock need the room below that (2027-01-02).
+              xl부터 글자 로고: 그 아래에서는 페이지 버튼과 시각이 자리를 쓴다 (2027-01-02). */}
+          <span className="hidden whitespace-nowrap xl:inline">다정 AI</span>
         </Link>
         <PageSwitcher role={role} minutes={minutes} />
       </div>
@@ -55,6 +56,7 @@ export function TopBar({
         {/* The weather near the campus, left of the guide (owner decision 2027-01-02). */}
         {/* 캠퍼스 근처의 날씨, 이용 안내 왼쪽 (운하 결정 2027-01-02). */}
         <WeatherChip />
+        <Clock />
         {/* Guide for every account, in Dajung brown (owner decision 2026-12-08). */}
         {/* 모든 계정의 이용 안내, 다정 갈색 (운하 결정 2026-12-08). */}
         <Link

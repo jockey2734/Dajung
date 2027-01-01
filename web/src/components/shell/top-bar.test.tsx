@@ -96,7 +96,10 @@ describe("TopBar on phones (2026-12-09 mobile layout)", () => {
   it("hides the page row and the name below sm, keeping the mascot link", () => {
     render(<TopBar userName="집행부" role="staff" />);
     expect(screen.getByRole("link", { name: "찻장" }).parentElement).toHaveClass("hidden", "sm:flex");
-    expect(screen.getByText("다정 AI")).toHaveClass("hidden", "lg:inline");
+    expect(screen.getByText("다정 AI")).toHaveClass("hidden", "xl:inline");
+    // The clock pushed the buttons off a phone screen (운하 2027-01-02).
+    // 시각은 휴대폰 화면에서 버튼을 밖으로 밀어냈다 (운하 2027-01-02).
+    expect(screen.getByTitle("지금 시각")).toHaveClass("hidden", "md:inline-block");
     expect(screen.getByRole("link", { name: /다정 마스코트/ })).toHaveAttribute("href", "/chat");
   });
 

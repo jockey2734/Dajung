@@ -143,6 +143,32 @@ def test_a_reading_is_kept_and_asked_again_after_its_time(
     assert len(seen) == 3
 
 
+@pytest.mark.parametrize(
+    ("minute", "late", "kept"),
+    [
+        # The full time, then only until ten past the next hour.
+        # 정해진 시간만큼, 그다음에는 다음 정시 10분까지만.
+        (25, False, 1800),
+        (55, False, 900),
+        # The newest hour is not out yet: ask again soon.
+        # 최신 정시 값이 아직 없다: 곧 다시 묻는다.
+        (12, True, 300),
+    ],
+)
+def test_a_reading_is_not_kept_past_the_next_one(
+    monkeypatch: pytest.MonkeyPatch, minute: int, late: bool, kept: int
+) -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        missing = late and request.url.params["base_time"] == "0600"
+        return httpx.Response(200, json=NO_DATA if missing else _payload())
+
+    _install(monkeypatch, handler)
+    monkeypatch.setattr("time.monotonic", lambda: 0.0)
+    assert current_weather(_at(6, minute)) is not None
+    assert weather._cache is not None
+    assert weather._cache[0] == kept
+
+
 def test_without_the_key_nothing_is_called(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(settings, "kma_service_key", "")
     seen = _install(monkeypatch, _ok())

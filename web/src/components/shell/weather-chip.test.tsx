@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { WeatherChip } from "@/components/shell/weather-chip";
+import { CHECK_MS, REFRESH_MS } from "@/lib/use-weather";
 import type { Weather } from "@/types/weather";
 
 const READING: Weather = {
@@ -64,5 +65,41 @@ describe("WeatherChip (운하 2027-01-02)", () => {
     render(<WeatherChip />);
     await waitFor(() => expect(fetch).toHaveBeenCalled());
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("updates by itself: on time, after sleep, and on coming back to the tab", async () => {
+    vi.useFakeTimers();
+    const visible = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+    const shown = () => screen.getByRole("button").textContent;
+    try {
+      answer(READING);
+      render(<WeatherChip />);
+      await act(() => vi.advanceTimersByTimeAsync(0));
+      expect(shown()).toBe("-9.8°");
+
+      const later = answer({ ...READING, temperature: -7 });
+      await act(() => vi.advanceTimersByTimeAsync(REFRESH_MS - CHECK_MS));
+      expect(later).not.toHaveBeenCalled();
+      await act(() => vi.advanceTimersByTimeAsync(CHECK_MS));
+      expect(shown()).toBe("-7.0°");
+
+      // Asleep: the clock moves on while the timers stand still.
+      // 잠든 동안: 시계만 가고 타이머는 멈춰 있다.
+      answer({ ...READING, temperature: -5 });
+      vi.setSystemTime(Date.now() + 3 * REFRESH_MS);
+      await act(() => vi.advanceTimersByTimeAsync(CHECK_MS));
+      expect(shown()).toBe("-5.0°");
+
+      const back = answer({ ...READING, temperature: -3 });
+      visible.mockReturnValue("hidden");
+      await act(() => vi.advanceTimersByTimeAsync(2 * REFRESH_MS));
+      expect(back).not.toHaveBeenCalled();
+      visible.mockReturnValue("visible");
+      await act(async () => void document.dispatchEvent(new Event("visibilitychange")));
+      expect(shown()).toBe("-3.0°");
+    } finally {
+      visible.mockRestore();
+      vi.useRealTimers();
+    }
   });
 });
