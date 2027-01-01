@@ -51,22 +51,41 @@ def _row(cells: list[str]) -> str:
     return "| " + " | ".join(cells) + " |"
 
 
+def _is_lone_cell(lines: list[str], index: int) -> bool:
+    # A one-cell row with no rule row and no table line above or below it. A scanned page
+    # read by the vision model comes back with a boxed title written this way.
+    # 구분선도, 위아래 표 줄도 없는 한 칸짜리 줄. 비전 모델이 읽은 그림 쪽은 상자 안 제목을
+    # 이렇게 적어 온다.
+    line = lines[index].strip()
+    if not (line.startswith("|") and line.endswith("|")) or line.endswith("\\|"):
+        return False
+    cells = _cells(line)
+    if _is_rule(line) or len(cells) != 1 or not cells[0]:
+        return False
+    above = lines[index - 1] if index > 0 else ""
+    below = lines[index + 1] if index + 1 < len(lines) else ""
+    return "|" not in above and "|" not in below
+
+
 def repair_tables(text: str) -> str:
     """Make a table's header and rule row agree, so it reads as a table.
 
     표의 머리줄과 구분선의 칸 수를 맞춰 표로 읽히게 한다.
     Only a table whose two rows disagree is touched: the shorter one is widened with empty
-    cells, and a second rule row inside that table (parser noise) is dropped. Every other
-    line comes back exactly as written.
+    cells, and a second rule row inside that table (parser noise) is dropped. A one-cell row
+    standing alone is not a table either, so it keeps its words and loses the bars. Every
+    other line comes back exactly as written.
     두 줄의 칸 수가 다른 표만 손댄다: 짧은 쪽을 빈 칸으로 넓히고, 그 표 안에 또 나오는
-    구분선(파서 잡음)은 뺀다. 그 밖의 줄은 쓰인 그대로 돌려준다.
+    구분선(파서 잡음)은 뺀다. 혼자 있는 한 칸짜리 줄도 표가 아니므로 글자는 두고 세로줄만
+    뗀다. 그 밖의 줄은 쓰인 그대로 돌려준다.
     """
     lines = text.split("\n")
     out: list[str] = []
     index = 0
     while index < len(lines):
         if not _is_header(lines, index):
-            out.append(lines[index])
+            line = lines[index]
+            out.append(_cells(line)[0] if _is_lone_cell(lines, index) else line)
             index += 1
             continue
         header, rule = _cells(lines[index]), _cells(lines[index + 1])
