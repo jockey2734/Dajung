@@ -410,6 +410,24 @@ class Settings(BaseSettings):
     # 실측: "더 자세히 길게 설명해봐"(13자)는 혼자 0.006, 앞 질문과 함께 0.986.
     followup_max_chars: int = 20
 
+    # --- embedding ---
+    # What runs BGE-M3. "onnx" is ONNX Runtime on the same fp32 weights: the vectors match
+    # torch (cosine 1.0000000, largest single-number difference 4.41e-07 over 94 questions)
+    # and it is faster on this CPU — a question 237.8ms -> 45.8ms, a chunk at indexing
+    # 1,708.9ms -> 436.6ms (2027-01-02). "torch" is the FlagEmbedding path from before, and
+    # also what runs when the ONNX files cannot be loaded.
+    # BGE-M3를 돌리는 것. "onnx"는 같은 fp32 가중치를 ONNX Runtime으로 돌린다: 벡터가
+    # torch와 일치하고(질문 94개에서 코사인 1.0000000, 가장 큰 숫자 차이 4.41e-07) 이
+    # CPU에서 더 빠르다 — 질문 237.8ms -> 45.8ms, 색인 조각 1,708.9ms -> 436.6ms
+    # (2027-01-02). "torch"는 이전의 FlagEmbedding 경로이고, ONNX 파일을 올리지 못할 때도
+    # 이쪽으로 돈다.
+    embed_backend: Literal["onnx", "torch"] = "onnx"
+    # Threads ONNX Runtime uses for one text; 0 leaves it to the library. 6 is the physical
+    # core count of the server: 446.7ms per chunk against 527.1ms with 12 (2027-01-02).
+    # ONNX Runtime이 글 하나에 쓰는 스레드 수. 0이면 라이브러리에 맡긴다. 6은 서버의 물리
+    # 코어 수다: 조각당 446.7ms, 12이면 527.1ms (2027-01-02).
+    embed_onnx_threads: int = 6
+
     # --- chunking (chars, not tokens — 한국어 기준 근사) ---
     chunk_max_chars: int = 1600
     chunk_min_chars: int = 200
