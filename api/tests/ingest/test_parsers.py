@@ -24,6 +24,7 @@ from api.app.ingest.parsers import (
     _text_chars,
     parse_file,
 )
+from api.app.ingest.tables import has_broken_table
 
 
 def test_markdown_parses(tmp_docs: Path) -> None:
@@ -398,3 +399,28 @@ def test_ocr_goes_to_the_vision_model_before_docling(
     # Without OCR the old docling path is unchanged.
     # OCR 없이는 기존 docling 경로 그대로다.
     assert parse_file(target).kind == "pdf"
+
+
+def test_parsed_text_has_a_mismatched_table_header_repaired(tmp_path: Path) -> None:
+    # 운하 2027-01-01: a merged-cell table came out with a one-cell header over a two-cell
+    # rule row and showed as raw marks.
+    # 운하 2027-01-01: 칸이 합쳐진 표가 한 칸 머리줄과 두 칸 구분선으로 나와 기호 그대로 보였다.
+    path = tmp_path / "가상.md"
+    path.write_text("| 가상 제목 |\n---|---\n가상 하나 | 첫째 설명\n", encoding="utf-8")
+    doc = parsers.parse_file(path)
+    assert doc.text.splitlines()[:2] == ["| 가상 제목 |  |", "| --- | --- |"]
+    assert not has_broken_table(doc.text)
+
+
+def test_pdf_pages_are_repaired_along_with_the_text(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    broken = "||가상 나라|\n|---|\n|가상 설명|"
+
+    def fake(path: Path, *, ocr: bool) -> parsers.ParsedDoc:
+        return parsers.ParsedDoc(source_path=path, text=broken, kind="pdf", pages=[broken])
+
+    monkeypatch.setattr(parsers, "_parse_by_format", fake)
+    doc = parsers.parse_file(tmp_path / "가상.pdf")
+    assert doc.pages == [doc.text]
+    assert not has_broken_table(doc.text)

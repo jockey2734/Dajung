@@ -257,6 +257,33 @@ def doc_ids_with_pii() -> set[str]:
             return found
 
 
+def doc_ids_with_broken_tables() -> set[str]:
+    """Doc ids whose indexed text shows table marks instead of a table (운하 2027-01-01).
+
+    색인된 글이 표 대신 표 기호를 보여 주는 문서 id (운하 2027-01-01).
+    Reads only chunk text and doc_id.
+    청크 글과 doc_id만 읽는다.
+    """
+    from api.app.ingest.tables import has_broken_table
+
+    found: set[str] = set()
+    offset = None
+    while True:
+        points, offset = get_client().scroll(
+            collection_name=settings.collection,
+            limit=256,
+            offset=offset,
+            with_payload=["doc_id", "text"],
+            with_vectors=False,
+        )
+        for point in points:
+            payload = point.payload or {}
+            if has_broken_table(str(payload.get("text", ""))):
+                found.add(str(payload.get("doc_id", "")))
+        if offset is None:
+            return found
+
+
 def restrict_category(category: str, roles: list[str]) -> None:
     """Mark every non-curated chunk of one category restricted to these roles.
 

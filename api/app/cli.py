@@ -479,6 +479,38 @@ def pii_reindex(
     typer.echo(report.summary())
 
 
+@app.command("table-reindex")
+def table_reindex(
+    dry_run: bool = typer.Option(False, "--dry-run", help="개수만 보고 색인하지 않음"),
+) -> None:
+    """Re-index files whose indexed text shows table marks instead of a table (one-off).
+
+    색인된 글이 표 대신 표 기호를 보여 주는 파일만 다시 색인한다 (일회성).
+    New ingests cut a long table between rows with its header repeated and repair a
+    header that disagrees with its rule row (ingest/tables.py); this applies both to
+    files indexed before. Safe to run again: an index with sound tables finds nothing.
+    새 인제스트는 긴 표를 줄 사이에서 자르며 머리줄을 되풀이하고, 구분선과 칸 수가 다른
+    머리줄을 고친다 (ingest/tables.py). 이 명령은 그 전에 색인된 파일에 둘을 입힌다.
+    다시 돌려도 안전하다: 표가 멀쩡한 색인에서는 아무것도 찾지 않는다.
+    """
+    from api.app.ingest.metadata import doc_id_for
+    from api.app.ingest.pipeline import load_manifest, reindex_files
+    from api.app.rag.qdrant_store import doc_ids_with_broken_tables
+
+    try:
+        broken = doc_ids_with_broken_tables()
+    except Exception as exc:
+        typer.echo(f"Qdrant 연결 실패 ({settings.qdrant_url}): {type(exc).__name__}")
+        raise typer.Exit(code=1) from exc
+    paths = [Path(key) for key in load_manifest() if doc_id_for(key) in broken]
+    missing = len(broken) - len(paths)
+    typer.echo(f"표가 깨진 문서: {len(broken)}개 (매니페스트에 없는 문서 {missing}개)")
+    if dry_run or not paths:
+        return
+    report = reindex_files(paths)
+    typer.echo(report.summary())
+
+
 # How often overview-fill prints its progress, in documents.
 # overview-fill이 진행 상황을 찍는 간격 (문서 수).
 _OVERVIEW_PROGRESS_EVERY = 25

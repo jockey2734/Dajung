@@ -12,6 +12,7 @@ from dataclasses import dataclass
 
 from api.app.core.config import settings
 from api.app.ingest.parsers import ParsedDoc
+from api.app.ingest.tables import split_table
 
 _SLIDE_MARKER = re.compile(r"<!--\s*Slide[^>]*-->", re.IGNORECASE)
 _TABLE_LINE = re.compile(r"^\s*\|")
@@ -92,8 +93,8 @@ def _chunk_pdf(doc: ParsedDoc) -> list[tuple[str, str]]:
         # 오버랩: 앞 조각 꼬리를 다음 조각 앞에 붙인다.
         overlapped: list[str] = []
         for i, piece in enumerate(pieces):
-            if i > 0:
-                tail = pieces[i - 1][-settings.chunk_overlap_chars :]
+            tail = _overlap_tail(pieces[i - 1]) if i > 0 else ""
+            if tail:
                 piece = tail + "\n" + piece
             overlapped.append(piece)
         out.extend((loc, piece) for piece in overlapped)
@@ -172,14 +173,44 @@ def _accumulate(paragraphs: list[str]) -> list[str]:
             buf = para
         else:
             buf = f"{buf}\n\n{para}" if buf else para
-        # A single paragraph longer than max gets hard-cut.
-        # max보다 긴 단일 문단은 강제 절단한다.
-        while len(buf) > settings.chunk_max_chars:
-            pieces.append(buf[: settings.chunk_max_chars])
-            buf = buf[settings.chunk_max_chars :]
+        # A single paragraph longer than max is cut. A table is cut between rows and each
+        # later piece starts with the header again; cutting it by characters left rows with
+        # no column names, often half a row (운하 2027-01-01). Other text is hard-cut.
+        # max보다 긴 단일 문단은 자른다. 표는 줄 사이에서 자르고 뒤 조각마다 머리줄로 다시
+        # 시작한다. 글자 수로 자르면 열 이름 없는 줄(반쪽 줄도 많다)이 남았다
+        # (운하 2027-01-01). 그 밖의 글은 강제 절단한다.
+        if len(buf) > settings.chunk_max_chars:
+            parts = split_table(buf, settings.chunk_max_chars) or [buf]
+            cut = [piece for part in parts for piece in _hard_cut(part)]
+            pieces.extend(cut[:-1])
+            buf = cut[-1]
     if buf.strip():
         pieces.append(buf)
     return pieces
+
+
+def _hard_cut(text: str) -> list[str]:
+    out: list[str] = []
+    while len(text) > settings.chunk_max_chars:
+        out.append(text[: settings.chunk_max_chars])
+        text = text[settings.chunk_max_chars :]
+    out.append(text)
+    return out
+
+
+def _overlap_tail(previous: str) -> str:
+    # The end of the previous piece, carried into the next one for context. Table rows are
+    # left out: taken by character count they arrive with no header, often as half a row,
+    # and the next piece of a cut table already starts with its header (운하 2027-01-01).
+    # 앞 조각의 끝부분으로, 맥락을 위해 다음 조각 앞에 붙는다. 표 줄은 뺀다: 글자 수로 떼면
+    # 머리줄 없이, 흔히 반쪽 줄로 오고, 잘린 표의 다음 조각은 이미 머리줄로 시작한다
+    # (운하 2027-01-01).
+    tail = previous[-settings.chunk_overlap_chars :]
+    lines = tail.split("\n")
+    last_row = max((i for i, line in enumerate(lines) if "|" in line), default=-1)
+    if last_row < 0:
+        return tail
+    return "\n".join(lines[last_row + 1 :]).lstrip("\n")
 
 
 def _merge_small(pieces: list[tuple[str, str]]) -> list[tuple[str, str]]:
