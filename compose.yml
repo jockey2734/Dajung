@@ -252,6 +252,36 @@ services:
       start_period: 90s
       start_interval: 5s
 
+  stt:
+    # Speech-to-text on the CPU (ADR-046): TinyASR's Rust engine, built from stt/. The
+    # Korean and English packs come from scripts/fetch_stt_models.sh into the gitignored
+    # models/stt/. No GPU, no port outside backnet; audio and text are never stored.
+    # Two threads and two requests at a time, so the llm's CPU MoE layers keep their cores.
+    # CPU 음성 인식 (ADR-046): stt/에서 빌드한 TinyASR Rust 엔진. 한국어·영어 팩은
+    # scripts/fetch_stt_models.sh가 gitignore된 models/stt/에 받는다. GPU 없음, backnet 밖
+    # 포트 없음, 음성과 글은 저장하지 않는다. 스레드 2개·동시 요청 2개로 llm의 CPU MoE
+    # 층이 코어를 지키게 한다.
+    build:
+      context: ./stt
+    restart: unless-stopped
+    environment:
+      STT_MODEL_DIR: /models
+      STT_THREADS: ${STT_THREADS:-2}
+      STT_CONCURRENCY: ${STT_CONCURRENCY:-2}
+      STT_MAX_SECONDS: ${STT_MAX_SECONDS:-60}
+    volumes:
+      - ./models/stt:/models:ro
+    expose:
+      - "8080"
+    networks:
+      - backnet
+    healthcheck:
+      test: ["CMD", "dajung-stt", "health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
   llm:
     # One local LLM for the Dajung stack (http://llm:8080) and for programs on the host
     # (http://127.0.0.1:8081/v1, published only by the dev and live overlays). The 8 GB GPU
