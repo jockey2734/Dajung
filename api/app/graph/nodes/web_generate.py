@@ -38,6 +38,37 @@ WEB_FAILED_MESSAGE = "웹 검색에 실패했어요. 잠시 뒤 다시 시도해
 # The source numbers the answer wrote, e.g. "[1]" or "[1, 3]".
 # 답이 적은 자료 번호. 예: "[1]", "[1, 3]".
 _MARK = re.compile(r"[ \t]*\[(\d+(?:\s*,\s*\d+)*)\]")
+# A run of those numbers with what joins them, e.g. "[1], [2]" or "[1]~[4]": taken out
+# whole. One at a time left the joiner behind, "10월 1일입니다,." (운하 2027-01-02).
+# 그 번호들이 이어진 묶음과 잇는 글자. 예: "[1], [2]", "[1]~[4]". 통째로 뺀다. 하나씩
+# 빼면 잇는 글자가 남았다, "10월 1일입니다,." (운하 2027-01-02).
+_MARK_RUN = re.compile(rf"{_MARK.pattern}(?:[ \t]*[,~·\-–]{_MARK.pattern})*")
+# The last line of the question, after the material. The system prompt carries the
+# club's answer layout, and web answers followed it: "참고 자료" lines in 11 of 14,
+# "## 바뀐 이력" in 4. This model follows the end of the user message over a system
+# rule, as it did for small talk (운하 2027-01-02).
+# 질문의 마지막 줄, 자료 뒤. system 프롬프트에 동아리 답의 구성이 있어 웹 답이 그것을
+# 따랐다: "참고 자료" 줄 14개 중 11개, "## 바뀐 이력" 4개. 이 모델은 system 규칙보다
+# 사용자 메시지의 끝을 따른다. 가벼운 말에서도 그랬다 (운하 2027-01-02).
+WEB_ANSWER_HINT = (
+    "(위 웹 자료만 근거로 질문에 답한다. 웹에서 찾은 글이지 동아리 문서가 아니다. "
+    "물은 것에 대한 내용만 쓰고 끝낸다. 바뀐 이력, 참고 자료나 출처 목록, 학기 표기, "
+    "운영진 확인 안내는 붙이지 않는다. 자료 번호는 문장 끝에만 적는다.)"
+)
+
+
+def _without_numbers(answer: str) -> str:
+    """The answer with its source numbers taken out.
+
+    자료 번호를 뺀 답.
+    A last line that was a label and its numbers, "출처: [3], [6]", would be left as the
+    bare label, so it goes with them.
+    마지막 줄이 이름표와 번호뿐이면("출처: [3], [6]") 이름표만 남으므로 그 줄도 함께 뺀다.
+    """
+    lines = answer.strip().splitlines()
+    if lines and _MARK.search(lines[-1]) and _MARK_RUN.sub("", lines[-1]).rstrip().endswith(":"):
+        lines.pop()
+    return _MARK_RUN.sub("", "\n".join(lines)).strip()
 
 
 def material_block(material: list[dict[str, Any]]) -> str:
@@ -66,7 +97,10 @@ def _sources(answer: str, material: list[dict[str, Any]]) -> list[dict[str, str]
 
 
 def _from_material(state: State, material: list[dict[str, Any]]) -> dict[str, Any]:
-    question = f"질문: {state['query']}\n{today_line()}\n\n웹 자료:\n{material_block(material)}"
+    question = (
+        f"질문: {state['query']}\n{today_line(semester=False)}\n\n"
+        f"웹 자료:\n{material_block(material)}\n\n{WEB_ANSWER_HINT}"
+    )
     model = answer_model(settings.model_sonnet, state.get("answer_backend"))
     try:
         answer = complete(
@@ -82,7 +116,7 @@ def _from_material(state: State, material: list[dict[str, Any]]) -> dict[str, An
     # The numbers pick the sources and are then taken out: the sources are listed
     # under the answer, as for every web answer.
     # 번호로 출처를 고른 다음 본문에서는 뺀다: 출처는 다른 웹 답처럼 답 아래에 나온다.
-    body = _MARK.sub("", answer).strip()
+    body = _without_numbers(answer)
     return {
         "answer": f"{WEB_DISCLAIMER}\n{body}" if body else WEB_DISCLAIMER,
         "model_used": model,
