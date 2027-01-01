@@ -327,6 +327,35 @@ class Settings(BaseSettings):
     qdrant_api_key: str = ""
     collection: str = "dajung"
 
+    # --- speech input (ADR-046) ---
+    # Off until the staff recordings are scored (ADR-046 decision 3). The stt service runs
+    # TinyASR on the CPU on backnet; audio and text are never stored.
+    # 운영진 녹음 평가 전에는 꺼 둔다 (ADR-046 결정 3). stt 서비스는 backnet에서 CPU로
+    # TinyASR를 돌린다. 음성과 글은 저장하지 않는다.
+    stt_enabled: bool = False
+    stt_url: str = "http://stt:8080"
+    # 3-7 s of speech took 0.15-0.6 s on the server (2027-01-02); past this the service
+    # counts as down and the person types instead.
+    # 서버에서 3~7초 말이 0.15~0.6초 걸렸다 (2027-01-02). 이 시간을 넘기면 서비스가 죽은
+    # 것으로 보고 글로 입력하게 한다.
+    stt_timeout_s: float = 15.0
+    # Must match the service's STT_MAX_SECONDS; 60 s of 16 kHz mono 16-bit is 1.92 MB + header.
+    # 서비스의 STT_MAX_SECONDS와 같아야 한다. 16kHz 모노 16비트 60초는 1.92MB + 헤더.
+    stt_max_seconds: int = 60
+    stt_max_bytes: int = 2_000_000
+    # Conversions per account per KST day (0 = no limit; the owner has none). Not the
+    # question limit: only sent questions count there. Value open (ADR-046).
+    # 계정별 KST 하루 변환 수 (0 = 한도 없음, owner는 없음). 질문 한도와 별개: 거기에는
+    # 보낸 질문만 센다. 값은 미정 (ADR-046).
+    stt_daily_limit: int = 60
+    # Members get voice input only when this is on (open question in ADR-046).
+    # 이 값이 켜져야 일반 부원도 음성 입력을 쓴다 (ADR-046의 미정 질문).
+    stt_members: bool = False
+    # The service's caps on glossary phrases (stt/src/main.rs MAX_PHRASES, MAX_PHRASE_CHARS).
+    # 서비스가 받는 용어 구절 상한 (stt/src/main.rs MAX_PHRASES, MAX_PHRASE_CHARS).
+    stt_max_phrases: int = 200
+    stt_max_phrase_chars: int = 40
+
     # --- embedding / rerank ---
     embed_model: str = "BAAI/bge-m3"
     rerank_model: str = "BAAI/bge-reranker-v2-m3"

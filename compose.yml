@@ -114,6 +114,8 @@ services:
       DAJUNG_LLAMA_CPP_BASE_URL: ${DAJUNG_LLAMA_CPP_BASE_URL:-http://llm:8080}
       DAJUNG_LLAMA_CPP_MODEL: ${DAJUNG_LLAMA_CPP_MODEL:-gemma-4-26B-A4B-it-qat-UD-Q4_K_XL}
       DAJUNG_MAX_RETRIES: ${DAJUNG_MAX_RETRIES:-2}
+      DAJUNG_STT_ENABLED: ${DAJUNG_STT_ENABLED:-false}
+      DAJUNG_STT_URL: ${DAJUNG_STT_URL:-http://stt:8080}
     volumes:
       - ./data:/app/data
       # Downloaded BGE-M3 and reranker weights survive container recreates.
