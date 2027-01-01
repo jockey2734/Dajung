@@ -321,3 +321,14 @@ def test_meeting_minutes_are_president_only() -> None:
     union = build_payload(Path("차동연 회의록.docx"), joint, _chunk(), "h")
     assert union["restricted"] is False
     assert union["allowed_roles"] == []
+
+
+def test_payload_carries_the_document_overview() -> None:
+    # Shown in the 자료 preview; empty unless the pipeline passes one (운하 2027-01-01).
+    # 자료 미리 보기에 보인다. 파이프라인이 넘기지 않으면 비어 있다 (운하 2027-01-01).
+    row = CsvRow(category="운영/회칙", folder="", modified="")
+    with_overview = build_payload(
+        Path("합성 회칙.docx"), row, _chunk(), "h", doc_overview="합성 문서 요약."
+    )
+    assert with_overview["doc_overview"] == "합성 문서 요약."
+    assert build_payload(Path("합성 회칙.docx"), row, _chunk(), "h")["doc_overview"] == ""

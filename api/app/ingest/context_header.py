@@ -15,6 +15,7 @@ keeps the metadata line and is flagged.
 
 from __future__ import annotations
 
+import re
 from typing import NamedTuple
 
 from api.app.core.config import settings
@@ -53,6 +54,26 @@ _CHUNK_HEADER_PROMPT = (
     + _RULES
     + "{term_list}\n청크:\n{chunk_text}"
 )
+
+# The overview a person reads when opening a file in 자료 (운하 2027-01-01). It is written
+# from the chunk headers only, never from the body, and is not embedded.
+# 자료에서 파일을 연 사람이 읽는 문서 요약 (운하 2027-01-01). 본문이 아니라 청크 헤더만
+# 보고 쓰며, 임베딩하지 않는다.
+_DOC_OVERVIEW_PROMPT = (
+    "자료 목록에서 이 파일을 누른 사람이 읽을 소개 글을 쓰세요.\n"
+    "- 첫 문장: 언제의 어떤 문서인지 (시기, 종류와 쓰임). 시기는 아래 학기 칸이나 파일 이름에 "
+    "있을 때만 쓰고, 없으면 쓰지 마세요.\n"
+    "- 이어서: 무엇이 들어 있는지 문서 순서대로. 같은 종류를 나열할 때는 3개까지만 쓰고 "
+    "'등'으로 줄이세요.\n"
+    "- 전체 2~3문장, {max_chars}자 이내 한국어. '이 문서는'으로 시작하지 마세요.\n"
+    "- 세부 수치·비밀번호는 쓰지 말고, 아래 설명에 없는 내용은 쓰지 마세요.\n\n"
+    + _RULES
+    + "{term_list}\n파일 이름: {source_file}\n분류: {category}\n학기: {semester}\n"
+    "앞에서부터 나눈 부분별 설명:\n{parts}"
+)
+
+_CONTEXT_LINE = re.compile(r"(?:^|\n)\[맥락: (.*)\]\s*\Z", re.DOTALL)
+_SENTENCE_END = re.compile(r"[.!?](?=\s|\Z)")
 
 # Cap the document text sent for the one-shot summary.
 # 1회 문서 요약에 보내는 본문 길이 상한.
@@ -146,3 +167,62 @@ def header_for_chunk(
         return HeaderResult(base, failed=True)
     context = terms.unify(context, source=source)[: settings.header_context_max_chars].rstrip()
     return HeaderResult(f"{base}\n[맥락: {context}]" if context else base, failed=False)
+
+
+def context_of(header: str) -> str:
+    """The model-written [맥락: …] sentence of a chunk header; "" when it has none.
+
+    청크 헤더에서 모델이 쓴 [맥락: …] 문장. 없으면 "".
+    The first line ([문서: …]) is search metadata and is left out.
+    첫 줄([문서: …])은 검색용 메타데이터라 뺀다.
+    """
+    match = _CONTEXT_LINE.search(header)
+    return match.group(1).strip() if match else ""
+
+
+def _whole_sentences(text: str, limit: int) -> str:
+    # A reply cut by the token cap or longer than the limit ends mid-sentence; keep the
+    # sentences that are whole. With no sentence end at all, keep the text as it is.
+    # 토큰 상한에 잘렸거나 상한보다 긴 답은 문장 중간에서 끝난다. 온전한 문장만 남긴다.
+    # 문장 끝이 하나도 없으면 글을 그대로 둔다.
+    text = " ".join(text.split())[:limit].rstrip()
+    ends = [match.end() for match in _SENTENCE_END.finditer(text)]
+    return text[: ends[-1]] if ends else text
+
+
+def overview_for_document(
+    source_file: str, category: str, semester: str | None, headers: list[str]
+) -> str:
+    """One header-model call per document — what is inside, in order (운하 2027-01-01).
+
+    문서당 헤더 모델 1회 — 무엇이 어떤 순서로 들어 있는지 (운하 2027-01-01).
+    The model reads the [맥락: …] lines already written for the chunks, never the body.
+    Returns "" when the backend is off, no chunk has a 맥락 line, or the call fails: the
+    overview is only shown, not embedded, so a failure does not fail the file.
+    모델은 청크마다 이미 써 둔 [맥락: …] 줄만 읽고 본문은 읽지 않는다. 백엔드가 off이거나,
+    맥락 줄이 하나도 없거나, 호출이 실패하면 ""를 돌려준다. 요약은 보여 주기만 하고
+    임베딩하지 않으므로 실패해도 그 파일을 실패로 두지 않는다.
+    """
+    if settings.header_backend == "off":
+        return ""
+    contexts = [context for context in map(context_of, headers) if context]
+    if not contexts:
+        return ""
+    terms = get_terms()
+    parts = "\n".join(f"{number}. {context}" for number, context in enumerate(contexts, 1))
+    source = "\n".join((parts, source_file, category, semester or ""))
+    try:
+        overview = generate_text(
+            _DOC_OVERVIEW_PROMPT.format(
+                max_chars=settings.overview_max_chars,
+                term_list=_term_line(terms, source),
+                source_file=source_file,
+                category=category or "미분류",
+                semester=semester or "없음",
+                parts=parts,
+            )
+        )
+    except HeaderGenerationError as exc:
+        log.warning("doc overview failed", file=source_file, error=str(exc))
+        return ""
+    return _whole_sentences(terms.unify(overview, source=source), settings.overview_cut_chars)

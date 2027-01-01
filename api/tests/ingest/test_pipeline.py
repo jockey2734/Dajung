@@ -587,3 +587,58 @@ def test_reindex_files_ignores_the_manifest(live: Path, monkeypatch: pytest.Monk
     assert report.skipped_manifest == 0
     assert report.upserted_chunks >= 1
     assert run_ingest(live).skipped_manifest == 2
+
+
+# --- document overview (운하 2027-01-01): on every chunk, written from headers, not embedded ---
+
+
+def test_overview_is_stored_on_every_chunk_and_stays_out_of_the_embedded_text(
+    live: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    stored = _capture(monkeypatch)
+    embedded: list[str] = []
+    seen: list[tuple[str, list[str]]] = []
+
+    class _RecordingEmbedder(_FakeEmbedder):
+        def encode(self, texts: list[str]) -> list[_FakeVector]:
+            embedded.extend(texts)
+            return super().encode(texts)
+
+    def header(chunk: Chunk, **_: object) -> HeaderResult:
+        return HeaderResult(f"[문서: 합성]\n[맥락: {chunk.chunk_index}번째 부분.]", failed=False)
+
+    def overview(source_file: str, category: str, semester: str | None, headers: list[str]) -> str:
+        seen.append((source_file, headers))
+        return "합성 문서 요약."
+
+    monkeypatch.setattr(pipeline, "_get_embedder", lambda: _RecordingEmbedder())
+    monkeypatch.setattr(pipeline, "header_for_chunk", header)
+    monkeypatch.setattr(pipeline, "overview_for_document", overview)
+    monkeypatch.setattr(pipeline, "summarize_document", _describe(set(), []))
+    monkeypatch.setattr(config.settings, "chunk_max_chars", 40)
+    monkeypatch.setattr(config.settings, "chunk_min_chars", 1)
+    monkeypatch.setattr(config.settings, "chunk_overlap_chars", 0)
+    body = "\n\n".join(f"## 절 {n}\n\n합성 본문 {n} 문단입니다. 내용은 없습니다." for n in range(4))
+    (live / "long.md").write_text(body + "\n", encoding="utf-8")
+
+    run_ingest(live)
+
+    assert len(stored) >= 2
+    assert {payload["doc_overview"] for payload in stored} == {"합성 문서 요약."}
+    # One call per document, with every chunk header in order.
+    # 문서당 한 번, 모든 청크 헤더를 순서대로 넘긴다.
+    assert seen == [("long.md", [str(payload["context_header"]) for payload in stored])]
+    assert embedded and all("합성 문서 요약." not in text for text in embedded)
+
+
+def test_overview_failure_still_indexes_the_file(
+    live: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    stored = _capture(monkeypatch)
+    monkeypatch.setattr(pipeline, "summarize_document", _describe(set(), []))
+    monkeypatch.setattr(pipeline, "overview_for_document", lambda *_: "")
+    _write(live, "a.md")
+    report = run_ingest(live)
+    assert report.errors == []
+    assert report.upserted_chunks == len(stored) >= 1
+    assert stored[0]["doc_overview"] == ""

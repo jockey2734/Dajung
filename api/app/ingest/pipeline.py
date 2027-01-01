@@ -22,7 +22,11 @@ from api.app.core.config import settings
 from api.app.core.logging import get_logger
 from api.app.core.pii import is_roster, mask_numbers
 from api.app.ingest.chunker import chunk_document
-from api.app.ingest.context_header import header_for_chunk, summarize_document
+from api.app.ingest.context_header import (
+    header_for_chunk,
+    overview_for_document,
+    summarize_document,
+)
 from api.app.ingest.exclude import is_excluded
 from api.app.ingest.header_backend import HeaderGenerationError, check_header_backend
 from api.app.ingest.lock import ingest_lock
@@ -287,10 +291,8 @@ def _run_ingest_paths_unlocked(
                 doc_summary = summarize_document(parsed.text)
                 backend_failures = 0
 
-            payloads = []
-            texts = []
-            for chunk in chunks:
-                result = header_for_chunk(
+            results = [
+                header_for_chunk(
                     chunk,
                     source_file=path.name,
                     category=category,
@@ -298,20 +300,33 @@ def _run_ingest_paths_unlocked(
                     doc_summary=doc_summary,
                     ocr=ocr,
                 )
-                if result.failed:
-                    report.header_failures += 1
-                payloads.append(
-                    build_payload(
-                        path,
-                        csv_row,
-                        chunk,
-                        doc_hash,
-                        context_header=result.header,
-                        frontmatter=frontmatter,
-                        roster=roster,
-                    )
+                for chunk in chunks
+            ]
+            report.header_failures += sum(result.failed for result in results)
+            # The overview is written from the finished headers and stored on every chunk.
+            # It is shown in the 자료 preview only and stays out of the embedded text.
+            # 요약은 다 쓴 헤더를 보고 만들어 모든 청크에 저장한다. 자료 미리 보기에만
+            # 보이고 임베딩 글에는 넣지 않는다.
+            overview = overview_for_document(
+                path.name, category, semester, [result.header for result in results]
+            )
+            payloads = [
+                build_payload(
+                    path,
+                    csv_row,
+                    chunk,
+                    doc_hash,
+                    context_header=result.header,
+                    frontmatter=frontmatter,
+                    roster=roster,
+                    doc_overview=overview,
                 )
-                texts.append(f"{result.header}\n---\n{chunk.text}")
+                for chunk, result in zip(chunks, results, strict=True)
+            ]
+            texts = [
+                f"{result.header}\n---\n{chunk.text}"
+                for chunk, result in zip(chunks, results, strict=True)
+            ]
 
             from api.app.rag.qdrant_store import delete_doc, upsert_chunks
 

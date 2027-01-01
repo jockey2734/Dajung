@@ -108,6 +108,12 @@ class Settings(BaseSettings):
     header_context_max_chars: int = 100
     header_keep_max_acronyms: int = 5
     header_keep_max_terms: int = 3
+    # Document overview shown in the 자료 preview (운하 2027-01-01): the length the prompt
+    # asks for, and the hard cap when the model writes more (cut back to a sentence end).
+    # 자료 미리 보기에 보이는 문서 요약 (운하 2027-01-01): 프롬프트가 요청하는 길이, 그리고
+    # 모델이 더 길게 썼을 때의 상한 (문장 끝까지 되돌려 자른다).
+    overview_max_chars: int = 200
+    overview_cut_chars: int = 300
     # Which model writes ingest headers (ADR-031): "local" = the local model,
     # "haiku" = model_haiku over the Anthropic API (set by hand only), "off" = no model.
     # ingest 헤더를 쓰는 모델 (ADR-031): "local" = 로컬 모델,
