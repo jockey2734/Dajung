@@ -9,7 +9,7 @@ from typing import Any
 
 from api.app.core.config import settings
 from api.app.core.logging import get_logger
-from api.app.graph.state import State
+from api.app.graph.state import Route, State
 from api.app.rag.file_list import file_list_answer, files_for
 
 log = get_logger(__name__)
@@ -22,6 +22,12 @@ def file_list_node(state: State) -> dict[str, Any]:
     `file_list_hit` is written every turn: the checkpointer keeps State across turns.
     체크포인터가 턴 간 State를 보존하므로 `file_list_hit`은 매 턴 쓴다.
     """
+    # A create request asks for a file to be made, not for the files that exist
+    # (운하 2027-01-01).
+    # 제작 요청은 있는 파일을 묻는 게 아니라 파일을 만들어 달라는 말이다
+    # (운하 2027-01-01).
+    if state.get("route") == Route.CREATE_REQUEST:
+        return {"file_list_hit": False}
     question = state.get("question") or state["query"]
     try:
         found = files_for(question, state["user"])

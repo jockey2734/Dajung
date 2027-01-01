@@ -515,3 +515,39 @@ describe("MessageList picking for an export (2027-01-01)", () => {
     expect(pickLabel({ ...question, content: `${long}\n둘째 줄` })).toBe(`내 질문: ${"가".repeat(40)}…`);
   });
 });
+
+describe("MessageList created file (운하 2027-01-01)", () => {
+  const createdFile = {
+    sessionId: "s1",
+    messageId: "real-id-1",
+    title: "신입 부원 안내문",
+    createdOn: "2027-01-01",
+    formats: ["docx" as const, "pdf" as const],
+  };
+
+  it("shows the file card under the reply, with the 제작 pill", () => {
+    render(
+      <MessageList
+        messages={[
+          doneAssistant({
+            content: "'신입 부원 안내문' 문서를 만들었어요.",
+            route: "create_request",
+            createdFile,
+          }),
+        ]}
+      />,
+    );
+    expect(screen.getByText("제작")).toBeInTheDocument();
+    expect(screen.getByText("'신입 부원 안내문' 문서를 만들었어요.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "신입 부원 안내문 Word 파일 받기" })).toHaveAttribute(
+      "href",
+      "/api/sessions/s1/messages/real-id-1/file?format=docx",
+    );
+    expect(screen.getByRole("button", { name: "신입 부원 안내문 미리 보기" })).toBeInTheDocument();
+  });
+
+  it("shows no card for an answer without a file", () => {
+    render(<MessageList messages={[doneAssistant()]} />);
+    expect(screen.queryByRole("button", { name: /미리 보기/ })).not.toBeInTheDocument();
+  });
+});

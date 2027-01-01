@@ -12,6 +12,9 @@ import { cn } from "@/lib/utils";
 const ROUTE_STYLES: Record<string, { label: string; bg: string; text: string }> = {
   knowledge_query: { label: "지식", bg: "bg-route-knowledge", text: "text-route-knowledge-ink" },
   handover_query: { label: "인수인계", bg: "bg-route-handover", text: "text-route-handover-ink" },
+  // A file made for the answer (운하 2027-01-01); the neutral tint, like web/plain.
+  // 답에 파일을 만든 경우 (운하 2027-01-01). web/plain처럼 중립 색을 쓴다.
+  create_request: { label: "제작", bg: "bg-route-unclear", text: "text-route-unclear-ink" },
   unclear: { label: "되묻기", bg: "bg-route-unclear", text: "text-route-unclear-ink" },
   web: { label: "웹 검색", bg: "bg-route-unclear", text: "text-route-unclear-ink" },
   plain: { label: "일반 답변", bg: "bg-route-unclear", text: "text-route-unclear-ink" },

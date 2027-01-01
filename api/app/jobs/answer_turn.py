@@ -24,7 +24,10 @@ from typing import Any
 
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from starlette.concurrency import run_in_threadpool
 
+from api.app import created_files
+from api.app.core.clock import now_kst
 from api.app.core.config import settings
 from api.app.core.logging import get_logger
 from api.app.core.paid_fallback import (
@@ -37,9 +40,10 @@ from api.app.core.paid_fallback import (
 from api.app.core.pii import mask_pii
 from api.app.core.quota import remaining_today
 from api.app.db.models import ChatSession, Message, ModelRun, RetrievalEvent, User
-from api.app.graph.state import State
+from api.app.graph.state import Route, State
 from api.app.llm import usage
 from api.app.llm.chat_backend import provider_of
+from api.app.rag.file_request import without_file_phrase
 
 log = get_logger(__name__)
 
@@ -58,6 +62,13 @@ _STATUS_LABELS = {
     "retrieving": "자료를 검색하고 있어요",
     "generating": "답변을 정리하고 있어요",
 }
+# A create request shows its own line while the document is written
+# (운하 2027-01-01).
+# 제작 요청은 문서를 쓰는 동안 자기 문구를 보인다 (운하 2027-01-01).
+CREATING_LABEL = "문서를 만들고 있어요"
+# The archive refused the file: the document still reaches the person, as text.
+# 아카이브가 파일을 받지 못했다: 문서는 글로라도 전한다.
+SAVE_FAILED = "파일로 저장하지 못해 글로 보여 드려요."
 
 _ANSWER_NODES = (
     "generate",
@@ -152,8 +163,8 @@ def _sse(event: str, payload: dict[str, Any]) -> dict[str, str]:
     return {"event": event, "data": json.dumps(payload, ensure_ascii=False)}
 
 
-def _status(stage: str) -> dict[str, str]:
-    return _sse("status", {"stage": stage, "label": _STATUS_LABELS[stage]})
+def _status(stage: str, label: str | None = None) -> dict[str, str]:
+    return _sse("status", {"stage": stage, "label": label or _STATUS_LABELS[stage]})
 
 
 def _chunk_text(text: str, size: int) -> list[str]:
@@ -199,6 +210,16 @@ class _Outcome:
     offer: str = ""
     citations: list[dict[str, Any]] | None = None
     reranked: list[dict[str, Any]] | None = None
+    # A create request (운하 2027-01-01): the format asked for, whether it changes
+    # an earlier file, whether a document body came out and had material, and the
+    # record of the saved file.
+    # 제작 요청 (운하 2027-01-01): 요청한 형식, 앞 파일을 고치는지, 문서 본문이
+    # 나왔는지와 자료가 있었는지, 저장한 파일의 기록.
+    file_format: str | None = None
+    revise: bool = False
+    document: bool = False
+    document_grounded: bool = True
+    created_file: dict[str, Any] | None = None
     # Search time = router done → last rerank done (retries included); None if no rerank.
     # 검색 시간 = 라우터 끝 → 마지막 리랭크 끝 (재시도 포함). 리랭크가 없으면 None.
     search_started: float | None = None
@@ -227,6 +248,8 @@ async def run_turn(
         async for step in graph.astream(turn.state, config, stream_mode="updates"):
             for node, out in step.items():
                 await _relay(node, out, outcome, turn, factory, feed)
+        if outcome.document:
+            await _file_answer(turn, outcome, feed)
         latency_ms = int((time.monotonic() - started) * 1000)
         remaining = await _save_answer(turn, outcome, latency_ms, factory)
         done: dict[str, Any] = {
@@ -264,6 +287,9 @@ async def _relay(
 ) -> None:
     if node == "router":
         outcome.route = str(out.get("route", ""))
+        file_format = out.get("file_format")
+        outcome.file_format = str(file_format) if file_format else None
+        outcome.revise = bool(out.get("revise"))
         outcome.search_started = time.monotonic()
         await feed.put(_sse("route", {"route": outcome.route}))
         await _set_stage(factory, turn.message_id, "retrieving")
@@ -273,7 +299,20 @@ async def _relay(
         if outcome.search_started is not None:
             outcome.search_ms = int((time.monotonic() - outcome.search_started) * 1000)
         await _set_stage(factory, turn.message_id, "generating")
-        await feed.put(_status("generating"))
+        creating = outcome.route == Route.CREATE_REQUEST.value
+        await feed.put(_status("generating", CREATING_LABEL if creating else None))
+    elif node == "generate_document":
+        # A document body is not streamed as the answer: it becomes a file after
+        # cite (run_turn). What came out instead of one (a refusal) is the answer.
+        # 문서 본문은 답으로 흘려 보내지 않는다: cite 뒤에 파일이 된다 (run_turn).
+        # 문서 대신 나온 글(거절)은 그대로 답이다.
+        outcome.answer = mask_pii(str(out.get("answer", "")))
+        outcome.model_used = str(out.get("model_used", ""))
+        outcome.document = bool(out.get("document"))
+        outcome.document_grounded = bool(out.get("document_grounded"))
+        if not outcome.document:
+            for piece in _chunk_text(outcome.answer, settings.sse_chunk_chars):
+                await feed.put(_sse("token", {"text": piece}))
     elif node in _ANSWER_NODES or (node == "file_list" and out.get("file_list_hit")):
         if node == "file_list":
             # The listed files are this turn's sources (plan J); rerank did not run.
@@ -295,6 +334,55 @@ async def _relay(
         outcome.answer = mask_pii(str(out.get("answer", outcome.answer)))
         outcome.citations = list(out.get("citations", []))
         await feed.put(_sse("citations", {"citations": outcome.citations}))
+
+
+async def _file_answer(turn: Turn, outcome: _Outcome, feed: Feed) -> None:
+    """Make the files from the document body and write the chat reply for them.
+
+    문서 본문으로 파일을 만들고, 그에 대한 채팅 답 글을 쓴다.
+    The reply is written here, not by the model (운하 2027-01-01). If the archive
+    cannot take the file, the document is shown as the answer instead.
+    답 글은 모델이 아니라 여기서 쓴다 (운하 2027-01-01). 아카이브가 파일을 받지 못하면
+    문서를 답으로 보여 준다.
+    """
+    fallback = without_file_phrase(turn.question)[:TITLE_CHARS]
+    title, body = created_files.split_title(outcome.answer, fallback)
+    previous = turn.state.get("previous_document") if outcome.revise else None
+    references = created_files.references_for(outcome.citations or [])
+    if previous:
+        references = created_files.merge_references(previous.get("references", []), references)
+    try:
+        record = await run_in_threadpool(
+            created_files.save,
+            title=title,
+            body=body,
+            references=references,
+            created_on=now_kst().date().isoformat(),
+            asked_format=outcome.file_format,
+            previous=previous,
+            session_id=str(turn.session_id),
+            message_id=str(turn.message_id),
+        )
+    except Exception as exc:
+        log.error("created file not saved", error=str(exc), session_id=str(turn.session_id))
+        outcome.answer = f"{SAVE_FAILED}\n\n{outcome.answer}"
+    else:
+        outcome.created_file = record
+        outcome.answer = created_files.reply_text(
+            title, grounded=outcome.document_grounded or bool(references)
+        )
+        await feed.put(
+            _sse(
+                "file",
+                {
+                    "file": record,
+                    "session_id": str(turn.session_id),
+                    "message_id": str(turn.message_id),
+                },
+            )
+        )
+    for piece in _chunk_text(outcome.answer, settings.sse_chunk_chars):
+        await feed.put(_sse("token", {"text": piece}))
 
 
 async def _save_answer(
@@ -321,6 +409,8 @@ async def _save_answer(
         }
         if outcome.offer:
             meta["offer"] = outcome.offer
+        if outcome.created_file:
+            meta["created_file"] = outcome.created_file
         row.content = outcome.answer
         row.status = "completed"
         row.meta = meta

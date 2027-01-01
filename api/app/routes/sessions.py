@@ -12,10 +12,12 @@ from collections.abc import Sequence
 from datetime import UTC, datetime
 from typing import Literal, cast
 
-from fastapi import APIRouter, Response
+from fastapi import APIRouter, Query, Response
 from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import FileResponse, PlainTextResponse
 from sqlalchemy import Select, and_, select
 
+from api.app import created_files
 from api.app.core.clock import now_kst
 from api.app.core.deps import CurrentUser, SessionDep
 from api.app.core.errors import ApiError
@@ -30,6 +32,7 @@ from api.app.export_conversations import (
 from api.app.export_docx import DOCX_MEDIA_TYPE, build_export_docx
 from api.app.export_pdf import PDF_MEDIA_TYPE, build_export_pdf
 from api.app.jobs.answer_turn import stale_before
+from api.app.routes.files import NO_STORE_HEADERS, file_response
 from api.app.schemas.chat import (
     ExportFormat,
     MessageExportRequest,
@@ -301,3 +304,41 @@ async def delete_session(session_id: uuid.UUID, current: CurrentUser, session: S
     chat.status = "deleted"
     chat.updated_at = datetime.now(UTC)
     await session.commit()
+
+
+@router.get("/{session_id}/messages/{message_id}/file", response_model=None)
+async def download_created_file(
+    session_id: uuid.UUID,
+    message_id: uuid.UUID,
+    current: CurrentUser,
+    session: SessionDep,
+    file_format: Literal["docx", "pdf", "md"] = Query("docx", alias="format"),
+) -> FileResponse | PlainTextResponse:
+    """A file made in one of my answers: Word or PDF to keep, Markdown for the preview.
+
+    내 답에서 만든 파일: 받을 때는 Word나 PDF, 미리 보기에는 Markdown.
+    Only through my own conversation. Once the conversation or the message is deleted
+    the file can no longer be seen or taken (운하 2027-01-01); it stays in the archive.
+    내 대화를 거쳐서만 받는다. 대화나 메시지를 지우면 파일을 더는 보지도 받지도 못한다
+    (운하 2027-01-01). 파일은 아카이브에 남는다.
+    """
+    chat = await _owned_session(session_id, current, session)
+    message = await session.get(Message, message_id)
+    missing = ApiError(404, "not_found", "파일을 찾을 수 없습니다.")
+    if message is None or message.session_id != chat.id or message.deleted_at is not None:
+        raise missing
+    record = message.meta.get("created_file")
+    if not isinstance(record, dict):
+        raise missing
+    if file_format == "md":
+        preview = await run_in_threadpool(created_files.preview_markdown, record)
+        if preview is None:
+            raise missing
+        return PlainTextResponse(
+            preview, media_type="text/markdown; charset=utf-8", headers=NO_STORE_HEADERS
+        )
+    path = created_files.stored_path(record, file_format)
+    if path is None:
+        raise missing
+    title = str(record.get("title", created_files.DEFAULT_TITLE))
+    return file_response(path, created_files.download_name(title, file_format))

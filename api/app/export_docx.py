@@ -487,6 +487,23 @@ class _Writer:
             else:
                 self._blocks(answer_tree(self.markdown, turn.text).children, _Block())
 
+    def made_file(self, title: str, created_on: str, body: str, references: Sequence[str]) -> None:
+        """A made file: the title, the day it was made, the body, then its sources.
+
+        만든 파일: 제목, 만든 날, 본문, 그다음 참고 자료.
+        """
+        self._add("Title").add_run(clean_text(title))
+        date_line = self._add()
+        date = date_line.add_run(f"만든 날: {created_on}")
+        date.font.size = Pt(9)
+        date.font.color.rgb = MUTED
+        _border(date_line, "bottom")
+        self._blocks(answer_tree(self.markdown, body).children, _Block())
+        if references:
+            self._add("Heading 1").add_run("참고 자료")
+            for number, label in enumerate(references, start=1):
+                self._run(self._paragraph(_Block(depth=1), f"{number}."), label, _Inline())
+
 
 def build_export_docx(
     conversations: Sequence[tuple[str, Sequence[ExportTurn]]], exported_on: str
@@ -509,6 +526,30 @@ def build_export_docx(
     properties.last_modified_by = AUTHOR
     properties.comments = ""
     properties.created = properties.modified = datetime.strptime(exported_on, "%Y-%m-%d")
+
+    buffer = io.BytesIO()
+    document.save(buffer)
+    return buffer.getvalue()
+
+
+def build_document_docx(title: str, created_on: str, body: str, references: Sequence[str]) -> bytes:
+    """One Word file for a document made inside an answer (운하 2027-01-01).
+
+    답 안에서 만든 문서 하나를 Word 파일로 (운하 2027-01-01).
+    The look is the export's for now; the document layout is not settled yet.
+    모양은 지금은 내보내기와 같다. 문서 모양은 아직 정해지지 않았다.
+    """
+    document = _new_document()
+    _Writer(document).made_file(title, created_on, body, references)
+
+    # File properties carry the document, never a person: no account name, no real time.
+    # 파일 속성에는 문서 정보만 담는다. 계정 이름도, 실제 시각도 넣지 않는다.
+    properties = document.core_properties
+    properties.title = clean_text(title)
+    properties.author = AUTHOR
+    properties.last_modified_by = AUTHOR
+    properties.comments = ""
+    properties.created = properties.modified = datetime.strptime(created_on, "%Y-%m-%d")
 
     buffer = io.BytesIO()
     document.save(buffer)

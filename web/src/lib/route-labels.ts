@@ -3,6 +3,7 @@
 export const ROUTE_LABELS: Record<string, string> = {
   knowledge_query: "지식",
   handover_query: "인수인계",
+  create_request: "제작",
   unclear: "불분명",
   plain: "일반 답",
   web: "웹 검색",

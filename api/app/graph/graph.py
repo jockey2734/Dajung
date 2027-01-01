@@ -18,6 +18,7 @@ from api.app.graph.nodes.club_basics import club_basics_node
 from api.app.graph.nodes.file_list import file_list_node, route_after_file_list
 from api.app.graph.nodes.fx_context import fx_context_node
 from api.app.graph.nodes.generate import generate_node
+from api.app.graph.nodes.generate_document import generate_document_node
 from api.app.graph.nodes.generate_handover import generate_handover
 from api.app.graph.nodes.kg_expand import kg_expand_node
 from api.app.graph.nodes.offer_web import offer_web_node
@@ -65,6 +66,7 @@ def build_graph() -> Any:
     graph.add_node("club_basics", club_basics_node)
     graph.add_node("kg_expand", kg_expand_node)
     graph.add_node("file_list", file_list_node)
+    graph.add_node("generate_document", generate_document_node)
 
     graph.set_conditional_entry_point(
         route_graph_entry,
@@ -82,6 +84,11 @@ def build_graph() -> Any:
         {
             Route.KNOWLEDGE_QUERY: "file_list",
             Route.HANDOVER_QUERY: "file_list",
+            # A create request takes the same way; file_list hands it on to the
+            # search (운하 2027-01-01).
+            # 제작 요청도 같은 길로 간다. file_list는 그대로 검색으로 넘긴다
+            # (운하 2027-01-01).
+            Route.CREATE_REQUEST: "file_list",
             Route.UNCLEAR: "clarify",
         },
     )
@@ -96,6 +103,7 @@ def build_graph() -> Any:
         {
             Route.KNOWLEDGE_QUERY: "retrieve_knowledge",
             Route.HANDOVER_QUERY: "retrieve_handover",
+            Route.CREATE_REQUEST: "retrieve_knowledge",
         },
     )
 
@@ -113,6 +121,9 @@ def build_graph() -> Any:
         {
             "generate": "fx_context",
             "generate_handover": "fx_context",
+            # A document is written from the found material, or from none.
+            # 문서는 찾은 자료로 쓰거나, 자료 없이 쓴다.
+            "generate_document": "generate_document",
             "retrieve_knowledge": "retrieve_knowledge",
             "retrieve_handover": "retrieve_handover",
             # Cut turns pass club_basics first: a question about the club is answered
@@ -137,6 +148,7 @@ def build_graph() -> Any:
 
     graph.add_edge("generate", "cite")
     graph.add_edge("generate_handover", "cite")
+    graph.add_edge("generate_document", "cite")
     graph.add_edge("cite", END)
     graph.add_edge("clarify", END)
     graph.add_edge("offer_web", END)

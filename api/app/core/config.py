@@ -39,6 +39,13 @@ class Settings(BaseSettings):
     manifest_path: Path = Path("data/.ingest_manifest.json")
     prompts_dir: Path = Path("prompts")
     upload_dir: Path = Path("data/uploads")
+    # The 다정 archive: files made inside an answer (운하 2027-01-01). Live mounts
+    # the 500GB disk here (compose.live.yml); the root must hold a marker file
+    # (api/app/created_files.py).
+    # 다정 아카이브: 답 안에서 만든 파일 (운하 2027-01-01). 라이브는 여기에 500GB
+    # 디스크를 붙인다 (compose.live.yml). 뿌리에 표식 파일이 있어야 한다
+    # (api/app/created_files.py).
+    archive_dir: Path = Path("data/archive")
     # Club history timeline under data_dir; server-only, never committed (2026-12-12).
     # data_dir 아래 동아리 연혁 타임라인. 서버에만 있고 커밋하지 않는다 (2026-12-12).
     timeline_file: str = "timeline.yaml"

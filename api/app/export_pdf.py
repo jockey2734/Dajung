@@ -588,3 +588,28 @@ def build_export_pdf(
             for index, (title, turns) in enumerate(conversations)
         )
         return _layout(body, document_title, exported_on)
+
+
+def _document_html(title: str, created_on: str, body: str, references: Sequence[str]) -> str:
+    heading = _words([(_readable(title), _PLAIN)])
+    out = [
+        f"<h1>{heading}</h1>",
+        f'<p class="meta">만든 날: {html.escape(created_on)}</p>',
+        _blocks(answer_tree(answer_parser(), _readable(body)).children),
+    ]
+    if references:
+        items = "".join(f"<li>{_words([(_readable(label), _PLAIN)])}</li>" for label in references)
+        out.append(f"<h2>참고 자료</h2><ol>{items}</ol>")
+    return "".join(out)
+
+
+def build_document_pdf(title: str, created_on: str, body: str, references: Sequence[str]) -> bytes:
+    """One PDF file for a document made inside an answer (운하 2027-01-01).
+
+    답 안에서 만든 문서 하나를 PDF 파일로 (운하 2027-01-01).
+    The look is the export's for now; the document layout is not settled yet.
+    모양은 지금은 내보내기와 같다. 문서 모양은 아직 정해지지 않았다.
+    """
+    with _BUILD_LOCK:
+        body_html = _document_html(title, created_on, body, references)
+        return _layout(body_html, _readable(title), created_on)

@@ -28,6 +28,12 @@ services:
       - ./alembic:/app/alembic
       - ./alembic.ini:/app/alembic.ini:ro
       - ./prompts:/app/prompts
+      # The 다정 archive on the 500GB disk: files made inside an answer
+      # (운하 2027-01-01). The folder and its marker file are made by hand once
+      # (README, Compose Serving).
+      # 500GB 디스크의 다정 아카이브: 답 안에서 만든 파일 (운하 2027-01-01). 폴더와
+      # 표식 파일은 한 번 손으로 만든다 (README, Compose 서빙).
+      - /mnt/data500/dajung-archive:/app/data/archive
 
   # The shared local LLM for programs on this machine; loopback only.
   # 이 컴퓨터의 프로그램이 같이 쓰는 로컬 LLM. loopback 전용.

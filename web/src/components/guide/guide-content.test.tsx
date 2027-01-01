@@ -282,7 +282,7 @@ describe("GuideContent tiles (improve.md, 2026-12-15)", () => {
     render(<GuideContent role="staff" contact={contact} />);
     const tips = document.querySelector("[data-guide-tips]") as HTMLElement;
     const labels = [...tips.querySelectorAll("strong")].map((label) => label.textContent);
-    expect(labels).toEqual(["구체적으로 질문하기", "근거 [1] 확인", "답이 없을 때", "파일 첨부", "지난 대화 관리"]);
+    expect(labels).toEqual(["구체적으로 질문하기", "근거 [1] 확인", "답이 없을 때", "파일 첨부", "파일로 받기", "지난 대화 관리"]);
     expect(tips).not.toHaveClass("list-disc");
     expect(within(tips).getByText(/구체적으로 쓸수록 답이 정확해집니다/)).toBeInTheDocument();
   });

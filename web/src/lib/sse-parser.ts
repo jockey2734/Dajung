@@ -91,6 +91,9 @@ export type ChatSSEEvent =
   | { type: "route"; route: string }
   | { type: "token"; text: string }
   | { type: "citations"; citations: Citation[] }
+  // A file was made for this answer (운하 2027-01-01); `file` is the api record.
+  // 이 답에 파일이 만들어졌다 (운하 2027-01-01). `file`은 api 기록이다.
+  | { type: "file"; file: unknown; session_id: string; message_id: string }
   | {
       type: "done";
       latency_ms: number;
@@ -132,6 +135,13 @@ export function toChatSSEEvent(raw: RawSSEEvent): ChatSSEEvent | null {
         return { type: "token", text: String(data.text) };
       case "citations":
         return { type: "citations", citations: (data.citations as Citation[]) ?? [] };
+      case "file":
+        return {
+          type: "file",
+          file: data.file,
+          session_id: String(data.session_id),
+          message_id: String(data.message_id),
+        };
       case "done":
         return {
           type: "done",
