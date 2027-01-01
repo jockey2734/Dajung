@@ -311,12 +311,12 @@ describe("GuideContent tiles (improve.md, 2026-12-15)", () => {
 // 새로 생긴 것 at the top of the guide (운하 brief, 2026-12-18).
 // 이용 안내 맨 위의 새로 생긴 것 (운하 브리프, 2026-12-18).
 describe("GuideContent 새로 생긴 것 (2026-12-18)", () => {
-  it("opens with the newest three releases, the current version and a link to the history", () => {
+  it("opens with the newest card, the current version and a link to the history", () => {
     render(<GuideContent role="member" contact={contact} />);
     const block = document.querySelector("[data-guide-whats-new]") as HTMLElement;
     expect(within(block).getByRole("heading", { name: "새로 생긴 것" })).toBeInTheDocument();
     const rows = [...block.querySelectorAll("[data-whats-new-row]")];
-    expect(rows).toHaveLength(3);
+    expect(rows).toHaveLength(1);
     const newestForMember = RELEASES.find((r) => r.items.some((item) => (item.audience ?? "all") === "all"));
     expect(rows[0]).toHaveAttribute("data-whats-new-row", newestForMember?.version);
     expect(within(block).getByText(/지금 버전/)).toHaveTextContent(`지금 버전 ${CURRENT_RELEASE.version}`);

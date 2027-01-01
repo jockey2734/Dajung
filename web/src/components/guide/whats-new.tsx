@@ -10,11 +10,13 @@ import {
 import { cn } from "@/lib/utils";
 import type { Role } from "@/types/admin";
 
-// 새로 생긴 것: the newest releases this role can read, at the top of 이용 안내, with a
-// link to the full history (운하 brief, 2026-12-18). Each row is version, date, title and
-// the first line this role can read.
-// 새로 생긴 것: 이 역할이 읽을 수 있는 최신 버전들을 이용 안내 맨 위에 두고 전체 기록으로
-// 잇는다 (운하 브리프, 2026-12-18). 줄마다 버전·날짜·제목과 이 역할이 읽을 첫 줄.
+// 새로 생긴 것: the newest card this role can read, at the top of 이용 안내, with a link to
+// the full history (운하 brief, 2026-12-18; one card since 운하 2027-01-02, when a card
+// became a whole bundle). The row is version, latest date, title and the first line this
+// role can read.
+// 새로 생긴 것: 이 역할이 읽을 수 있는 최신 카드를 이용 안내 맨 위에 두고 전체 기록으로 잇는다
+// (운하 브리프, 2026-12-18; 카드 하나가 묶음 전체가 된 운하 2027-01-02부터 카드 하나). 줄에는
+// 버전·최근 날짜·제목과 이 역할이 읽을 첫 줄.
 export function WhatsNew({
   role,
   id,
