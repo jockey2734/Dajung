@@ -2,9 +2,11 @@ import { kstDate } from "@/lib/export-sessions";
 import type { DownloadKind, DownloadLogEntry } from "@/types/admin";
 
 // The file list's 비고 tags in plain Korean for the 공유 파일 picker (ADR-042, 운하 2026-12-25).
-// They tell the person picking what the list says and never block a share ("Staffs are insider").
+// They tell the person picking what the list says; only 회장 may share a personal-data file
+// (운하 2027-01-01).
 // 공유 파일 고르기 화면에 쓰는 파일 목록 비고 태그의 쉬운 말 (ADR-042, 운하 2026-12-25).
-// 파일 목록에 적힌 것을 고르는 사람에게 알려 줄 뿐, 공유를 막지 않는다 ("Staffs are insider").
+// 파일 목록에 적힌 것을 고르는 사람에게 알려 준다. 개인정보가 든 파일은 회장만 공유한다
+// (운하 2027-01-01).
 const TAG_LABELS: Record<string, string> = {
   "PII-정제필요": "개인정보 정리 필요",
   "원본hwp-파서미지원": "한글 원본",

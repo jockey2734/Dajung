@@ -52,6 +52,10 @@ export function sharedFileUrl(id: string, part: "download" | "thumbnail"): strin
   return `/api/shared-files/${encodeURIComponent(id)}/${part}`;
 }
 
+export function budgetFileUrl(id: string): string {
+  return `/api/budget-files/${encodeURIComponent(id)}/download`;
+}
+
 // "2025-1" / "2025" → "2025"; anything without a year → null (학기 미상).
 // "2025-1"·"2025" → "2025". 연도가 없으면 null (학기 미상).
 export function yearOf(semester: string | null): string | null {

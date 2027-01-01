@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { useFiles } from "@/lib/use-files";
+import { useBudgetFiles } from "@/lib/use-budget-files";
 import { useSharedFiles } from "@/lib/use-shared-files";
 import { useRole } from "@/lib/role-context";
 import { docTypeLabel } from "@/lib/doc-types";
@@ -26,6 +27,7 @@ import {
   type FileSort,
 } from "@/lib/files-view";
 import { cn } from "@/lib/utils";
+import { BudgetFilesSection } from "./budget-files-section";
 import { FormatIcon, RestrictedBadge, SHEET, TypePill } from "./file-bits";
 import { FilePreviewPanel } from "./file-preview";
 import { KindStrip } from "./kind-strip";
@@ -385,6 +387,7 @@ export function FilesClient({
   // The 공유 파일 shelf belongs to the 자료 page; the admin tab gets its own view later.
   // 공유 파일 칸은 자료 페이지 것이다. 관리 탭은 나중에 제 화면을 받는다.
   const sharedFiles = useSharedFiles(!embedded);
+  const budgetFiles = useBudgetFiles(!embedded);
   const [query, setQuery] = useState(initialQuery);
   // Type pills, year and sort (운하 2026-12-13); all on the client.
   // 종류 알약·연도·정렬 (운하 2026-12-13). 모두 브라우저에서.
@@ -585,14 +588,11 @@ export function FilesClient({
       ) : (
         <>
           <h1 className="sr-only">자료 목록</h1>
-          {sharedFiles.length > 0 && (
-            <>
-              <SharedFilesShelf files={sharedFiles} />
-              {/* Screen readers: the list is not part of the shelf above.
-                  화면 읽기: 아래 목록은 위 공유 파일 칸에 속하지 않는다. */}
-              <h2 className="sr-only">전체 자료</h2>
-            </>
-          )}
+          {sharedFiles.length > 0 && <SharedFilesShelf files={sharedFiles} />}
+          {budgetFiles.length > 0 && <BudgetFilesSection files={budgetFiles} />}
+          {/* Screen readers: the list is not part of the sections above.
+              화면 읽기: 아래 목록은 위 칸들에 속하지 않는다. */}
+          {sharedFiles.length + budgetFiles.length > 0 && <h2 className="sr-only">전체 자료</h2>}
           <div data-files-toolbar="" className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:gap-3">
             <div className="flex items-center justify-between gap-3 lg:contents">
               {countLabel}

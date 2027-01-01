@@ -57,3 +57,17 @@ export interface SharedFile {
 export interface SharedFileListResponse {
   files: SharedFile[];
 }
+
+// GET /budget-files: receipts and ledgers for 기획부 and 총무부 (운하 2027-01-01).
+// GET /budget-files: 기획부와 총무부가 보는 영수증·장부 (운하 2027-01-01).
+export interface BudgetFile {
+  id: string;
+  name: string;
+  category: string;
+  semester: string | null;
+  size: number;
+}
+
+export interface BudgetFileListResponse {
+  files: BudgetFile[];
+}

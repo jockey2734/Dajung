@@ -12,9 +12,9 @@ import { cn } from "@/lib/utils";
 import type { BrowseFile } from "@/types/admin";
 
 // The file list's tags as quiet labels; personal data in amber. Labels, not buttons: they
-// inform and never block (ADR-042, 운하 2026-12-25).
-// 파일 목록 태그를 조용한 라벨로. 개인정보만 호박색. 버튼이 아니라 라벨이다: 알려 줄 뿐
-// 막지 않는다 (ADR-042, 운하 2026-12-25).
+// inform; the api decides who may share a personal-data file (ADR-042, 운하 2027-01-01).
+// 파일 목록 태그를 조용한 라벨로. 개인정보만 호박색. 버튼이 아니라 라벨이다: 알려 줄
+// 뿐이고, 개인정보 파일을 누가 공유할지는 api가 정한다 (ADR-042, 운하 2027-01-01).
 export function TagChips({ tags }: { tags: ShownTag[] }) {
   if (tags.length === 0) return null;
   return (
@@ -74,7 +74,7 @@ export function SharedFilesPicker({
           서버 폴더에서 고르기
         </h2>
         <p className="text-caption text-taupe">
-          파일 목록에 적힌 분류와 표시를 함께 보여 줍니다. 공유할지는 고르는 사람이 정합니다.
+          파일 목록에 적힌 분류와 표시를 함께 보여 줍니다. 개인정보가 든 파일은 회장만 공유할 수 있습니다.
         </p>
       </div>
 
@@ -199,6 +199,8 @@ function PickerFileRow({
           <Check aria-hidden className="size-3.5" />
           공유 중
         </span>
+      ) : file.can_share === false ? (
+        <span className="shrink-0 px-1 text-caption whitespace-nowrap text-taupe">회장만 공유</span>
       ) : (
         <Button
           variant="outline"
