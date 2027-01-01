@@ -17,6 +17,7 @@ import { onlyFeedbackChanged } from "@/lib/chat-scroll";
 import { cn } from "@/lib/utils";
 import { useRole } from "@/lib/role-context";
 import { isExecutive } from "@/lib/roles";
+import { SourceOriginalsProvider } from "@/lib/source-originals";
 import { useChatStream } from "@/lib/use-chat-stream";
 
 export default function ChatPage() {
@@ -245,19 +246,23 @@ export default function ChatPage() {
                 1024px. 질문 말풍선(오른쪽)과 답(왼쪽)이 같은 기둥 안에 있다
                 (운하 2026-12-13: 32인치 화면에서 768px는 좁았다). */}
             <div className="mx-auto w-full max-w-5xl">
-            <MessageList
-              messages={messages}
-              ragLabel={ragLabel}
-              ragStage={ragStage}
-              onRetry={retry}
-              onFeedback={setFeedback}
-              onFeedbackReason={sendFeedbackReason}
-              onCitationFeedback={setCitationFeedback}
-              onFollowUp={(question) => setPrefill({ text: question })}
-              onAcceptOffer={acceptOffer}
-              offerLocked={isStreaming}
-              pick={picking ? { picked, onToggle: togglePicked } : undefined}
-            />
+            {/* A failed me lookup (role null) offers no originals, like a normal member.
+                me 조회가 실패하면(role null) 일반 부원처럼 원본을 내놓지 않는다. */}
+            <SourceOriginalsProvider enabled={role !== null && !member}>
+              <MessageList
+                messages={messages}
+                ragLabel={ragLabel}
+                ragStage={ragStage}
+                onRetry={retry}
+                onFeedback={setFeedback}
+                onFeedbackReason={sendFeedbackReason}
+                onCitationFeedback={setCitationFeedback}
+                onFollowUp={(question) => setPrefill({ text: question })}
+                onAcceptOffer={acceptOffer}
+                offerLocked={isStreaming}
+                pick={picking ? { picked, onToggle: togglePicked } : undefined}
+              />
+            </SourceOriginalsProvider>
             <div ref={scrollAnchorRef} />
             </div>
           </div>
