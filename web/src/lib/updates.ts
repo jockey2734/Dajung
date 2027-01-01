@@ -89,6 +89,11 @@ export const RELEASES: Release[] = [
         kind: "better",
         text: "인사나 가벼운 말에는 자료를 찾지 않고 바로 짧게 답해요.",
       },
+      {
+        kind: "better",
+        audience: "owner",
+        text: "관리자 대화 탭에서 내 대화는 빼고 다른 사람의 대화만 보여 줘요.",
+      },
     ],
   },
   {
