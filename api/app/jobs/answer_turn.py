@@ -22,9 +22,10 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import update
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from api.app.answer_files import named_shared_files
 from api.app.core.config import settings
 from api.app.core.logging import get_logger
 from api.app.core.paid_fallback import (
@@ -36,7 +37,15 @@ from api.app.core.paid_fallback import (
 )
 from api.app.core.pii import mask_pii
 from api.app.core.quota import remaining_today
-from api.app.db.models import ChatSession, Message, ModelRun, RetrievalEvent, User
+from api.app.core.roles import is_executive
+from api.app.db.models import (
+    ChatSession,
+    Message,
+    ModelRun,
+    RetrievalEvent,
+    SharedFile,
+    User,
+)
 from api.app.graph.state import State
 from api.app.llm import usage
 from api.app.llm.chat_backend import provider_of
@@ -297,6 +306,30 @@ async def _relay(
         await feed.put(_sse("citations", {"citations": outcome.citations}))
 
 
+async def _shared_files(
+    turn: Turn, outcome: _Outcome, factory: async_sessionmaker[AsyncSession]
+) -> list[str]:
+    """Ids of the shared files this answer's cited notes name; 집행부 and up only.
+
+    이 답이 인용한 노트에 이름이 적힌 공유 파일의 id. 집행부 이상만.
+    An extra, so a failure leaves the cards out and never the answer.
+    덤이므로 실패하면 카드만 빠지고 답은 남는다.
+    """
+    if not outcome.citations or not outcome.reranked:
+        return []
+    try:
+        async with factory() as session:
+            user = await session.get(User, turn.user_id)
+            if user is None or not is_executive(user.role):
+                return []
+            rows = (await session.execute(select(SharedFile.id, SharedFile.path))).all()
+        shared = {row.id: row.path for row in rows}
+        return [str(i) for i in named_shared_files(outcome.citations, outcome.reranked, shared)]
+    except Exception as exc:
+        log.warning("shared_file_cards_failed", error=str(exc))
+        return []
+
+
 async def _save_answer(
     turn: Turn,
     outcome: _Outcome,
@@ -307,6 +340,7 @@ async def _save_answer(
 
     답변 행을 실행 기록과 함께 완료하고, 오늘 남은 질문 수를 돌려준다.
     """
+    shared_files = await _shared_files(turn, outcome, factory)
     async with factory() as session:
         row = await session.get(Message, turn.message_id)
         chat = await session.get(ChatSession, turn.session_id)
@@ -321,6 +355,12 @@ async def _save_answer(
         }
         if outcome.offer:
             meta["offer"] = outcome.offer
+        if shared_files:
+            # Ids only: the chat reads names from GET /shared-files, so a file no longer
+            # shared loses its card in old answers too.
+            # id만 남긴다: 채팅은 이름을 GET /shared-files에서 읽으므로, 공유를 멈춘 파일은
+            # 지난 답에서도 카드가 사라진다.
+            meta["shared_files"] = shared_files
         row.content = outcome.answer
         row.status = "completed"
         row.meta = meta

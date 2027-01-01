@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { RagProgress } from "@/components/chat/rag-progress";
 import { RoutePill } from "@/components/chat/route-pill";
+import { AnswerFiles } from "@/components/chat/answer-files";
 import { AnswerMarkdown } from "@/components/chat/answer-markdown";
 import { PaidBadge } from "@/components/chat/paid-badge";
 import { SourceChips } from "@/components/chat/source-chips";
@@ -21,6 +22,7 @@ import {
   type RagStage,
   type WebCitation,
 } from "@/lib/chat-types";
+import type { SharedFile } from "@/types/files";
 
 // webapp-spec S27: kind:"web" sources render as an external-link list,
 // visually distinct from doc badges (globe icon, soft background). The
@@ -299,6 +301,7 @@ export function MessageList({
   onAcceptOffer,
   offerLocked = false,
   pick,
+  sharedFiles = [],
 }: {
   messages: ChatMessage[];
   ragLabel?: string | null;
@@ -321,6 +324,9 @@ export function MessageList({
   // 내보낼 메시지를 고르는 동안에만 준다. 메시지마다 체크 칸이 붙고, 답마다 있던 동작
   // (복사, 👍/👎, 후속 질문, 제안)은 비켜 준다.
   pick?: MessagePickControls;
+  // Files 집행부 may download now; answers name them by id.
+  // 집행부가 지금 받을 수 있는 파일. 답은 id로 가리킨다.
+  sharedFiles?: SharedFile[];
 }) {
   // The answer whose "why 👎" box is open; a new 👎 opens it, undoing 👎 closes it.
   // "왜 👎" 상자가 열린 답. 새 👎가 열고, 👎를 취소하면 닫힌다.
@@ -409,6 +415,9 @@ export function MessageList({
               </div>
               {message.status === "done" && (
                 <SourceChips citations={message.citations ?? []} citationFeedback={citationFeedback} />
+              )}
+              {!picking && message.status === "done" && (
+                <AnswerFiles ids={message.sharedFileIds ?? []} files={sharedFiles} />
               )}
               {webCitations.length > 0 && <WebSourceList citations={webCitations} />}
               {!picking &&

@@ -78,6 +78,9 @@ export interface ChatMessage {
   // Follow-up question chips for this answer (운하 결정 2026-12-19).
   // 이 답의 후속 질문 칩 (운하 결정 2026-12-19).
   followUps?: string[];
+  // Shared files named in the notes this answer cites, 집행부 and up (운하 2027-01-01).
+  // 이 답이 인용한 노트에 이름이 적힌 공유 파일, 집행부 이상 (운하 2027-01-01).
+  sharedFileIds?: string[];
 }
 
 // A just-streamed message carries a client-only turn id (see nextTurnId in

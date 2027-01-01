@@ -19,6 +19,7 @@ import { useRole } from "@/lib/role-context";
 import { isExecutive } from "@/lib/roles";
 import { SourceOriginalsProvider } from "@/lib/source-originals";
 import { useChatStream } from "@/lib/use-chat-stream";
+import { useSharedFiles } from "@/lib/use-shared-files";
 
 export default function ChatPage() {
   const {
@@ -49,6 +50,10 @@ export default function ChatPage() {
   // Normal members attach pictures only (ADR-034, 2026-12-10); null (me failed) keeps every type.
   // 일반 부원은 사진만 첨부한다 (ADR-034, 2026-12-10). null(me 실패)은 모든 형식을 둔다.
   const member = role !== null && !isExecutive(role);
+  // Asked only when an answer names a shared file, and again when a new one does.
+  // 답이 공유 파일을 적었을 때만 묻고, 새 답이 적으면 다시 묻는다.
+  const namedFiles = messages.flatMap((message) => message.sharedFileIds ?? []).join(" ");
+  const sharedFiles = useSharedFiles(role !== null && !member && namedFiles !== "", namedFiles);
   const [isDragging, setIsDragging] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [prefill, setPrefill] = useState<{ text: string } | null>(null);
@@ -261,6 +266,7 @@ export default function ChatPage() {
                 onAcceptOffer={acceptOffer}
                 offerLocked={isStreaming}
                 pick={picking ? { picked, onToggle: togglePicked } : undefined}
+                sharedFiles={sharedFiles}
               />
             </SourceOriginalsProvider>
             <div ref={scrollAnchorRef} />
