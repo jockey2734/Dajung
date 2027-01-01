@@ -7,6 +7,7 @@ import {
   ClipboardList,
   Coffee,
   FileText,
+  History,
   Landmark,
   MessageSquare,
   NotebookPen,
@@ -78,11 +79,12 @@ const PAGE_ICONS: Record<string, IconType> = {
   "/chat": MessageSquare,
   "/pantry": Coffee,
   "/files": FileText,
+  "/minutes": ScrollText,
   "/info": ClipboardList,
   "/activities": NotebookPen,
   "/history": Landmark,
   "/guide": BookOpen,
-  "/guide/updates": ScrollText,
+  "/guide/updates": History,
   "/admin": Shield,
 };
 
@@ -96,7 +98,7 @@ function itemId(index: number): string {
   return `quick-nav-item-${index}`;
 }
 
-export function QuickNav({ role }: { role: Role | null }) {
+export function QuickNav({ role, minutes = false }: { role: Role | null; minutes?: boolean }) {
   const router = useRouter();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
@@ -199,7 +201,7 @@ export function QuickNav({ role }: { role: Role | null }) {
     {
       key: "pages",
       label: "페이지",
-      items: quickPages(role, PAGES)
+      items: quickPages(role, PAGES, minutes)
         .filter((page) => filterQuick([page], query, (p) => p.label).length > 0)
         .map((page) => ({
           key: `page:${page.href}`,

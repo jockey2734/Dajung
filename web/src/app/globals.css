@@ -294,6 +294,15 @@
   --ring: #3D5A6C;
   --page-bg: #E8EEF2;
 }
+[data-page="minutes"] {
+  /* 자줏빛 plum (회의록, 2027-01-02; 운하 may retune it): cream on it 8:1 or better.
+     자줏빛 (회의록, 2027-01-02. 색은 운하가 나중에 손본다): 크림 글자 대비 8:1 이상. */
+  --primary: #5B4670;
+  --primary-soft: #E9E2F0;
+  --primary-pressed: #43335A;
+  --ring: #5B4670;
+  --page-bg: #F3EFF6;
+}
 [data-page="info"] {
   /* 홍차 red-brown */
   --primary: #7D3C3A;
@@ -677,6 +686,13 @@
   --primary-pressed: #B0C6D8;
   --ring: #93AEC4;
   --page-bg: #13171B;
+}
+.dark [data-page="minutes"] {
+  --primary: #B7A3CE;
+  --primary-soft: #2C2536;
+  --primary-pressed: #CDBDE0;
+  --ring: #B7A3CE;
+  --page-bg: #17141B;
 }
 .dark [data-page="info"] {
   --primary: #D49C94;

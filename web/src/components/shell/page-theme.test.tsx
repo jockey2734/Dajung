@@ -14,6 +14,8 @@ describe("pageThemeFor", () => {
     ["/pantry", "pantry"],
     ["/files", "files"],
     ["/files/abc", "files"],
+    ["/minutes", "minutes"],
+    ["/minutes/abc", "minutes"],
     ["/info", "info"],
     ["/history", "history"],
     // The hall sits under /history but has its own dark theme.

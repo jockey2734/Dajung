@@ -79,10 +79,18 @@ class MinutesUpdate(_Stripped):
     agenda: list[AgendaItem] | None = Field(default=None, max_length=30)
     attendees: list[Attendee] | None = Field(default=None, max_length=100)
     body: MinutesBody | None = None
+    # The saved_at this edit started from. The page saves by itself, so a page left open
+    # must not write over what someone else saved since. None = do not check.
+    # 이 고침이 시작한 saved_at. 화면이 스스로 저장하므로, 오래 열어 둔 화면이 그 사이 다른
+    # 사람이 저장한 것을 덮으면 안 된다. None이면 확인하지 않는다.
+    base_saved_at: datetime | None = None
 
 
 class MinutesSourceUpdate(BaseModel):
     memo: str = Field(max_length=MEMO_MAX_CHARS)
+    # The memo_rev this edit started from; the memo keeps no history. None = do not check.
+    # 이 고침이 시작한 memo_rev. 메모는 지난 판이 남지 않는다. None이면 확인하지 않는다.
+    base_memo_rev: str | None = Field(default=None, max_length=64)
 
 
 class MinutesListItem(BaseModel):
@@ -119,6 +127,9 @@ class MinutesOut(BaseModel):
     # 원문(메모, 나중에는 전사문과 음성)은 그 학기 명단의 사람만 본다.
     can_see_source: bool
     memo: str | None
+    # Changes when the memo does; sent back with the next memo save.
+    # 메모가 바뀌면 바뀐다. 다음 메모 저장 때 돌려보낸다.
+    memo_rev: str | None
 
 
 class MinutesVersionSummary(BaseModel):

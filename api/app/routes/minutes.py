@@ -20,6 +20,7 @@ semester; otherwise a date edit would hand the source to another semester's rost
 
 from __future__ import annotations
 
+import hashlib
 import uuid
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
@@ -70,9 +71,7 @@ def _require_enabled() -> None:
 # 웹 셸이 페이지를 열 때마다 상태를 물으므로 스위치 밖에 둔다. main.py가 이쪽을 먼저
 # 등록한다. /minutes/status가 /minutes/{id}로 읽히면 안 된다.
 status_router = APIRouter(prefix="/minutes", tags=["minutes"])
-router = APIRouter(
-    prefix="/minutes", tags=["minutes"], dependencies=[Depends(_require_enabled)]
-)
+router = APIRouter(prefix="/minutes", tags=["minutes"], dependencies=[Depends(_require_enabled)])
 
 # Saves by the same person inside this window stay one version, so the page can save
 # as it is typed into without filling the history.
@@ -135,6 +134,18 @@ def _body(raw: store.Body) -> MinutesBody:
         ) from exc
 
 
+def _memo_rev(memo: str) -> str:
+    return hashlib.sha256(memo.encode("utf-8")).hexdigest()[:16]
+
+
+def _changed_elsewhere() -> ApiError:
+    return ApiError(
+        409,
+        "minutes_conflict",
+        "그 사이 다른 곳에서 고친 내용이 있습니다. 새로 불러온 뒤 다시 고쳐 주세요.",
+    )
+
+
 async def _out(
     session: AsyncSession, current: User, row: MeetingMinutes, meta: store.Meta, body: store.Body
 ) -> MinutesOut:
@@ -158,6 +169,7 @@ async def _out(
         updated_at=row.updated_at,
         can_see_source=can_see_source,
         memo=memo,
+        memo_rev=None if memo is None else _memo_rev(memo),
     )
 
 
@@ -326,6 +338,10 @@ async def update_minutes(
 
     after = {**{key: meta[key] for key in _STATE_KEYS}, "body": new_body}
     if after != before:
+        if changes.base_saved_at is not None and changes.base_saved_at != datetime.fromisoformat(
+            str(meta["saved_at"])
+        ):
+            raise _changed_elsewhere()
         now = minutes_now()
         editor = str(current.id)
         recent = now - datetime.fromisoformat(str(meta["saved_at"])) < SAME_VERSION_WINDOW
@@ -367,6 +383,10 @@ async def update_source(
     row = await _row_or_404(session, minutes_id)
     if not await _on_roster(session, current.id, row.semester):
         raise ApiError(403, "minutes_source_forbidden", "원문은 그 학기 집행부만 볼 수 있습니다.")
+    if changes.base_memo_rev is not None:
+        stored = await _archive(store.read_memo, row.semester, row.id.hex)
+        if stored != changes.memo and _memo_rev(stored) != changes.base_memo_rev:
+            raise _changed_elsewhere()
     await _archive(store.write_memo, row.semester, row.id.hex, changes.memo)
     meta, body = await _load(row)
     return await _out(session, current, row, meta, body)

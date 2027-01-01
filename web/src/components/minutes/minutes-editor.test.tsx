@@ -1,0 +1,184 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { RoleProvider } from "@/lib/role-context";
+import type { Role } from "@/types/admin";
+import type { MinutesOut } from "@/types/minutes";
+
+const push = vi.fn();
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
+
+const { MinutesEditor } = await import("./minutes-editor");
+
+const DOC: MinutesOut = {
+  id: "m1",
+  meeting_date: "2027-01-09",
+  semester: "2026-2",
+  kind: "regular",
+  title: "2027-01-09 정기 회의",
+  status: "draft",
+  agenda: [],
+  attendees: [],
+  body: { content: [], todos: [], etc: [] },
+  version: 1,
+  saved_at: "2027-01-09T05:02:00.123456Z",
+  saved_by_name: "테스트",
+  created_at: "2027-01-09T05:02:00Z",
+  updated_at: "2027-01-09T05:02:00Z",
+  can_see_source: true,
+  memo: "",
+  memo_rev: "rev-0",
+};
+const ROSTER = {
+  semester: "2026-2",
+  on_roster: true,
+  members: [
+    { name: "테스트일", department: "회장단", position: "회장" },
+    { name: "테스트이", department: "기획부", position: "부장" },
+  ],
+};
+
+let sent: { url: string; method: string; body: Record<string, unknown> }[] = [];
+let answer: (url: string) => Response | null = () => null;
+
+function open(doc: Partial<MinutesOut> = {}, role: Role = "staff") {
+  let current = { ...DOC, ...doc };
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method) {
+        const body = init.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {};
+        sent.push({ url, method: init.method, body });
+        const special = answer(url);
+        if (special) return special;
+        if (init.method === "DELETE") return new Response(null, { status: 204 });
+        current = { ...current, ...body, saved_at: `2027-01-09T05:0${3 + sent.length}:00Z`, memo_rev: `rev-${sent.length}` };
+        return Response.json(current);
+      }
+      return Response.json(url.includes("/roster") ? ROSTER : current);
+    }),
+  );
+  return render(
+    <RoleProvider role={role}>
+      <MinutesEditor id="m1" />
+    </RoleProvider>,
+  );
+}
+
+const saved = () => waitFor(() => expect(screen.getByText(/^저장됨/)).toBeInTheDocument(), { timeout: 3000 });
+
+beforeEach(() => {
+  sent = [];
+  answer = () => null;
+  push.mockReset();
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe("MinutesEditor", () => {
+  it("saves a typed line by itself, with the time it started from", async () => {
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: "내용 더하기" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "회의내용 1" }), { target: { value: "모집은 2월" } });
+    expect(screen.getByRole("status")).toHaveTextContent("저장 중…");
+    await waitFor(() => expect(sent).toHaveLength(1), { timeout: 3000 });
+    expect(sent[0]).toMatchObject({ url: "/api/minutes/m1", method: "PATCH" });
+    expect(sent[0].body).toEqual({
+      base_saved_at: DOC.saved_at,
+      body: { content: [{ text: "모집은 2월", evidence: null, by_ai: false }], todos: [], etc: [] },
+    });
+    await saved();
+  });
+
+  it("starts a row on Enter, not while a syllable is being composed, and removes an empty one", async () => {
+    open({ body: { content: [{ text: "첫 줄", evidence: null, by_ai: false }], todos: [], etc: [] } });
+    const first = await screen.findByRole("textbox", { name: "회의내용 1" });
+    fireEvent.keyDown(first, { key: "Enter", isComposing: true });
+    expect(screen.queryByRole("textbox", { name: "회의내용 2" })).not.toBeInTheDocument();
+    fireEvent.keyDown(first, { key: "Enter" });
+    const second = await screen.findByRole("textbox", { name: "회의내용 2" });
+    expect(second).toHaveFocus();
+    fireEvent.keyDown(second, { key: "Backspace" });
+    expect(screen.queryByRole("textbox", { name: "회의내용 2" })).not.toBeInTheDocument();
+    expect(first).toHaveFocus();
+  });
+
+  it("splits a pasted list into rows", async () => {
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: "할 일 더하기" }));
+    fireEvent.paste(screen.getByRole("textbox", { name: "할 일 1" }), {
+      clipboardData: { getData: () => "- 하나\n- 둘\n\n셋" },
+    });
+    const list = screen.getByRole("list", { name: "할 일" });
+    expect(within(list).getAllByRole("textbox").map((box) => (box as HTMLTextAreaElement).value)).toEqual(["하나", "둘", "셋"]);
+  });
+
+  it("checks attendance from the roster and shows it in the minutes", async () => {
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: "전원" }));
+    expect(screen.getByText("출석 2/2")).toBeInTheDocument();
+    expect(screen.getByText("테스트일, 테스트이")).toBeInTheDocument();
+    await waitFor(() => expect(sent[0]?.body.attendees).toEqual(ROSTER.members.map(({ name, department, position }) => ({ name, department, position }))), { timeout: 3000 });
+  });
+
+  it("keeps an automatic title in step with the date and the kind", async () => {
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: "긴급 회의" }));
+    expect(screen.getByRole("textbox", { name: "회의 제목" })).toHaveValue("2027-01-09 긴급 회의");
+    fireEvent.change(screen.getByLabelText("회의 날짜"), { target: { value: "2027-03-02" } });
+    expect(screen.getByRole("alert")).toHaveTextContent("2026-2학기");
+  });
+
+  it("stops saving on a conflict and offers to load again", async () => {
+    answer = () =>
+      Response.json({ error: { code: "minutes_conflict", message: "그 사이 다른 곳에서 고쳤습니다." } }, { status: 409 });
+    open();
+    fireEvent.change(await screen.findByRole("textbox", { name: "회의 메모" }), { target: { value: "메모" } });
+    expect(await screen.findByRole("button", { name: "새로 불러오기" }, { timeout: 3000 })).toBeInTheDocument();
+    expect(sent[0]).toMatchObject({ url: "/api/minutes/m1/source", body: { memo: "메모", base_memo_rev: "rev-0" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "회의 메모" }), { target: { value: "메모 더" } });
+    await new Promise((resolve) => setTimeout(resolve, 1200));
+    expect(sent).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "새로 불러오기" }));
+    await saved();
+    expect(screen.getByRole("textbox", { name: "회의 메모" })).toHaveValue("");
+  });
+
+  it("keeps the text after a failed save and sends it again", async () => {
+    answer = () => new Response("bad gateway", { status: 502 });
+    open();
+    fireEvent.change(await screen.findByRole("textbox", { name: "회의 메모" }), { target: { value: "메모" } });
+    const retry = await screen.findByRole("button", { name: "다시 저장" }, { timeout: 3000 });
+    answer = () => null;
+    fireEvent.click(retry);
+    await saved();
+    expect(screen.getByRole("textbox", { name: "회의 메모" })).toHaveValue("메모");
+    expect(sent).toHaveLength(2);
+  });
+
+  it("sends what is left when the page is left before the pause is over", async () => {
+    const { unmount } = open();
+    fireEvent.change(await screen.findByRole("textbox", { name: "회의 메모" }), { target: { value: "급한 메모" } });
+    unmount();
+    await waitFor(() => expect(sent[0]?.body.memo).toBe("급한 메모"));
+  });
+
+  it("shows no memo box to someone off that semester's roster", async () => {
+    open({ can_see_source: false, memo: null, memo_rev: null });
+    expect(await screen.findByText(/원문은 2026-2학기 집행부만 볼 수 있어요/)).toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: "회의 메모" })).not.toBeInTheDocument();
+  });
+
+  it("lets only 운영자 and 회장 delete", async () => {
+    open();
+    await screen.findByText(/^저장됨/);
+    expect(screen.queryByRole("button", { name: "회의록 지우기" })).not.toBeInTheDocument();
+    cleanup();
+    open({}, "president");
+    fireEvent.click(await screen.findByRole("button", { name: "회의록 지우기" }));
+    fireEvent.click(screen.getByRole("button", { name: "지우기" }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/minutes"));
+    expect(sent).toEqual([{ url: "/api/minutes/m1", method: "DELETE", body: {} }]);
+  });
+});

@@ -407,3 +407,45 @@ async def test_the_switch_off_hides_every_route(
     kept = (await client.get(f"/minutes/{made}", headers=listed)).json()
     assert kept["title"] == "2027-01-09 정기 회의"
     assert (_folder(archive, made) / "meta.json").exists()
+
+
+async def test_a_page_left_open_cannot_write_over_a_newer_save(
+    api_harness: ApiHarness, clock: dict[str, datetime]
+) -> None:
+    client, factory, _ = api_harness
+    first = await _account(factory, "staff-first", roster=("2026-2",))
+    second = await _account(factory, "staff-second", roster=("2026-2",))
+    opened = (await client.post("/minutes", headers=first, json=MEETING)).json()
+    url = f"/minutes/{opened['id']}"
+
+    clock["at"] = START + timedelta(minutes=1)
+    base = {"base_saved_at": opened["saved_at"]}
+    newer = await client.patch(url, headers=second, json={"agenda": ["둘째"], **base})
+    assert newer.status_code == 200
+
+    stale = await client.patch(url, headers=first, json={"agenda": ["첫째"], **base})
+    assert stale.status_code == 409
+    assert stale.json()["error"]["code"] == "minutes_conflict"
+    assert (await client.get(url, headers=first)).json()["agenda"] == ["둘째"]
+
+    fresh = {"agenda": ["첫째"], "base_saved_at": newer.json()["saved_at"]}
+    assert (await client.patch(url, headers=first, json=fresh)).status_code == 200
+
+
+async def test_the_memo_refuses_a_stale_save(api_harness: ApiHarness) -> None:
+    client, factory, _ = api_harness
+    first = await _account(factory, "staff-memo-1", roster=("2026-2",))
+    second = await _account(factory, "staff-memo-2", roster=("2026-2",))
+    opened = (await client.post("/minutes", headers=first, json=MEETING)).json()
+    url = f"/minutes/{opened['id']}/source"
+    base = {"base_memo_rev": opened["memo_rev"]}
+
+    assert (await client.patch(url, headers=second, json={"memo": "둘째", **base})).json()[
+        "memo"
+    ] == "둘째"
+    stale = await client.patch(url, headers=first, json={"memo": "첫째", **base})
+    assert stale.status_code == 409
+    # The same text again is not a conflict: a retry after a lost answer must pass.
+    # 같은 글을 다시 보내는 것은 충돌이 아니다. 답을 못 받은 뒤의 재시도는 통과해야 한다.
+    again = await client.patch(url, headers=first, json={"memo": "둘째", **base})
+    assert again.status_code == 200

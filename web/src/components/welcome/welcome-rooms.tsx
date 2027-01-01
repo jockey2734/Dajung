@@ -17,6 +17,7 @@ export const ROOM_LINES: Record<RoomHref, string> = {
   "/chat": "다정 자료를 읽고 답하는 AI에게 물어보기",
   "/pantry": "동아리에 있는 차와 남은 양 보기",
   "/files": "동아리 문서 모아 보기",
+  "/minutes": "회의를 적고 할 일 챙기기",
   "/info": "집행부가 정리한 동아리 정보",
   "/activities": "지금까지 한 활동 기록",
   "/history": "다정이 걸어온 길",
@@ -27,8 +28,8 @@ export const ROOM_LINES: Record<RoomHref, string> = {
  *
  * 이 역할이 열 수 있는 방들. 위 막대와 같은 순서.
  */
-export function welcomeRooms(role: Role | null) {
-  return PAGES.filter(({ href }) => showsPage(role, href));
+export function welcomeRooms(role: Role | null, minutes = false) {
+  return PAGES.filter(({ href }) => showsPage(role, href, minutes));
 }
 
 /**
@@ -39,8 +40,16 @@ export function welcomeRooms(role: Role | null) {
  * 방 둘러보기 (운하 브리프, 2026-12-23): 이 부원이 열 수 있는 방마다 그 페이지의 차 색
  * 타일 하나, 누르면 바로 들어간다. 스크롤한 사람을 위해 들어가기를 한 번 더 둔다.
  */
-export function WelcomeRooms({ role, id }: { role: Role | null; id: string }) {
-  const rooms = welcomeRooms(role);
+export function WelcomeRooms({
+  role,
+  id,
+  minutes = false,
+}: {
+  role: Role | null;
+  id: string;
+  minutes?: boolean;
+}) {
+  const rooms = welcomeRooms(role, minutes);
   // Four tiles sit 2 by 2 even on wide screens, so the grid never leaves a lone tile.
   // 타일이 넷이면 넓은 화면에서도 2×2로 두어 외톨이 타일이 생기지 않게 한다.
   const few = rooms.length <= 4;

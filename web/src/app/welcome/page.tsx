@@ -4,6 +4,7 @@ import { WelcomeHero } from "@/components/welcome/welcome-hero";
 import { WelcomeRooms } from "@/components/welcome/welcome-rooms";
 import { resolveAppGate } from "@/lib/admin-access";
 import { getMe } from "@/lib/server-me";
+import { getMinutesEnabled } from "@/lib/server-minutes";
 
 // Members only (middleware), and never listed by search engines (운하, 2026-12-23).
 // 부원 전용(미들웨어)이고, 검색엔진에 올리지 않는다 (운하, 2026-12-23).
@@ -20,11 +21,13 @@ export default async function WelcomePage() {
   const me = await getMe();
   const gate = resolveAppGate(me);
   if (gate) redirect(gate);
+  const role = me?.role ?? null;
+  const minutes = await getMinutesEnabled(role);
 
   return (
     <main className="min-h-dvh bg-room">
       <WelcomeHero roomsId="rooms" />
-      <WelcomeRooms role={me?.role ?? null} id="rooms" />
+      <WelcomeRooms role={role} id="rooms" minutes={minutes} />
     </main>
   );
 }
