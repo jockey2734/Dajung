@@ -193,14 +193,16 @@ async def chat_stream(
     graph: GraphDep,
     factory: SessionFactoryDep,
 ) -> EventSourceResponse:
-    # Normal members search the curated tea/coffee/equipment/club-basics notes only,
-    # skipping the router and handover search; web becomes a plain answer (ADR-034).
-    # 일반 부원은 차·커피·도구·동아리 기본 정보 노트만 검색한다. 라우터·인수인계 검색은
-    # 건너뛰고, 웹은 일반 답이 된다 (ADR-034 개정).
+    # Normal members search the curated tea/coffee/equipment/club-basics notes only, and
+    # web becomes a plain answer (ADR-034). Their questions pass the router like
+    # everyone's (운하 2027-01-01): a route a member sends is never taken as a choice,
+    # and the router turns a handover result into a knowledge search.
+    # 일반 부원은 차·커피·도구·동아리 기본 정보 노트만 검색하고, 웹은 일반 답이 된다
+    # (ADR-034). 부원의 질문도 다른 사람처럼 라우터를 지난다 (운하 2027-01-01). 부원이
+    # 보낸 라우트는 선택으로 치지 않고, 라우터는 인수인계 결과를 지식 검색으로 바꾼다.
     if current.role == MEMBER:
-        rag = body.mode == "rag"
         body = body.model_copy(
-            update={"mode": "rag" if rag else "plain", "route": "knowledge" if rag else "auto"}
+            update={"mode": "rag" if body.mode == "rag" else "plain", "route": "auto"}
         )
     # A bare greeting or thanks gets a short plain reply, not a document search (2026-12-09).
     # 인사·감사만 있으면 자료 검색 대신 짧은 일반 답 (2026-12-09).

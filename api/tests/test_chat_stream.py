@@ -933,14 +933,15 @@ async def test_without_a_key_failures_stay_local(
     assert "paid_until" not in next(d for e, d in third if e == "done")
 
 
-async def test_member_questions_search_curated_knowledge_only(
+async def test_member_questions_pass_the_router_whatever_route_was_sent(
     api_harness: ApiHarness, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # Members skip the router and handover search: every RAG turn is a knowledge search,
-    # which the permission filter limits to curated tea/coffee/equipment notes
-    # (ADR-034 amendment, 2026-12-09).
-    # 일반 부원은 라우터·인수인계 검색을 건너뛴다: RAG 턴은 늘 지식 검색이고, 권한 필터가
-    # 차·커피·도구 정리 노트로 좁힌다 (ADR-034 개정, 2026-12-09).
+    # A member's RAG turn goes to the router with no route picked (운하 2027-01-01), even
+    # when the request names one: members have no route to choose. What a member may
+    # read is still the curated notes, by the permission filter (ADR-034).
+    # 부원의 RAG 턴은 고른 라우트 없이 라우터로 간다 (운하 2027-01-01). 요청에 라우트가
+    # 적혀 있어도 같다. 부원은 라우트를 고를 수 없다. 부원이 읽을 수 있는 것은 여전히
+    # 권한 필터가 정한 정리 노트다 (ADR-034).
     client, factory, app = api_harness
     monkeypatch.setattr(chat_mod, "_qdrant_ready", lambda: True)
     _, headers = await _seed_user(factory, role="member")
@@ -954,7 +955,8 @@ async def test_member_questions_search_curated_knowledge_only(
 
     assert response.status_code == 200
     assert states[0]["mode"] == "rag"
-    assert states[0]["forced_route"] == "knowledge_query"
+    assert states[0]["forced_route"] is None
+    assert states[0]["user"]["role"] == "member"
     answers = await _answers(factory)
     assert answers[0].meta["route"] == "knowledge_query"
 
