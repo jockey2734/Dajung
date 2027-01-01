@@ -88,7 +88,7 @@ def test_title_date_and_speakers_come_in_conversation_order() -> None:
         texts.index("나")
         < texts.index("회비 얼마야?")
         < texts.index("다정 AI")
-        < texts.index("학기당 2만원입니다 [1]")
+        < texts.index("학기당 2만원입니다")
     )
 
 
@@ -142,12 +142,35 @@ def test_answer_markdown_becomes_word_formatting() -> None:
     assert all(run.bold for cell in table.rows[0].cells for run in cell.paragraphs[0].runs)
     assert table.cell(1, 1).paragraphs[0].alignment == WD_ALIGN_PARAGRAPH.RIGHT
 
-    # The citation number stays; none of the Markdown marks do.
-    # 인용 번호는 남고 Markdown 표시는 하나도 남지 않는다.
+    # Neither the citation number nor any of the Markdown marks is left.
+    # 인용 번호도 Markdown 표시도 남지 않는다.
     whole = "\n".join(texts)
-    assert "우립니다 [1]." in whole
-    for mark in ("**", "~~", "`", "# ", "|", "> "):
+    assert "95℃로 우립니다. 천천히" in whole
+    for mark in ("[1]", "**", "~~", "`", "# ", "|", "> "):
         assert mark not in whole
+
+
+def test_citation_numbers_are_left_out_of_answers_only() -> None:
+    # 운하, 2027-01-01: a Word file shows no [n]; outside the chat it points nowhere.
+    # 운하 2027-01-01: Word 파일에는 [n]이 보이지 않는다. 채팅 밖에서는 가리키는 것이 없다.
+    answer = (
+        "회비는 **2만원**입니다 [1][2]. 개강 첫 주에 냅니다 [3] [4]\n\n"
+        "[5] 맨 앞에 붙은 번호도 뺍니다.\n\n"
+        "- 목록 안 [6]\n\n"
+        "`rows[0]`과 아래 코드는 그대로입니다.\n\n"
+        "```\nvalue = rows[1]\n```\n\n"
+        "| 항목 | 값 |\n|---|---|\n| 회비 [7] | [8] |\n"
+    )
+    document = _build(ExportTurn(True, "[1]번 자료가 뭐야?"), ExportTurn(False, answer))
+
+    texts = _texts(document)
+    assert "[1]번 자료가 뭐야?" in texts
+    assert "회비는 2만원입니다. 개강 첫 주에 냅니다" in texts
+    assert "맨 앞에 붙은 번호도 뺍니다." in texts
+    assert "•\t목록 안" in texts
+    assert "rows[0]과 아래 코드는 그대로입니다." in texts
+    assert "value = rows[1]" in texts
+    assert [cell.text for cell in document.tables[0].rows[1].cells] == ["회비", ""]
 
 
 def test_bold_left_as_marks_is_fixed_only_next_to_korean() -> None:
@@ -280,7 +303,7 @@ async def test_picked_messages_download_as_a_word_file(api_harness: ApiHarness) 
     document = _open(response.content)
     texts = _texts(document)
     assert _texts(document, "Title") == ["회비 이야기"]
-    assert "학기당 2만원입니다 [1]" in texts
+    assert "학기당 2만원입니다" in texts
     # Not picked, so not in the file; and source names never leave, in any part.
     # 고르지 않았으니 파일에 없다. 자료 이름은 파일의 어느 부분으로도 나가지 않는다.
     assert "회비 얼마야?" not in texts
@@ -301,7 +324,7 @@ async def test_whole_conversations_download_as_a_word_file(api_harness: ApiHarne
     assert one.headers["content-type"] == DOCX_MEDIA_TYPE
     assert re.search(r'filename="chat-\d{4}-\d{2}-\d{2}\.docx"', one.headers["content-disposition"])
     texts = _texts(_open(one.content))
-    assert texts.index("회비 얼마야?") < texts.index("학기당 2만원입니다 [1]")
+    assert texts.index("회비 얼마야?") < texts.index("학기당 2만원입니다")
     assert "실패한 답" not in texts
 
 

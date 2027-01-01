@@ -2,16 +2,19 @@
 
 내 대화의 Word(.docx) 내보내기 (운하 결정 2027-01-01).
 
-The file carries what the Markdown export carries: title, export date, then my and
-AI turns, with citation markers kept as numbers and no source names. Answers are
-Markdown, so their headings, emphasis, lists, tables, code, quotes, and links become
-Word formatting; my own questions go in as typed, like the chat shows them. Fonts are
-named, not embedded, so the reader's computer draws them.
+The file carries the turns the Markdown export carries: title, export date, then my
+and AI turns, with no source names. Unlike the Markdown file it leaves the citation
+numbers out of the answers as well (운하 2027-01-01): a `[3]` points at nothing once
+the answer is outside the chat. Answers are Markdown, so their headings, emphasis,
+lists, tables, code, quotes, and links become Word formatting; my own questions go in
+as typed, like the chat shows them. Fonts are named, not embedded, so the reader's
+computer draws them.
 
-파일에는 Markdown 내보내기와 같은 것이 담긴다: 제목, 내보낸 날, 그다음 나와 AI의 턴.
-인용 marker는 번호로 남고 자료 이름은 없다. 답은 Markdown이라 제목·강조·목록·표·코드·
-인용·링크를 Word 서식으로 바꾸고, 내 질문은 채팅 화면처럼 쓴 그대로 넣는다. 글꼴은
-파일에 넣지 않고 이름만 적어, 읽는 사람 컴퓨터의 글꼴로 그려진다.
+파일에는 Markdown 내보내기와 같은 턴이 담긴다: 제목, 내보낸 날, 그다음 나와 AI의 턴.
+자료 이름은 없다. Markdown 파일과 달리 답의 인용 번호도 뺀다 (운하 2027-01-01). 답이
+채팅 밖으로 나가면 `[3]`이 가리키는 것이 없기 때문이다. 답은 Markdown이라 제목·강조·
+목록·표·코드·인용·링크를 Word 서식으로 바꾸고, 내 질문은 채팅 화면처럼 쓴 그대로 넣는다.
+글꼴은 파일에 넣지 않고 이름만 적어, 읽는 사람 컴퓨터의 글꼴로 그려진다.
 """
 
 from __future__ import annotations
@@ -62,6 +65,14 @@ BULLETS = ("•", "◦", "▪")
 # Characters XML 1.0 cannot hold; lxml refuses a string that has one.
 # XML 1.0에 담을 수 없는 글자. 하나라도 있으면 lxml이 문자열을 거부한다.
 _XML_ILLEGAL = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]")
+
+# A citation number in an answer, with the spaces before it: "입니다 [1][2]." reads
+# "입니다." once they are gone. Every `[n]` in a stored answer is a citation marker
+# (cite.py removes the ones without a source), and code is never searched.
+# 답 안의 인용 번호와 그 앞의 빈칸. 지우고 나면 "입니다 [1][2]."가 "입니다."로 읽힌다.
+# 저장된 답의 `[n]`은 모두 인용 marker이고(출처 없는 것은 cite.py가 지운다), 코드 안은
+# 찾지 않는다.
+_CITATION = re.compile(r"[ \t]*(?:\[\d{1,3}\][ \t]*)*\[\d{1,3}\]")
 
 # Emphasis the CommonMark rules leave as literal marks: `**95℃**로` closes after a
 # symbol and before a particle, which the rules do not count as a closing. The chat
@@ -315,6 +326,11 @@ class _Writer:
         self.markdown = MarkdownIt("commonmark", {"html": False}).enable(["table", "strikethrough"])
         self.last: Paragraph | None = None
         self.after_table = False
+        # True until a line gets its first text: a citation taken from the very
+        # start must not leave its space behind.
+        # 줄에 첫 글자가 들어갈 때까지 True다. 맨 앞의 인용 번호를 지운 자리에 빈칸이
+        # 남지 않게 한다.
+        self.line_start = True
 
     # ── Paragraphs ──────────────────────────────────────────────────────────
     def _add(self, style: str | None = None) -> Paragraph:
@@ -325,6 +341,7 @@ class _Writer:
             paragraph.paragraph_format.space_before = Pt(8)
             self.after_table = False
         self.last = paragraph
+        self.line_start = True
         return paragraph
 
     def _paragraph(self, where: _Block, marker: str | None = None) -> Paragraph:
@@ -349,8 +366,11 @@ class _Writer:
 
     def _run(self, paragraph: Paragraph, text: str, look: _Inline, link: Any = None) -> None:
         text = _clean(text)
+        if self.line_start:
+            text = text.lstrip(" \t")
         if not text:
             return
+        self.line_start = False
         run = paragraph.add_run(text)
         if look.bold:
             run.bold = True
@@ -376,7 +396,7 @@ class _Writer:
         for node in nodes:
             kind = node.type
             if kind == "text":
-                for text, bold, strike in _loose_emphasis(node.content):
+                for text, bold, strike in _loose_emphasis(_CITATION.sub("", node.content)):
                     piece = replace(look, bold=look.bold or bold, strike=look.strike or strike)
                     self._run(paragraph, text, piece, link)
             elif kind == "strong":
@@ -481,6 +501,7 @@ class _Writer:
                 elif "center" in align:
                     paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
                 header = cell_node.type == "th"
+                self.line_start = True
                 self._inline(paragraph, _inline_children(cell_node), _Inline(bold=header))
                 if header:
                     cell_properties: Any = cell._tc.get_or_add_tcPr()
