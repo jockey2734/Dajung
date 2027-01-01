@@ -21,10 +21,12 @@ from html import escape
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends
+from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sse_starlette.sse import EventSourceResponse
 
+from api.app import created_files
 from api.app.core.config import settings
 from api.app.core.deps import CurrentUser, SessionDep
 from api.app.core.errors import ApiError
@@ -137,6 +139,37 @@ async def _load_history(
     return truncate_history(
         [{"role": str(row.role), "content": str(row.content)} for row in reversed(rows)]
     )
+
+
+async def _load_previous_document(
+    session: Any, session_id: uuid.UUID, before_sequence_no: int
+) -> dict[str, Any] | None:
+    """The file made most recently in this chat, as a change request needs it.
+
+    이 대화에서 가장 최근에 만든 파일을, 고쳐 달라는 요청에 필요한 만큼.
+    `fresh` is True when it was the last answer: only then may a message that names
+    no file ("표 하나 추가해서 다시") be a create request (운하 2027-01-01).
+    `fresh`는 그 파일이 바로 앞 답이었을 때 True다. 그때만 파일을 가리키지 않는 말("표 하나
+    추가해서 다시")이 제작 요청이 될 수 있다 (운하 2027-01-01).
+    """
+    result = await session.execute(
+        select(Message.meta)
+        .where(
+            Message.session_id == session_id,
+            Message.sequence_no < before_sequence_no,
+            Message.role == "assistant",
+            Message.status == "completed",
+            Message.deleted_at.is_(None),
+        )
+        .order_by(Message.sequence_no.desc())
+        .limit(settings.history_max_messages)
+    )
+    for index, meta in enumerate(result.scalars()):
+        record = meta.get("created_file") if isinstance(meta, dict) else None
+        if isinstance(record, dict):
+            previous = await run_in_threadpool(created_files.load_previous, record)
+            return {**previous, "fresh": index == 0} if previous is not None else None
+    return None
 
 
 async def _ensure_not_answering(session: Any, session_id: uuid.UUID) -> None:
@@ -287,6 +320,7 @@ async def chat_stream(
     # 이 대화의 새 질문은 후속 질문 칩 생성을 취소한다.
     await cancel_follow_ups(chat.id)
     history = await _load_history(session, chat.id, user_seq)
+    previous_document = await _load_previous_document(session, chat.id, user_seq)
 
     attachment_context = _attachment_context(attachments)
     graph_query = f"{body.query}\n\n{attachment_context}" if attachment_context else body.query
@@ -300,6 +334,7 @@ async def chat_stream(
         # 비어 있어도 매 턴 넣는다: 아니면 세션의 그래프 체크포인트가 직전 턴 값을 남긴다.
         "user_memory": user_memory,
         "history": history,
+        "previous_document": previous_document,
         "forced_route": (
             Route(f"{body.route}_query") if body.mode == "rag" and body.route != "auto" else None
         ),

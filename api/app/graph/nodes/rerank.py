@@ -16,6 +16,7 @@ from api.app.graph.condense import standalone_question
 from api.app.graph.followup import followup_search_text
 from api.app.graph.state import Route, State
 from api.app.rag.clock_words import with_clock_words
+from api.app.rag.file_request import without_file_phrase
 from api.app.rag.minutes_question import asks_for_minutes
 from api.app.rag.rerank_text import strip_request_phrase
 from api.app.rag.reranker import rerank
@@ -27,6 +28,7 @@ _RETRIEVE_FOR = {
 _GENERATE_FOR = {
     Route.HANDOVER_QUERY: "generate_handover",
     Route.KNOWLEDGE_QUERY: "generate",
+    Route.CREATE_REQUEST: "generate_document",
 }
 
 
@@ -43,6 +45,11 @@ def rerank_node(state: State) -> dict[str, Any]:
     # 검색을 넓히지만 리랭크 점수를 끌어내리고(실측, 설계 PR 3 후속), `query`에는 첨부
     # 블록이 붙을 수 있다.
     question = state.get("question") or state["query"]
+    route = state["route"]
+    if route == Route.CREATE_REQUEST:
+        # The closing "… 워드로 만들어줘" is about the file, not about what to find.
+        # 끝의 "… 워드로 만들어줘"는 찾을 내용이 아니라 파일에 대한 말이다.
+        question = without_file_phrase(question)
     # On the follow-up retry, score against what was searched: the earlier question too.
     # 후속 재시도에서는 검색한 문장(앞 질문 포함)으로 점수를 매긴다.
     scored = state.get("followup_query") or question
@@ -56,7 +63,6 @@ def rerank_node(state: State) -> dict[str, Any]:
         minutes_first=asks_for_minutes(question),
     )
     retries = state.get("retries", 0)
-    route = state["route"]
 
     # The best score, not the first: minutes put first may score below the rest.
     # 첫 번째가 아니라 가장 높은 점수: 앞에 둔 회의록은 나머지보다 낮을 수 있다.
@@ -71,6 +77,17 @@ def rerank_node(state: State) -> dict[str, Any]:
                 "retries": retries + 1,
                 "route_after": _RETRIEVE_FOR.get(route, "retrieve_knowledge"),
                 **retry,
+            }
+        if route == Route.CREATE_REQUEST:
+            # No material: the document is written from the request and the
+            # earlier conversation alone, so what scored low is not handed on
+            # (운하 2027-01-01).
+            # 자료 없음: 문서는 요청과 앞 대화만으로 쓴다. 점수가 낮은 자료는 넘기지
+            # 않는다 (운하 2027-01-01).
+            return {
+                "reranked": [],
+                "rerank_borderline": False,
+                "route_after": "generate_document",
             }
         if route in _GENERATE_FOR:
             return {"reranked": reranked, "route_after": "offer_web"}

@@ -6,6 +6,7 @@ import { storedSessionId, storeSessionId } from "@/lib/active-session";
 import { readChatSSEStream } from "@/lib/sse-parser";
 import type { AttachmentChip, ChatMessage, Citation, FallbackMode, RagStage, SessionSummary } from "@/lib/chat-types";
 import { STAGE_LABELS, isPersistedMessageId, isRagStage } from "@/lib/chat-types";
+import { toCreatedFile } from "@/lib/created-file";
 
 // Mode turns skip router/rerank so no route event and no per-stage status
 // updates arrive (webapp-spec S27 stream-contract note) — show one fixed
@@ -69,6 +70,7 @@ interface SessionDetailApiResponse {
       stage?: string;
       paid_until?: string;
       followups?: string[];
+      created_file?: unknown;
       shared_files?: string[];
     };
     created_at: string;
@@ -92,7 +94,7 @@ function normalizeTimestamp(value: string): string | undefined {
 
 type ApiMessage = SessionDetailApiResponse["messages"][number];
 
-function mapSessionMessages(messages: ApiMessage[]): ChatMessage[] {
+function mapSessionMessages(messages: ApiMessage[], sessionId: string): ChatMessage[] {
   return messages.map((m, index) => {
     const base: ChatMessage = {
       id: m.id,
@@ -109,6 +111,7 @@ function mapSessionMessages(messages: ApiMessage[]): ChatMessage[] {
       sharedFileIds: m.metadata.shared_files,
       createdAt: normalizeTimestamp(m.created_at),
       paidUntil: m.metadata.paid_until,
+      createdFile: toCreatedFile(m.metadata.created_file, sessionId, m.id),
     };
     if (m.role === "user") return base;
     if (m.status === "streaming") return { ...base, status: "streaming" };
@@ -244,7 +247,7 @@ export function useChatStream() {
   // Show a loaded chat; returns whether its last answer is still being written.
   // 불러온 대화를 보여 준다. 마지막 답을 아직 쓰는 중인지 돌려준다.
   const showSession = useCallback((body: SessionDetailApiResponse) => {
-    setMessages(mapSessionMessages(body.messages));
+    setMessages(mapSessionMessages(body.messages, body.id));
     const progress = restoredProgress(body.messages);
     setRagLabel(progress?.label ?? null);
     setRagStage(progress?.stage ?? null);
@@ -322,7 +325,7 @@ export function useChatStream() {
       if (!res.ok) return null;
       const body = (await res.json()) as SessionDetailApiResponse;
       if (activeSessionIdRef.current !== sessionId) return null;
-      const refreshed = mapSessionMessages(body.messages);
+      const refreshed = mapSessionMessages(body.messages, body.id);
       setMessages((prev) => {
         const next = [...refreshed];
         // The offer buttons are live-stream-only (webapp-spec S27), so
@@ -572,6 +575,15 @@ export function useChatStream() {
               break;
             case "citations":
               patchAssistant({ citations: event.citations });
+              break;
+            case "file":
+              // The card shows as soon as the file is saved; the reload after
+              // `done` brings the same record from the message metadata.
+              // 파일이 저장되면 바로 카드가 보인다. `done` 뒤의 다시 읽기는 메시지
+              // metadata에서 같은 기록을 가져온다.
+              patchAssistant({
+                createdFile: toCreatedFile(event.file, event.session_id, event.message_id),
+              });
               break;
             case "done":
               patchAssistant({ status: "done", offer: event.offer, paidUntil: event.paid_until });

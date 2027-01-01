@@ -22,6 +22,12 @@ from api.app.graph.followup import followup_search_text
 from api.app.graph.history import latest_user_question
 from api.app.graph.state import Route, State
 from api.app.llm import local_llm
+from api.app.rag.file_request import (
+    asks_to_change,
+    file_format_of,
+    keyword_create,
+    names_a_file,
+)
 
 log = get_logger(__name__)
 
@@ -33,7 +39,8 @@ _JSON_BLOB = re.compile(r"\{.*\}", re.DOTALL)
 _HANDOVER_HINT = re.compile(r"인수인계|물려받|신임|처음 맡")
 ROUTER_PROMPT = """다음 사용자 질문을 분류하고, 인수인계 질문이면 힌트를 추출하세요.
 JSON 형식으로 응답:
-{{"route": "knowledge_query" | "handover_query" | "unclear",
+{{"route": "knowledge_query" | "handover_query" | "create_request" | "unclear",
+ "file_format": null | "docx" | "pdf",
  "role_hint": null | "president" | "treasurer" | "seminar_lead" | "general",
  "semester_hint": null | "YYYY-N",
  "topic_hint": null | "recruitment" | "budget" | "seminar" | "inventory" | "union_document"}}
@@ -44,7 +51,13 @@ JSON 형식으로 응답:
   (예: "지금 운영진 누구야", "27년 임원 명단") (기본값)
 - handover_query: 새로 맡은 직책에서 할 일·준비·절차를 여러 문서로 종합해 묻는 질문
   (예: "물려받았는데", "신임 회장/총무가 할 일", "학기 초에 뭐부터")
-- unclear: 위 둘 다 확신 없음
+- create_request: 답을 파일로 만들어 달라는 요청. "워드로", "PDF로", "파일로",
+  "문서로"처럼 파일을 가리키는 말이 있을 때만
+  (예: "신입 부원 안내문 워드로 만들어줘", "위 내용을 PDF로 정리해줘").
+  "공지 써줘"처럼 파일을 말하지 않으면 해당 없음.
+  직전 답이 만든 문서이고 그 문서를 고쳐 달라는 말이면 파일을 말하지 않아도 해당
+  (예: "표 하나 추가해서 다시"). file_format에는 질문이 가리킨 형식을 넣음
+- unclear: 위 셋 다 확신 없음
 
 현재: {today} (학기 {semester})
 "이번 학기"는 {semester}, "지난 학기"는 {previous_semester}입니다.
@@ -75,6 +88,8 @@ def keyword_route(question: str) -> Route:
 
     로컬 모델 다운 시 오프라인 폴백 (Dajung.md §8.14).
     """
+    if keyword_create(question):
+        return Route.CREATE_REQUEST
     return Route.HANDOVER_QUERY if _HANDOVER_HINT.search(question) else Route.KNOWLEDGE_QUERY
 
 
@@ -139,6 +154,8 @@ async def router_node(state: State) -> dict[str, Any]:
             "followup_query": None,
             "standalone_query": None,
             "answer_hint": None,
+            "file_format": None,
+            "revise": False,
             "role_hint": None,
             "semester_hint": None,
             "topic_hint": None,
@@ -146,6 +163,18 @@ async def router_node(state: State) -> dict[str, Any]:
     started = time.monotonic()
     backend = "local"
     asked_again = False
+    # The rules read the person's own words: `query` may carry attachment text.
+    # 규칙은 사용자가 쓴 말만 읽는다: `query`에는 첨부 글이 붙을 수 있다.
+    question = state.get("question") or query
+    previous_document = state.get("previous_document")
+    # A file made in the last answer: the router is told, so "표 하나 추가해서
+    # 다시" reads as a change to it (운하 2027-01-01).
+    # 바로 앞 답에서 만든 파일: 라우터에게 알려, "표 하나 추가해서 다시"를 그 파일을
+    # 고치는 말로 읽게 한다 (운하 2027-01-01).
+    fresh_document = (
+        previous_document if previous_document and previous_document.get("fresh") else None
+    )
+    model_format: object = None
 
     try:
         current = now_kst()
@@ -154,6 +183,8 @@ async def router_node(state: State) -> dict[str, Any]:
         previous_question_line = (
             f"직전 질문: {previous_question}\n" if previous_question is not None else ""
         )
+        if fresh_document is not None:
+            previous_question_line += f"직전 답: 문서 '{fresh_document['title']}' 파일을 만들었음\n"
         data = await _classify(query, previous_question_line, current)
         route = _to_route(data.get("route"))
         # A follow-up the model cannot place ("더 자세히 얘기해볼래") is asked once more as
@@ -170,9 +201,10 @@ async def router_node(state: State) -> dict[str, Any]:
             "semester_hint": data.get("semester_hint"),
             "topic_hint": data.get("topic_hint"),
         }
+        model_format = data.get("file_format")
     except Exception as exc:
         backend = "keyword"
-        route = keyword_route(query)
+        route = keyword_route(question)
         hints = {"role_hint": None, "semester_hint": None, "topic_hint": None}
         log.warning("router fallback to keyword", error=str(exc))
 
@@ -195,6 +227,27 @@ async def router_node(state: State) -> dict[str, Any]:
         route = Route.KNOWLEDGE_QUERY
         hints = {"role_hint": None, "semester_hint": None, "topic_hint": None}
 
+    # A create request names a file, or follows a file made in the last answer;
+    # anything else is searched as a knowledge question (운하 2027-01-01: "공지
+    # 써줘" stays a chat answer). The format named in the message comes before the
+    # model's. It changes the earlier file when it says so, or names no file.
+    # 제작 요청은 파일을 가리키거나, 바로 앞 답에서 만든 파일에 이어지는 말이다. 그
+    # 밖에는 지식 질문으로 검색한다 (운하 2027-01-01: "공지 써줘"는 채팅 답으로
+    # 남는다). 형식은 메시지에 적힌 것이 모델이 낸 것보다 먼저다. 고쳐 달라는 말이
+    # 있거나 파일을 가리키지 않으면 앞 파일을 고치는 요청이다.
+    if route == Route.CREATE_REQUEST and not (names_a_file(question) or fresh_document):
+        route = Route.KNOWLEDGE_QUERY
+    file_format: str | None = None
+    revise = False
+    if route == Route.CREATE_REQUEST:
+        hints = {"role_hint": None, "semester_hint": None, "topic_hint": None}
+        file_format = file_format_of(question) or (
+            str(model_format) if model_format in ("docx", "pdf") else None
+        )
+        revise = previous_document is not None and (
+            asks_to_change(question) or not names_a_file(question)
+        )
+
     # Latency/backend logging feeds the API-fallback decision (Dajung.md §8.14-a).
     # latency·backend 로그가 API 폴백 활성화 판단의 데이터다 (Dajung.md §8.14-a).
     log.info(
@@ -212,5 +265,7 @@ async def router_node(state: State) -> dict[str, Any]:
         "followup_query": None,
         "standalone_query": None,
         "answer_hint": None,
+        "file_format": file_format,
+        "revise": revise,
         **hints,
     }

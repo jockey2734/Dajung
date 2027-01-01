@@ -87,6 +87,10 @@ export const RELEASES: Release[] = [
       },
       {
         kind: "new",
+        text: "답을 Word나 PDF 파일로 만들어 달라고 하면 파일로 받을 수 있어요. 고쳐 달라고 하면 다시 만들어 줘요.",
+      },
+      {
+        kind: "new",
         text: "채팅 답의 근거 카드에서 자료 원본을 바로 내려받을 수 있어요.",
         audience: "staff",
       },

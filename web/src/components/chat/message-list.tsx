@@ -9,6 +9,7 @@ import { RagProgress } from "@/components/chat/rag-progress";
 import { RoutePill } from "@/components/chat/route-pill";
 import { AnswerFiles } from "@/components/chat/answer-files";
 import { AnswerMarkdown } from "@/components/chat/answer-markdown";
+import { CreatedFileCard } from "@/components/chat/created-file-card";
 import { PaidBadge } from "@/components/chat/paid-badge";
 import { SourceChips } from "@/components/chat/source-chips";
 import { formatRelativeTime } from "@/lib/relative-time";
@@ -413,6 +414,7 @@ export function MessageList({
                   citationFeedback={citationFeedback}
                 />
               </div>
+              {message.createdFile && <CreatedFileCard file={message.createdFile} />}
               {message.status === "done" && (
                 <SourceChips citations={message.citations ?? []} citationFeedback={citationFeedback} />
               )}

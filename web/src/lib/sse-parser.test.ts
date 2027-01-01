@@ -221,3 +221,15 @@ describe("readChatSSEStream", () => {
     ]);
   });
 });
+
+describe("toChatSSEEvent file event", () => {
+  it("maps the file event with its record and ids", () => {
+    const data = JSON.stringify({ file: { title: "안내문", formats: ["docx"] }, session_id: "s1", message_id: "m1" });
+    expect(toChatSSEEvent({ event: "file", data })).toEqual({
+      type: "file",
+      file: { title: "안내문", formats: ["docx"] },
+      session_id: "s1",
+      message_id: "m1",
+    });
+  });
+});

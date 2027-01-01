@@ -1,3 +1,4 @@
+import type { CreatedFile } from "@/lib/created-file";
 import type { Citation, DocCitation, WebCitation } from "@/lib/sse-parser";
 
 export type { Citation, DocCitation, WebCitation };
@@ -65,6 +66,9 @@ export interface ChatMessage {
   // True once either offer button was clicked — keeps both disabled.
   // 제안 버튼 중 하나를 클릭한 뒤 true — 두 버튼 모두 비활성 유지.
   offerConsumed?: boolean;
+  // The file made for this answer, when it was a create request (운하 2027-01-01).
+  // 제작 요청이었을 때 이 답에 만들어진 파일 (운하 2027-01-01).
+  createdFile?: CreatedFile;
   // Millisecond-precision ISO 8601 — `MessageOut.created_at` re-serialized for
   // loaded rows, client clock for a just-streamed turn (webapp-spec S29).
   // Undefined only when the server value failed to parse; nothing renders then.

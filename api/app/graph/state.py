@@ -20,6 +20,9 @@ class Route(StrEnum):
     KNOWLEDGE_QUERY = "knowledge_query"
     HANDOVER_QUERY = "handover_query"
     UNCLEAR = "unclear"
+    # Asks for the answer as a file (운하 2027-01-01).
+    # 답을 파일로 달라는 요청 (운하 2027-01-01).
+    CREATE_REQUEST = "create_request"
 
 
 class State(TypedDict, total=False):
@@ -97,3 +100,22 @@ class State(TypedDict, total=False):
     # written every turn.
     # file_list가 '어떤 파일' 질문을 메타데이터로 답했으면 True (계획 J). 매 턴 쓴다.
     file_list_hit: bool
+    # A create request (운하 2027-01-01): the format the message named ("docx", "pdf",
+    # or None), and whether it asks to change the file made earlier in this chat. The
+    # router writes both every turn.
+    # 제작 요청 (운하 2027-01-01): 메시지가 가리킨 형식("docx", "pdf", 없으면 None)과,
+    # 이 대화에서 앞서 만든 파일을 고쳐 달라는 요청인지. 라우터가 매 턴 둘 다 쓴다.
+    file_format: str | None
+    revise: bool
+    # The file made most recently in this chat, for a change request: id, title,
+    # version, markdown, references, and `fresh` (it was the last answer). The chat
+    # route sets it every turn; None when there is none.
+    # 이 대화에서 가장 최근에 만든 파일. 고쳐 달라는 요청에 쓴다: id, 제목, 버전, 본문,
+    # 참고 자료, 그리고 `fresh`(바로 앞 답이었는지). 채팅 라우트가 매 턴 넣고, 없으면
+    # None.
+    previous_document: dict[str, Any] | None
+    # Written by generate_document: whether a document body came out, and whether it
+    # had material to draw on.
+    # generate_document가 쓴다: 문서 본문이 나왔는지, 참고할 자료가 있었는지.
+    document: bool
+    document_grounded: bool

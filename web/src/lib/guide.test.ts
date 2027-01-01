@@ -151,4 +151,10 @@ describe("guide clips (운하 2026-12-24)", () => {
       expect(text(role)).toMatch(/이름을 바꾸거나, 파일로 내보내거나, 지울 수 있습니다/);
     }
   });
+
+  it("tells everyone that an answer can be asked for as a file", () => {
+    for (const role of ["member", "staff", "owner"] as const) {
+      expect(text(role)).toMatch(/Word나 PDF 파일로 만들어 달라고 하면 파일로 받을 수 있습니다/);
+    }
+  });
 });
