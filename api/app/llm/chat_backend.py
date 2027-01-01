@@ -15,6 +15,7 @@ from typing import Any
 
 from api.app.core.config import AnswerBackend, Effort, settings
 from api.app.core.logging import get_logger
+from api.app.core.roles import is_executive
 from api.app.llm import anthropic_client, local_llm
 from api.app.llm.invented_basis import drop_invented_basis
 from api.app.llm.number_spacing import fix_number_spacing
@@ -55,6 +56,17 @@ def web_search_available() -> bool:
     웹 검색은 Anthropic 서버 도구라 그 백엔드에서만 쓸 수 있다.
     """
     return settings.answer_backend == "anthropic"
+
+
+def web_open_to(user: dict[str, str] | None) -> bool:
+    """Web search exists and this asker may use it: 집행부 and up (ADR-034).
+
+    웹 검색이 있고 이 사람이 쓸 수 있다: 집행부 이상 (ADR-034).
+    A turn without a user (CLI) is an operator's.
+    사용자가 없는 턴(CLI)은 운영자의 것이다.
+    """
+    role = (user or {}).get("role")
+    return web_search_available() and (role is None or is_executive(role))
 
 
 def complete(

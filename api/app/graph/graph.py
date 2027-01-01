@@ -34,15 +34,6 @@ from api.app.graph.state import Route, State
 _APP: Any = None
 
 
-def route_graph_entry(state: State) -> str:
-    """Select RAG, web, or plain entry without touching retrieval.
-
-    검색을 실행하지 않고 RAG, 웹, 일반 답변 진입점을 선택한다.
-    """
-    mode = state.get("mode", "rag")
-    return {"web": "web_generate", "plain": "plain_generate"}.get(mode, "router")
-
-
 def build_graph() -> Any:
     """Assemble and compile the MVP1 graph.
 
@@ -68,14 +59,10 @@ def build_graph() -> Any:
     graph.add_node("file_list", file_list_node)
     graph.add_node("generate_document", generate_document_node)
 
-    graph.set_conditional_entry_point(
-        route_graph_entry,
-        {
-            "router": "router",
-            "web_generate": "web_generate",
-            "plain_generate": "plain_generate",
-        },
-    )
+    # Every turn starts at the router: a greeting and the offer buttons too
+    # (운하 2027-01-02).
+    # 모든 턴이 라우터에서 시작한다: 인사말과 제안 버튼도 그렇다 (운하 2027-01-02).
+    graph.set_entry_point("router")
     # RAG routes widen the search with other names first (ADR-031); unclear does not search.
     # RAG 라우트는 먼저 다른 이름으로 검색을 넓힌다 (ADR-031). unclear는 검색하지 않는다.
     graph.add_conditional_edges(
@@ -89,6 +76,10 @@ def build_graph() -> Any:
             # 제작 요청도 같은 길로 간다. file_list는 그대로 검색으로 넘긴다
             # (운하 2027-01-01).
             Route.CREATE_REQUEST: "file_list",
+            # Neither searches the club material (운하 2027-01-02).
+            # 둘 다 동아리 자료를 검색하지 않는다 (운하 2027-01-02).
+            Route.WEB_QUERY: "web_generate",
+            Route.CHAT: "plain_generate",
             Route.UNCLEAR: "clarify",
         },
     )

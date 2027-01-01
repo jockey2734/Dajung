@@ -92,7 +92,7 @@ class _FakeEmbedder:
         return _FakeQueryVector()
 
 
-def test_retrieve_handover_ignores_the_semester_hint(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_retrieve_handover_does_not_filter_by_semester(monkeypatch: pytest.MonkeyPatch) -> None:
     # A stand-in embedder module keeps the BGE-M3 model and torch out of this test.
     # 대역 임베더 모듈로 BGE-M3 모델과 torch를 이 테스트에서 빼낸다.
     fake_module = types.ModuleType("api.app.rag.embedder")
@@ -107,8 +107,6 @@ def test_retrieve_handover_ignores_the_semester_hint(monkeypatch: pytest.MonkeyP
         return []
 
     monkeypatch.setattr(handover_mod, "hybrid_search", fake_search)
-    out = handover_mod.retrieve_handover(
-        {"query": "총무 인수인계", "user": _STAFF, "semester_hint": "2099-2"}
-    )
+    out = handover_mod.retrieve_handover({"query": "총무 인수인계", "user": _STAFF})
     assert out == {"candidates": []}
     assert _search(captured["flt"]) == {1, 2, 3, 4, 5, 8, 9}

@@ -41,7 +41,6 @@ from api.app.graph.history import truncate_history
 from api.app.graph.state import Route, State
 from api.app.jobs.answer_turn import TITLE_CHARS, Turn, stale_before, start_turn
 from api.app.llm.follow_ups import cancel_follow_ups
-from api.app.rag.small_talk import is_small_talk
 from api.app.schemas.chat import ChatStreamRequest
 
 log = get_logger(__name__)
@@ -207,6 +206,23 @@ async def _ensure_not_answering(session: Any, session_id: uuid.UUID) -> None:
     )
 
 
+def _forced_route(body: ChatStreamRequest) -> Route | None:
+    """The route this turn picked, or None to let the router decide.
+
+    이번 턴이 고른 라우트. 없으면 None이고 라우터가 정한다.
+    The offer buttons under a "no material" answer send a mode: web search or a plain
+    answer. Each is a picked route, so every turn starts at the router
+    (운하 2027-01-02).
+    "자료 없음" 답 아래의 제안 버튼은 mode를 보낸다: 웹 검색이나 일반 답. 둘 다 고른
+    라우트라서 모든 턴이 라우터에서 시작한다 (운하 2027-01-02).
+    """
+    if body.mode == "web":
+        return Route.WEB_QUERY
+    if body.mode == "plain":
+        return Route.CHAT
+    return Route(f"{body.route}_query") if body.route != "auto" else None
+
+
 def _attachment_context(attachments: list[Attachment]) -> str:
     if not attachments:
         return ""
@@ -237,10 +253,6 @@ async def chat_stream(
         body = body.model_copy(
             update={"mode": "rag" if body.mode == "rag" else "plain", "route": "auto"}
         )
-    # A bare greeting or thanks gets a short plain reply, not a document search (2026-12-09).
-    # 인사·감사만 있으면 자료 검색 대신 짧은 일반 답 (2026-12-09).
-    if body.mode == "rag" and is_small_talk(body.query):
-        body = body.model_copy(update={"mode": "plain", "route": "auto"})
     # Daily budget first — cheap DB count (KST day, 2026-07-07: 20/day).
     # 일일 한도 먼저 — 값싼 DB 카운트 (KST 기준일, 2026-07-07 결정: 20회).
     # The limit may be the account's own number set by an admin (2026-12-08).
@@ -286,7 +298,12 @@ async def chat_stream(
     if decision.started:
         log.info("paid_fallback_started", user_id=str(current.id), failures=decision.failures)
     user_seq = chat.message_count + 1
-    route_value: str = body.route if body.mode == "rag" else body.mode
+    # What the answer row says until the router's result replaces it: the picked
+    # route's name, or "auto".
+    # 라우터 결과가 덮어쓰기 전까지 답변 행에 적히는 값: 고른 라우트의 이름, 없으면
+    # "auto".
+    forced_route = _forced_route(body)
+    route_value: str = body.route if body.mode == "rag" else str(forced_route)
     user_message = Message(
         session_id=chat.id,
         user_id=current.id,
@@ -301,11 +318,7 @@ async def chat_stream(
         content="",
         sequence_no=user_seq + 1,
         status="streaming",
-        # Mode turns skip the router and rerank, so they have no stages.
-        # mode 턴은 router·rerank를 건너뛰어 단계가 없다.
-        meta={"route": route_value, "stage": "routing", **decision.meta()}
-        if body.mode == "rag"
-        else {"route": route_value, **decision.meta()},
+        meta={"route": route_value, "stage": "routing", **decision.meta()},
     )
     session.add_all([user_message, answer_row])
     await session.flush()
@@ -328,16 +341,13 @@ async def chat_stream(
         "query": graph_query,
         "question": body.query,
         "user": {"id": str(current.id), "email": current.email, "role": current.role},
-        "mode": body.mode,
         # Set every turn, even when empty: the session's graph checkpoint would otherwise
         # keep the last turn's values.
         # 비어 있어도 매 턴 넣는다: 아니면 세션의 그래프 체크포인트가 직전 턴 값을 남긴다.
         "user_memory": user_memory,
         "history": history,
         "previous_document": previous_document,
-        "forced_route": (
-            Route(f"{body.route}_query") if body.mode == "rag" and body.route != "auto" else None
-        ),
+        "forced_route": forced_route,
         "answer_backend": decision.backend,
     }
 
@@ -346,7 +356,6 @@ async def chat_stream(
         message_id=answer_row.id,
         user_id=current.id,
         question=body.query,
-        mode=body.mode,
         route=route_value,
         is_new=is_new,
         state=state,

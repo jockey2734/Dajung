@@ -21,6 +21,7 @@ from api.app.core.config import settings
 from api.app.core.paid_fallback import PAID_FAILURE, Decision, failure_message
 from api.app.core.security import create_access_token, hash_password
 from api.app.db.models import ChatSession, Message, ModelRun, RetrievalEvent, User, UserMemory
+from api.app.graph.state import Route
 from api.app.jobs import answer_turn
 from api.app.llm import usage
 from api.app.routes import chat as chat_mod
@@ -631,7 +632,10 @@ async def test_web_mode_bypasses_qdrant_and_emits_web_citations(
     )
 
     assert response.status_code == 200
-    assert seen_states[0]["mode"] == "web"
+    # The 웹 검색 button is a picked route; the chat selector's route does not apply.
+    # 웹 검색 버튼은 고른 라우트다. 채팅 선택의 라우트는 적용되지 않는다.
+    assert "mode" not in seen_states[0]
+    assert seen_states[0]["forced_route"] == Route.WEB_QUERY
     assert "route" not in seen_states[0]
     events = _events(response.text)
     assert next(data for event, data in events if event == "citations") == {"citations": citations}
@@ -646,6 +650,7 @@ async def test_web_mode_bypasses_qdrant_and_emits_web_citations(
         )
     assert retrievals == []
     assert assistant.meta["citations"] == citations
+    assert assistant.meta["route"] == "web_query"
 
 
 async def test_plain_mode_bypasses_qdrant_without_citations(
@@ -670,7 +675,8 @@ async def test_plain_mode_bypasses_qdrant_without_citations(
     )
 
     assert response.status_code == 200
-    assert seen_states[0]["mode"] == "plain"
+    assert "mode" not in seen_states[0]
+    assert seen_states[0]["forced_route"] == Route.CHAT
     events = _events(response.text)
     assert all(event != "citations" for event, _ in events)
     answer = "".join(data["text"] for event, data in events if event == "token")
@@ -954,7 +960,6 @@ async def test_member_questions_pass_the_router_whatever_route_was_sent(
     )
 
     assert response.status_code == 200
-    assert states[0]["mode"] == "rag"
     assert states[0]["forced_route"] is None
     assert states[0]["user"]["role"] == "member"
     answers = await _answers(factory)
@@ -985,22 +990,24 @@ async def test_member_web_requests_become_plain_answers(
     )
 
     assert response.status_code == 200
-    assert states[0]["mode"] == "plain"
-    assert states[0]["forced_route"] is None
+    assert states[0]["forced_route"] == Route.CHAT
     answers = await _answers(factory)
-    assert answers[0].meta["route"] == "plain"
+    assert answers[0].meta["route"] == "chat"
 
 
-async def test_bare_greeting_gets_a_plain_reply_without_search(
+async def test_a_greeting_goes_to_the_router_like_any_message(
     api_harness: ApiHarness, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # 2026-12-09: "안녕" went to the knowledge search and listed a member roster.
-    # 2026-12-09: "안녕"이 지식 검색으로 가서 부원 명단을 나열했다.
+    # 2026-12-09: "안녕" went to the knowledge search and listed a member roster. Since
+    # 운하 2027-01-02 no phrase list catches it: the router places it as chat.
+    # 2026-12-09: "안녕"이 지식 검색으로 가서 부원 명단을 나열했다. 운하 2027-01-02부터
+    # 문구 목록으로 잡지 않는다: 라우터가 대화로 분류한다.
     client, factory, app = api_harness
     monkeypatch.setattr(chat_mod, "_qdrant_ready", lambda: True)
     _, headers = await _seed_user(factory, role="staff")
     states = _capture_graph_states(
         app,
+        {"router": {"route": "chat", "retries": 0}},
         {"plain_generate": {"answer": "안녕하세요!", "model_used": "qwen3.5:9b", "citations": []}},
     )
 
@@ -1009,27 +1016,44 @@ async def test_bare_greeting_gets_a_plain_reply_without_search(
     )
 
     assert response.status_code == 200
-    assert states[0]["mode"] == "plain"
+    assert states[0]["forced_route"] is None
+    events = _events(response.text)
+    assert ("route", {"route": "chat"}) in events
+    stages = [data["stage"] for event, data in events if event == "status"]
+    assert stages[0] == "routing" and "retrieving" not in stages
     answers = await _answers(factory)
-    assert answers[0].meta["route"] == "plain"
+    assert answers[0].content == "안녕하세요!"
+    assert answers[0].meta["route"] == "chat"
+    async with factory() as session:
+        retrievals = (await session.execute(select(RetrievalEvent))).scalars().all()
+    assert retrievals == []
 
 
-async def test_greeting_with_a_question_still_searches(
+async def test_every_turn_starts_with_the_routing_stage_on_its_answer_row(
     api_harness: ApiHarness, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    # The buttons' turns pass the router too, so their rows carry a stage while written.
+    # 버튼으로 시작한 턴도 라우터를 지나므로, 쓰이는 동안 행에 단계가 있다.
     client, factory, app = api_harness
-    monkeypatch.setattr(chat_mod, "_qdrant_ready", lambda: True)
+    monkeypatch.setattr(chat_mod, "_qdrant_ready", lambda: False)
     _, headers = await _seed_user(factory, role="staff")
-    states = _capture_graph_states(app, *_HAPPY)
+    seen: list[dict[str, Any]] = []
 
+    class ProbingGraph:
+        async def astream(
+            self, state: Any, config: Any, stream_mode: str
+        ) -> AsyncIterator[dict[str, Any]]:
+            seen.extend(dict(row.meta) for row in await _answers(factory))
+            yield {"plain_generate": {"answer": "일반 답변", "model_used": "none", "citations": []}}
+
+    app.dependency_overrides[chat_mod.get_graph] = lambda: ProbingGraph()
     response = await client.post(
-        "/chat/stream",
-        json={"query": "안녕 회비 얼마야?", "mode": "rag", "route": "auto"},
-        headers=headers,
+        "/chat/stream", json={"query": "녹차 온도", "mode": "plain"}, headers=headers
     )
 
     assert response.status_code == 200
-    assert states[0]["mode"] == "rag"
+    assert seen[0]["route"] == "chat"
+    assert seen[0]["stage"] == "routing"
 
 
 async def test_member_limit_message_names_the_member_cap(

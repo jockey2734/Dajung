@@ -23,10 +23,9 @@ def _wire(monkeypatch: pytest.MonkeyPatch, replies: dict[str, str]) -> list[str]
     asked: list[str] = []
 
     async def fake_chat(*args: object, **kwargs: Any) -> str:
-        content = str(kwargs["messages"][0]["content"])
-        # The router prompt itself contains short words like "음", so take the longest
-        # question found in it.
-        # 라우터 프롬프트에도 "음" 같은 짧은 글자가 있어 가장 긴 일치 질문을 고른다.
+        # The question is in the user message; the rules are the system message.
+        # 질문은 user 메시지에 있다. 규칙은 system 메시지다.
+        content = str(kwargs["messages"][1]["content"])
         query = max((q for q in replies if q in content), key=len)
         asked.append(query)
         return replies[query]

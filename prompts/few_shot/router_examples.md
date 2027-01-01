@@ -1,6 +1,6 @@
 # 라우터 few-shot 후보 (MVP1 — 3라우트)
 
-> 용도: 라우터 분류 정확도가 기준(18/20) 미달일 때 ROUTER_PROMPT에 삽입할 예시.
+> 용도: 라우터 분류 정확도가 기준(18/20) 미달일 때 ROUTER_SYSTEM에 삽입할 예시.
 > 코드 반영은 Claude Code/Codex 담당. eval 결과에서 오분류된 유형부터 추가한다.
 
 ## knowledge_query

@@ -17,7 +17,7 @@ from api.app.graph.nodes.offer_web import (
     OFFER_WEB_MESSAGE,
     offer_web_node,
 )
-from api.app.graph.state import State
+from api.app.graph.state import Route, State
 
 
 def _state() -> State:
@@ -90,7 +90,9 @@ def test_plain_generate_has_no_citations_or_retrieval_context(
         return "일반 지식 답변"
 
     monkeypatch.setattr(plain_mod, "complete", fake_complete)
-    out = plain_mod.plain_generate_node(_state())
+    # The 일반 답 button: a picked route.
+    # 일반 답 버튼: 고른 라우트다.
+    out = plain_mod.plain_generate_node({**_state(), "forced_route": Route.CHAT})
 
     assert out["answer"].splitlines()[0] == "(동아리 자료·웹 근거 없음 — 일반 지식 답변)"
     assert out["citations"] == []

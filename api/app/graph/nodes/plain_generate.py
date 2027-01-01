@@ -1,6 +1,6 @@
-"""Explicit ungrounded general-knowledge fallback generation.
+"""Answers without document or web evidence: small talk, or the 일반 답 choice.
 
-명시적으로 선택한 무근거 일반 지식 폴백 생성.
+문서나 웹 근거 없이 쓰는 답: 가벼운 말, 또는 사용자가 고른 일반 답.
 """
 
 from __future__ import annotations
@@ -9,7 +9,6 @@ from typing import Any
 
 from api.app.core.clock import now_kst
 from api.app.core.config import settings
-from api.app.core.roles import is_executive
 from api.app.graph.history import prepend_history
 from api.app.graph.state import State
 from api.app.llm.anthropic_client import (
@@ -17,14 +16,15 @@ from api.app.llm.anthropic_client import (
     ModelRefusalError,
     fallback_system_blocks,
 )
-from api.app.llm.chat_backend import answer_model, complete, web_search_available
+from api.app.llm.chat_backend import answer_model, complete, web_open_to
 from api.app.rag.answer import today_line
 from api.app.rag.needs_web import needs_web
-from api.app.rag.small_talk import is_small_talk
 
 PLAIN_DISCLAIMER = "(동아리 자료·웹 근거 없음 — 일반 지식 답변)"
-# A greeting or thanks (rag/small_talk) needs no disclaimer, just a short friendly line.
-# 인사·감사(rag/small_talk)에는 고지 없이 짧은 인사만.
+# A greeting, thanks or small talk needs no disclaimer, just a short friendly line. The
+# router says which message is one; there is no phrase list (운하 2027-01-02).
+# 인사·감사·잡담에는 고지 없이 짧은 답만. 어떤 메시지가 그런 말인지는 라우터가 정한다.
+# 문구 목록은 없다 (운하 2027-01-02).
 SMALL_TALK_HINT = (
     "(인사·감사 말이다. 한두 문장으로 답하고 무엇을 도와줄지 묻는다. "
     "자료나 동아리 현황을 늘어놓지 않는다.)"
@@ -41,24 +41,21 @@ NO_WEB_MESSAGE = (
 )
 
 
-def _web_off_for(user: dict[str, str] | None) -> bool:
-    """Web search is unavailable to this asker: local backend, or a member (ADR-034).
-
-    이 사람은 웹 검색을 쓸 수 없다: 로컬 백엔드이거나 부원(ADR-034).
-    """
-    role = (user or {}).get("role")
-    return not web_search_available() or (role is not None and not is_executive(role))
-
-
 def plain_generate_node(state: State) -> dict[str, Any]:
-    """Generate without document or web evidence after explicit choice.
+    """Generate without document or web evidence.
 
-    사용자의 명시적 선택 뒤 문서나 웹 근거 없이 답한다.
+    문서나 웹 근거 없이 답한다.
     """
     assert "query" in state
-    small_talk = is_small_talk(state["query"])
+    # No picked route means the router itself placed this message as chat: small talk.
+    # A picked route (the 일반 답 button) is a real question answered without material,
+    # so it keeps the disclaimer (운하 2027-01-02).
+    # 고른 라우트가 없으면 라우터가 스스로 이 메시지를 대화로 분류한 것이다: 가벼운
+    # 말이다. 고른 라우트(일반 답 버튼)는 자료 없이 답하는 진짜 질문이라 고지를 그대로
+    # 붙인다 (운하 2027-01-02).
+    small_talk = state.get("forced_route") is None
     asked = state.get("question") or state["query"]
-    if not small_talk and _web_off_for(state.get("user")) and needs_web(asked, now_kst().year):
+    if not small_talk and not web_open_to(state.get("user")) and needs_web(asked, now_kst().year):
         return {"answer": NO_WEB_MESSAGE, "model_used": "none", "citations": []}
     question = f"질문: {state['query']}"
     hint = SMALL_TALK_HINT if small_talk else today_line()

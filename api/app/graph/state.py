@@ -23,6 +23,13 @@ class Route(StrEnum):
     # Asks for the answer as a file (운하 2027-01-01).
     # 답을 파일로 달라는 요청 (운하 2027-01-01).
     CREATE_REQUEST = "create_request"
+    # Answered from the web: the club material could not hold the answer
+    # (운하 2027-01-02).
+    # 웹에서 답한다: 동아리 자료에는 답이 있을 수 없는 질문 (운하 2027-01-02).
+    WEB_QUERY = "web_query"
+    # A greeting, thanks or small talk, answered without a search (운하 2027-01-02).
+    # 인사·감사·잡담. 검색 없이 답한다 (운하 2027-01-02).
+    CHAT = "chat"
 
 
 class State(TypedDict, total=False):
@@ -33,18 +40,15 @@ class State(TypedDict, total=False):
     # (webapp-spec S30 2차 정정 12). CLI 턴에는 없으며 그땐 query가 곧 질문이다.
     question: str
     user: dict[str, str]
-    mode: Literal["rag", "web", "plain"]
     route: Route
-    # The route the user picked for this turn (chat route selector, CLI --route); None
-    # lets the router decide. Set on every chat turn: the session's checkpoint keeps
-    # `route` from the last turn, so the router never reads `route` itself.
-    # 사용자가 이번 턴에 고른 라우트(채팅 라우트 선택, CLI --route). None이면 라우터가
-    # 정한다. 채팅은 매 턴 넣는다: 세션 체크포인트가 직전 턴의 `route`를 보존하므로
-    # 라우터는 `route` 자체를 읽지 않는다.
+    # The route the user picked for this turn (chat route selector, the web and plain
+    # offer buttons, CLI --route); None lets the router decide. Set on every chat turn:
+    # the session's checkpoint keeps `route` from the last turn, so the router never
+    # reads `route` itself.
+    # 사용자가 이번 턴에 고른 라우트(채팅 라우트 선택, 웹·일반 답 제안 버튼, CLI
+    # --route). None이면 라우터가 정한다. 채팅은 매 턴 넣는다: 세션 체크포인트가 직전
+    # 턴의 `route`를 보존하므로 라우터는 `route` 자체를 읽지 않는다.
     forced_route: Route | None
-    role_hint: str | None
-    semester_hint: str | None
-    topic_hint: str | None
     # Who writes this turn's answer (paid fallback, ADR-033) — set on every chat turn by
     # the route; absent or None = the configured backend (CLI turns).
     # 이번 턴의 답을 누가 쓰는가 (유료 대체, ADR-033) — 채팅 라우트가 매 턴 넣는다.
