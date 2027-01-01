@@ -61,3 +61,7 @@
 - 한국어 독립 벤치: https://github.com/seastar105/oss-asr-korean-benchmark
 - Cohere Transcribe 2 한국어: https://news.molroo.com/en/posts/2026-12-cohere-transcribe-2-open-weights-korean
 - 카카오 Kanana-2-audio-encoder: https://www.kakaocorp.com/page/detail/12215?lang=ENG
+
+## 개정 (2027-01-02 05:1x)
+
+일반 부원에게도 연다. compose가 `DAJUNG_STT_MEMBERS`(기본 true)와 `DAJUNG_STT_DAILY_LIMIT`(기본 60)를 api에 넘긴다. 전에는 compose가 이 둘을 넘기지 않아 `.env`에 적어도 먹지 않았다. 운영진만 쓰게 되돌리려면 `.env`에 `DAJUNG_STT_MEMBERS=false`.
