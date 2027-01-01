@@ -140,6 +140,12 @@ class MinutesVersionOut(BaseModel):
     body: MinutesBody
 
 
+class MinutesStatusOut(BaseModel):
+    # The switch is on and the asking account is 집행부.
+    # 스위치가 켜져 있고 묻는 계정이 집행부다.
+    enabled: bool
+
+
 class MinutesRosterMember(BaseModel):
     name: str
     department: str

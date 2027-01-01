@@ -25,7 +25,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Path, Query, Response
+from fastapi import APIRouter, Depends, Path, Query, Response
 from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -33,8 +33,10 @@ from starlette.concurrency import run_in_threadpool
 
 from api.app.activities.vocab import semester_of
 from api.app.core.clock import semester_label
-from api.app.core.deps import AdminUser, SessionDep, StaffUser
+from api.app.core.config import settings
+from api.app.core.deps import AdminUser, CurrentUser, SessionDep, StaffUser
 from api.app.core.errors import ApiError
+from api.app.core.roles import is_executive
 from api.app.db.models import MeetingMinutes, StaffSemester, User
 from api.app.minutes import store
 from api.app.roster_doc import DEPARTMENT_ORDER, POSITION_ORDER
@@ -47,12 +49,30 @@ from api.app.schemas.minutes import (
     MinutesRosterMember,
     MinutesRosterOut,
     MinutesSourceUpdate,
+    MinutesStatusOut,
     MinutesUpdate,
     MinutesVersionOut,
     MinutesVersionSummary,
 )
 
-router = APIRouter(prefix="/minutes", tags=["minutes"])
+
+def _require_enabled() -> None:
+    """While the switch is off the routes below answer 404, whoever asks.
+
+    스위치가 꺼져 있으면 아래 경로는 누가 물어도 404를 낸다.
+    """
+    if not settings.minutes_enabled:
+        raise ApiError(404, "minutes_disabled", "회의록 기능이 꺼져 있습니다.")
+
+
+# The web shell asks the status on every page load, so it sits outside the switch.
+# main.py registers it first: /minutes/status must not be read as /minutes/{id}.
+# 웹 셸이 페이지를 열 때마다 상태를 물으므로 스위치 밖에 둔다. main.py가 이쪽을 먼저
+# 등록한다. /minutes/status가 /minutes/{id}로 읽히면 안 된다.
+status_router = APIRouter(prefix="/minutes", tags=["minutes"])
+router = APIRouter(
+    prefix="/minutes", tags=["minutes"], dependencies=[Depends(_require_enabled)]
+)
 
 # Saves by the same person inside this window stay one version, so the page can save
 # as it is typed into without filling the history.
@@ -139,6 +159,15 @@ async def _out(
         can_see_source=can_see_source,
         memo=memo,
     )
+
+
+@status_router.get("/status")
+async def minutes_status(current: CurrentUser) -> MinutesStatusOut:
+    """Whether this account gets the 회의록 page: the switch is on and it is 집행부.
+
+    이 계정에 회의록 페이지를 보일지: 스위치가 켜져 있고 집행부일 때만.
+    """
+    return MinutesStatusOut(enabled=settings.minutes_enabled and is_executive(current.role))
 
 
 @router.get("/roster")
