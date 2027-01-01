@@ -22,6 +22,13 @@ dependencies = [
     "qdrant-client>=1.12",
     # ── Document parsing ───────────────────────────────────────────────────
     "docling>=2.5",
+    # ── Conversation export ────────────────────────────────────────────────
+    # Word files and the Markdown parser behind them (운하 2027-01-01). Both were
+    # already installed as dependencies of other packages; now they are named.
+    # Word 파일과 그 뒤의 Markdown 해석기 (운하 2027-01-01). 둘 다 다른 패키지에 딸려 이미
+    # 깔려 있었고, 이제 이름을 적는다.
+    "python-docx>=1.2",
+    "markdown-it-py>=4.0",
     # ── Embeddings + reranker — CPU 전용 ──────────────────────────────────
     # BGE-M3 dense+sparse, bge-reranker-v2-m3. GPU는 로컬 모델과 리랭커가 쓴다.
     # Direct declarations let uv pin transitive PyTorch packages to the CPU index.

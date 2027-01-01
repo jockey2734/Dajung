@@ -17,22 +17,33 @@ describe("ExportDialog", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
-  it("names the conversation and starts on 대화 전체 with Markdown", () => {
+  it("names the conversation and starts on 대화 전체 with Word", () => {
     render(<ExportDialog session={SESSION} onClose={vi.fn()} onConfirm={vi.fn()} />);
     expect(screen.getByRole("dialog", { name: "내보내기" })).toBeInTheDocument();
     expect(screen.getByText("테스트 대화")).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: /대화 전체/ })).toBeChecked();
     expect(screen.getByRole("radio", { name: /메시지 골라서/ })).not.toBeChecked();
-    expect(screen.getByRole("radio", { name: "Markdown" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "Word" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "Markdown" })).not.toBeChecked();
   });
 
-  it("lists Word, PDF, Markdown in that order; the unbuilt ones read 준비 중 and cannot be chosen", () => {
+  it("lists Word, PDF, Markdown in that order; PDF, not built yet, reads 준비 중 and cannot be chosen", () => {
     render(<ExportDialog session={SESSION} onClose={vi.fn()} onConfirm={vi.fn()} />);
     const formats = screen.getAllByRole("radio").filter((radio) => radio.getAttribute("name") === "export-format");
     expect(formats.map((radio) => radio.getAttribute("value"))).toEqual(["docx", "pdf", "md"]);
-    expect(screen.getByRole("radio", { name: /Word/ })).toBeDisabled();
+    expect(screen.getByRole("radio", { name: "Word" })).toBeEnabled();
+    expect(screen.getByRole("radio", { name: "Markdown" })).toBeEnabled();
     expect(screen.getByRole("radio", { name: /PDF/ })).toBeDisabled();
-    expect(screen.getAllByText("준비 중")).toHaveLength(2);
+    expect(screen.getAllByText("준비 중")).toHaveLength(1);
+  });
+
+  it("exports in the format that was chosen", async () => {
+    const user = userEvent.setup();
+    const onConfirm = vi.fn();
+    render(<ExportDialog session={SESSION} onClose={vi.fn()} onConfirm={onConfirm} />);
+    await user.click(screen.getByRole("radio", { name: "Markdown" }));
+    await user.click(screen.getByRole("button", { name: "내보내기" }));
+    expect(onConfirm).toHaveBeenCalledWith(SESSION, "all", "md");
   });
 
   it("exports the whole conversation by default", async () => {
@@ -40,7 +51,7 @@ describe("ExportDialog", () => {
     const onConfirm = vi.fn();
     render(<ExportDialog session={SESSION} onClose={vi.fn()} onConfirm={onConfirm} />);
     await user.click(screen.getByRole("button", { name: "내보내기" }));
-    expect(onConfirm).toHaveBeenCalledWith(SESSION, "all", "md");
+    expect(onConfirm).toHaveBeenCalledWith(SESSION, "all", "docx");
   });
 
   it("renames the button and confirms a pick when 메시지 골라서 is chosen", async () => {
@@ -50,7 +61,7 @@ describe("ExportDialog", () => {
     await user.click(screen.getByRole("radio", { name: /메시지 골라서/ }));
     expect(screen.queryByRole("button", { name: "내보내기" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "메시지 고르기" }));
-    expect(onConfirm).toHaveBeenCalledWith(SESSION, "pick", "md");
+    expect(onConfirm).toHaveBeenCalledWith(SESSION, "pick", "docx");
   });
 
   it("closes from 취소 without exporting", async () => {
@@ -67,8 +78,10 @@ describe("ExportDialog", () => {
     const user = userEvent.setup();
     const { rerender } = render(<ExportDialog session={SESSION} onClose={vi.fn()} onConfirm={vi.fn()} />);
     await user.click(screen.getByRole("radio", { name: /메시지 골라서/ }));
+    await user.click(screen.getByRole("radio", { name: "Markdown" }));
     rerender(<ExportDialog session={null} onClose={vi.fn()} onConfirm={vi.fn()} />);
     rerender(<ExportDialog session={{ ...SESSION, id: "s2" }} onClose={vi.fn()} onConfirm={vi.fn()} />);
     expect(await screen.findByRole("radio", { name: /대화 전체/ })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "Word" })).toBeChecked();
   });
 });

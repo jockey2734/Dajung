@@ -56,7 +56,7 @@ vi.mock("@/components/chat/message-list", () => ({
 }));
 vi.mock("@/lib/export-sessions", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/export-sessions")>()),
-  downloadSessionsMarkdown: downloads.whole,
+  downloadSessions: downloads.whole,
   downloadPickedMessages: downloads.picked,
 }));
 vi.mock("@/components/shell/toast-provider", () => ({ flashToast: vi.fn() }));
@@ -164,7 +164,7 @@ describe("ChatPage export (2027-01-01)", () => {
     openChat();
     await openDialog(user);
     await user.click(screen.getByRole("button", { name: "내보내기" }));
-    expect(downloads.whole).toHaveBeenCalledWith(["s1"]);
+    expect(downloads.whole).toHaveBeenCalledWith(["s1"], "docx");
     await vi.waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(screen.queryByRole("region", { name: "내보낼 메시지 고르기" })).not.toBeInTheDocument();
   });
@@ -198,7 +198,7 @@ describe("ChatPage export (2027-01-01)", () => {
     expect(screen.getByText("1개 선택됨")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "저장" }));
 
-    expect(downloads.picked).toHaveBeenCalledWith("s1", ["m1"], "md");
+    expect(downloads.picked).toHaveBeenCalledWith("s1", ["m1"], "docx");
     await vi.waitFor(() =>
       expect(screen.queryByRole("region", { name: "내보낼 메시지 고르기" })).not.toBeInTheDocument(),
     );

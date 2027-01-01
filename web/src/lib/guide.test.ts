@@ -145,9 +145,9 @@ describe("guide clips (운하 2026-12-24)", () => {
     }
   });
 
-  it("mentions the Markdown export that the export clip shows", () => {
+  it("mentions the export that the export clip shows, without naming one format", () => {
     for (const role of ["member", "staff"] as const) {
-      expect(text(role)).toMatch(/이름을 바꾸거나, Markdown 파일로 내보내거나, 지울 수 있습니다/);
+      expect(text(role)).toMatch(/이름을 바꾸거나, 파일로 내보내거나, 지울 수 있습니다/);
     }
   });
 });

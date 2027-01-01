@@ -256,12 +256,10 @@ async def test_requires_login_and_a_valid_body(api_harness: ApiHarness) -> None:
     assert (
         await client.post(_url(chat), headers=headers, json={"message_ids": too_many})
     ).status_code == 422
-    # Word and PDF are not built yet, so only Markdown is accepted.
-    # Word와 PDF는 아직 만들지 않아 Markdown만 받는다.
+    # PDF is not built yet, so it is refused; Word has its own tests.
+    # PDF는 아직 만들지 않아 거절한다. Word는 따로 테스트한다.
     assert (
-        await client.post(
-            _url(chat), headers=headers, json={"message_ids": [one], "format": "docx"}
-        )
+        await client.post(_url(chat), headers=headers, json={"message_ids": [one], "format": "pdf"})
     ).status_code == 422
     assert (
         await client.post(_url(chat), headers=headers, json={"message_ids": [one], "format": "md"})
