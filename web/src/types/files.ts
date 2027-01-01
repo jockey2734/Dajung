@@ -8,6 +8,9 @@ export interface FileEntry {
   // A curated note under data/knowledge/ (ADR-036): 정리 badge + edit link.
   // data/knowledge/ 정리 노트 (ADR-036): 정리 배지 + 편집 링크.
   curated?: boolean;
+  // Confirmed minutes: the row opens their own page (ADR-048).
+  // 확정한 회의록: 줄을 누르면 제 페이지가 열린다 (ADR-048).
+  minutes_id?: string | null;
 }
 
 export interface FileListResponse {

@@ -133,6 +133,26 @@ ROSTER_ROLES = ("president",)
 MINUTES_CATEGORY = "운영/회의록"
 MINUTES_ROLES = ("president",)
 
+# The one part of the archive search may read: `minutes/<학기>/<id>/search/<제목>.md`,
+# written when minutes are confirmed (minutes/final.py).
+# 검색이 읽어도 되는 아카이브의 한 곳: `minutes/<학기>/<id>/search/<제목>.md`. 회의록을
+# 확정할 때 쓴다 (minutes/final.py).
+_FINAL_MINUTES = re.compile(r"minutes/\d{4}-[12]/([0-9a-f]{32})/search/[^/]+\.md")
+
+
+def final_minutes_id(path: Path, archive: Path | None = None) -> str | None:
+    """The meeting a confirmed search copy belongs to; None for any other file.
+
+    확정한 검색용 사본이 속한 회의. 다른 파일이면 None.
+    """
+    root = (archive or settings.archive_dir).resolve()
+    try:
+        relative = path.resolve().relative_to(root).as_posix()
+    except ValueError:
+        return None
+    match = _FINAL_MINUTES.fullmatch(relative)
+    return match[1] if match else None
+
 
 @dataclass
 class CsvRow:
@@ -381,6 +401,16 @@ def build_payload(
             payload["restricted"] = bool(frontmatter["restricted"])
         if payload["curated"]:
             payload["replaces"] = replaced_files(frontmatter)
+
+    # Minutes confirmed on the 회의록 page are for every 집행부 (운하 2027-01-02, ADR-048);
+    # the president-only rule above is for the old files. They share the category, so a
+    # question about 회의록 finds both.
+    # 회의록 페이지에서 확정한 회의록은 집행부 모두가 본다 (운하 2027-01-02, ADR-048). 위의
+    # 회장 전용 규칙은 옛 파일의 것이다. 분류는 같아서 회의록을 물으면 둘 다 찾는다.
+    minutes_id = final_minutes_id(path)
+    if minutes_id is not None:
+        payload["category"] = MINUTES_CATEGORY
+        payload["minutes_id"] = str(uuid.UUID(minutes_id))
 
     if payload.get("doc_type") == "staff_roster":
         _apply_roster_doc_metadata(payload, chunk, path)

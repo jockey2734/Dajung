@@ -802,6 +802,10 @@ class MeetingMinutes(Base):
     todo_total: Mapped[int] = mapped_column(Integer, default=0)
     todo_done: Mapped[int] = mapped_column(Integer, default=0)
     version: Mapped[int] = mapped_column(Integer, default=1)
+    # Set when confirmed; index_status is pending, done or failed from then on.
+    # 확정할 때 정해진다. index_status는 그때부터 pending, done, failed 가운데 하나.
+    finalized_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    index_status: Mapped[str | None] = mapped_column(String(10))
     created_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
     updated_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

@@ -31,10 +31,12 @@ from api.app.ingest.exclude import is_excluded
 from api.app.ingest.header_backend import HeaderGenerationError, check_header_backend
 from api.app.ingest.lock import ingest_lock
 from api.app.ingest.metadata import (
+    MINUTES_CATEGORY,
     CsvRow,
     build_payload,
     csv_row_for,
     doc_id_for,
+    final_minutes_id,
     infer_semester,
     load_csv_index,
     parse_frontmatter,
@@ -185,6 +187,23 @@ def reindex_files(paths: list[Path]) -> IngestReport:
     return _run_ingest_paths(paths, rebuild=False, dry_run=False, force=True)
 
 
+def forget_files(paths: list[Path]) -> None:
+    """Take these files out of search and the manifest; the files themselves stay.
+
+    이 파일들을 검색과 매니페스트에서 뺀다. 파일은 그대로 둔다.
+    """
+    from api.app.kg.build import refresh_after_change
+    from api.app.rag.qdrant_store import delete_doc
+
+    with ingest_lock():
+        manifest = load_manifest()
+        for path in paths:
+            delete_doc(doc_id_for(str(path)))
+            manifest.pop(str(path), None)
+        flush_manifest(manifest)
+    refresh_after_change()
+
+
 def _run_ingest_paths(
     paths: list[Path], *, rebuild: bool, dry_run: bool, force: bool = False
 ) -> IngestReport:
@@ -285,6 +304,10 @@ def _run_ingest_paths_unlocked(
 
             category = csv_row.category if csv_row else ""
             semester = infer_semester(path.name, csv_row.semester if csv_row else "")
+            if final_minutes_id(path) is not None:
+                # The file name starts with a date, and "2027-10-…" reads as semester 2027-1.
+                # 파일 이름이 날짜로 시작해 "2027-10-…"이 2027-1학기로 읽힌다.
+                category, semester = MINUTES_CATEGORY, str(frontmatter["semester"])
             # No chunks, nothing to describe — skip the model call.
             # 청크가 없으면 설명할 것도 없다 — 모델 호출을 건너뛴다.
             doc_summary = ""

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, ScrollText, Trash2 } from "lucide-react";
 import { Segments } from "@/components/minutes/kind-toggle";
+import { FinalBar } from "@/components/minutes/final-bar";
 import { EvidenceChip } from "@/components/minutes/evidence-chip";
 import { MinutesCard } from "@/components/minutes/minutes-card";
 import { MinutesHistory } from "@/components/minutes/minutes-history";
@@ -57,8 +58,23 @@ function saveText(save: SaveState, savedAt: string): string {
  * 가운데 하나씩.
  */
 export function MinutesEditor({ id }: { id: string }) {
-  const { doc, draft, memo, save, loadError, edit, setMemo, flush, reload, drafting, draftError, startDraft } =
-    useMinutes(id);
+  const {
+    doc,
+    draft,
+    memo,
+    save,
+    loadError,
+    edit,
+    setMemo,
+    flush,
+    reload,
+    drafting,
+    draftError,
+    startDraft,
+    finalizing,
+    finalError,
+    finalize,
+  } = useMinutes(id);
   const [shown, setShown] = useState<MemoLine[]>([]);
   const [asking, setAsking] = useState(false);
   const lines = useMemo(() => memoLines(memo), [memo]);
@@ -161,6 +177,14 @@ export function MinutesEditor({ id }: { id: string }) {
           {draftError}
         </p>
       )}
+
+      <FinalBar
+        doc={doc}
+        busy={finalizing}
+        disabled={drafting || !written || save.kind === "conflict"}
+        error={finalError}
+        onFinalize={() => void finalize()}
+      />
 
       <Segments label="볼 곳" options={PHONE_TABS} value={tab} onChange={setTab} className="flex lg:hidden" />
 
@@ -290,7 +314,7 @@ function DeleteButton({
           <DialogHeader>
             <DialogTitle>회의록을 지울까요?</DialogTitle>
             <DialogDescription>
-              ‘{title}’이 목록에서 사라져요. 화면에서는 되돌릴 수 없고, 서버의 보관 폴더에는 남아요.
+              ‘{title}’이 목록과 다정 AI의 답에서 사라져요. 화면에서는 되돌릴 수 없고, 서버의 보관 폴더에는 남아요.
             </DialogDescription>
           </DialogHeader>
           {error && (

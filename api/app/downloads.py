@@ -94,14 +94,15 @@ def _data_root() -> Path:
 
 
 def _blocked_dirs() -> list[Path]:
-    """Folders nobody may share from: chat uploads, notes and the graph lists.
+    """Folders nobody may share from: chat uploads, notes, the graph lists and the archive.
 
-    아무도 공유할 수 없는 폴더: 채팅 첨부, 정리 노트, 문서 그래프 목록.
+    아무도 공유할 수 없는 폴더: 채팅 첨부, 정리 노트, 문서 그래프 목록, 아카이브.
     """
     return [
         settings.upload_dir.resolve(),
         curated_dir().resolve(),
         settings.kg_seeds_path.parent.resolve(),
+        settings.archive_dir.resolve(),
     ]
 
 

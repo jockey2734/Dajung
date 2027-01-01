@@ -20,6 +20,7 @@ from api.app.core.deps import SessionDep, StaffUser
 from api.app.core.errors import ApiError
 from api.app.documents import DocumentNotFoundError, document_source
 from api.app.downloads import is_closed, record_download
+from api.app.minutes.final import word_behind
 from api.app.rag.access import may_see
 from api.app.rag.file_preview import load_access, load_preview
 from api.app.schemas.chat import FileEntry, FileListResponse, FilePreviewResponse
@@ -37,6 +38,7 @@ _FIELDS = [
     "allowed_roles",
     "total_chunks",
     "curated",
+    "minutes_id",
 ]
 # Access fields decide who sees a row; they are not sent to the browser.
 # 접근 필드는 누가 행을 볼지 정할 뿐 브라우저로 보내지 않는다.
@@ -79,6 +81,9 @@ def _scan_files() -> list[dict[str, Any]]:
                     # Curated notes get a 정리 badge and an edit link (ADR-036).
                     # 정리 노트는 정리 배지와 편집 링크를 받는다 (ADR-036).
                     "curated": bool(payload.get("curated", False)),
+                    # Confirmed minutes open on their own page (ADR-048).
+                    # 확정한 회의록은 제 페이지에서 열린다 (ADR-048).
+                    "minutes_id": payload.get("minutes_id"),
                     "allowed_users": list(payload.get("allowed_users") or []),
                     "allowed_roles": list(payload.get("allowed_roles") or []),
                     "chunk_count": 0,
@@ -138,6 +143,11 @@ def _original(doc_id: str) -> pathlib.Path:
     ingest는 그 폴더를 색인하지 않는다 (ADR-013). 이것은 두 번째 잠금이다.
     """
     path = document_source(doc_id)
+    # Of confirmed minutes people get the Word file, not the copy search reads.
+    # 확정한 회의록은 검색이 읽는 사본이 아니라 Word 파일을 받는다.
+    word = word_behind(path)
+    if word is not None:
+        return word
     if is_closed(path):
         raise DocumentNotFoundError(doc_id)
     return path
@@ -193,5 +203,8 @@ async def download_file(
         path = await run_in_threadpool(_original, doc_id)
     except DocumentNotFoundError as exc:
         raise ApiError(404, "file_missing", "서버에서 원본 파일을 찾을 수 없습니다.") from exc
-    await record_download(session, current.id, "document", doc_id, path.name)
-    return file_response(path, path.name)
+    name = path.name
+    if path.name == "final.docx":
+        name = f"{pathlib.PurePath(access['source_file']).stem}.docx"
+    await record_download(session, current.id, "document", doc_id, name)
+    return file_response(path, name)

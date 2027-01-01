@@ -118,6 +118,7 @@ class FileEntry(BaseModel):
     restricted: bool
     chunk_count: int
     curated: bool = False
+    minutes_id: str | None = None
 
 
 class FileListResponse(BaseModel):
