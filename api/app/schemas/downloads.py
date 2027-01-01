@@ -30,6 +30,23 @@ class SharedFileListOut(BaseModel):
     files: list[SharedFileOut]
 
 
+class BudgetFileOut(BaseModel):
+    """One budget original for 기획부 and 총무부 (운하 2027-01-01).
+
+    기획부와 총무부가 보는 예산·회계 원본 하나 (운하 2027-01-01).
+    """
+
+    id: str
+    name: str
+    category: str
+    semester: str | None
+    size: int
+
+
+class BudgetFileListOut(BaseModel):
+    files: list[BudgetFileOut]
+
+
 class SharedFileCreate(BaseModel):
     path: str = Field(min_length=1, max_length=1024)
     note: str | None = Field(default=None, max_length=200)
@@ -64,6 +81,9 @@ class BrowseFileOut(BaseModel):
     category: str
     tags: list[str]
     shared_id: uuid.UUID | None
+    # False when only 회장 may share it and the viewer is not 회장.
+    # 회장만 공유할 수 있는데 보는 사람이 회장이 아니면 False.
+    can_share: bool = True
 
 
 class BrowseOut(BaseModel):

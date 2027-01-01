@@ -3,6 +3,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { useFiles } from "@/lib/use-files";
+import { useBudgetFiles } from "@/lib/use-budget-files";
 import { useSharedFiles } from "@/lib/use-shared-files";
 import { RoleProvider } from "@/lib/role-context";
 import type { FileEntry } from "@/types/files";
@@ -14,6 +15,7 @@ vi.mock("@/lib/use-files", () => ({
 }));
 // The 공유 파일 shelf fetches on its own; keep it quiet unless a test fills it.
 // 공유 파일 칸은 따로 불러온다. 테스트가 채우지 않으면 비워 둔다.
+vi.mock("@/lib/use-budget-files", () => ({ useBudgetFiles: vi.fn() }));
 vi.mock("@/lib/use-shared-files", () => ({
   useSharedFiles: vi.fn(() => []),
 }));
@@ -21,9 +23,11 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
 const mockUseFiles = vi.mocked(useFiles);
 const mockUseSharedFiles = vi.mocked(useSharedFiles);
+const mockUseBudgetFiles = vi.mocked(useBudgetFiles);
 
 beforeEach(() => {
   mockUseSharedFiles.mockReturnValue([]);
+  mockUseBudgetFiles.mockReturnValue([]);
 });
 
 const FILES: FileEntry[] = [
@@ -243,6 +247,29 @@ describe("FilesClient 공유 파일", () => {
     render(<FilesClient embedded />);
     expect(mockUseSharedFiles).toHaveBeenCalledWith(false);
     expect(screen.queryByRole("heading", { name: "공유 파일" })).toBeNull();
+  });
+});
+
+// 예산·회계 파일 on 자료 (운하 2027-01-01): only when the api sent some, never in the admin tab.
+// 자료의 예산·회계 파일 (운하 2027-01-01): api가 보냈을 때만, 관리 탭에는 없다.
+describe("FilesClient 예산·회계 파일", () => {
+  const BUDGET = [
+    { id: "b-1", name: "테스트 영수증.pdf", category: "재정/영수증-증빙", semester: "2025-1", size: 2048 },
+  ];
+
+  it("shows the section only when there are files, and not in the admin tab", () => {
+    mockUseFiles.mockReturnValue({ files: FILES, loading: false, error: null, refetch: () => {} });
+    render(<FilesClient />);
+    expect(screen.queryByText(/예산·회계 파일/)).toBeNull();
+    cleanup();
+    mockUseBudgetFiles.mockReturnValue(BUDGET);
+    render(<FilesClient />);
+    expect(mockUseBudgetFiles).toHaveBeenLastCalledWith(true);
+    expect(screen.getByText(/예산·회계 파일/)).toHaveTextContent("1개");
+    cleanup();
+    render(<FilesClient embedded />);
+    expect(mockUseBudgetFiles).toHaveBeenLastCalledWith(false);
+    expect(screen.queryByText(/예산·회계 파일/)).toBeNull();
   });
 });
 

@@ -4,11 +4,11 @@
 
 Owner and 회장 (AdminUser), as 운하 decided: "owner and 회장 see the list in 관리".
 The picker shows file names with the file list's category and `비고` tags as they are;
-a `회원/…` category or a `PII-정제필요` tag is shown, never enforced, because the
-person picking decides.
+the person picking decides. One rule is enforced: a file tagged `PII-정제필요` can be
+shared by 회장 only (운하 2027-01-01: "other files need to be shared by the president").
 운하의 결정대로 owner와 회장(AdminUser)만. 선택기는 파일 이름과 파일 목록의
-카테고리·`비고` 태그를 그대로 보여 준다. `회원/…` 카테고리나 `PII-정제필요` 태그는
-보여 주기만 하고 막지 않는다. 고르는 사람이 정한다.
+카테고리·`비고` 태그를 그대로 보여 주고, 공유할지는 고르는 사람이 정한다. 막는 규칙은
+하나다: `PII-정제필요` 태그가 붙은 파일은 회장만 공유한다 (운하 2027-01-01).
 """
 
 from __future__ import annotations
@@ -23,8 +23,17 @@ from starlette.concurrency import run_in_threadpool
 
 from api.app.core.deps import AdminUser, SessionDep
 from api.app.core.errors import ApiError
+from api.app.core.roles import PRESIDENT
 from api.app.db.models import FileDownload, SharedFile, User
-from api.app.downloads import ShareError, browse, relative_key, shareable_file, stored_file
+from api.app.downloads import (
+    PERSONAL_DATA_TAG,
+    ShareError,
+    browse,
+    president_only,
+    relative_key,
+    shareable_file,
+    stored_file,
+)
 from api.app.schemas.downloads import (
     AdminSharedFileListOut,
     AdminSharedFileOut,
@@ -107,6 +116,7 @@ async def browse_files(
                 category=f.category,
                 tags=f.tags,
                 shared_id=shared.get(f.path),
+                can_share=current.role == PRESIDENT or PERSONAL_DATA_TAG not in f.tags,
             )
             for f in result.files
         ],
@@ -125,6 +135,8 @@ async def add_shared_file(
         path = await run_in_threadpool(shareable_file, body.path)
     except ShareError as exc:
         raise ApiError(422, "bad_path", str(exc)) from exc
+    if current.role != PRESIDENT and await run_in_threadpool(president_only, path):
+        raise ApiError(403, "president_only", "개인정보가 든 파일은 회장만 공유할 수 있습니다.")
     note = (body.note or "").strip() or None
     row = SharedFile(path=relative_key(path), note=note, added_by=current.id)
     session.add(row)

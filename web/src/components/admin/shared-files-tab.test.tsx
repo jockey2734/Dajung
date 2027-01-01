@@ -56,10 +56,12 @@ const PICTURE = {
 const fetchMock = vi.fn();
 let listRows: unknown[] = [];
 let postStatus = 201;
+let pickerRows: unknown[] = [];
 
 beforeEach(() => {
   listRows = [LOGO, GONE];
   postStatus = 201;
+  pickerRows = [PICTURE, ROSTER];
   vi.stubGlobal("fetch", fetchMock);
   fetchMock.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
@@ -95,7 +97,7 @@ beforeEach(() => {
       return Response.json({ path: "", folders: ["로고", "추가"], files: [] });
     }
     if (url === `/api/admin/shared-files/browse?path=${encodeURIComponent("로고")}`) {
-      return Response.json({ path: "로고", folders: [], files: [PICTURE, ROSTER] });
+      return Response.json({ path: "로고", folders: [], files: pickerRows });
     }
     if (url === `/api/admin/shared-files/browse?path=${encodeURIComponent("추가")}`) {
       return Response.json(
@@ -161,7 +163,16 @@ describe("SharedFilesTab list (ADR-042)", () => {
 });
 
 describe("SharedFilesTab picker (ADR-042)", () => {
-  it("walks folders with a path you can click back along, tags shown and never blocking", async () => {
+  it("offers no share button for a file only 회장 may share (운하 2027-01-01)", async () => {
+    const user = userEvent.setup();
+    pickerRows = [{ ...ROSTER, can_share: false }];
+    render(<SharedFilesTab />);
+    await openFolder(user, "로고");
+    expect(await screen.findByText("회장만 공유")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "테스트 명단.xlsx 공유하기" })).toBeNull();
+  });
+
+  it("walks folders with a path you can click back along, with tags shown", async () => {
     const user = userEvent.setup();
     render(<SharedFilesTab />);
     await openFolder(user, "로고");

@@ -185,11 +185,14 @@ export interface BrowseFile {
   path: string;
   ext: string;
   size: number;
-  // The file list's category and 비고 tags; shown, never enforced.
-  // 파일 목록의 분류와 비고 태그. 보여 주기만 하고 막지 않는다.
+  // The file list's category and 비고 tags.
+  // 파일 목록의 분류와 비고 태그.
   category: string;
   tags: string[];
   shared_id: string | null;
+  // False for a personal-data file when the viewer is not 회장 (운하 2027-01-01).
+  // 개인정보가 든 파일인데 보는 사람이 회장이 아니면 false (운하 2027-01-01).
+  can_share?: boolean;
 }
 
 export interface BrowseResult {

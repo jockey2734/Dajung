@@ -58,6 +58,9 @@ THUMBNAIL_MAX_PIXELS = 60_000_000
 # Incident originals stay closed at any depth, like ingest rule 1 (ADR-013).
 # 사건사고 원문은 어느 깊이에 있든 닫는다. ingest 규칙 1과 같다 (ADR-013).
 INCIDENT_FOLDER = "사건사고"
+# The file list's `비고` tag for originals that still hold personal data.
+# 개인정보가 그대로 든 원본에 붙는 파일 목록 `비고` 태그.
+PERSONAL_DATA_TAG = "PII-정제필요"
 
 
 class ShareError(Exception):
@@ -187,12 +190,30 @@ def stored_file(key: str) -> Path | None:
 
 
 def _tags_for(row: CsvRow | None) -> list[str]:
-    """The `비고` tags of the file list, e.g. `PII-정제필요`; shown, never enforced.
+    """The `비고` tags of the file list, e.g. `PII-정제필요`, as shown in the picker.
 
-    파일 목록 `비고` 태그(예: `PII-정제필요`). 보여 주기만 하고 막지 않는다.
+    파일 목록 `비고` 태그(예: `PII-정제필요`). 여기서는 보여 주기만 한다.
     """
     note = row.note if row is not None else ""
     return [tag.strip() for tag in note.split(";") if tag.strip()]
+
+
+def has_personal_data(row: CsvRow | None) -> bool:
+    """True for a file tagged as holding personal data: only 회장 may share it.
+
+    개인정보 태그가 붙은 파일이면 True. 회장만 공유할 수 있다 (운하 2027-01-01).
+    """
+    return PERSONAL_DATA_TAG in _tags_for(row)
+
+
+def president_only(path: Path) -> bool:
+    """has_personal_data for a file on disk, looked up in the file list.
+
+    디스크의 파일을 파일 목록에서 찾아 has_personal_data로 본다.
+    """
+    return has_personal_data(
+        csv_row_for(load_csv_index(settings.csv_path), path, settings.data_dir)
+    )
 
 
 def browse(raw: str) -> BrowseResult:

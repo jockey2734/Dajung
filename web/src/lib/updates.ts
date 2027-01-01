@@ -86,6 +86,16 @@ export const RELEASES: Release[] = [
         text: "내보낼 때 Word나 PDF 파일도 고를 수 있어요.",
       },
       {
+        kind: "new",
+        text: "기획부와 총무부는 자료에서 영수증과 장부를 내려받을 수 있어요. 명단에 계정이 연결되어 있어야 보여요.",
+        audience: "staff",
+      },
+      {
+        kind: "better",
+        text: "개인정보가 든 파일은 이제 회장만 공유할 수 있어요.",
+        audience: "admin",
+      },
+      {
         kind: "fix",
         text: "대화를 보던 중에도 이용 안내의 튜토리얼 다시 보기를 누르면 새 채팅에서 바로 열려요.",
       },

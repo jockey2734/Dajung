@@ -42,6 +42,7 @@ describe("guide cards by role (ADR-034, 2026-12-13)", () => {
     // 고르는 화면이나 기록 이야기를 읽지 않는다.
     expect(all).toMatch(/원본 받기: .*원본을 내려받습니다/);
     expect(all).toMatch(/공유 파일: 운영자와 회장이 골라 둔 파일이 있으면/);
+    expect(all).toMatch(/예산·회계 파일: 기획부와 총무부는/);
     expect(all).not.toMatch(/서버 폴더에서 파일을 골라|내려받기 기록/);
     expect(all).toMatch(/유료 모델\(Claude\)/);
     expect(all).toMatch(/임기가 끝나면 일반 부원/);
