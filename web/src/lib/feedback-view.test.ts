@@ -34,7 +34,7 @@ describe("feedback view (2026-12-13)", () => {
 
   it("keeps markers, drops broken citations, and lists web ones last", () => {
     const citations = toCitations([
-      cite({ marker: 4, source_file: "25-1 예산안.xlsx", locator: "시트1" }),
+      cite({ marker: 4, source_file: "25-1 예산안.xlsx", locator: "sheet:시트1" }),
       cite({ kind: "web", title: "웹 문서", url: "https://example.org" }),
       cite({ marker: 1, source_file: "현재_정보.md" }),
       cite({ marker: null, source_file: "고아.md" }),
@@ -43,7 +43,7 @@ describe("feedback view (2026-12-13)", () => {
     const rows = sourceRows(citations, files);
     expect(rows.map((r) => [r.label, r.name, r.detail])).toEqual([
       ["[1]", "현재 정보", null],
-      ["[4]", "25-1 예산안.xlsx", "시트1"],
+      ["[4]", "25-1 예산안.xlsx", "시트1 시트"],
       ["웹", "웹 문서", null],
     ]);
     expect(rows[2].fix).toEqual({ href: "https://example.org", text: "열기", external: true });

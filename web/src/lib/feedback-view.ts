@@ -1,4 +1,5 @@
 import type { Citation } from "@/lib/chat-types";
+import { readableLocator } from "@/lib/citation-text";
 import type { FeedbackCitationOut, FeedbackItemOut } from "@/types/admin-feedback";
 import type { FileEntry } from "@/types/files";
 
@@ -62,7 +63,7 @@ export function sourceRows(citations: Citation[], files: Map<string, FileEntry>)
     .map((c) => ({
       label: `[${c.marker}]`,
       name: c.source_file === CURRENT_INFO_FILE ? "현재 정보" : c.source_file,
-      detail: c.locator || null,
+      detail: readableLocator(c.locator) || null,
       fix: fixLink(c.source_file, files),
     }));
   const web = citations.flatMap((c) =>

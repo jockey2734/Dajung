@@ -32,7 +32,7 @@ const DATA: CitationFeedbackListOut = {
           id: "cf2",
           marker: 2,
           source_file: "회비.md",
-          locator: "3절",
+          locator: "p.3",
           category: "규칙",
           semester: "2026-1",
           snippet: "계좌 안내",
@@ -87,7 +87,7 @@ describe("CitationFeedbackView", () => {
     );
     const entries = screen.getAllByRole("listitem");
     expect(within(entries[1]).getByText("[2]")).toBeInTheDocument();
-    expect(within(entries[1]).getByText("3절")).toBeInTheDocument();
+    expect(within(entries[1]).getByText("3쪽")).toBeInTheDocument();
     expect(within(entries[1]).getByText("계좌 안내")).toBeInTheDocument();
     expect(within(entries[1]).getByText(/테스터 · 집행부/)).toBeInTheDocument();
     expect(within(entries[1]).getByText("회비 계좌 알려줘")).toBeInTheDocument();
