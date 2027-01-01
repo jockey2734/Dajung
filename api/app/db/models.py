@@ -770,3 +770,39 @@ class FileDownload(Base):
     ref: Mapped[str] = mapped_column(String(128))
     file_name: Mapped[str] = mapped_column(Text())
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class MeetingMinutes(Base):
+    """One meeting's minutes: what the list and the permission check need (ADR-048).
+
+    회의 한 건의 회의록: 목록과 권한 확인에 필요한 것만 (ADR-048).
+    The agenda, attendee names, body, memo and history live in the archive folder
+    (api/app/minutes/store.py); no name is stored here.
+    안건·참석자 이름·본문·메모·수정 기록은 아카이브 폴더에 있다
+    (api/app/minutes/store.py). 이름은 여기에 저장하지 않는다.
+    `semester` is fixed when the row is made: it names the folder and decides whose
+    roster reads the source.
+    `semester`는 행을 만들 때 정해진다. 폴더 이름이자 원문을 볼 명단을 정한다.
+    """
+
+    __tablename__ = "meeting_minutes"
+    __table_args__ = (
+        CheckConstraint("kind IN ('regular', 'urgent', 'other')", name="ck_meeting_minutes_kind"),
+        CheckConstraint("status IN ('draft', 'final')", name="ck_meeting_minutes_status"),
+        Index("ix_meeting_minutes_meeting_date", "meeting_date"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True, default=uuid.uuid4)
+    meeting_date: Mapped[date] = mapped_column(Date())
+    semester: Mapped[str] = mapped_column(String(7))
+    kind: Mapped[str] = mapped_column(String(10))
+    title: Mapped[str] = mapped_column(String(100))
+    status: Mapped[str] = mapped_column(String(10), default="draft")
+    attendee_count: Mapped[int] = mapped_column(Integer, default=0)
+    todo_total: Mapped[int] = mapped_column(Integer, default=0)
+    todo_done: Mapped[int] = mapped_column(Integer, default=0)
+    version: Mapped[int] = mapped_column(Integer, default=1)
+    created_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    updated_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

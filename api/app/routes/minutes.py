@@ -1,0 +1,413 @@
+"""Meeting minutes: the list, one meeting, its source and its history (ADR-048).
+
+회의록: 목록, 회의 한 건, 원문, 수정 기록 (ADR-048).
+
+Who sees what (운하 2027-01-02):
+- The page, the list and the minutes themselves: every 집행부 account, also next
+  semester's.
+- The source (the memo now; the transcript and audio later): only accounts linked on
+  the roster of the meeting's semester. Nobody else gets it, whatever their role.
+A meeting keeps the semester it was made in, so its date can only move inside that
+semester; otherwise a date edit would hand the source to another semester's roster.
+
+누가 무엇을 보나 (운하 2027-01-02):
+- 페이지·목록·회의록 본문: 집행부 계정 모두. 다음 학기 집행부도 본다.
+- 원문(지금은 메모, 나중에는 전사문과 음성): 그 회의 학기의 명단에 연결된 계정만. 역할이
+  무엇이든 그 밖의 사람은 받지 못한다.
+회의는 만들 때의 학기를 그대로 가진다. 그래서 날짜는 그 학기 안에서만 옮길 수 있다. 아니면
+날짜를 고쳐 원문을 다른 학기 명단에 넘길 수 있다.
+"""
+
+from __future__ import annotations
+
+import uuid
+from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Path, Query, Response
+from pydantic import ValidationError
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.concurrency import run_in_threadpool
+
+from api.app.activities.vocab import semester_of
+from api.app.core.clock import semester_label
+from api.app.core.deps import AdminUser, SessionDep, StaffUser
+from api.app.core.errors import ApiError
+from api.app.db.models import MeetingMinutes, StaffSemester, User
+from api.app.minutes import store
+from api.app.roster_doc import DEPARTMENT_ORDER, POSITION_ORDER
+from api.app.schemas.admin_roster import SEMESTER_PATTERN
+from api.app.schemas.minutes import (
+    MinutesBody,
+    MinutesCreate,
+    MinutesListItem,
+    MinutesOut,
+    MinutesRosterMember,
+    MinutesRosterOut,
+    MinutesSourceUpdate,
+    MinutesUpdate,
+    MinutesVersionOut,
+    MinutesVersionSummary,
+)
+
+router = APIRouter(prefix="/minutes", tags=["minutes"])
+
+# Saves by the same person inside this window stay one version, so the page can save
+# as it is typed into without filling the history.
+# 같은 사람이 이 시간 안에 한 저장은 한 판으로 친다. 화면이 적는 대로 저장해도 수정 기록이
+# 넘치지 않는다.
+SAME_VERSION_WINDOW = timedelta(minutes=10)
+
+# What one version of the minutes is made of.
+# 회의록의 한 판을 이루는 것.
+_STATE_KEYS = ("meeting_date", "kind", "title", "agenda", "attendees")
+
+
+def minutes_now() -> datetime:
+    return datetime.now(UTC)
+
+
+async def _archive[T](call: Callable[..., T], *args: Any) -> T:
+    """Run an archive call off the event loop; a missing disk is a 503, not a crash.
+
+    아카이브 호출을 이벤트 루프 밖에서 돌린다. 디스크가 없으면 죽지 않고 503을 낸다.
+    """
+    try:
+        return await run_in_threadpool(call, *args)
+    except store.MinutesArchiveError as exc:
+        raise ApiError(
+            503, "archive_unavailable", "회의록 저장소를 쓸 수 없습니다. 운영자에게 알려 주세요."
+        ) from exc
+
+
+async def _on_roster(session: AsyncSession, user_id: uuid.UUID, semester: str) -> bool:
+    linked = select(StaffSemester.id).where(
+        StaffSemester.semester == semester, StaffSemester.user_id == user_id
+    )
+    return (await session.execute(linked.limit(1))).first() is not None
+
+
+async def _row_or_404(session: AsyncSession, minutes_id: uuid.UUID) -> MeetingMinutes:
+    row = await session.get(MeetingMinutes, minutes_id)
+    if row is None:
+        raise ApiError(404, "minutes_not_found", "회의록을 찾을 수 없습니다.")
+    return row
+
+
+async def _load(row: MeetingMinutes) -> tuple[store.Meta, store.Body]:
+    return await _archive(store.read, row.semester, row.id.hex)
+
+
+async def _names(session: AsyncSession, ids: set[str]) -> dict[str, str]:
+    wanted = [uuid.UUID(value) for value in ids]
+    users = (await session.execute(select(User).where(User.id.in_(wanted)))).scalars()
+    return {str(user.id): user.nickname or user.name for user in users}
+
+
+def _body(raw: store.Body) -> MinutesBody:
+    try:
+        return MinutesBody.model_validate(raw)
+    except ValidationError as exc:
+        raise ApiError(
+            503, "archive_unavailable", "회의록 저장소를 쓸 수 없습니다. 운영자에게 알려 주세요."
+        ) from exc
+
+
+async def _out(
+    session: AsyncSession, current: User, row: MeetingMinutes, meta: store.Meta, body: store.Body
+) -> MinutesOut:
+    can_see_source = await _on_roster(session, current.id, row.semester)
+    memo = await _archive(store.read_memo, row.semester, row.id.hex) if can_see_source else None
+    names = await _names(session, {str(meta["saved_by"])})
+    return MinutesOut(
+        id=row.id,
+        meeting_date=row.meeting_date,
+        semester=row.semester,
+        kind=meta["kind"],
+        title=row.title,
+        status=meta["status"],
+        agenda=meta["agenda"],
+        attendees=meta["attendees"],
+        body=_body(body),
+        version=int(meta["version"]),
+        saved_at=datetime.fromisoformat(str(meta["saved_at"])),
+        saved_by_name=names.get(str(meta["saved_by"])),
+        created_at=row.created_at,
+        updated_at=row.updated_at,
+        can_see_source=can_see_source,
+        memo=memo,
+    )
+
+
+@router.get("/roster")
+async def get_roster(
+    current: StaffUser,
+    session: SessionDep,
+    semester: Annotated[str | None, Query(pattern=SEMESTER_PATTERN)] = None,
+) -> MinutesRosterOut:
+    """The semester's roster for the attendance checks: names, departments, positions.
+
+    출석 체크에 쓰는 그 학기 명단: 이름·부서·직책. 계정 id와 이메일은 넣지 않는다.
+    """
+    wanted = semester or semester_label(minutes_now())
+    rows = list(
+        (
+            await session.execute(select(StaffSemester).where(StaffSemester.semester == wanted))
+        ).scalars()
+    )
+
+    def rank(row: StaffSemester) -> tuple[int, str, int, str]:
+        department = (
+            DEPARTMENT_ORDER.index(row.department)
+            if row.department in DEPARTMENT_ORDER
+            else len(DEPARTMENT_ORDER)
+        )
+        position = (
+            POSITION_ORDER.index(row.position)
+            if row.position in POSITION_ORDER
+            else len(POSITION_ORDER)
+        )
+        return department, row.department, position, row.member_name
+
+    return MinutesRosterOut(
+        semester=wanted,
+        on_roster=any(row.user_id == current.id for row in rows),
+        members=[
+            MinutesRosterMember(
+                name=row.member_name, department=row.department, position=row.position
+            )
+            for row in sorted(rows, key=rank)
+        ],
+    )
+
+
+@router.get("")
+async def list_minutes(current: StaffUser, session: SessionDep) -> list[MinutesListItem]:
+    rows = (
+        await session.execute(
+            select(MeetingMinutes).order_by(
+                MeetingMinutes.meeting_date.desc(), MeetingMinutes.created_at.desc()
+            )
+        )
+    ).scalars()
+    return [MinutesListItem.model_validate(row) for row in rows]
+
+
+@router.post("", status_code=201)
+async def create_minutes(
+    payload: MinutesCreate, current: StaffUser, session: SessionDep
+) -> MinutesOut:
+    """Start the minutes of one meeting.
+
+    회의 한 건의 회의록을 시작한다.
+    Only an account on that semester's roster may: the maker has to be able to read the
+    source they put in.
+    그 학기 명단에 연결된 계정만 만들 수 있다. 만든 사람이 자기가 넣은 원문을 볼 수 있어야
+    한다.
+    """
+    semester = semester_of(payload.meeting_date)
+    if not await _on_roster(session, current.id, semester):
+        raise ApiError(
+            403,
+            "minutes_roster_required",
+            "이 학기 집행부 명단에 계정이 연결된 사람만 회의록을 쓸 수 있습니다. "
+            "운영자에게 알려 주세요.",
+        )
+    now = minutes_now()
+    minutes_id = uuid.uuid4()
+    title = payload.title or (
+        f"{payload.meeting_date.isoformat()} {store.KIND_LABELS[payload.kind]}"
+    )
+    meta: store.Meta = {
+        "id": minutes_id.hex,
+        "semester": semester,
+        "meeting_date": payload.meeting_date.isoformat(),
+        "kind": payload.kind,
+        "title": title,
+        "status": "draft",
+        "agenda": list(payload.agenda),
+        "attendees": [person.model_dump() for person in payload.attendees],
+        "created_by": str(current.id),
+        "created_at": now.isoformat(),
+        "version": 1,
+        "saved_at": now.isoformat(),
+        "saved_by": str(current.id),
+    }
+    body = MinutesBody().model_dump()
+    await _archive(store.create, meta, body)
+    row = MeetingMinutes(
+        id=minutes_id,
+        meeting_date=payload.meeting_date,
+        semester=semester,
+        kind=payload.kind,
+        title=title,
+        status="draft",
+        attendee_count=len(payload.attendees),
+        todo_total=0,
+        todo_done=0,
+        version=1,
+        created_by=current.id,
+        updated_by=current.id,
+        created_at=now,
+        updated_at=now,
+    )
+    session.add(row)
+    await session.commit()
+    return await _out(session, current, row, meta, body)
+
+
+@router.get("/{minutes_id}")
+async def get_minutes(minutes_id: uuid.UUID, current: StaffUser, session: SessionDep) -> MinutesOut:
+    row = await _row_or_404(session, minutes_id)
+    meta, body = await _load(row)
+    return await _out(session, current, row, meta, body)
+
+
+@router.patch("/{minutes_id}")
+async def update_minutes(
+    minutes_id: uuid.UUID, changes: MinutesUpdate, current: StaffUser, session: SessionDep
+) -> MinutesOut:
+    """Change the meeting's details or the minutes; fields left out stay as they are.
+
+    회의 정보나 회의록을 고친다. 보내지 않은 항목은 그대로 둔다.
+    """
+    row = await _row_or_404(session, minutes_id)
+    meta, body = await _load(row)
+    before = {**{key: meta[key] for key in _STATE_KEYS}, "body": body}
+
+    if changes.meeting_date is not None:
+        if semester_of(changes.meeting_date) != row.semester:
+            raise ApiError(
+                400,
+                "validation",
+                "학기가 달라지는 날짜로는 바꿀 수 없습니다. 새 회의록을 만들어 주세요.",
+            )
+        meta["meeting_date"] = changes.meeting_date.isoformat()
+    if changes.kind is not None:
+        meta["kind"] = changes.kind
+    if changes.title is not None:
+        meta["title"] = changes.title
+    if changes.agenda is not None:
+        meta["agenda"] = list(changes.agenda)
+    if changes.attendees is not None:
+        meta["attendees"] = [person.model_dump() for person in changes.attendees]
+    new_body = changes.body.model_dump() if changes.body is not None else body
+
+    after = {**{key: meta[key] for key in _STATE_KEYS}, "body": new_body}
+    if after != before:
+        now = minutes_now()
+        editor = str(current.id)
+        recent = now - datetime.fromisoformat(str(meta["saved_at"])) < SAME_VERSION_WINDOW
+        previous: dict[str, Any] | None = None
+        if not (meta["saved_by"] == editor and recent):
+            previous = {
+                "version": meta["version"],
+                "saved_at": meta["saved_at"],
+                "saved_by": meta["saved_by"],
+                **before,
+            }
+            meta["version"] = int(meta["version"]) + 1
+        meta["saved_at"] = now.isoformat()
+        meta["saved_by"] = editor
+        await _archive(store.save, meta, new_body, previous)
+
+        todos = new_body["todos"]
+        row.meeting_date = changes.meeting_date or row.meeting_date
+        row.kind = meta["kind"]
+        row.title = meta["title"]
+        row.attendee_count = len(meta["attendees"])
+        row.todo_total = len(todos)
+        row.todo_done = sum(1 for todo in todos if todo["done"])
+        row.version = int(meta["version"])
+        row.updated_by = current.id
+        row.updated_at = now
+        await session.commit()
+    return await _out(session, current, row, meta, new_body)
+
+
+@router.patch("/{minutes_id}/source")
+async def update_source(
+    minutes_id: uuid.UUID, changes: MinutesSourceUpdate, current: StaffUser, session: SessionDep
+) -> MinutesOut:
+    """Save the memo. Only that semester's roster may read or write the source.
+
+    메모를 저장한다. 원문은 그 학기 명단의 사람만 읽고 쓴다.
+    """
+    row = await _row_or_404(session, minutes_id)
+    if not await _on_roster(session, current.id, row.semester):
+        raise ApiError(403, "minutes_source_forbidden", "원문은 그 학기 집행부만 볼 수 있습니다.")
+    await _archive(store.write_memo, row.semester, row.id.hex, changes.memo)
+    meta, body = await _load(row)
+    return await _out(session, current, row, meta, body)
+
+
+@router.get("/{minutes_id}/versions")
+async def list_versions(
+    minutes_id: uuid.UUID, current: StaffUser, session: SessionDep
+) -> list[MinutesVersionSummary]:
+    """Who saved which version and when, newest first.
+
+    어느 판을 누가 언제 저장했는지, 최신부터.
+    """
+    row = await _row_or_404(session, minutes_id)
+    meta, _ = await _load(row)
+    earlier = await _archive(store.versions, row.semester, row.id.hex)
+    names = await _names(session, {str(item["saved_by"]) for item in [meta, *earlier]})
+    return [
+        MinutesVersionSummary(
+            version=int(item["version"]),
+            saved_at=datetime.fromisoformat(str(item["saved_at"])),
+            saved_by_name=names.get(str(item["saved_by"])),
+            current=item is meta,
+        )
+        for item in [meta, *earlier]
+    ]
+
+
+@router.get("/{minutes_id}/versions/{version}")
+async def get_version(
+    minutes_id: uuid.UUID,
+    version: Annotated[int, Path(ge=1, le=9999)],
+    current: StaffUser,
+    session: SessionDep,
+) -> MinutesVersionOut:
+    row = await _row_or_404(session, minutes_id)
+    meta, body = await _load(row)
+    if version == int(meta["version"]):
+        found: dict[str, Any] = {**meta, "body": body}
+    else:
+        earlier = await _archive(store.read_version, row.semester, row.id.hex, version)
+        if earlier is None:
+            raise ApiError(404, "minutes_version_not_found", "그 판을 찾을 수 없습니다.")
+        found = earlier
+    names = await _names(session, {str(found["saved_by"])})
+    return MinutesVersionOut(
+        version=int(found["version"]),
+        saved_at=datetime.fromisoformat(str(found["saved_at"])),
+        saved_by_name=names.get(str(found["saved_by"])),
+        meeting_date=found["meeting_date"],
+        kind=found["kind"],
+        title=found["title"],
+        agenda=found["agenda"],
+        attendees=found["attendees"],
+        body=_body(found["body"]),
+    )
+
+
+@router.delete("/{minutes_id}", status_code=204)
+async def delete_minutes(
+    minutes_id: uuid.UUID, current: AdminUser, session: SessionDep
+) -> Response:
+    """Take the minutes off the page. The folder stays on the archive disk.
+
+    회의록을 화면에서 지운다. 폴더는 아카이브 디스크에 남는다.
+    """
+    row = await _row_or_404(session, minutes_id)
+    await _archive(
+        store.mark_deleted, row.semester, row.id.hex, minutes_now().isoformat(), str(current.id)
+    )
+    await session.delete(row)
+    await session.commit()
+    return Response(status_code=204)
