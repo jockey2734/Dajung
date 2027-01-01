@@ -55,6 +55,7 @@ from api.app.routes import (
     privacy,
     sessions,
     shared_files,
+    stt,
     timeline,
     uploads,
 )
@@ -173,6 +174,7 @@ def create_app() -> FastAPI:
     app.include_router(activities.router)
     app.include_router(hall_of_fame.router)
     app.include_router(uploads.router)
+    app.include_router(stt.router)
 
     @app.get("/healthz")
     async def healthz(session: SessionDep) -> dict[str, str]:
