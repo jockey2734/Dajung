@@ -199,5 +199,7 @@ class MinutesRosterOut(BaseModel):
     semester: str
     # Whether the asking account is linked on this semester's roster.
     # 묻는 계정이 이 학기 명단에 연결돼 있는지.
-    on_roster: bool
+    # Whether this account may write this semester's minutes: on the roster, or the owner.
+    # 이 계정이 이 학기 회의록을 쓸 수 있는지: 명단에 연결됐거나 운영자.
+    can_write: bool
     members: list[MinutesRosterMember]

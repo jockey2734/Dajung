@@ -103,6 +103,6 @@ export interface RosterMember {
 
 export interface MinutesRoster {
   semester: string;
-  on_roster: boolean;
+  can_write: boolean;
   members: RosterMember[];
 }

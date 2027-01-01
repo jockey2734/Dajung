@@ -195,7 +195,7 @@ async def test_the_source_is_for_that_semesters_roster_only(
     writer = await _account(factory, "staff-writer", roster=("2026-2",))
     colleague = await _account(factory, "staff-colleague", roster=("2026-2", "2027-1"))
     successor = await _account(factory, "staff-successor", roster=("2027-1",))
-    owner = await _account(factory, "owner-one", role="owner")
+    president = await _account(factory, "president-one", role="president")
     minutes_id = (await client.post("/minutes", headers=writer, json=MEETING)).json()["id"]
     body = {"content": [_line("대관은 운영지원부가 신청한다.")]}
     await client.patch(f"/minutes/{minutes_id}", headers=writer, json={"body": body})
@@ -208,9 +208,9 @@ async def test_the_source_is_for_that_semesters_roster_only(
     seen = (await client.get(f"/minutes/{minutes_id}", headers=colleague)).json()
     assert (seen["can_see_source"], seen["memo"]) == (True, "회의 중 메모")
 
-    # Next semester's staff and an owner off the roster read the minutes, not the source.
-    # 다음 학기 집행부와 명단에 없는 운영자는 회의록은 보고 원문은 못 본다.
-    for outsider in (successor, owner):
+    # Next semester's staff and a president off the roster read the minutes, not the source.
+    # 다음 학기 집행부와 명단에 없는 회장은 회의록은 보고 원문은 못 본다.
+    for outsider in (successor, president):
         hidden = await client.get(f"/minutes/{minutes_id}", headers=outsider)
         assert hidden.status_code == 200
         assert (hidden.json()["can_see_source"], hidden.json()["memo"]) == (False, None)
@@ -222,6 +222,25 @@ async def test_the_source_is_for_that_semesters_roster_only(
         assert refused.json()["error"]["code"] == "minutes_source_forbidden"
     memo = (_folder(archive, minutes_id) / "memo.md").read_text(encoding="utf-8")
     assert memo == "회의 중 메모"
+
+
+async def test_the_owner_writes_without_being_on_the_roster(api_harness: ApiHarness) -> None:
+    # 운하 2027-01-02.
+    client, factory, _ = api_harness
+    owner = await _account(factory, "owner-one", role="owner")
+    writer = await _account(factory, "staff-writer", roster=("2026-2",))
+    assert (await client.get("/minutes/roster", headers=owner)).json()["can_write"] is True
+
+    made = await client.post("/minutes", headers=owner, json=MEETING)
+    assert made.status_code == 201
+    url = f"/minutes/{made.json()['id']}"
+    saved = await client.patch(f"{url}/source", headers=owner, json={"memo": "운영자 메모"})
+    assert saved.json()["memo"] == "운영자 메모"
+    # And the source of minutes someone else started.
+    # 다른 사람이 시작한 회의록의 원문도 본다.
+    theirs = (await client.post("/minutes", headers=writer, json=MEETING)).json()["id"]
+    await client.patch(f"/minutes/{theirs}/source", headers=writer, json={"memo": "집행부 메모"})
+    assert (await client.get(f"/minutes/{theirs}", headers=owner)).json()["memo"] == "집행부 메모"
 
 
 async def test_the_date_cannot_leave_the_semester(api_harness: ApiHarness) -> None:
@@ -327,7 +346,7 @@ async def test_roster_comes_in_club_order_without_account_details(
         await session.commit()
 
     roster = (await client.get("/minutes/roster", headers=writer)).json()
-    assert (roster["semester"], roster["on_roster"]) == ("2026-2", True)
+    assert (roster["semester"], roster["can_write"]) == ("2026-2", True)
     assert [member["name"] for member in roster["members"]] == [
         "합성 회장",
         "합성 부회장",
@@ -337,10 +356,10 @@ async def test_roster_comes_in_club_order_without_account_details(
     assert all(set(member) == {"name", "department", "position"} for member in roster["members"])
 
     other = (await client.get("/minutes/roster", headers=unlisted)).json()
-    assert other["on_roster"] is False
+    assert other["can_write"] is False
     earlier = (await client.get("/minutes/roster?semester=2025-2", headers=writer)).json()
     assert [member["name"] for member in earlier["members"]] == ["옛 회장"]
-    assert earlier["on_roster"] is False
+    assert earlier["can_write"] is False
 
 
 async def test_delete_is_for_admins_and_the_folder_stays(

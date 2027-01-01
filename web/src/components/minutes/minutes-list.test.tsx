@@ -20,10 +20,10 @@ const ITEM: MinutesListItem = {
   updated_at: "2027-01-09T05:02:00Z",
 };
 
-function serve(items: MinutesListItem[], onRoster = true, created?: Response) {
+function serve(items: MinutesListItem[], canWrite = true, created?: Response) {
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     if (init?.method === "POST") return created ?? Response.json({ id: "new" }, { status: 201 });
-    if (url.includes("/roster")) return Response.json({ semester: "2026-2", on_roster: onRoster, members: [] });
+    if (url.includes("/roster")) return Response.json({ semester: "2026-2", can_write: canWrite, members: [] });
     return Response.json(items);
   });
   vi.stubGlobal("fetch", fetchMock);
