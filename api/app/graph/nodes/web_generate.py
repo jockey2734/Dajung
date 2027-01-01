@@ -15,6 +15,7 @@ import re
 from typing import Any
 
 from api.app.core.config import settings
+from api.app.core.weather import current_weather, weather_material
 from api.app.graph.history import prepend_history
 from api.app.graph.state import State
 from api.app.llm.anthropic_client import (
@@ -92,11 +93,23 @@ def _sources(answer: str, material: list[dict[str, Any]]) -> list[dict[str, str]
     named = {int(n) for group in _MARK.findall(answer) for n in re.findall(r"\d+", group)}
     used = [item for number, item in enumerate(material, start=1) if number in named]
     if not used:
-        used = [item for item in material if item.get("read")] or material
+        # The weather reading is a source only when the answer names it.
+        # 날씨 관측값은 답이 가리킬 때만 출처다.
+        pages = [item for item in material if not item.get("observed")]
+        used = [item for item in pages if item.get("read")] or pages
     return [{"kind": "web", "title": item["title"], "url": item["url"]} for item in used]
 
 
 def _from_material(state: State, material: list[dict[str, Any]]) -> dict[str, Any]:
+    # The 기상청 reading rides along as the last piece of material: "오늘 날씨 어때?" goes
+    # to web search, and the pages it finds are news from other days (live 2027-01-02:
+    # a January 1 article was given as today's weather) (운하 2027-01-02).
+    # 기상청 관측값을 마지막 자료로 함께 싣는다: "오늘 날씨 어때?"는 웹 검색으로 가는데,
+    # 찾은 글은 다른 날의 기사다 (2027-01-02 라이브: 1월 1일 기사를 오늘 날씨로 답했다)
+    # (운하 2027-01-02).
+    weather = current_weather()
+    if weather is not None:
+        material = [*material, weather_material(weather)]
     question = (
         f"질문: {state['query']}\n{today_line(semester=False)}\n\n"
         f"웹 자료:\n{material_block(material)}\n\n{WEB_ANSWER_HINT}"

@@ -9,6 +9,7 @@ from typing import Any
 
 from api.app.core.clock import now_kst
 from api.app.core.config import settings
+from api.app.core.weather import current_weather, weather_line
 from api.app.graph.history import prepend_history
 from api.app.graph.state import State
 from api.app.llm.anthropic_client import (
@@ -44,6 +45,13 @@ SMALL_TALK_HINT = (
     "자료나 동아리 현황을 늘어놓지 않는다.)"
 )
 SMALL_TALK_MAX_TOKENS = 200
+# Said with the weather line of a small-talk turn. Light talk in a coffee and tea club is
+# often about what to drink, and the model used to guess the weather ("날씨가 쌀쌀하니",
+# 3 of 51 replies). The reading goes before the hint, which stays last (운하 2027-01-02).
+# 가벼운 말 턴의 날씨 줄에 붙는 말. 커피·차 동아리의 가벼운 말은 무엇을 마실지인 때가
+# 많고, 모델은 날씨를 짐작해서 말했다("날씨가 쌀쌀하니", 답 51개 중 3개). 관측값은 힌트
+# 앞에 두고, 힌트가 마지막이다 (운하 2027-01-02).
+SMALL_TALK_WEATHER_USE = "상대가 날씨나 마실 것을 말할 때만 쓴다."
 # Where this asker has no web search, a question for sources or news gets this instead of
 # a guess (rag/needs_web, eval H-04). Club questions with a year keep the model's answer:
 # its rules already say club facts are unknown here and point to 운영진.
@@ -72,6 +80,9 @@ def plain_generate_node(state: State) -> dict[str, Any]:
     if not small_talk and not web_open_to(state.get("user")) and needs_web(asked, now_kst().year):
         return {"answer": NO_WEB_MESSAGE, "model_used": "none", "citations": []}
     question = f"질문: {state['query']}"
+    weather = current_weather() if small_talk else None
+    if weather is not None:
+        question = f"{question}\n{weather_line(weather, SMALL_TALK_WEATHER_USE)}"
     hint = SMALL_TALK_HINT if small_talk else today_line()
     question = f"{question}\n{hint}"
     user_text = prepend_history(question, state.get("history", []))
