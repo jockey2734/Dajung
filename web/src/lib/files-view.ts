@@ -48,8 +48,14 @@ export function originalDownloadUrl(docId: string): string {
   return `/api/files/${encodeURIComponent(docId)}/download`;
 }
 
-export function sharedFileUrl(id: string, part: "download" | "thumbnail"): string {
+export function sharedFileUrl(id: string, part: "download" | "thumbnail" | "preview"): string {
   return `/api/shared-files/${encodeURIComponent(id)}/${part}`;
+}
+
+// A small picture of a server file that is not shared yet, for 관리 → 공유 파일.
+// 아직 공유하지 않은 서버 파일의 작은 그림. 관리 → 공유 파일에서 쓴다.
+export function pickerThumbUrl(path: string): string {
+  return `/api/admin/shared-files/thumbnail?path=${encodeURIComponent(path)}`;
 }
 
 export function budgetFileUrl(id: string): string {

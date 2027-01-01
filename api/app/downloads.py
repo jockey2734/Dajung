@@ -52,6 +52,9 @@ SHAREABLE_EXTENSIONS = frozenset(
 # 래스터 그림만 서버에서 만든 작은 미리 보기를 준다. SVG는 스크립트를 담을 수 있어 제외.
 THUMBNAIL_EXTENSIONS = frozenset({".png", ".jpg", ".jpeg", ".jfif", ".gif", ".webp"})
 THUMBNAIL_MAX_PX = 320
+# The large preview of a shared picture (운하 2027-01-01): enough for a full screen.
+# 공유한 그림의 큰 미리 보기 (운하 2027-01-01): 화면 하나를 채울 만큼.
+PREVIEW_MAX_PX = 1600
 # Refuse decoding absurdly large pictures (decompression bombs).
 # 터무니없이 큰 그림은 풀지 않는다 (압축 폭탄).
 THUMBNAIL_MAX_PIXELS = 60_000_000
@@ -255,10 +258,10 @@ def browse(raw: str) -> BrowseResult:
     return BrowseResult(path=shown, folders=folders, files=files)
 
 
-def thumbnail(path: Path) -> tuple[bytes, str]:
-    """A small preview of a picture: PNG when it has transparency, else JPEG.
+def thumbnail(path: Path, max_px: int = THUMBNAIL_MAX_PX) -> tuple[bytes, str]:
+    """A picture shrunk to max_px: PNG when it has transparency, else JPEG.
 
-    그림의 작은 미리 보기. 투명한 부분이 있으면 PNG, 아니면 JPEG.
+    max_px까지 줄인 그림. 투명한 부분이 있으면 PNG, 아니면 JPEG.
     """
     from PIL import Image, ImageOps
 
@@ -267,7 +270,7 @@ def thumbnail(path: Path) -> tuple[bytes, str]:
         if width * height > THUMBNAIL_MAX_PIXELS:
             raise ShareError("그림이 너무 커서 미리 볼 수 없습니다.")
         image = ImageOps.exif_transpose(opened)
-        image.thumbnail((THUMBNAIL_MAX_PX, THUMBNAIL_MAX_PX))
+        image.thumbnail((max_px, max_px))
         out = io.BytesIO()
         if image.mode in ("RGBA", "LA") or "transparency" in image.info:
             image.convert("RGBA").save(out, format="PNG", optimize=True)

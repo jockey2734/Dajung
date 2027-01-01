@@ -92,12 +92,17 @@ export const RELEASES: Release[] = [
       },
       {
         kind: "new",
+        text: "공유 파일의 그림을 누르면 크게 보고 내려받을 수 있어요.",
+        audience: "staff",
+      },
+      {
+        kind: "new",
         text: "기획부와 총무부는 자료에서 영수증과 장부를 내려받을 수 있어요. 명단에 계정이 연결되어 있어야 보여요.",
         audience: "staff",
       },
       {
         kind: "better",
-        text: "개인정보가 든 파일은 이제 회장만 공유할 수 있어요.",
+        text: "공유할 파일을 고를 때 그림을 작게 보여 줘요. 개인정보가 든 파일은 이제 회장만 공유할 수 있어요.",
         audience: "admin",
       },
       {

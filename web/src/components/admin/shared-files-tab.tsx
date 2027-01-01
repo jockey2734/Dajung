@@ -12,8 +12,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { SharedFilesPicker, TagChips } from "@/components/admin/shared-files-picker";
-import { FormatIcon } from "@/components/files/file-bits";
+import { PickerThumb, SharedFilesPicker, TagChips } from "@/components/admin/shared-files-picker";
 import { SharedThumb } from "@/components/files/shared-files-shelf";
 import { flashToast } from "@/components/shell/toast-provider";
 import { folderOf, kstShortDay, shownTags } from "@/lib/downloads-view";
@@ -150,7 +149,7 @@ export function SharedFilesTab() {
             </DialogHeader>
             {addTarget && (
               <div className="flex items-start gap-3 rounded-lg border border-card-border bg-surface p-3">
-                <FormatIcon name={addTarget.name} />
+                <PickerThumb file={addTarget} />
                 <div className="flex min-w-0 flex-col gap-1">
                   <span className="text-body-sm font-medium wrap-anywhere text-ink">{addTarget.name}</span>
                   <span className="text-caption wrap-anywhere text-taupe">{addTarget.path}</span>

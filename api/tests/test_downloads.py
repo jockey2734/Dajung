@@ -270,6 +270,11 @@ async def test_president_shares_a_picture_and_staff_get_it(
     assert thumb.status_code == 200 and thumb.headers["content-type"] == "image/png"
     small = Image.open(io.BytesIO(thumb.content))
     assert max(small.size) <= 320
+    # The large preview keeps this 640px picture whole, and counts as no download either.
+    # 큰 미리 보기는 640px 그림을 그대로 주고, 역시 내려받기로 세지 않는다.
+    large = await client.get(f"/shared-files/{shared['id']}/preview", headers=staff)
+    assert large.status_code == 200 and large.headers["cache-control"] == "no-store"
+    assert Image.open(io.BytesIO(large.content)).size == (640, 480)
     assert await _log_rows(factory) == []
 
     got = await client.get(f"/shared-files/{shared['id']}/download", headers=staff)
@@ -284,6 +289,58 @@ async def test_president_shares_a_picture_and_staff_get_it(
     assert [(e["user_name"], e["user_role"], e["kind"]) for e in log] == [
         ("가상 집행부", "staff", "shared")
     ]
+
+
+async def test_large_preview_is_shrunk_and_for_staff_and_pictures_only(
+    api_harness: ApiHarness, data_root: Path
+) -> None:
+    client, factory, _ = api_harness
+    admin = await _headers(factory, "president")
+    member = await _headers(factory, "member")
+    Image.new("RGB", (4000, 1000), (1, 2, 3)).save(data_root / "추가" / "현수막.jpg")
+    (data_root / "추가" / "깨진 그림.png").write_bytes(b"not a picture")
+    ids = {}
+    for name in ("현수막.jpg", "깨진 그림.png", "부스 안내.pdf"):
+        made = await client.post(
+            "/admin/shared-files", json={"path": f"추가/{name}"}, headers=admin
+        )
+        ids[name] = made.json()["id"]
+
+    banner = f"/shared-files/{ids['현수막.jpg']}/preview"
+    got = await client.get(banner, headers=admin)
+    assert got.headers["content-type"] == "image/jpeg"
+    assert Image.open(io.BytesIO(got.content)).size == (1600, 400)
+    assert (await client.get(banner, headers=member)).status_code == 403
+    for name in ("깨진 그림.png", "부스 안내.pdf"):
+        refused = await client.get(f"/shared-files/{ids[name]}/preview", headers=admin)
+        assert refused.status_code == 404
+
+
+async def test_picker_thumbnail_follows_the_sharing_rules(
+    api_harness: ApiHarness, data_root: Path
+) -> None:
+    client, factory, _ = api_harness
+    owner = await _headers(factory, "owner")
+    president = await _headers(factory, "president")
+    staff = await _headers(factory, "staff")
+    Image.new("RGB", (900, 600), (1, 2, 3)).save(data_root / "추가" / "부스.jpg")
+
+    async def status(path: str, headers: dict[str, str]) -> int:
+        resp = await client.get(
+            "/admin/shared-files/thumbnail", params={"path": path}, headers=headers
+        )
+        if resp.status_code == 200:
+            assert max(Image.open(io.BytesIO(resp.content)).size) <= 320
+        return resp.status_code
+
+    assert await status("추가/부스.jpg", owner) == 200
+    assert await status("추가/부스.jpg", staff) == 403
+    # This one is tagged as personal data: only 회장, who may share it, sees it.
+    # 개인정보 태그가 붙은 그림: 공유할 수 있는 회장만 본다.
+    assert await status("로고/로고 투명.png", owner) == 404
+    assert await status("로고/로고 투명.png", president) == 200
+    for closed in ("uploads/첨부.png", "../밖.png", "추가/없는 그림.png", "추가/부스 안내.pdf"):
+        assert await status(closed, president) == 404
 
 
 @pytest.mark.parametrize(

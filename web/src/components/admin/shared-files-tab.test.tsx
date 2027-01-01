@@ -120,6 +120,23 @@ async function openFolder(user: ReturnType<typeof userEvent.setup>, name: string
   await user.click(await screen.findByRole("button", { name }));
 }
 
+describe("picker pictures (운하 2027-01-01)", () => {
+  it("shows a picture as itself, and keeps the icon where the viewer may not share", async () => {
+    const closed = { ...PICTURE, name: "닫힌 그림.jpg", path: "로고/닫힌 그림.jpg", shared_id: null, can_share: false };
+    pickerRows = [PICTURE, closed, ROSTER];
+    const user = userEvent.setup();
+    render(<SharedFilesTab />);
+    await openFolder(user, "로고");
+    await screen.findByText("닫힌 그림.jpg");
+    const pictures = document.querySelectorAll("[data-picker-list] img");
+    expect(pictures).toHaveLength(1);
+    expect(pictures[0]).toHaveAttribute("loading", "lazy");
+    expect(pictures[0].getAttribute("src")).toContain(
+      `/api/admin/shared-files/thumbnail?path=${encodeURIComponent(PICTURE.path)}`,
+    );
+  });
+});
+
 describe("SharedFilesTab list (ADR-042)", () => {
   it("reads like 집행부's shelf and flags a file that went missing", async () => {
     render(<SharedFilesTab />);

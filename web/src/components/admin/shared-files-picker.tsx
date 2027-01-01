@@ -4,9 +4,9 @@ import { useState } from "react";
 import { Check, ChevronRight, Folder, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { FormatIcon } from "@/components/files/file-bits";
 import { childPath, crumbs, matchesName, shownTags, type ShownTag } from "@/lib/downloads-view";
-import { extLabel, formatBytes } from "@/lib/files-view";
+import { PictureThumb } from "@/components/files/shared-files-shelf";
+import { extLabel, fileFormat, formatBytes, pickerThumbUrl } from "@/lib/files-view";
 import { useBrowse } from "@/lib/use-admin-downloads";
 import { cn } from "@/lib/utils";
 import type { BrowseFile } from "@/types/admin";
@@ -174,6 +174,15 @@ export function SharedFilesPicker({
   );
 }
 
+// Pictures show themselves, since names like "image (3).png" say nothing (운하 2027-01-01).
+// One the viewer may not share keeps its icon; the api refuses that picture too.
+// 그림은 그림으로 보인다. "image (3).png" 같은 이름으로는 알 수 없다 (운하 2027-01-01).
+// 보는 사람이 공유할 수 없는 것은 아이콘으로 두고, api도 그 그림을 주지 않는다.
+export function PickerThumb({ file }: { file: BrowseFile }) {
+  const shown = fileFormat(file.name) === "image" && file.can_share !== false;
+  return <PictureThumb src={shown ? pickerThumbUrl(file.path) : null} name={file.name} />;
+}
+
 function PickerFileRow({
   file,
   shared,
@@ -186,7 +195,7 @@ function PickerFileRow({
   const meta = [extLabel(file.name), formatBytes(file.size), file.category].filter(Boolean).join(" · ");
   return (
     <li className="flex items-center gap-3 border-b border-hairline-soft px-4 py-2.5 last:border-b-0">
-      <FormatIcon name={file.name} />
+      <PickerThumb file={file} />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="text-body-sm wrap-anywhere text-ink">{file.name}</span>
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
