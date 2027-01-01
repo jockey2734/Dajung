@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any, cast
 
 ROOT = Path(__file__).resolve().parents[1]
-EXPECTED_SERVICES = {"api", "caddy", "llm", "postgres", "qdrant", "reranker", "web"}
+EXPECTED_SERVICES = {"api", "caddy", "llm", "postgres", "qdrant", "reranker", "stt", "web"}
 EXPECTED_QDRANT_TEST = [
     "CMD-SHELL",
     "bash -c ':> /dev/tcp/127.0.0.1/6333' || exit 1",
@@ -90,7 +90,7 @@ def validate_services(config: dict[str, Any]) -> None:
     """
     services = config["services"]
     require(
-        set(services) == EXPECTED_SERVICES, "compose must define exactly seven expected services"
+        set(services) == EXPECTED_SERVICES, "compose must define exactly eight expected services"
     )
     missing_healthchecks = [
         name for name, service in services.items() if not service.get("healthcheck")
@@ -168,6 +168,31 @@ def validate_rerank(config: dict[str, Any]) -> None:
     api_env = config["services"]["api"].get("environment") or {}
     for name, expected in RERANK_ENV.items():
         require(api_env.get(name) == expected, f"api must set {name}={expected}")
+
+
+def validate_stt(config: dict[str, Any]) -> None:
+    """Validate the CPU speech-to-text service (ADR-046).
+
+    CPU 음성 인식 서비스를 검증한다 (ADR-046).
+    Audio must stay on backnet: no published port, no other network, no GPU, models read-only.
+    음성은 backnet 안에 머문다: 공개 포트·다른 네트워크·GPU 없음, 모델은 읽기 전용.
+    """
+    stt = config["services"]["stt"]
+    require(set(stt.get("networks") or {}) == {"backnet"}, "stt must join only backnet")
+    require(not stt.get("ports"), "stt must not publish a port")
+    require(not stt.get("deploy", {}).get("resources"), "stt must not reserve the GPU")
+    models = [volume for volume in stt.get("volumes", []) if volume.get("target") == "/models"]
+    require(
+        len(models) == 1 and models[0].get("read_only", False), "stt must mount /models read-only"
+    )
+    require(
+        Path(models[0]["source"]).resolve() == (ROOT / "models" / "stt").resolve(),
+        "stt /models must bind models/stt",
+    )
+    require(
+        "dajung-stt" in " ".join(stt["healthcheck"]["test"]),
+        "stt healthcheck must use dajung-stt health",
+    )
 
 
 def validate_reranker(config: dict[str, Any]) -> None:
@@ -302,7 +327,9 @@ def main() -> None:
     validate_rerank(production)
     validate_rerank(development)
     validate_reranker(production)
+    validate_stt(production)
     validate_reranker(development)
+    validate_stt(development)
     validate_dev_ports(development)
     for check in (validate_model_cache, validate_local_answer, validate_rerank, validate_reranker):
         check(live)
