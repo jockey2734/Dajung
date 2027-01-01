@@ -7,15 +7,17 @@ from __future__ import annotations
 
 import asyncio
 import dataclasses
+import json
 import uuid
 from collections.abc import AsyncIterator
 from typing import Any
 
 import pytest
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from api.app.core.security import hash_password
-from api.app.db.models import ChatSession, Message, User
+from api.app.db.models import ChatSession, Message, RetrievalEvent, User
 from api.app.jobs import answer_turn
 from api.tests.conftest import ApiHarness
 
@@ -85,10 +87,9 @@ async def _seed_turn(factory: async_sessionmaker[AsyncSession]) -> answer_turn.T
             message_id=answer.id,
             user_id=user.id,
             question="q",
-            mode="rag",
             route="auto",
             is_new=False,
-            state={"query": "q", "question": "q", "mode": "rag"},
+            state={"query": "q", "question": "q"},
         )
 
 
@@ -318,3 +319,66 @@ async def test_a_file_list_miss_streams_nothing(api_harness: ApiHarness) -> None
     await answer_turn.wait_for_turns()
     row = await _row(factory, turn.message_id)
     assert row.content == "개완은 이렇게 씁니다 [1]."
+
+
+async def _stages(feed: answer_turn.Feed) -> list[str]:
+    stages: list[str] = []
+    while (event := await feed.get()) is not None:
+        if event["event"] == "status":
+            stages.append(str(json.loads(event["data"])["stage"]))
+    return stages
+
+
+async def _retrieval_count(factory: async_sessionmaker[AsyncSession]) -> int:
+    async with factory() as session:
+        return len((await session.execute(select(RetrievalEvent))).scalars().all())
+
+
+async def test_a_chat_turn_is_not_told_that_material_is_being_searched(
+    api_harness: ApiHarness,
+) -> None:
+    # 운하 2027-01-02: a message the router places as chat does not search, so the
+    # "자료를 검색하고 있어요" step is not sent and no search record is left.
+    # 운하 2027-01-02: 라우터가 대화로 분류한 메시지는 검색하지 않는다. 그래서 "자료를
+    # 검색하고 있어요" 단계를 보내지 않고 검색 기록도 남기지 않는다.
+    _, factory, _ = api_harness
+    turn = await _seed_turn(factory)
+    graph = FakeGraph(
+        {"router": {"route": "chat", "retries": 0}},
+        {"plain_generate": {"answer": "안녕하세요.", "model_used": "qwen3.5:9b", "citations": []}},
+    )
+    stages = await _stages(answer_turn.start_turn(turn, graph, factory))
+
+    assert stages[0] == "routing"
+    assert "retrieving" not in stages
+    row = await _row(factory, turn.message_id)
+    assert row.status == "completed"
+    assert row.content == "안녕하세요."
+    assert row.meta["route"] == "chat"
+    assert await _retrieval_count(factory) == 0
+
+
+async def test_a_searching_turn_still_gets_the_search_step_and_record(
+    api_harness: ApiHarness,
+) -> None:
+    _, factory, _ = api_harness
+    turn = await _seed_turn(factory)
+    stages = await _stages(answer_turn.start_turn(turn, FakeGraph(*_HAPPY), factory))
+
+    assert stages[:2] == ["routing", "retrieving"]
+    assert await _retrieval_count(factory) == 1
+
+
+async def test_a_web_turn_has_no_search_step_or_record(api_harness: ApiHarness) -> None:
+    _, factory, _ = api_harness
+    turn = await _seed_turn(factory)
+    graph = FakeGraph(
+        {"router": {"route": "web_query", "retries": 0}},
+        {"web_generate": {"answer": "웹 답", "model_used": "claude-sonnet-5", "citations": []}},
+    )
+    stages = await _stages(answer_turn.start_turn(turn, graph, factory))
+
+    assert stages == ["routing"]
+    row = await _row(factory, turn.message_id)
+    assert row.meta["route"] == "web_query"
+    assert await _retrieval_count(factory) == 0

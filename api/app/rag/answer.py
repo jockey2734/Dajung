@@ -12,7 +12,7 @@ import re
 from datetime import datetime
 from typing import Any
 
-from api.app.core.clock import KST, now_kst, semester_label
+from api.app.core.clock import KST, now_kst, previous_semester_label, semester_label
 from api.app.core.config import Effort, settings
 from api.app.core.logging import get_logger
 from api.app.ingest.metadata import CURRENT_INFO_FILENAME
@@ -113,6 +113,22 @@ def today_line(now: datetime | None = None) -> str:
     return (
         f"오늘: {local.year}-{local.month:02d}-{local.day:02d} "
         f"({semester_label(local)}학기). '지금'·'현재'는 이 날짜 기준이다."
+    )
+
+
+def semester_line(now: datetime | None = None) -> str:
+    """The line that tells a handover answer which semesters the relative words mean.
+
+    인수인계 답에 상대 표현이 어느 학기를 뜻하는지 알려 주는 줄.
+    The code works the labels out: the router model once got "지난 학기" wrong
+    (2026-12-02). It stands in for the hints the router used to extract
+    (운하 2027-01-02).
+    값은 코드가 계산한다: 라우터 모델이 "지난 학기"를 틀린 적이 있다 (2026-12-02).
+    라우터가 뽑던 힌트를 대신한다 (운하 2027-01-02).
+    """
+    local = now_kst() if now is None else now.astimezone(KST)
+    return (
+        f"'이번 학기'는 {semester_label(local)}, '지난 학기'는 {previous_semester_label(local)}다."
     )
 
 

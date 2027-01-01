@@ -8,16 +8,22 @@ import type { AttachmentChip, ChatMessage, Citation, FallbackMode, RagStage, Ses
 import { STAGE_LABELS, isPersistedMessageId, isRagStage } from "@/lib/chat-types";
 import { toCreatedFile } from "@/lib/created-file";
 
-// Mode turns skip router/rerank so no route event and no per-stage status
-// updates arrive (webapp-spec S27 stream-contract note) — show one fixed
-// label instead of the RAG stage labels.
-// mode 턴은 router/rerank를 건너뛰어 route 이벤트도 단계별 status도 오지
-// 않는다 (webapp-spec S27 스트림 계약 주의) — RAG 단계 라벨 대신 고정 라벨
-// 하나를 보여준다.
+// A turn started by an offer button does not search the club material, so it
+// shows one fixed label instead of the stage labels (webapp-spec S27
+// "진행표시 간소화").
+// 제안 버튼으로 시작한 턴은 동아리 자료를 검색하지 않으므로, 단계 라벨 대신 고정
+// 라벨 하나를 보여 준다 (webapp-spec S27 "진행표시 간소화").
 const MODE_LABELS: Record<FallbackMode, string> = {
   web: "웹에서 검색하고 있어요",
   plain: "답변을 생성하고 있어요",
 };
+// The route a button turn's answer row carries while it is written (운하
+// 2027-01-02: the buttons are picked routes). A turn the router places itself
+// carries "auto" until it is saved, so it never matches.
+// 버튼 턴의 답변 행이 쓰이는 동안 갖는 라우트 (운하 2027-01-02: 버튼은 고른
+// 라우트다). 라우터가 스스로 분류한 턴은 저장될 때까지 "auto"라서 여기에 걸리지
+// 않는다.
+const BUTTON_ROUTE_MODES: Record<string, FallbackMode> = { web_query: "web", chat: "plain" };
 
 // A restored answer still being written is checked this often until it is saved.
 // 작성 중인 답을 복원하면 저장될 때까지 이 간격으로 확인한다.
@@ -130,8 +136,8 @@ function mapSessionMessages(messages: ApiMessage[], sessionId: string): ChatMess
 function restoredProgress(messages: ApiMessage[]): { label: string; stage: RagStage | null } | null {
   const last = messages.at(-1);
   if (!last || last.role === "user" || last.status !== "streaming") return null;
-  const route = last.metadata.route;
-  if (route === "web" || route === "plain") return { label: MODE_LABELS[route], stage: null };
+  const mode = last.metadata.route ? BUTTON_ROUTE_MODES[last.metadata.route] : undefined;
+  if (mode) return { label: MODE_LABELS[mode], stage: null };
   const stage = last.metadata.stage && isRagStage(last.metadata.stage) ? last.metadata.stage : "routing";
   return { label: STAGE_LABELS[stage], stage };
 }
@@ -555,11 +561,10 @@ export function useChatStream() {
               activeSessionIdRef.current = event.session_id;
               break;
             case "status":
-              // Mode turns only ever get the generic "routing" status even
-              // though they skip the router — keep the fixed mode label
-              // instead (webapp-spec S27 "진행표시 간소화").
-              // mode 턴은 router를 건너뛰는데도 범용 "routing" status만 오므로
-              // 고정 mode 라벨을 유지한다 (webapp-spec S27 "진행표시 간소화").
+              // A button turn only ever gets the "routing" status: keep its
+              // fixed label instead (webapp-spec S27 "진행표시 간소화").
+              // 버튼 턴에는 "routing" status만 온다. 고정 라벨을 그대로 둔다
+              // (webapp-spec S27 "진행표시 간소화").
               if (!mode) {
                 setRagLabel(event.label);
                 if (isRagStage(event.stage)) setRagStage(event.stage);

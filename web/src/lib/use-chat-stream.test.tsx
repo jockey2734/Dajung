@@ -536,7 +536,7 @@ describe("useChatStream", () => {
     await waitFor(() => expect(result.current.ragStage).toBeNull());
   });
 
-  it("has no stage for mode turns, which skip routing", async () => {
+  it("has no stage for a turn started by an offer button", async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
     offerTurnMocks(fetchMock);
@@ -592,7 +592,12 @@ describe("useChatStream", () => {
     const json = (body: unknown) => ({ ok: true, json: async () => body });
     const sse = { "content-type": "text/event-stream" };
 
-    function detail(id: string, status: "streaming" | "completed" | "failed", stage?: string) {
+    function detail(
+      id: string,
+      status: "streaming" | "completed" | "failed",
+      stage?: string,
+      route = "auto",
+    ) {
       return {
         id,
         title: "t",
@@ -611,7 +616,7 @@ describe("useChatStream", () => {
             role: "assistant",
             content: status === "completed" ? "답" : "",
             status,
-            metadata: stage ? { route: "auto", stage } : { route: "knowledge_query" },
+            metadata: stage ? { route, stage } : { route: "knowledge_query" },
             created_at: "2026-12-05T06:00:00Z",
             my_feedback: null,
           },
@@ -632,6 +637,49 @@ describe("useChatStream", () => {
         push: (text: string) => controller.enqueue(encoder.encode(text)),
       };
     }
+
+    // 운하 2027-01-02: a button turn's row carries its picked route and a stage while
+    // it is written. After a refresh it shows the same fixed label as before it.
+    // 운하 2027-01-02: 버튼 턴의 행은 쓰이는 동안 고른 라우트와 단계를 갖는다. 새로고침
+    // 뒤에도 그 전과 같은 고정 라벨을 보여 준다.
+    it.each([
+      ["web_query", "웹에서 검색하고 있어요"],
+      ["chat", "답변을 생성하고 있어요"],
+    ])("restores a %s button turn with its fixed label and no stage", async (route, label) => {
+      const fetchMock = vi.fn();
+      vi.stubGlobal("fetch", fetchMock);
+      fetchMock
+        .mockResolvedValueOnce(json({ sessions: [] }))
+        .mockResolvedValue(json(detail("s1", "streaming", "routing", route)));
+
+      const { result } = renderHook(() => useChatStream());
+      await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+      await act(async () => {
+        await result.current.selectSession("s1");
+      });
+      expect(result.current.ragLabel).toBe(label);
+      expect(result.current.ragStage).toBeNull();
+      expect(result.current.isStreaming).toBe(true);
+    });
+
+    // A turn the router places as chat carries "auto" while it is written, so it
+    // shows the stage label like any turn.
+    // 라우터가 대화로 분류한 턴은 쓰이는 동안 "auto"라서 다른 턴처럼 단계 라벨을 보인다.
+    it("restores a turn the router placed itself from its saved stage", async () => {
+      const fetchMock = vi.fn();
+      vi.stubGlobal("fetch", fetchMock);
+      fetchMock
+        .mockResolvedValueOnce(json({ sessions: [] }))
+        .mockResolvedValue(json(detail("s1", "streaming", "routing")));
+
+      const { result } = renderHook(() => useChatStream());
+      await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+      await act(async () => {
+        await result.current.selectSession("s1");
+      });
+      expect(result.current.ragLabel).toBe("질문을 분류하고 있어요");
+      expect(result.current.ragStage).toBe("routing");
+    });
 
     // A refresh or a session switch lands on a chat whose answer is still being
     // written: show the progress and check again until the answer is saved.

@@ -37,6 +37,7 @@ def _body(
     temperature: float,
     max_tokens: int | None = None,
     json_mode: bool = False,
+    json_schema: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Request body for one non-streaming reply, with thinking off.
 
@@ -55,6 +56,15 @@ def _body(
         body["max_tokens"] = max_tokens
     if json_mode:
         body["response_format"] = {"type": "json_object"}
+    if json_schema is not None:
+        # The server turns the schema into a grammar, so no other key or value can come
+        # out. The model itself never sees the schema.
+        # 서버가 스키마를 문법으로 바꾸므로 다른 키나 값이 나올 수 없다. 모델은 스키마를
+        # 보지 못한다.
+        body["response_format"] = {
+            "type": "json_schema",
+            "json_schema": {"name": "reply", "schema": json_schema},
+        }
     return body
 
 
@@ -75,13 +85,22 @@ async def chat(
     temperature: float,
     max_tokens: int | None = None,
     json_mode: bool = False,
+    json_schema: dict[str, Any] | None = None,
     timeout_s: float = 120.0,
 ) -> str:
-    """One async reply (router, follow-up questions); json_mode forces a JSON object.
+    """One async reply (router, follow-up questions); json_mode forces a JSON object,
+    json_schema forces one of a given shape.
 
-    비동기 응답 1회 (라우터·후속 질문). json_mode는 JSON 객체를 강제한다.
+    비동기 응답 1회 (라우터·후속 질문). json_mode는 JSON 객체를, json_schema는 정해진
+    모양의 JSON 객체를 강제한다.
     """
-    body = _body(messages, temperature=temperature, max_tokens=max_tokens, json_mode=json_mode)
+    body = _body(
+        messages,
+        temperature=temperature,
+        max_tokens=max_tokens,
+        json_mode=json_mode,
+        json_schema=json_schema,
+    )
     async with httpx.AsyncClient(timeout=timeout_s) as client:
         resp = await client.post(_url("/v1/chat/completions"), json=body)
         resp.raise_for_status()

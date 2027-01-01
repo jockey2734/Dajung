@@ -79,6 +79,9 @@ CREATING_LABEL = "문서를 만들고 있어요"
 # 아카이브가 파일을 받지 못했다: 문서는 글로라도 전한다.
 SAVE_FAILED = "파일로 저장하지 못해 글로 보여 드려요."
 
+# Routes that answer without searching the club material (운하 2027-01-02).
+# 동아리 자료를 검색하지 않고 답하는 라우트 (운하 2027-01-02).
+_NO_SEARCH_ROUTES = (Route.WEB_QUERY.value, Route.CHAT.value)
 _ANSWER_NODES = (
     "generate",
     "generate_handover",
@@ -104,7 +107,6 @@ class Turn:
     message_id: uuid.UUID
     user_id: uuid.UUID
     question: str
-    mode: str
     route: str
     is_new: bool
     state: State
@@ -299,10 +301,15 @@ async def _relay(
         file_format = out.get("file_format")
         outcome.file_format = str(file_format) if file_format else None
         outcome.revise = bool(out.get("revise"))
-        outcome.search_started = time.monotonic()
         await feed.put(_sse("route", {"route": outcome.route}))
-        await _set_stage(factory, turn.message_id, "retrieving")
-        await feed.put(_status("retrieving"))
+        # A turn that does not search the club material is not told "자료를 검색하고
+        # 있어요" (운하 2027-01-02).
+        # 동아리 자료를 검색하지 않는 턴에는 "자료를 검색하고 있어요"를 보내지 않는다
+        # (운하 2027-01-02).
+        if outcome.route not in _NO_SEARCH_ROUTES:
+            outcome.search_started = time.monotonic()
+            await _set_stage(factory, turn.message_id, "retrieving")
+            await feed.put(_status("retrieving"))
     elif node == "rerank":
         outcome.reranked = list(out.get("reranked", []))
         if outcome.search_started is not None:
@@ -471,7 +478,9 @@ async def _save_answer(
         )
         session.add(model_run)
         await session.flush()
-        if turn.mode == "rag":
+        # Only a turn that searched the club material leaves a retrieval record.
+        # 동아리 자료를 검색한 턴만 검색 기록을 남긴다.
+        if outcome.route not in _NO_SEARCH_ROUTES:
             session.add(_retrieval_event(turn, outcome, row.id, model_run.id))
         chat.last_message_at = datetime.now(UTC)
         if turn.is_new and outcome.answer:

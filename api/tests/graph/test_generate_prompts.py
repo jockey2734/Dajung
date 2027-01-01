@@ -22,6 +22,7 @@ from api.app.rag.answer import (
     HANDOVER_FORMAT,
     answer_reminder,
     handover_format_for,
+    semester_line,
     today_line,
 )
 
@@ -228,7 +229,6 @@ def test_generate_handover_places_fx_block_before_material(
         {
             "query": "타오바오 공구 인수인계",
             "reranked": _reranked(),
-            "role_hint": "총무",
             "fx_block": FX_BLOCK,
         }
     )
@@ -263,9 +263,15 @@ def test_generate_nodes_omit_fx_block_when_absent(monkeypatch: pytest.MonkeyPatc
     assert "## 환율" not in captured["user_text"]
 
 
-def test_generate_handover_names_the_question_semester(monkeypatch: pytest.MonkeyPatch) -> None:
-    # Retrieval no longer filters by semester; the hint reaches the answer model instead.
-    # 검색은 더 이상 학기로 거르지 않는다. 힌트는 대신 답변 모델에 전달된다.
+def test_generate_handover_says_which_semesters_the_relative_words_mean(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Retrieval does not filter by semester. The code works out which semesters "이번
+    # 학기" and "지난 학기" mean and tells the answer model; the router no longer
+    # extracts a role or a semester (운하 2027-01-02).
+    # 검색은 학기로 거르지 않는다. "이번 학기"와 "지난 학기"가 어느 학기인지는 코드가
+    # 계산해 답변 모델에 알려 준다. 라우터는 직책도 학기도 더 뽑지 않는다
+    # (운하 2027-01-02).
     captured: dict[str, str] = {}
 
     def fake_complete(
@@ -280,23 +286,15 @@ def test_generate_handover_names_the_question_semester(monkeypatch: pytest.Monke
         return "인수인계 답변 [1]"
 
     monkeypatch.setattr(handover_mod, "complete", fake_complete)
-    handover_mod.generate_handover(
-        {
-            "query": "지난 학기 행사 준비",
-            "reranked": _reranked(),
-            "role_hint": "총무",
-            "semester_hint": "2099-2",
-        }
+    monkeypatch.setattr(
+        handover_mod, "semester_line", lambda: "'이번 학기'는 2099-2, '지난 학기'는 2099-1다."
     )
+    handover_mod.generate_handover({"query": "지난 학기 행사 준비", "reranked": _reranked()})
     text = captured["user_text"]
-    assert (
-        text.index("질문자 직책: 총무\n")
-        < text.index("질문 기준 학기: 2099-2\n")
-        < text.index("질문: 지난 학기 행사 준비")
-    )
-
-    handover_mod.generate_handover({"query": "인수인계 질문", "reranked": _reranked()})
-    assert "질문 기준 학기" not in captured["user_text"]
+    assert text.index("질문: 지난 학기 행사 준비") < text.index(today_line())
+    assert text.endswith(f"{today_line()}\n'이번 학기'는 2099-2, '지난 학기'는 2099-1다.")
+    assert "질문자 직책" not in text
+    assert "질문 기준 학기" not in text
 
 
 def _capture_user_text(monkeypatch: pytest.MonkeyPatch, module: Any) -> dict[str, str]:
@@ -471,7 +469,7 @@ def test_both_generators_close_with_the_reminder(monkeypatch: pytest.MonkeyPatch
 
     monkeypatch.setattr(handover_mod, "complete", fake_complete)
     handover_mod.generate_handover({"query": "총무 업무 이름만 알려줘", "reranked": _reranked()})
-    assert captured["user_text"].endswith(f"{BRIEF_REMINDER}\n{today_line()}")
+    assert captured["user_text"].endswith(f"{BRIEF_REMINDER}\n{today_line()}\n{semester_line()}")
 
 
 def test_admin_roster_sources_add_the_roster_line_last(
@@ -503,7 +501,7 @@ def test_admin_roster_sources_add_the_roster_line_last(
     assert captured["user_text"].endswith(f"{today_line()}\n{ROSTER_REMINDER}")
 
     handover_mod.generate_handover({"query": "27년 운영진 알어?", "reranked": roster})
-    assert captured["user_text"].endswith(f"{today_line()}\n{ROSTER_REMINDER}")
+    assert captured["user_text"].endswith(f"{today_line()}\n{semester_line()}\n{ROSTER_REMINDER}")
 
     generate_mod.generate_node({"query": "2027년 운영진 명단 알려줘", "reranked": roster})
     assert "'2027년 자료는 없습니다'" not in captured["user_text"]

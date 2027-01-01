@@ -21,7 +21,7 @@ from api.app.graph.state import Route, State
 from api.app.llm import local_llm
 from api.app.llm.anthropic_client import REFUSAL_ANSWER, ModelRefusalError
 
-_CREATE = '{"route": "create_request", "file_format": null}'
+_CREATE = '{"route": "create_request"}'
 _PREVIOUS = {
     "id": "a" * 32,
     "title": "신입 부원 안내문",
@@ -47,7 +47,7 @@ def _model_says(monkeypatch: pytest.MonkeyPatch, reply: str | Exception) -> list
     prompts: list[str] = []
 
     async def fake_chat(*args: object, **kwargs: Any) -> str:
-        prompts.append(str(kwargs["messages"][0]["content"]))
+        prompts.append(str(kwargs["messages"][1]["content"]))
         if isinstance(reply, Exception):
             raise reply
         return reply
@@ -58,36 +58,40 @@ def _model_says(monkeypatch: pytest.MonkeyPatch, reply: str | Exception) -> list
 
 # ── Router ───────────────────────────────────────────────────────────────────
 def test_the_router_prompt_describes_the_create_request() -> None:
-    assert '"create_request"' in router_mod.ROUTER_PROMPT
-    assert '"file_format": null | "docx" | "pdf"' in router_mod.ROUTER_PROMPT
-    assert "파일을 가리키는 말이 있을 때만" in router_mod.ROUTER_PROMPT
-    assert "공지 써줘" in router_mod.ROUTER_PROMPT
+    assert "- create_request:" in router_mod.ROUTER_SYSTEM
+    assert "파일을 가리키는 말이 있을 때만" in router_mod.ROUTER_SYSTEM
+    assert "공지 써줘" in router_mod.ROUTER_SYSTEM
+    # The format is read from the message, not asked of the model (운하 2027-01-02).
+    # 형식은 메시지에서 읽는다. 모델에게 묻지 않는다 (운하 2027-01-02).
+    assert "file_format" not in router_mod.ROUTER_SYSTEM
 
 
 async def test_a_message_that_names_a_file_is_a_create_request(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    _model_says(monkeypatch, '{"route": "create_request", "file_format": "docx"}')
+    _model_says(monkeypatch, _CREATE)
     out = await router_mod.router_node(_state("위 내용을 PDF로 정리해줘"))
     assert out["route"] == Route.CREATE_REQUEST
-    # The format written in the message comes before the model's.
-    # 메시지에 적힌 형식이 모델이 낸 것보다 먼저다.
+    # The format is the one written in the message.
+    # 형식은 메시지에 적힌 것이다.
     assert out["file_format"] == "pdf"
     assert out["revise"] is False
-    assert out["role_hint"] is None and out["topic_hint"] is None
 
 
-async def test_the_models_format_is_used_when_the_message_names_none(
+async def test_the_format_comes_from_the_message_only(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    # 운하 2027-01-02: the model is not asked for a format, and one it adds is not
+    # read. Both files are made either way; the format only orders the buttons.
+    # 운하 2027-01-02: 모델에게 형식을 묻지 않고, 모델이 덧붙여도 읽지 않는다. 파일은
+    # 어느 쪽이든 둘 다 만들어지고 형식은 단추 순서만 정한다.
     _model_says(monkeypatch, '{"route": "create_request", "file_format": "docx"}')
     out = await router_mod.router_node(_state("회칙 요약을 파일로 만들어줘"))
     assert out["route"] == Route.CREATE_REQUEST
-    assert out["file_format"] == "docx"
-
-    _model_says(monkeypatch, '{"route": "create_request", "file_format": "hwp"}')
-    out = await router_mod.router_node(_state("회칙 요약을 파일로 만들어줘"))
     assert out["file_format"] is None
+
+    out = await router_mod.router_node(_state("회칙 요약을 워드로 만들어줘"))
+    assert out["file_format"] == "docx"
 
 
 async def test_a_message_that_names_no_file_stays_a_chat_answer(
@@ -361,7 +365,7 @@ def test_the_graph_has_the_document_path() -> None:
 async def test_a_create_request_runs_search_then_document_then_cite(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    _model_says(monkeypatch, '{"route": "create_request", "file_format": "pdf"}')
+    _model_says(monkeypatch, _CREATE)
     visited: list[str] = []
 
     def node(name: str, out: dict[str, Any]) -> Any:

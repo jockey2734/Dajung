@@ -117,6 +117,22 @@ async def test_router_chat_asks_for_json(serve: Any) -> None:
     assert "max_tokens" not in body
 
 
+async def test_router_chat_can_hold_the_reply_to_a_schema(serve: Any) -> None:
+    # 운하 2027-01-02: the router's reply is held to its schema by the server.
+    # 운하 2027-01-02: 라우터 응답은 서버가 스키마로 강제한다.
+    schema = {"type": "object", "properties": {"route": {"type": "string"}}}
+    seen = serve(lambda request: _reply('{"route":"chat"}'))
+    out = await local_llm.chat(
+        [{"role": "user", "content": "q"}], json_schema=schema, temperature=0.0
+    )
+    assert out == '{"route":"chat"}'
+    body = json.loads(seen[0].content)
+    assert body["response_format"] == {
+        "type": "json_schema",
+        "json_schema": {"name": "reply", "schema": schema},
+    }
+
+
 async def test_follow_ups_use_the_llama_cpp_server(serve: Any) -> None:
     seen = serve(lambda request: _reply('["다음 질문은?"]'))
     assert await follow_ups.generate_follow_ups("질문", "답") == ["다음 질문은?"]

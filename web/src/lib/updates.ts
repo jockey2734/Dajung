@@ -81,6 +81,10 @@ export const RELEASES: Release[] = [
         kind: "better",
         text: "채팅 답의 근거에서 자료 위치를 3쪽, 슬라이드 2처럼 읽기 쉽게 보여 줘요.",
       },
+      {
+        kind: "better",
+        text: "인사나 가벼운 말에는 자료를 찾지 않고 바로 짧게 답해요.",
+      },
     ],
   },
   {

@@ -62,16 +62,15 @@ flowchart LR
 
 ### Chat turn — overview · 채팅 턴 개요
 
-**EN** — Each chat turn runs the LangGraph below. A question that asks which files exist is answered from file metadata (`file_list`) before any search; otherwise `kg_expand` adds other names for the same thing from the document graph to the search text. Permission filtering cuts restricted chunks before any LLM sees them. The reranker scores the question without an opening greeting, a closing form instruction ("in two lines") or a request phrase ("tell me about"). A retry runs only when there is new search text to try (a follow-up merged with the previous question, then a standalone rewrite). When retrieval stays below the confidence threshold after that, the turn ends without an ungrounded answer: a question that asks for a pick or names nothing gets a fixed re-ask (taste, or topic); otherwise an explicit web-search offer — on the local backend, a fixed "not in the club's documents" message instead. `fx_context` adds a live exchange rate when the answer needs a foreign price, and `club_basics` adds the club-basics note when the question asks about the club itself — a cut turn about the club is answered from that note alone instead of ending ([ADR-040](docs/ADR/ADR-040-club-basics-block.md)). The answer prompt ends with a closing reminder picked by code from the question: brief or detailed, plus a line for a line count, an asked year or semester, a health question, or a question about the club (only what the note says). An unclear question is searched as a knowledge question rather than re-asked, so `clarify` is no longer reached. `web`/`plain` are separate, user-chosen follow-up modes with their own disclaimers. Normal members' questions pass the router like everyone else's, but a `handover_query` result becomes `knowledge_query` for them: their `rag` turns always search only the four curated note types, and `web` becomes `plain`. A message that asks for the answer as a file ("워드로", "PDF로", "파일로") is a `create_request`: it runs the knowledge search, `generate_document` writes the document body (from the found material, or from the request and the earlier conversation when nothing is found), and the turn saves a Word and a PDF file in the 다정 archive and answers with a file card. It works for members too, in `rag` mode only.
+**EN** — Each chat turn runs the LangGraph below. Every turn starts at the router: the local model gives one route per message, greetings included — no phrase list skips it and no word rule overrides its choice. A question that asks which files exist is answered from file metadata (`file_list`) before any search; otherwise `kg_expand` adds other names for the same thing from the document graph to the search text. Permission filtering cuts restricted chunks before any LLM sees them. The reranker scores the question without an opening greeting, a closing form instruction ("in two lines") or a request phrase ("tell me about"). A retry runs only when there is new search text to try (a follow-up merged with the previous question, then a standalone rewrite). When retrieval stays below the confidence threshold after that, the turn ends without an ungrounded answer: a question that asks for a pick or names nothing gets a fixed re-ask (taste, or topic); otherwise an explicit web-search offer — on the local backend, a fixed "not in the club's documents" message instead. `fx_context` adds a live exchange rate when the answer needs a foreign price, and `club_basics` adds the club-basics note when the question asks about the club itself — a cut turn about the club is answered from that note alone instead of ending ([ADR-040](docs/ADR/ADR-040-club-basics-block.md)). The answer prompt ends with a closing reminder picked by code from the question: brief or detailed, plus a line for a line count, an asked year or semester, a health question, or a question about the club (only what the note says). An unclear question is searched as a knowledge question rather than re-asked, so `clarify` is no longer reached. A message the router places as `chat` (a greeting, thanks, small talk) gets a short reply with no search. A `web_query` is answered from a web search where the asker has one (Anthropic backend, executives); elsewhere it is searched as a knowledge question. The two buttons under a "not in the documents" answer are picked routes that skip the model: web search (`web_query`) and a plain answer (`chat`), each with its own disclaimer. Normal members' questions pass the router like everyone else's, but a `handover_query` result becomes `knowledge_query` for them: their searches always cover only the four curated note types, and a web-search request becomes a plain answer. A message that asks for the answer as a file ("워드로", "PDF로", "파일로") is a `create_request`: it runs the knowledge search, `generate_document` writes the document body (from the found material, or from the request and the earlier conversation when nothing is found), and the turn saves a Word and a PDF file in the 다정 archive and answers with a file card. It works for members too, in `rag` mode only.
 
-**KO** — 채팅 턴마다 아래 LangGraph가 실행된다. 어떤 파일이 있는지 묻는 질문은 검색 전에 파일 메타데이터로 답한다(`file_list`). 그 밖에는 `kg_expand`가 문서 그래프에서 같은 대상의 다른 이름을 검색 문장에 더한다. 권한 필터가 restricted 청크를 LLM에 닿기 전에 잘라낸다. 리랭커는 앞의 인사, 끝의 형식 지시("두 줄로만")와 요청 문구("알려줘")를 뗀 질문으로 점수를 매긴다. 재시도는 새로 찾아볼 문장이 있을 때만 한다(앞 질문과 합친 후속 질문, 그다음 단독 문장 재작성). 그래도 신뢰도 임계값에 못 미치면 근거 없는 답 없이 턴을 마친다: 골라 달라는 말이나 가리키는 게 없는 질문은 고정 문구로 되묻고(취향, 또는 주제), 그 밖에는 명시적 웹 검색 제안 — 로컬 백엔드에서는 대신 '동아리 자료에 없다'는 고정 문구. 답에 외화 가격이 필요하면 `fx_context`가 실시간 환율을 더하고, 동아리 자체를 묻는 질문이면 `club_basics`가 기본 정보 노트를 더한다 — 컷 아래로 끝날 동아리 질문은 끝내지 않고 그 노트만으로 답한다([ADR-040](docs/ADR/ADR-040-club-basics-block.md)). 답변 프롬프트 끝에는 코드가 질문을 보고 고른 상기 문구가 붙는다: 짧게 또는 자세히, 그리고 줄 수·물은 연도나 학기·건강·동아리 질문(노트에 적힌 것만)이면 한 줄씩 더. 모호한 질문은 되묻지 않고 지식 질문으로 검색하므로 `clarify`에는 더 이상 닿지 않는다. `web`/`plain`은 사용자가 직접 고르는 별도 후속 모드로 각자 고정 디스클레이머를 단다. 일반 부원의 질문도 라우터를 지나지만 `handover_query` 결과는 `knowledge_query`로 바뀐다: `rag` 턴은 늘 정리 노트 네 종류만 검색하고, `web`은 `plain`이 된다. 답을 파일로 달라는 말("워드로", "PDF로", "파일로")은 `create_request`다: 지식 검색을 돌리고, `generate_document`가 문서 본문을 쓴다(찾은 자료로, 찾은 게 없으면 요청과 앞 대화로). 턴은 Word와 PDF 파일을 다정 아카이브에 저장하고 파일 카드로 답한다. 부원도 쓸 수 있고, `rag` 모드에서만 된다.
+**KO** — 채팅 턴마다 아래 LangGraph가 실행된다. 모든 턴은 라우터에서 시작한다: 로컬 모델이 메시지마다 라우트 하나를 내고, 인사말도 마찬가지다 — 모델을 건너뛰는 문구 목록도, 모델의 선택을 덮어쓰는 낱말 규칙도 없다. 어떤 파일이 있는지 묻는 질문은 검색 전에 파일 메타데이터로 답한다(`file_list`). 그 밖에는 `kg_expand`가 문서 그래프에서 같은 대상의 다른 이름을 검색 문장에 더한다. 권한 필터가 restricted 청크를 LLM에 닿기 전에 잘라낸다. 리랭커는 앞의 인사, 끝의 형식 지시("두 줄로만")와 요청 문구("알려줘")를 뗀 질문으로 점수를 매긴다. 재시도는 새로 찾아볼 문장이 있을 때만 한다(앞 질문과 합친 후속 질문, 그다음 단독 문장 재작성). 그래도 신뢰도 임계값에 못 미치면 근거 없는 답 없이 턴을 마친다: 골라 달라는 말이나 가리키는 게 없는 질문은 고정 문구로 되묻고(취향, 또는 주제), 그 밖에는 명시적 웹 검색 제안 — 로컬 백엔드에서는 대신 '동아리 자료에 없다'는 고정 문구. 답에 외화 가격이 필요하면 `fx_context`가 실시간 환율을 더하고, 동아리 자체를 묻는 질문이면 `club_basics`가 기본 정보 노트를 더한다 — 컷 아래로 끝날 동아리 질문은 끝내지 않고 그 노트만으로 답한다([ADR-040](docs/ADR/ADR-040-club-basics-block.md)). 답변 프롬프트 끝에는 코드가 질문을 보고 고른 상기 문구가 붙는다: 짧게 또는 자세히, 그리고 줄 수·물은 연도나 학기·건강·동아리 질문(노트에 적힌 것만)이면 한 줄씩 더. 모호한 질문은 되묻지 않고 지식 질문으로 검색하므로 `clarify`에는 더 이상 닿지 않는다. 라우터가 `chat`으로 분류한 메시지(인사, 감사, 잡담)는 검색 없이 짧게 답한다. `web_query`는 묻는 사람이 웹 검색을 쓸 수 있을 때(Anthropic 백엔드, 집행부) 웹 검색으로 답하고, 그 밖에는 지식 질문으로 검색한다. '자료에 없다'는 답 아래의 두 버튼은 모델을 건너뛰는 고른 라우트다: 웹 검색(`web_query`)과 일반 답(`chat`)이고 각자 고정 디스클레이머를 단다. 일반 부원의 질문도 라우터를 지나지만 `handover_query` 결과는 `knowledge_query`로 바뀐다: 검색은 늘 정리 노트 네 종류만 보고, 웹 검색 요청은 일반 답이 된다. 답을 파일로 달라는 말("워드로", "PDF로", "파일로")은 `create_request`다: 지식 검색을 돌리고, `generate_document`가 문서 본문을 쓴다(찾은 자료로, 찾은 게 없으면 요청과 앞 대화로). 턴은 Word와 PDF 파일을 다정 아카이브에 저장하고 파일 카드로 답한다. 부원도 쓸 수 있고, `rag` 모드에서만 된다.
 
 ```mermaid
 flowchart TD
-    IN["query + mode"] --> M{mode}
-    M -->|"rag (default)"| R["router · local Gemma 4"]
-    M -->|"web (anthropic backend)"| WG["web_generate · Anthropic web search"]
-    M -->|"plain · members' web turns"| PG["plain_generate · no evidence"]
+    IN["query + picked route?"] --> R["router · local Gemma 4<br/>one route per message"]
+    R -->|"web_query (anthropic backend, executives)"| WG["web_generate · Anthropic web search"]
+    R -->|"chat · small talk, or the plain-answer button"| PG["plain_generate · no evidence"]
     R -->|"knowledge_query · handover_query · create_request"| FL{"file_list<br/>which files exist?"}
     R -.->|"unclear (no longer reached)"| CL[clarify]
     FL -->|"listing question"| CT
@@ -107,10 +106,9 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    IN["State in · 입력<br/>query · user · mode<br/>+ history? · user_memory?"] --> M{"mode entry<br/>(no retrieval for web/plain)"}
-    M -->|rag| R["router — Gemma 4 (local, no thinking); forced_route skips the model (members: handover → knowledge)<br/>reads: query, history(last user q), forced_route?<br/>writes: route (unclear → knowledge_query), retries=0, followup_query?,<br/>role_hint? · semester_hint? · topic_hint?"]
-    M -->|web| WG["web_generate — Sonnet + web_search tool (anthropic backend only)<br/>reads: query, history, user_memory<br/>writes: answer(+disclaimer), citations kind:web"]
-    M -->|plain| PG["plain_generate — Sonnet or local Gemma 4, no tools<br/>reads: query, history, user_memory<br/>writes: answer(+disclaimer), citations=[]"]
+    IN["State in · 입력<br/>query · user · forced_route?<br/>+ history? · user_memory?"] --> R["router — Gemma 4 (local, no thinking), reply held to a one-key schema; forced_route skips the model<br/>(members: handover → knowledge; web_query without web search → knowledge)<br/>reads: query, history(last user q), forced_route?, previous_document?<br/>writes: route (unclear → knowledge_query), retries=0, file_format, revise"]
+    R -->|web_query| WG["web_generate — Sonnet + web_search tool (anthropic backend only)<br/>reads: query, history, user_memory<br/>writes: answer(+disclaimer), citations kind:web"]
+    R -->|chat| PG["plain_generate — Sonnet or local Gemma 4, no tools<br/>reads: query, history, user_memory, forced_route<br/>writes: answer (short reply when the router chose chat; +disclaimer when the button did), citations=[]"]
     R -->|"knowledge_query · handover_query · create_request"| FL["file_list — metadata only (a create request passes through)<br/>reads: query, user<br/>writes: file_list_hit, answer, reranked(listed files)"]
     R -.->|"unclear (no longer reached)"| CL["clarify — deterministic re-ask<br/>writes: answer(fixed), citations=[]"]
     FL -->|"file_list_hit"| CT
@@ -124,7 +122,7 @@ flowchart TD
     RR -.->|"top < threshold ∧ new search text"| RH
     RR -->|"top ≥ threshold"| FX["fx_context — Korea Eximbank rate when needed<br/>reads: query, reranked<br/>writes: fx_block?"]
     FX --> CB["club_basics — deterministic, ADR-040<br/>reads: question, reranked, route_after<br/>writes: reranked(+ club-basics note last, when the question asks about the club);<br/>cut turn about the club: reranked=[note], route_after=generate"]
-    CB --> G["generate — local Gemma 4, or Haiku/Sonnet by complexity<br/>generate_handover — local Gemma 4 or Sonnet, + role_hint, semester_hint<br/>reads: query, question, reranked, kg_block, fx_block, rerank_borderline,<br/>history, user_memory<br/>closing reminder: brief/detail + line count · period · health · club lines<br/>writes: answer, model_used"]
+    CB --> G["generate — local Gemma 4, or Haiku/Sonnet by complexity<br/>generate_handover — local Gemma 4 or Sonnet, + a line naming this and the last semester<br/>reads: query, question, reranked, kg_block, fx_block, rerank_borderline,<br/>history, user_memory<br/>closing reminder: brief/detail + line count · period · health · club lines<br/>writes: answer, model_used"]
     RR -->|"no new search text ∧ top < threshold"| CB
     CB -->|"cut ∧ not about the club"| OW["offer_web — deterministic<br/>pick or topic-less question: fixed re-ask (any backend)<br/>anthropic: consent prompt, offer=web_search<br/>local: fixed 'not in the documents' answer"]
     RR -->|"create_request: top ≥ threshold, or no new search text (reranked=[])"| GD["generate_document — local Gemma 4, or Haiku/Sonnet<br/>reads: query, reranked, history, user_memory, revise, previous_document?<br/>writes: answer(document body), model_used, document, document_grounded"]
@@ -168,9 +166,9 @@ flowchart TD
 
 ### Chat turn — SSE event sequence · SSE 이벤트 순서
 
-**EN** — What the browser actually receives per turn. `route` and per-stage `status` events exist only on `rag` turns; `offer` appears on `done` only when the turn ended with the web-search consent prompt.
+**EN** — What the browser actually receives per turn. Every turn gets a `route` event. The `retrieving` and `generating` status steps come only on turns that search the club material: a `chat` or `web_query` turn gets `routing` alone. `offer` appears on `done` only when the turn ended with the web-search consent prompt.
 
-**KO** — 턴마다 브라우저가 실제로 받는 이벤트. `route`·단계별 `status`는 `rag` 턴에만 있고, `offer`는 웹 검색 동의 제안으로 끝난 턴의 `done`에만 붙는다.
+**KO** — 턴마다 브라우저가 실제로 받는 이벤트. `route` 이벤트는 모든 턴에 온다. `retrieving`·`generating` 단계는 동아리 자료를 검색하는 턴에만 오고, `chat`·`web_query` 턴에는 `routing`만 온다. `offer`는 웹 검색 동의 제안으로 끝난 턴의 `done`에만 붙는다.
 
 ```mermaid
 sequenceDiagram
@@ -180,11 +178,11 @@ sequenceDiagram
     participant G as LangGraph
     B->>W: POST /api/chat/stream (query, mode?, session_id?)
     W->>A: proxy + auth (JWT re-checked against DB)
-    A->>A: daily limit (role or account) · member → plain · Qdrant readiness (rag only)
+    A->>A: daily limit (role or account) · member web button → plain answer · Qdrant readiness (not for the two buttons)
     A->>G: astream(State)
     A-->>B: session (new session only)
-    A-->>B: status xN (routing → retrieving → generating — rag only)
-    A-->>B: route (rag only)
+    A-->>B: status xN (routing → retrieving → generating; routing alone on chat / web_query)
+    A-->>B: route
     A-->>B: token xN (PII-masked chunks)
     A-->>B: citations (kind doc | web, when any)
     A-->>B: done (remaining, offer?)

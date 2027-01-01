@@ -25,6 +25,7 @@ from api.app.rag.answer import (
     hint_line,
     prepend_borderline_note,
     roster_reminder,
+    semester_line,
     today_line,
 )
 
@@ -43,14 +44,14 @@ def generate_handover(state: State) -> dict[str, Any]:
     if not reranked:
         return {"answer": _NO_SOURCE_ANSWER, "model_used": "none"}
 
-    role_hint = state.get("role_hint")
-    role_line = f"질문자 직책: {role_hint}\n" if role_hint else ""
-    # Retrieval keeps every semester; the router's semester tells the model which one
-    # the question means, and each source already carries its own (학기: …).
-    # 검색은 모든 학기를 남긴다. 라우터의 학기는 질문이 어느 학기를 뜻하는지 모델에
-    # 알려 주고, 자료마다 이미 (학기: …)가 붙어 있다.
-    semester_hint = state.get("semester_hint")
-    semester_line = f"질문 기준 학기: {semester_hint}\n" if semester_hint else ""
+    # Retrieval keeps every semester, and each source carries its own (학기: …). The
+    # closing semester line tells the model which semesters "이번 학기" and "지난 학기"
+    # mean (운하 2027-01-02: the router no longer extracts hints; measured on four
+    # questions, the line kept the semester and the role line changed nothing).
+    # 검색은 모든 학기를 남기고, 자료마다 (학기: …)가 붙어 있다. 끝의 학기 줄이 "이번
+    # 학기"와 "지난 학기"가 어느 학기인지 모델에 알려 준다 (운하 2027-01-02: 라우터는
+    # 더 이상 힌트를 뽑지 않는다. 네 질문으로 재 보니 학기는 이 줄로 유지됐고 직책
+    # 줄은 답을 바꾸지 않았다).
     # Order: rate block, term notes, then the 자료 material (design §9.1).
     # 순서: 환율 블록, 용어 메모, 그다음 자료 (설계 §9.1).
     material = prepend_fx_block(
@@ -64,12 +65,12 @@ def generate_handover(state: State) -> dict[str, Any]:
     )
     form = handover_format_for(state["query"])
     hint = hint_line(state.get("answer_hint"))
-    question = f"{role_line}{semester_line}질문: {state['query']}{hint}"
+    question = f"질문: {state['query']}{hint}"
     roster_line = roster_reminder(reranked)
     reminder = answer_reminder(
         state.get("question") or state["query"], has_roster=roster_line is not None
     )
-    body = f"{question}\n\n{material}\n\n{reminder}\n{today_line()}"
+    body = f"{question}\n\n{material}\n\n{reminder}\n{today_line()}\n{semester_line()}"
     if roster_line:
         body = f"{body}\n{roster_line}"
     user_text = f"{form}\n\n{body}" if form else body
