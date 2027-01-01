@@ -59,6 +59,7 @@ from api.app.routes import (
     stt,
     timeline,
     uploads,
+    weather,
 )
 
 log = get_logger(__name__)
@@ -177,6 +178,7 @@ def create_app() -> FastAPI:
     app.include_router(hall_of_fame.router)
     app.include_router(uploads.router)
     app.include_router(stt.router)
+    app.include_router(weather.router)
 
     @app.get("/healthz")
     async def healthz(session: SessionDep) -> dict[str, str]:

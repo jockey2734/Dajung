@@ -5,6 +5,7 @@ import { PageSwitcher } from "@/components/shell/page-switcher";
 import { QuickNav } from "@/components/shell/quick-nav";
 import { ThemeToggle } from "@/components/shell/theme-toggle";
 import { UserMenu } from "@/components/shell/user-menu";
+import { WeatherChip } from "@/components/shell/weather-chip";
 import { canAccessAdmin } from "@/lib/admin-access";
 import type { Role } from "@/types/admin";
 
@@ -43,6 +44,9 @@ export function TopBar({ userName, role }: { userName: string; role: Role | null
       </div>
       <div className="flex items-center gap-2">
         <QuickNav role={role} />
+        {/* The weather near the campus, left of the guide (owner decision 2027-01-02). */}
+        {/* 캠퍼스 근처의 날씨, 이용 안내 왼쪽 (운하 결정 2027-01-02). */}
+        <WeatherChip />
         {/* Guide for every account, in Dajung brown (owner decision 2026-12-08). */}
         {/* 모든 계정의 이용 안내, 다정 갈색 (운하 결정 2026-12-08). */}
         <Link
