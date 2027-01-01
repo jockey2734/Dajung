@@ -19,9 +19,15 @@ from api.app.core.deps import CurrentUser, SessionDep
 from api.app.core.errors import ApiError
 from api.app.core.quota import remaining_today
 from api.app.db.models import ChatSession, CitationFeedback, Feedback, Message
-from api.app.export_conversations import build_export_markdown, export_filename
+from api.app.export_conversations import (
+    build_conversation_markdown,
+    build_export_markdown,
+    export_filename,
+    is_exportable,
+)
 from api.app.jobs.answer_turn import stale_before
 from api.app.schemas.chat import (
+    MessageExportRequest,
     MessageOut,
     SessionDetailResponse,
     SessionExportRequest,
@@ -202,6 +208,46 @@ async def export_sessions(
         exported_on,
     )
     filename = export_filename(len(requested), exported_on)
+    return Response(
+        content=markdown,
+        media_type="text/markdown; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@router.post("/{session_id}/export")
+async def export_messages(
+    session_id: uuid.UUID, body: MessageExportRequest, current: CurrentUser, session: SessionDep
+) -> Response:
+    """Download the messages I picked in one conversation as one Markdown file.
+
+    대화 하나에서 내가 고른 메시지들을 Markdown 파일 하나로 내려받는다 (운하 2027-01-01).
+    """
+    chat = await _owned_session(session_id, current, session)
+    requested = set(body.message_ids)
+    rows = (
+        (
+            await session.execute(
+                select(Message)
+                .where(Message.session_id == chat.id, Message.id.in_(requested))
+                # The file follows the conversation, whatever order the ids came in.
+                # 파일은 id가 온 순서와 상관없이 대화 순서를 따른다.
+                .order_by(Message.sequence_no)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    # Every picked id must be a finished text turn of this conversation. Another
+    # conversation's message, a deleted one, and an answer that failed or is still
+    # being written all look the same as a missing one: 404.
+    # 고른 id는 모두 이 대화의 끝난 글 턴이어야 한다. 다른 대화의 메시지, 지운 메시지,
+    # 실패했거나 아직 쓰는 답은 없는 것과 구분하지 않는다: 404.
+    if len(rows) != len(requested) or not all(is_exportable(row) for row in rows):
+        raise ApiError(404, "not_found", "메시지를 찾을 수 없습니다.")
+    exported_on = now_kst().strftime("%Y-%m-%d")
+    markdown = build_conversation_markdown(chat.title, rows, exported_on)
+    filename = export_filename(1, exported_on)
     return Response(
         content=markdown,
         media_type="text/markdown; charset=utf-8",

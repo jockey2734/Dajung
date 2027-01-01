@@ -90,6 +90,22 @@ export function isPersistedMessageId(id: string): boolean {
   return !id.startsWith("turn-");
 }
 
+// A message that can be picked for an export: saved (real id), with text, and either
+// my question or a finished answer. Mirrors the api's is_exportable (운하 2027-01-01).
+// 내보내기에 고를 수 있는 메시지: 저장됐고(실제 id) 글이 있으며, 내 질문이거나 끝난 답.
+// api의 is_exportable과 같은 규칙이다 (운하 2027-01-01).
+export function isPickableMessage(message: ChatMessage): boolean {
+  if (!isPersistedMessageId(message.id) || message.content.trim() === "") return false;
+  return message.role === "user" || message.status === "done";
+}
+
+// The picked messages and the toggle, handed to MessageList while picking.
+// 고르는 동안 MessageList에 내려 주는 고른 메시지와 켜고 끄기.
+export interface MessagePickControls {
+  picked: ReadonlySet<string>;
+  onToggle: (messageId: string) => void;
+}
+
 // Per-citation “안 맞아요” state passed down to badges and source chips.
 // 배지와 출처 칩에 내려 주는 인용별 “안 맞아요” 상태.
 export interface CitationFeedbackControls {

@@ -1,14 +1,18 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Menu, SquarePen } from "lucide-react";
 import { SessionSidebar } from "@/components/chat/session-sidebar";
 import { MessageList } from "@/components/chat/message-list";
 import { ChatComposer } from "@/components/chat/chat-composer";
 import { ChatEmptyState, ChatExampleList } from "@/components/chat/chat-empty-state";
+import { ExportDialog, type ExportScope } from "@/components/chat/export-dialog";
+import { ExportPickBar } from "@/components/chat/export-pick-bar";
+import { flashToast } from "@/components/shell/toast-provider";
 import { FirstUseTutorial } from "@/components/tutorial/first-use-tutorial";
 import { Button } from "@/components/ui/button";
-import type { ChatMessage } from "@/lib/chat-types";
+import { isPickableMessage, type ChatMessage, type SessionSummary } from "@/lib/chat-types";
+import { downloadPickedMessages, downloadSessionsMarkdown, type ExportFormat } from "@/lib/export-sessions";
 import { onlyFeedbackChanged } from "@/lib/chat-scroll";
 import { cn } from "@/lib/utils";
 import { useRole } from "@/lib/role-context";
@@ -51,6 +55,87 @@ export default function ChatPage() {
   const scrollAnchorRef = useRef<HTMLDivElement>(null);
   const isEmpty = messages.length === 0;
 
+  // 내보내기 (운하 2027-01-01): the ⋯ menu opens a pop-up; "메시지 골라서" turns the chat
+  // into a pick mode where the composer gives way to a bar (전체 선택 · 취소 · 저장).
+  // 내보내기 (운하 2027-01-01): ⋯ 메뉴가 팝업을 열고, "메시지 골라서"를 고르면 대화창이
+  // 고르기 상태가 되어 입력창 자리에 막대(전체 선택 · 취소 · 저장)가 놓인다.
+  const [exportFor, setExportFor] = useState<SessionSummary | null>(null);
+  const [pickTarget, setPickTarget] = useState<{ sessionId: string; format: ExportFormat } | null>(null);
+  const [picked, setPicked] = useState<ReadonlySet<string>>(() => new Set());
+  const [saving, setSaving] = useState(false);
+  // Picking belongs to one conversation: it shows only while that one is open.
+  // 고르기는 대화 하나에 속한다. 그 대화가 열려 있는 동안에만 보인다.
+  const picking = pickTarget !== null && pickTarget.sessionId === activeSessionId && !isEmpty ? pickTarget : null;
+  const pickableIds = useMemo(() => messages.filter(isPickableMessage).map((message) => message.id), [messages]);
+  // A pick whose message is gone (or can no longer be exported) does not count.
+  // 없어졌거나 더는 내보낼 수 없는 메시지는 고른 것으로 세지 않는다.
+  const pickedIds = useMemo(() => pickableIds.filter((id) => picked.has(id)), [pickableIds, picked]);
+
+  const stopPicking = useCallback(() => {
+    setPickTarget(null);
+    setPicked(new Set());
+  }, []);
+
+  // Moving to another conversation (or a new chat) ends the picking.
+  // 다른 대화(나 새 채팅)로 가면 고르기가 끝난다.
+  useEffect(() => {
+    setPickTarget((current) => (current !== null && current.sessionId !== activeSessionId ? null : current));
+  }, [activeSessionId]);
+
+  // Escape cancels, unless an open menu or pop-up already used the key.
+  // Escape로 취소한다. 열려 있던 메뉴나 팝업이 그 키를 이미 썼으면 그대로 둔다.
+  const pickingOn = picking !== null;
+  useEffect(() => {
+    if (!pickingOn) return;
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape" && !event.defaultPrevented) stopPicking();
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [pickingOn, stopPicking]);
+
+  const exportFailed = () => flashToast("내보내지 못했습니다. 잠시 뒤 다시 시도해 주세요.");
+
+  async function startPicking(sessionId: string, format: ExportFormat) {
+    setDrawerOpen(false);
+    if (sessionId !== activeSessionId) {
+      const opened = await selectSession(sessionId).catch(() => false);
+      if (!opened) {
+        flashToast("대화를 열지 못했습니다. 잠시 뒤 다시 시도해 주세요.");
+        return;
+      }
+    }
+    setPicked(new Set());
+    setPickTarget({ sessionId, format });
+  }
+
+  function handleExport(session: SessionSummary, scope: ExportScope, format: ExportFormat) {
+    setExportFor(null);
+    if (scope === "pick") void startPicking(session.id, format);
+    else void downloadSessionsMarkdown([session.id]).catch(exportFailed);
+  }
+
+  function togglePicked(messageId: string) {
+    setPicked((current) => {
+      const next = new Set(current);
+      if (!next.delete(messageId)) next.add(messageId);
+      return next;
+    });
+  }
+
+  async function savePicked() {
+    if (picking === null || pickedIds.length === 0 || saving) return;
+    setSaving(true);
+    try {
+      await downloadPickedMessages(picking.sessionId, pickedIds, picking.format);
+      stopPicking();
+    } catch {
+      exportFailed();
+    } finally {
+      setSaving(false);
+    }
+  }
+
   // Follow new content to the bottom, but not a 👍/👎 or “안 맞아요” mark: that would
   // carry the answer (and its open source card) away from the reader.
   // 새 내용은 맨 아래로 따라가되 👍/👎·“안 맞아요” 표시에는 움직이지 않는다. 움직이면 답과
@@ -76,7 +161,9 @@ export default function ChatPage() {
   function handleDragEnter(event: React.DragEvent) {
     event.preventDefault();
     dragDepth.current += 1;
-    if (event.dataTransfer.types.includes("Files")) setIsDragging(true);
+    // No attaching while messages are being picked: the composer is hidden then.
+    // 메시지를 고르는 동안에는 첨부하지 않는다. 그때는 입력창이 숨어 있다.
+    if (event.dataTransfer.types.includes("Files") && !picking) setIsDragging(true);
   }
 
   function handleDragLeave(event: React.DragEvent) {
@@ -91,7 +178,7 @@ export default function ChatPage() {
     setIsDragging(false);
     // Members may drop pictures too; the API refuses other types with a message.
     // 일반 부원도 사진은 놓을 수 있다. 다른 형식은 API가 이유와 함께 거절한다.
-    if (event.dataTransfer.files.length > 0) void uploadFiles(event.dataTransfer.files);
+    if (event.dataTransfer.files.length > 0 && !picking) void uploadFiles(event.dataTransfer.files);
   }
 
   return (
@@ -109,6 +196,7 @@ export default function ChatPage() {
         }}
         onDelete={(id) => void deleteSession(id)}
         onRename={(id, title) => void renameSession(id, title)}
+        onExport={setExportFor}
         mobileOpen={drawerOpen}
         onMobileClose={() => setDrawerOpen(false)}
       />
@@ -168,26 +256,46 @@ export default function ChatPage() {
               onFollowUp={(question) => setPrefill({ text: question })}
               onAcceptOffer={acceptOffer}
               offerLocked={isStreaming}
+              pick={picking ? { picked, onToggle: togglePicked } : undefined}
             />
             <div ref={scrollAnchorRef} />
             </div>
           </div>
         )}
-        <ChatComposer
-          attachments={attachments}
-          onAttach={(files) => void uploadFiles(files)}
-          onRemoveAttachment={removeAttachment}
-          remaining={remaining}
-          busy={isStreaming}
-          onSend={sendMessage}
-          prefill={prefill}
-          picturesOnly={member}
-          attaching={attaching}
-          centered={isEmpty}
-        />
+        {picking && (
+          <ExportPickBar
+            count={pickedIds.length}
+            total={pickableIds.length}
+            format={picking.format}
+            saving={saving}
+            onSelectAll={() => setPicked(new Set(pickableIds))}
+            onClear={() => setPicked(new Set())}
+            onCancel={stopPicking}
+            onSave={() => void savePicked()}
+          />
+        )}
+        {/* While picking, the composer is only hidden, never unmounted: a half-typed
+            question is still there after 취소 or 저장.
+            고르는 동안 입력창은 숨기기만 하고 떼지 않는다. 쓰던 질문이 취소나 저장 뒤에도
+            그대로 있다. */}
+        <div className={picking ? "hidden" : "contents"}>
+          <ChatComposer
+            attachments={attachments}
+            onAttach={(files) => void uploadFiles(files)}
+            onRemoveAttachment={removeAttachment}
+            remaining={remaining}
+            busy={isStreaming}
+            onSend={sendMessage}
+            prefill={prefill}
+            picturesOnly={member}
+            attaching={attaching}
+            centered={isEmpty}
+          />
+        </div>
         {/* First-use tutorial (운하 brief, 2026-12-23): waits for an empty chat.
             첫 사용 튜토리얼 (운하 브리프, 2026-12-23): 빈 채팅을 기다린다. */}
         <FirstUseTutorial emptyChat={isEmpty} />
+        <ExportDialog session={exportFor} onClose={() => setExportFor(null)} onConfirm={handleExport} />
         {isEmpty && (
           <div className="flex flex-1 flex-col px-4 pt-4 pb-10 sm:px-6">
             <div className="mx-auto w-full max-w-2xl">

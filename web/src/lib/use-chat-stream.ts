@@ -302,17 +302,22 @@ export function useChatStream() {
     setAttachments([]);
   }, [stopListening, cancelFollowUps]);
 
+  // Resolves to whether the conversation opened, so a caller that needs it open
+  // (picking messages for an export) can stop when it did not.
+  // 대화가 열렸는지를 돌려준다. 열려 있어야 하는 호출자(내보낼 메시지 고르기)가 실패했을 때
+  // 멈출 수 있다.
   const selectSession = useCallback(
-    async (id: string) => {
+    async (id: string): Promise<boolean> => {
       stopListening();
       cancelFollowUps();
       const res = await fetch(`/api/sessions/${id}`);
-      if (!res.ok) return;
+      if (!res.ok) return false;
       const body = (await res.json()) as SessionDetailApiResponse;
       setActiveSessionId(body.id);
       activeSessionIdRef.current = body.id;
       setAttachments([]);
       if (showSession(body)) setPollingId(body.id);
+      return true;
     },
     [stopListening, showSession, cancelFollowUps],
   );

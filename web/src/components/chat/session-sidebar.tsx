@@ -12,8 +12,7 @@ import {
 import { cn } from "@/lib/utils";
 import { formatRelativeTime } from "@/lib/relative-time";
 import { EmptyState } from "@/components/shell/empty-state";
-import { flashToast } from "@/components/shell/toast-provider";
-import { downloadSessionsMarkdown } from "@/lib/export-sessions";
+
 import { groupSessionsByShelf } from "@/lib/session-shelves";
 import type { SessionSummary } from "@/lib/chat-types";
 
@@ -30,6 +29,7 @@ export function SessionSidebar({
   onNewChat,
   onDelete,
   onRename,
+  onExport,
   mobileOpen = false,
   onMobileClose,
 }: {
@@ -39,6 +39,9 @@ export function SessionSidebar({
   onNewChat: () => void;
   onDelete: (id: string) => void;
   onRename: (id: string, title: string) => void;
+  // Opens the 내보내기 pop-up for this conversation (운하 2027-01-01).
+  // 이 대화의 내보내기 팝업을 연다 (운하 2027-01-01).
+  onExport: (session: SessionSummary) => void;
   // Phones (below sm) show the list as a drawer over the chat, opened from the chat's
   // ≡ button (2026-12-09 mobile layout). Wide screens ignore these.
   // 휴대폰(sm 미만)은 목록을 대화 위 서랍으로 보여 주고, 대화의 ≡ 버튼으로 연다
@@ -66,6 +69,11 @@ export function SessionSidebar({
   // 메뉴 항목은 행만 표시하고, 칸은 메뉴가 닫힌 뒤 연다 — 닫히는 메뉴가 포커스를 가져가
   // 칸이 blur되지 않게.
   const pendingRenameRef = useRef<SessionSummary | null>(null);
+  // Same for 내보내기: the pop-up opens once the menu has closed and focus is back on
+  // the ⋯ button, so closing the pop-up returns focus there.
+  // 내보내기도 같다. 메뉴가 닫히고 포커스가 ⋯ 버튼으로 돌아온 뒤 팝업을 열어, 팝업을 닫으면
+  // 포커스가 그 버튼으로 돌아온다.
+  const pendingExportRef = useRef<SessionSummary | null>(null);
 
   function startRename(session: SessionSummary) {
     renameDoneRef.current = false;
@@ -291,6 +299,12 @@ export function SessionSidebar({
                   <DropdownMenuContent
                     align="end"
                     onCloseAutoFocus={(event) => {
+                      const exporting = pendingExportRef.current;
+                      if (exporting) {
+                        pendingExportRef.current = null;
+                        onExport(exporting);
+                        return;
+                      }
                       const pending = pendingRenameRef.current;
                       if (!pending) return;
                       event.preventDefault();
@@ -308,13 +322,11 @@ export function SessionSidebar({
                     </DropdownMenuItem>
                     <DropdownMenuItem
                       onSelect={() => {
-                        void downloadSessionsMarkdown([session.id]).catch(() =>
-                          flashToast("내보내지 못했습니다. 잠시 뒤 다시 시도해 주세요."),
-                        );
+                        pendingExportRef.current = session;
                       }}
                     >
                       <Download />
-                      Markdown으로 내보내기
+                      내보내기
                     </DropdownMenuItem>
                     <DropdownMenuItem variant="destructive" onSelect={() => onDelete(session.id)}>
                       <Trash2 />
