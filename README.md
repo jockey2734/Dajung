@@ -26,7 +26,7 @@
 
 ### Service topology · 서비스 토폴로지
 
-**EN** — Only Caddy publishes a port, HTTPS 443 only (no plain HTTP); the dev overlay `compose.dev.yml` adds localhost-only ports (and keeps Caddy on localhost), the live overlay `compose.live.yml` runs the production web build behind a public Caddy, and every other service stays on the internal network. One GPU is shared by the local model (`llm`) and the reranker service. The api container has no GPU, so BGE-M3 embeddings run on its CPU inside the api process (weights in the `hf_cache` volume, which also holds the reranker's CPU fallback model). The reranker is a llama.cpp GPU service; if it fails, the api scores on the CPU instead ([ADR-032](docs/ADR/ADR-032-gpu-reranker-service.md)).
+**EN** — Only Caddy publishes a port, HTTPS 443 only (no plain HTTP); the dev overlay `compose.dev.yml` adds localhost-only ports (and keeps Caddy on localhost), the live overlay `compose.live.yml` runs the production web build behind a public Caddy, and every other service stays on the internal network. One GPU is shared by the local model (`llm`) and the reranker service. The api container has no GPU, so BGE-M3 embeddings run on its CPU inside the api process, through ONNX Runtime (weights in the `hf_cache` volume, which also holds the reranker's CPU fallback model). The reranker is a llama.cpp GPU service; if it fails, the api scores on the CPU instead ([ADR-032](docs/ADR/ADR-032-gpu-reranker-service.md)).
 
 Outbound calls:
 - **Anthropic API** — writes answers when `DAJUNG_ANSWER_BACKEND=anthropic` (the code default) or during an executive's paid-fallback window, and runs web search when the NAVER search keys are not set. It receives the question, recent chat turns, the user's memory note and the retrieved passages. With `DAJUNG_ANSWER_BACKEND=local` (the club's server) answers come from the local model.
@@ -35,7 +35,7 @@ Outbound calls:
 - **Hugging Face Hub** — model files when the api loads BGE-M3; no club data.
 - **Let's Encrypt** — Caddy's TLS certificate when `PUBLIC_HOST` is a real domain.
 
-**KO** — 포트는 Caddy만 공개한다(HTTPS 443만, 평문 HTTP 없음). 개발용 `compose.dev.yml`은 localhost 전용 포트를 더하고(Caddy도 localhost), 라이브용 `compose.live.yml`은 공개 Caddy 뒤에서 운영 빌드 web을 돌린다, 나머지 서비스는 내부 네트워크 전용이다. GPU 하나를 로컬 모델(`llm`)과 리랭커 서비스가 나눠 쓴다. api 컨테이너에는 GPU가 없어 BGE-M3 임베딩은 api 프로세스 안에서 CPU로 돈다(가중치는 `hf_cache` 볼륨, 리랭커의 CPU 대체 모델도 여기). 리랭커는 llama.cpp GPU 서비스이며, 실패하면 api가 CPU로 점수를 낸다([ADR-032](docs/ADR/ADR-032-gpu-reranker-service.md)).
+**KO** — 포트는 Caddy만 공개한다(HTTPS 443만, 평문 HTTP 없음). 개발용 `compose.dev.yml`은 localhost 전용 포트를 더하고(Caddy도 localhost), 라이브용 `compose.live.yml`은 공개 Caddy 뒤에서 운영 빌드 web을 돌린다, 나머지 서비스는 내부 네트워크 전용이다. GPU 하나를 로컬 모델(`llm`)과 리랭커 서비스가 나눠 쓴다. api 컨테이너에는 GPU가 없어 BGE-M3 임베딩은 api 프로세스 안에서 CPU로, ONNX Runtime으로 돈다(가중치는 `hf_cache` 볼륨, 리랭커의 CPU 대체 모델도 여기). 리랭커는 llama.cpp GPU 서비스이며, 실패하면 api가 CPU로 점수를 낸다([ADR-032](docs/ADR/ADR-032-gpu-reranker-service.md)).
 
 밖으로 나가는 호출:
 - **Anthropic API** — `DAJUNG_ANSWER_BACKEND=anthropic`(코드 기본값)이거나 집행부 유료 대체 창일 때 답변을 쓰고, NAVER 검색 키가 없을 때는 웹 검색도 한다. 질문·최근 대화·사용자 메모·검색된 단락을 받는다. `DAJUNG_ANSWER_BACKEND=local`(동아리 서버)이면 답변은 로컬 모델이 쓴다.
@@ -48,7 +48,7 @@ Outbound calls:
 flowchart LR
     U["Browser / PWA"] -->|"HTTPS 443"| C[Caddy]
     C --> W["Next.js web (BFF)"]
-    W --> A["FastAPI api<br/>+ BGE-M3 embedder (CPU)"]
+    W --> A["FastAPI api<br/>+ BGE-M3 embedder (CPU, ONNX Runtime)"]
     A --> P[(PostgreSQL)]
     A --> Q[(Qdrant)]
     subgraph GPU["one GPU"]
@@ -162,7 +162,7 @@ flowchart TD
     OCR --> CH
     TXT --> CH
     CH --> H["header · Gemma 4<br/>metadata line + doc description + chunk role, term list"]
-    H --> E["BGE-M3 dense + sparse<br/>CPU, inside the api process"]
+    H --> E["BGE-M3 dense + sparse<br/>CPU (ONNX Runtime), inside the api process"]
     E --> Q[("Qdrant — the file's old chunks replaced")]
     Q --> MF["manifest — content hash saved"]
     MF -.->|"after the whole run"| KG["document graph rebuild (ADR-031), no model<br/>reviewed lists + manifest → kg_nodes · kg_edges"]
@@ -216,7 +216,7 @@ flowchart TD
 ## Stack · 스택
 
 - Python 3.12 · uv · typer CLI · LangGraph · FastAPI · PostgreSQL 16
-- Qdrant (hybrid dense + sparse, RRF) · BGE-M3 (CPU, in the api process) / bge-reranker-v2-m3 (GPU via llama.cpp, CPU fallback — ADR-032)
+- Qdrant (hybrid dense + sparse, RRF) · BGE-M3 (CPU via ONNX Runtime, in the api process) / bge-reranker-v2-m3 (GPU via llama.cpp, CPU fallback — ADR-032)
 - Parsers: MarkItDown (office) · opendataloader-pdf + PyMuPDF (PDF) · local vision OCR for scans
 - llama.cpp `gemma-4-26B-A4B-it-qat-UD-Q4_K_XL` (router, ingest headers, scan OCR, answers on the `local` backend) · Anthropic API — Haiku 5.5 / Sonnet 5.5 answers on the `anthropic` backend and in the paid fallback (ADR-033), Opus 5.5 planned for budgets
 - Korea Eximbank exchange-rate API (ADR-028) · document graph in PostgreSQL (ADR-031)
