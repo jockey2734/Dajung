@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import uuid
 from functools import lru_cache
-from typing import Any
+from typing import Any, NamedTuple
 
 from qdrant_client import QdrantClient
 from qdrant_client.models import (
@@ -19,9 +19,11 @@ from qdrant_client.models import (
     Filter,
     Fusion,
     FusionQuery,
+    IsEmptyCondition,
     MatchAny,
     MatchValue,
     Modifier,
+    PayloadField,
     PayloadSchemaType,
     PointStruct,
     Prefetch,
@@ -138,6 +140,92 @@ def mark_curated(doc_ids: list[str]) -> None:
         collection_name=settings.collection,
         payload={"curated": True},
         points=Filter(must=[FieldCondition(key="doc_id", match=MatchAny(any=doc_ids))]),
+    )
+
+
+class OverviewTarget(NamedTuple):
+    """A document with no overview yet, with what overview_for_document needs.
+
+    아직 요약이 없는 문서와, overview_for_document에 넘길 값.
+    """
+
+    doc_id: str
+    source_file: str
+    category: str
+    semester: str | None
+    headers: list[str]
+
+
+def docs_missing_overview() -> tuple[list[OverviewTarget], int]:
+    """Documents with no doc_overview on any chunk, and how many documents there are.
+
+    어느 청크에도 doc_overview가 없는 문서들과 전체 문서 수.
+    Reads chunk headers in chunk order, never the text (운하 2027-01-01).
+    청크 헤더만 청크 순서대로 읽고 본문은 읽지 않는다 (운하 2027-01-01).
+    """
+    by_doc: dict[str, list[dict[str, Any]]] = {}
+    offset = None
+    while True:
+        points, offset = get_client().scroll(
+            collection_name=settings.collection,
+            limit=256,
+            offset=offset,
+            with_payload=[
+                "doc_id",
+                "source_file",
+                "category",
+                "semester",
+                "chunk_index",
+                "context_header",
+                "doc_overview",
+            ],
+            with_vectors=False,
+        )
+        for point in points:
+            payload = point.payload or {}
+            by_doc.setdefault(str(payload.get("doc_id", "")), []).append(payload)
+        if offset is None:
+            break
+
+    targets: list[OverviewTarget] = []
+    for doc_id, chunks in by_doc.items():
+        if any(str(chunk.get("doc_overview") or "").strip() for chunk in chunks):
+            continue
+        chunks.sort(key=lambda chunk: int(chunk.get("chunk_index", 0)))
+        first = chunks[0]
+        semester = first.get("semester")
+        targets.append(
+            OverviewTarget(
+                doc_id=doc_id,
+                source_file=str(first.get("source_file", "")),
+                category=str(first.get("category") or ""),
+                semester=str(semester) if semester else None,
+                headers=[str(chunk.get("context_header") or "") for chunk in chunks],
+            )
+        )
+    targets.sort(key=lambda target: target.source_file)
+    return targets, len(by_doc)
+
+
+def set_doc_overview(doc_id: str, overview: str) -> None:
+    """Store the overview on the chunks of one document that have none (no re-embedding).
+
+    한 문서의 청크 중 요약이 없는 것에 요약을 저장한다 (재임베딩 없음).
+    A document re-indexed since the scan already carries a fresh overview; the blank-only
+    condition leaves it alone.
+    훑은 뒤에 다시 색인된 문서는 이미 새 요약을 갖고 있다. 빈 것만 고르는 조건이라 그런
+    문서는 건드리지 않는다.
+    """
+    blank = Filter(
+        should=[
+            IsEmptyCondition(is_empty=PayloadField(key="doc_overview")),
+            FieldCondition(key="doc_overview", match=MatchValue(value="")),
+        ]
+    )
+    get_client().set_payload(
+        collection_name=settings.collection,
+        payload={"doc_overview": overview},
+        points=Filter(must=[FieldCondition(key="doc_id", match=MatchValue(value=doc_id)), blank]),
     )
 
 

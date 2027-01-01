@@ -91,6 +91,12 @@ curated-mark: ## data/knowledge 노트에 정리 자료 표시 (재임베딩 없
 minutes-restrict: ## 회의록을 회장만 보게 표시 (재임베딩 없음, 다시 돌려도 안전)
 	$(DC) exec api dajung minutes-restrict
 
+overview-dry: ## 자료 미리 보기 요약이 없는 문서 수만 확인
+	$(DC) exec api dajung overview-fill --dry-run
+
+overview-fill: ## 요약이 없는 문서에 요약 채우기 (재임베딩 없음, 다시 돌려도 안전)
+	$(DC) exec api dajung overview-fill
+
 graph-load: ## 문서 그래프를 목록·매니페스트로 다시 만들기
 	$(DC) exec api dajung graph load
 
