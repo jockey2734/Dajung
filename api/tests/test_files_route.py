@@ -153,7 +153,10 @@ async def test_preview_returns_description_and_chunks(
             "curated": False,
             "locked": False,
             "description": "2025-1 예산안 요약",
-            "chunks": [{"index": 0, "locator": "Sheet1", "text": "가상 항목 1"}],
+            "chunks": [
+                {"index": 0, "locator": "Sheet1", "text": "가상 항목 1", "context": "수입 부분."},
+                {"index": 1, "locator": "Sheet2", "text": "가상 항목 2"},
+            ],
         }
 
     monkeypatch.setattr(files_mod, "load_preview", fake_load)
@@ -162,6 +165,9 @@ async def test_preview_returns_description_and_chunks(
     body = resp.json()
     assert body["description"] == "2025-1 예산안 요약"
     assert body["chunks"][0]["text"] == "가상 항목 1"
+    # Each piece carries its own sentence; an older payload without one is null.
+    # 조각마다 자기 문장을 싣는다. 문장이 없는 옛 payload는 null이다.
+    assert [chunk["context"] for chunk in body["chunks"]] == ["수입 부분.", None]
     # The caller's role reaches the permission rule.
     # 호출한 사람의 역할이 권한 규칙까지 간다.
     assert seen[0][0] == "d1" and seen[0][1]["role"] == "staff"

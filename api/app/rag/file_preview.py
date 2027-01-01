@@ -8,6 +8,12 @@ indexed text and the ingest description; the original file goes out only through
 검색과 같은 권한 필터로 읽고 청크마다 다시 확인한다. 제한 자료의 글은 채팅이
 보여 줄 사람에게만 보인다. 창은 색인된 글과 ingest 때 만든 설명을 보내고, 원본
 파일은 같은 질문(load_access)을 거치는 집행부 내려받기로만 나간다 (ADR-042).
+
+The description is the document overview (doc_overview), and each chunk carries its own
+[맥락: …] sentence. The [문서: …] line of a chunk header is search metadata and never
+leaves this module (운하 2027-01-01).
+설명은 문서 요약(doc_overview)이고, 청크마다 자기 [맥락: …] 문장을 싣는다. 청크 헤더의
+[문서: …] 줄은 검색용 메타데이터라 이 모듈 밖으로 나가지 않는다 (운하 2027-01-01).
 """
 
 from __future__ import annotations
@@ -18,6 +24,7 @@ from qdrant_client.models import FieldCondition, Filter, MatchValue
 
 from api.app.core.config import settings
 from api.app.core.roles import MEMBER
+from api.app.ingest.context_header import context_of
 from api.app.rag.access import may_see
 from api.app.rag.qdrant_store import build_permission_filter, get_client
 
@@ -36,6 +43,7 @@ _CHUNK_FIELDS = [
     "locator",
     "text",
     "context_header",
+    "doc_overview",
 ]
 # What the download check needs: access fields only, no text.
 # 내려받기 확인에 필요한 것: 접근 필드만, 본문은 없다.
@@ -59,6 +67,18 @@ def _visible(payload: dict[str, Any], user: dict[str, str]) -> bool:
     if user.get("role") == MEMBER:
         return False
     return may_see(payload, user)
+
+
+def _description(chunks: list[dict[str, Any]]) -> str | None:
+    # The overview is the same on every chunk. A document indexed before it existed has
+    # none yet, so the first chunk's own sentence stands in until overview-fill runs.
+    # 요약은 모든 청크에 같은 값이다. 요약이 생기기 전에 색인된 문서에는 아직 없어서,
+    # overview-fill을 돌리기 전까지는 첫 청크의 문장이 대신한다.
+    for chunk in chunks:
+        overview = str(chunk.get("doc_overview") or "").strip()
+        if overview:
+            return overview
+    return context_of(str(chunks[0].get("context_header") or "")) or None
 
 
 def load_access(doc_id: str, user: dict[str, str]) -> dict[str, Any] | None:
@@ -129,16 +149,16 @@ def load_preview(doc_id: str, user: dict[str, str]) -> dict[str, Any] | None:
     if chunks:
         chunks.sort(key=lambda c: int(c.get("chunk_index", 0)))
         chunks = chunks[:MAX_CHUNKS]
-        description = str(chunks[0].get("context_header") or "").strip() or None
         return {
             **_meta(doc_id, chunks[0]),
             "locked": False,
-            "description": description,
+            "description": _description(chunks),
             "chunks": [
                 {
                     "index": int(c.get("chunk_index", 0)),
                     "locator": c.get("locator") or None,
                     "text": str(c.get("text", "")),
+                    "context": context_of(str(c.get("context_header") or "")) or None,
                 }
                 for c in chunks
             ],
