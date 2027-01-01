@@ -131,6 +131,20 @@ def _base_hours(now: datetime) -> list[datetime]:
     return [latest, latest - timedelta(hours=1)]
 
 
+def _keep_for(weather: Weather | None, now: datetime) -> float:
+    """Seconds to keep this answer: never past the moment a newer reading is due.
+
+    이 답을 담아 둘 초. 새 관측값이 나올 때를 넘기지 않는다.
+    """
+    if weather is None:
+        return settings.kma_retry_s
+    due = weather.observed_at + timedelta(hours=1, minutes=_READY_MINUTE)
+    left = (due - now).total_seconds()
+    # Already due: the newest hour is late, so ask again soon.
+    # 이미 나올 때가 지났다: 최신 정시 값이 늦는 것이니 곧 다시 묻는다.
+    return min(settings.kma_cache_ttl_s, left) if left > 0 else settings.kma_retry_s
+
+
 def _number(value: object) -> float | None:
     try:
         number = float(str(value))
@@ -198,10 +212,11 @@ def current_weather(now: datetime | None = None) -> Weather | None:
     if _cache is not None and time.monotonic() < _cache[0]:
         return _cache[1]
     _silence_httpx_request_log()
+    asked_at = now_kst() if now is None else now
     weather: Weather | None = None
     try:
         with _make_client() as client:
-            for base in _base_hours(now_kst() if now is None else now):
+            for base in _base_hours(asked_at):
                 weather = _fetch(client, base)
                 if weather is not None:
                     break
@@ -212,8 +227,7 @@ def current_weather(now: datetime | None = None) -> Weather | None:
     else:
         if weather is None:
             log.info("weather_error", kind="no_reading")
-    ttl = settings.kma_cache_ttl_s if weather is not None else settings.kma_retry_s
-    _cache = (time.monotonic() + ttl, weather)
+    _cache = (time.monotonic() + _keep_for(weather, asked_at), weather)
     return weather
 
 

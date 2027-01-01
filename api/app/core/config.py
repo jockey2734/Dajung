@@ -263,11 +263,12 @@ class Settings(BaseSettings):
     # Current weather from 기상청 초단기실황 for one fixed grid cell, 명륜 (운하
     # 2027-01-02, ADR-049). The key comes from .env only: DAJUNG_KMA_SERVICE_KEY.
     # Empty = no weather: no chip in the top bar, no weather line in answers. A reading
-    # is kept for kma_cache_ttl_s, a failure for kma_retry_s.
+    # is kept for kma_cache_ttl_s at most and never past the time the next one is due; a
+    # failure, or a reading that is an hour behind, for kma_retry_s.
     # 기상청 초단기실황으로 받는 지금 날씨. 격자 한 칸, 명륜 고정 (운하 2027-01-02,
     # ADR-049). 키는 .env로만 주입: DAJUNG_KMA_SERVICE_KEY. 비어 있으면 날씨가 없다: 위쪽
-    # 막대의 칩도, 답의 날씨 줄도 없다. 관측값은 kma_cache_ttl_s 동안, 실패는 kma_retry_s
-    # 동안 담아 둔다.
+    # 막대의 칩도, 답의 날씨 줄도 없다. 관측값은 길어야 kma_cache_ttl_s 동안, 다음 값이 나올
+    # 때를 넘기지 않고 담아 둔다. 실패했거나 한 시간 늦은 값은 kma_retry_s 동안만 담아 둔다.
     kma_service_key: str = ""
     kma_timeout_s: float = 3.0
     kma_cache_ttl_s: int = 1800
