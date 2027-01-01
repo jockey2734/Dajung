@@ -139,7 +139,12 @@ function OriginalDownload({ state }: { state: State }) {
 // 그대로가 아니라 원본처럼 읽힌다 (운하 2027-01-01).
 function PieceLink({ href, children }: ComponentProps<"a"> & ExtraProps) {
   return (
-    <a href={href} target="_blank" rel="noreferrer" className="text-primary underline underline-offset-2">
+    <a
+      href={href}
+      target="_blank"
+      rel="noreferrer"
+      className="rounded-sm text-primary underline underline-offset-2 hover:no-underline focus-visible:outline-2 focus-visible:outline-ring"
+    >
       {children}
     </a>
   );
