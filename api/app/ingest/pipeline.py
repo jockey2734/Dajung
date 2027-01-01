@@ -240,6 +240,7 @@ def _run_ingest_paths_unlocked(
             csv_row.category if csv_row else None,
             csv_row.note if csv_row else None,
             root=settings.data_dir,
+            archive=settings.archive_dir,
         )
         if excluded:
             report.excluded[reason] += 1

@@ -64,6 +64,22 @@ def test_dry_run_excludes(tmp_docs: Path) -> None:
     assert report.scanned == 2
 
 
+def test_ingesting_the_whole_folder_skips_the_archive(
+    tmp_docs: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Live mounts the archive inside data/; a memo in it is for one semester's 집행부.
+    # 라이브는 아카이브를 data/ 안에 붙인다. 그 안의 메모는 그 학기 집행부만 본다.
+    monkeypatch.setattr(config.settings, "archive_dir", tmp_docs / "archive")
+    meeting = tmp_docs / "archive" / "minutes" / "2026-2" / "abc"
+    meeting.mkdir(parents=True)
+    (meeting / "memo.md").write_text("회의 메모", encoding="utf-8")
+
+    report = run_ingest(tmp_docs, dry_run=True)
+    assert report.excluded["archive"] == 1
+    assert report.scanned == 2
+    assert run_ingest_file(meeting / "memo.md", dry_run=True).scanned == 0
+
+
 def test_parse_error_recorded_not_raised(tmp_docs: Path) -> None:
     (tmp_docs / "미지원.hwp").write_bytes(b"x")
     report = run_ingest(tmp_docs, dry_run=True)

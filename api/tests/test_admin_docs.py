@@ -180,6 +180,24 @@ async def test_graph_list_folder_is_not_an_upload_target(
     assert response.json() == ["knowledge"]
 
 
+async def test_archive_is_not_an_upload_target(
+    api_harness: ApiHarness,
+    document_paths: tuple[Path, Path],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Live mounts the 다정 archive under data/ (ADR-048).
+    # 라이브는 다정 아카이브를 data/ 아래에 붙인다 (ADR-048).
+    client, factory, _ = api_harness
+    headers = await _owner_headers(factory)
+    data_dir = document_paths[0]
+    (data_dir / "archive").mkdir()
+    monkeypatch.setattr(settings, "archive_dir", data_dir / "archive")
+
+    response = await client.get("/admin/docs/folders", headers=headers)
+
+    assert response.json() == ["knowledge"]
+
+
 async def test_upload_stores_and_dispatches_one_file(
     api_harness: ApiHarness,
     document_paths: tuple[Path, Path],

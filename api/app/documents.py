@@ -72,6 +72,9 @@ def available_document_folders() -> set[str]:
         # The reviewed graph lists are not an upload target (ADR-031).
         # 문서 그래프 검토 목록은 업로드 대상이 아니다 (ADR-031).
         and path.resolve() != settings.kg_seeds_path.parent.resolve()
+        # Nor is the 다정 archive, which live mounts here (ADR-048).
+        # 라이브에서 여기에 붙는 다정 아카이브도 아니다 (ADR-048).
+        and path.resolve() != settings.archive_dir.resolve()
     }
 
 

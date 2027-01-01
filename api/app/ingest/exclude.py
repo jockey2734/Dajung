@@ -53,14 +53,18 @@ def is_excluded(
     csv_category: str | None = None,
     csv_note: str | None = None,
     root: Path | None = None,
+    archive: Path | None = None,
 ) -> tuple[bool, str]:
     """Decide whether a file must be skipped by ingest.
 
     ingest가 이 파일을 건너뛰어야 하는지 판정한다.
     root is the data folder; hidden folders are only looked for below it.
     root는 데이터 폴더다. 숨김 폴더는 그 아래에서만 찾는다.
+    archive is the 다정 archive, which live mounts inside the data folder.
+    archive는 다정 아카이브다. 라이브에서는 데이터 폴더 안에 붙는다.
     Returns (excluded, reason); reason is one of "incident" | "tempfile" |
-    "system_file" | "image" | "csv_category" | "csv_note" | "trash" | "hidden" | "".
+    "system_file" | "archive" | "image" | "csv_category" | "csv_note" | "trash" |
+    "hidden" | "".
     (제외 여부, 사유)를 반환한다.
     """
     # Rule 1 — incident originals never enter the index (ADR-013).
@@ -77,6 +81,13 @@ def is_excluded(
     # 규칙 2b — OS 시스템 파일 (썸네일 캐시, 폴더 설정).
     if path.name.lower() in _SYSTEM_FILE_NAMES:
         return True, "system_file"
+
+    # Rule 2c — the 다정 archive holds meeting memos only one semester's 집행부 may read and
+    # files people made in chat (ADR-048). A whole-folder ingest must not make them searchable.
+    # 규칙 2c — 다정 아카이브에는 그 학기 집행부만 보는 회의 메모와 채팅에서 만든 파일이
+    # 있다 (ADR-048). 폴더째 인제스트해도 검색에 들어가면 안 된다.
+    if archive is not None and path.resolve().is_relative_to(archive.resolve()):
+        return True, "archive"
 
     # Rule 3 — image extensions (MVP1 policy).
     # 규칙 3 — 이미지 확장자 (MVP1 정책).
