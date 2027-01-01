@@ -155,3 +155,16 @@ def test_incident_beats_csv_rules() -> None:
         Path("data/사건사고/명부.xlsx"), csv_category="회원/명단-명부", csv_note="PII-정제필요"
     )
     assert excluded and reason == "incident"
+
+
+@pytest.mark.parametrize("name", ["minutes/2026-2/abc/memo.md", "created/2027/01/abc/문서.docx"])
+def test_archive_files_excluded(tmp_path: Path, name: str) -> None:
+    archive = tmp_path / "archive"
+    excluded, reason = is_excluded(archive / name, root=tmp_path, archive=archive)
+    assert excluded and reason == "archive"
+
+
+def test_only_the_archive_folder_itself_counts(tmp_path: Path) -> None:
+    for name in ("archive-2024/회칙.md", "추가/archive/회칙.md", "회칙.md"):
+        excluded, _ = is_excluded(tmp_path / name, root=tmp_path, archive=tmp_path / "archive")
+        assert not excluded
