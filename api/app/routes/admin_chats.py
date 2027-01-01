@@ -1,6 +1,6 @@
-"""Owner-only chat viewer: everyone's chats, read only (2026-12-10).
+"""Owner-only chat viewer: everyone else's chats, read only (2026-12-10).
 
-운영자 전용 대화 보기: 모든 사람의 대화, 읽기 전용 (2026-12-10).
+운영자 전용 대화 보기: 다른 모든 사람의 대화, 읽기 전용 (2026-12-10).
 
 Owner only, not the president: the privacy notice members agreed to says only
 the operator can read other people's chats, to check errors and improve the
@@ -108,7 +108,13 @@ async def list_chats(
 
     대화 목록, 최근 활동 순. 사람·글·답한 모델로 좁힌다.
     """
-    query = select(ChatSession, User).join(User, ChatSession.user_id == User.id)
+    # The viewer's own chats are still saved, but left out here (운하 2027-01-02).
+    # 보는 사람 본인의 대화는 그대로 저장되지만 여기서는 뺀다 (운하 2027-01-02).
+    query = (
+        select(ChatSession, User)
+        .join(User, ChatSession.user_id == User.id)
+        .where(ChatSession.user_id != current.id)
+    )
     if user_id is not None:
         query = query.where(ChatSession.user_id == user_id)
     if not include_deleted:

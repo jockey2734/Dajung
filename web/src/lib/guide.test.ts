@@ -60,9 +60,9 @@ describe("guide cards by role (ADR-034, 2026-12-13)", () => {
     // 두 관리자 모두 공유 파일을 고르고 내려받기 기록을 본다 (ADR-042, 운하 2026-12-25).
     expect(text("president")).toMatch(/공유 파일: 서버 폴더에서 파일을 골라/);
     expect(text("president")).toMatch(/내려받기 기록: 누가 어떤 파일을 언제/);
-    expect(text("president")).not.toMatch(/시스템:|대화: 모든 사람/);
+    expect(text("president")).not.toMatch(/시스템:|대화: 내 대화를 뺀/);
     expect(text("owner")).toMatch(/시스템:/);
-    expect(text("owner")).toMatch(/대화: 모든 사람의 대화/);
+    expect(text("owner")).toMatch(/대화: 내 대화를 뺀 모든 사람의 대화/);
     expect(topicsFor(guideCards(null))).not.toContain("admin");
   });
 

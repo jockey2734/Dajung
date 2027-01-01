@@ -57,9 +57,10 @@ async def test_owner_lists_everyone_newest_first_and_filters(api_harness: ApiHar
     client, factory, _ = api_harness
     owner = await _user(factory, "owner")
     member = await _user(factory, "member")
+    staff = await _user(factory, "staff")
     now = datetime.now(UTC)
     await _chat(factory, member, "오래된", last=now - timedelta(days=2))
-    await _chat(factory, owner, "최근", last=now)
+    await _chat(factory, staff, "최근", last=now)
     await _chat(factory, member, "지운 대화", status="deleted", last=now)
 
     everyone = (await client.get("/admin/chats", headers=_headers(owner))).json()
@@ -78,6 +79,19 @@ async def test_owner_lists_everyone_newest_first_and_filters(api_harness: ApiHar
     }
     assert [c["title"] for c in one["items"]] == ["오래된"]
     assert with_deleted["total"] == 3
+
+
+async def test_owner_does_not_see_their_own_chats(api_harness: ApiHarness) -> None:
+    _, factory, _ = api_harness
+    owner = await _user(factory, "owner")
+    member = await _user(factory, "member")
+    await _chat(factory, owner, "내 대화")
+    await _chat(factory, owner, "내가 지운 대화", status="deleted")
+    await _chat(factory, member, "부원 대화")
+
+    assert await _titles(api_harness, owner, "include_deleted=true") == ["부원 대화"]
+    assert await _titles(api_harness, owner, "include_deleted=true&q=대화") == ["부원 대화"]
+    assert await _titles(api_harness, owner, f"include_deleted=true&user_id={owner.id}") == []
 
 
 async def test_owner_reads_one_chat_with_ratings_and_attachments(

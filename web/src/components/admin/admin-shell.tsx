@@ -136,7 +136,9 @@ export function AdminShell({ viewerId, viewerRole }: { viewerId: string; viewerR
         </TabsContent>
         {viewerRole === "owner" && (
           <TabsContent value="chats" className="pt-2">
-            <ChatsTab users={users} />
+            {/* The api leaves out the viewer's own chats, so leave them out of the filter too.
+                본인 대화는 api가 빼므로 사람 고르기에서도 뺀다. */}
+            <ChatsTab users={users.filter((user) => user.id !== viewerId)} />
           </TabsContent>
         )}
         {viewerRole === "owner" && (
