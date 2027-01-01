@@ -77,14 +77,19 @@ def academic_phase(now: datetime) -> str:
     return "2학기 학기중"
 
 
+def today_context(now: datetime | None = None) -> str:
+    """Render only today's date and weekday, for prompts the semester does not belong in.
+
+    오늘 날짜와 요일만 만든다. 학기가 어울리지 않는 프롬프트용.
+    """
+    local = now_kst() if now is None else _as_kst(now)
+    return f"오늘: {local.year}년 {local.month}월 {local.day}일 ({_WEEKDAYS[local.weekday()]})"
+
+
 def date_context(now: datetime | None = None) -> str:
     """Render the current date, semester, and phase for model prompts.
 
     모델 프롬프트용 현재 날짜·학기·국면 문자열을 만든다.
     """
     local = now_kst() if now is None else _as_kst(now)
-    return (
-        f"오늘: {local.year}년 {local.month}월 {local.day}일 "
-        f"({_WEEKDAYS[local.weekday()]}) · 현재 학기: {semester_label(local)} · "
-        f"{academic_phase(local)}"
-    )
+    return f"{today_context(local)} · 현재 학기: {semester_label(local)} · {academic_phase(local)}"

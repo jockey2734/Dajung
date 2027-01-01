@@ -104,15 +104,20 @@ _HEALTH_ASK = re.compile(
 )
 
 
-def today_line(now: datetime | None = None) -> str:
+def today_line(now: datetime | None = None, *, semester: bool = True) -> str:
     """The closing line that tells the answer model today's KST date and semester.
 
     답 모델에 오늘 KST 날짜와 학기를 알려 주는 마지막 줄.
+    A web answer asks for it without the semester: with it, web answers said
+    "2026-2학기 자료 기준" about pages that have no semester (운하 2027-01-02).
+    웹 답은 학기 없이 받는다: 학기가 있으면 학기가 없는 웹 글을 두고 "2026-2학기 자료
+    기준"이라고 했다 (운하 2027-01-02).
     """
     local = now_kst() if now is None else now.astimezone(KST)
+    term = f" ({semester_label(local)}학기)" if semester else ""
     return (
-        f"오늘: {local.year}-{local.month:02d}-{local.day:02d} "
-        f"({semester_label(local)}학기). '지금'·'현재'는 이 날짜 기준이다."
+        f"오늘: {local.year}-{local.month:02d}-{local.day:02d}{term}. "
+        "'지금'·'현재'는 이 날짜 기준이다."
     )
 
 
