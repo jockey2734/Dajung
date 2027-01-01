@@ -122,7 +122,9 @@ export function intro(role: Role | null): string {
 
 // null = /auth/me failed: the 집행부 guide, never the admin part.
 // null = /auth/me 실패: 집행부 안내, 관리 부분은 없다.
-export function guideCards(role: Role | null): GuideCard[] {
+// minutes: the 회의록 page is switched on for this account (ADR-048).
+// minutes: 이 계정에 회의록 페이지가 켜져 있다 (ADR-048).
+export function guideCards(role: Role | null, minutes = false): GuideCard[] {
   const member = role === "member";
   const executive = role === null || isExecutive(role);
   const admin = role !== null && canAccessAdmin(role);
@@ -232,6 +234,22 @@ export function guideCards(role: Role | null): GuideCard[] {
         ],
       },
     );
+    if (minutes) {
+      cards.push({
+        id: "minutes",
+        topic: "pantry",
+        title: "회의록",
+        points: [
+          "'회의록' 탭에서 회의 날짜와 종류를 고르면 시작합니다. 적는 대로 저장되고, 고친 기록이 남습니다.",
+          "초안 쓰기: 회의 메모를 적고 누르면 다정 AI가 회의내용과 할 일을 정리합니다. 줄 끝의 표시를 누르면 메모의 어느 줄에서 나온 내용인지 보입니다.",
+          "확정: 누르면 Word와 PDF로 받을 수 있고, 잠시 뒤 다정 AI의 답에도 나옵니다. 고친 내용은 확정을 다시 눌러야 들어갑니다.",
+          "보는 사람: 회의록은 집행부 모두가 봅니다. 회의 메모는 그 학기 명단에 계정이 연결된 집행부만 봅니다.",
+        ],
+        callouts: [
+          { tone: "caution", text: "초안에는 틀린 내용이 있을 수 있습니다. 확정하기 전에 읽고 고쳐 주세요." },
+        ],
+      });
+    }
   } else {
     cards.push({
       id: "pantry",

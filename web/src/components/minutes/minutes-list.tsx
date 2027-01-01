@@ -45,9 +45,7 @@ export function MinutesList() {
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-4 p-3 sm:p-6">
       <PageHeader icon={ScrollText} title="회의록" count={items?.length} action={<NewMinutesDialog />}>
-        {/* No promise of AI here yet: the draft step comes in the next PR.
-            아직 AI를 내세우지 않는다. 초안 단계는 다음 PR에서 온다. */}
-        <p>집행부 회의를 양식대로 적고, 할 일을 함께 챙겨요.</p>
+        <p>회의 메모를 적으면 다정 AI가 초안을 써 주고, 할 일도 함께 챙겨요.</p>
       </PageHeader>
 
       {onRoster === false && (

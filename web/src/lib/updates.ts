@@ -102,6 +102,11 @@ export const RELEASES: Release[] = [
       },
       { kind: "new", text: "공유 파일의 그림을 누르면 크게 보고 내려받을 수 있어요.", audience: "staff" },
       { kind: "new", text: "기획부와 총무부는 자료에서 영수증과 장부를 내려받을 수 있어요. 명단에 계정이 연결되어 있어야 보여요.", audience: "staff" },
+      {
+        kind: "new",
+        text: "회의록 페이지가 생겼어요. 회의 메모로 초안을 쓰고, 확정하면 Word나 PDF로 받고 채팅에서도 물어볼 수 있어요.",
+        audience: "staff",
+      },
       { kind: "better", text: "채팅 답의 근거에서 자료 위치를 3쪽, 슬라이드 2처럼 읽기 쉽게 보여 줘요." },
       { kind: "better", text: "인사나 가벼운 말에는 자료를 찾지 않고 바로 짧게 답해요." },
       {

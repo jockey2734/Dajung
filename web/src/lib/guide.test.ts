@@ -73,6 +73,15 @@ describe("guide cards by role (ADR-034, 2026-12-13)", () => {
     }
   });
 
+  it("explains 회의록 to 집행부 only, and only while the page is on (ADR-048)", () => {
+    const ids = (...args: Parameters<typeof guideCards>) => guideCards(...args).map((card) => card.id);
+    for (const role of ["staff", "president", "owner"] as const) {
+      expect(ids(role, true)).toContain("minutes");
+      expect(ids(role)).not.toContain("minutes");
+    }
+    expect(ids("member", true)).not.toContain("minutes");
+  });
+
   it("keeps the quoted upload prompt in one piece", () => {
     expect(text("staff")).toContain("'파일을\u00a0업로드하시겠습니까?'");
   });

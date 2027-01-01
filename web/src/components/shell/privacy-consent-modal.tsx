@@ -22,11 +22,11 @@ import {
 
 // The notice itself (SECURITY.md §11, 운하 2026-12-09; summary added 2026-12-15; the
 // download record line added 2026-12-25, ADR-042; the web search sentence added
-// 2027-01-02, 운하). Changing either list means bumping
+// 2027-01-02, 운하; the minutes sentences added for version 2027-01-03, ADR-048). Changing either list means bumping
 // PRIVACY_POLICY_VERSION in lib/privacy-consent.ts and in api/app/routes/privacy.py,
 // so everyone agrees again.
 // 고지문 본문 (SECURITY.md §11, 운하 2026-12-09; 요약은 2026-12-15 추가; 내려받기 기록
-// 한 줄은 2026-12-25 추가, ADR-042; 웹 검색 문장은 2027-01-02 추가, 운하). 두 목록 중
+// 한 줄은 2026-12-25 추가, ADR-042; 웹 검색 문장은 2027-01-02 추가, 운하; 회의록 문장은 2027-01-03 판에 추가, ADR-048). 두 목록 중
 // 하나라도 바꾸면 lib/privacy-consent.ts와
 // api/app/routes/privacy.py의 PRIVACY_POLICY_VERSION을 올려 모두가 다시 동의하게 한다.
 
@@ -39,7 +39,7 @@ const SUMMARY: { icon: LucideIcon; title: string; body: string }[] = [
   {
     icon: ClipboardList,
     title: "수집 및 이용",
-    body: "계정 정보(이메일·이름·별명), 질문과 답변, 올린 파일, 답변 평가, 사용 기록을 모읍니다. 질문에 답하고 매주 개인 맞춤 메모리를 만드는 데만 쓰며, 외부에 팔거나 넘기지 않습니다.",
+    body: "계정 정보(이메일·이름·별명), 질문과 답변, 올린 파일, 답변 평가, 사용 기록을 모읍니다. 집행부가 회의록 페이지에 적은 회의 메모와 회의록, 출석한 사람의 이름도 모읍니다. 질문에 답하고 매주 개인 맞춤 메모리를 만드는 데만 쓰며, 외부에 팔거나 넘기지 않습니다.",
   },
   {
     icon: Server,
@@ -49,12 +49,12 @@ const SUMMARY: { icon: LucideIcon; title: string; body: string }[] = [
   {
     icon: Archive,
     title: "보관 기간",
-    body: "기한 없이 보관합니다. 계정이 정지·탈퇴되어도 기록은 남습니다.",
+    body: "기한 없이 보관합니다. 계정이 정지·탈퇴되어도 기록은 남습니다. 회의 메모와 회의록은 화면에서 지워도 동아리 서버에 남습니다.",
   },
   {
     icon: Eye,
     title: "열람 및 삭제",
-    body: "다른 사람의 대화는 운영자 한 명만 오류 확인·개선 목적으로 볼 수 있습니다. 집행부가 자료 원본이나 공유 파일을 내려받으면 누가·무엇을·언제 받았는지 남고, 이 기록은 운영자와 회장이 봅니다. 대화나 계정 삭제는 이용 안내(위쪽 책 아이콘)의 문의처로 요청하면 운영자가 지웁니다.",
+    body: "다른 사람의 대화는 운영자 한 명만 오류 확인·개선 목적으로 볼 수 있습니다. 집행부가 자료 원본이나 공유 파일을 내려받으면 누가·무엇을·언제 받았는지 남고, 이 기록은 운영자와 회장이 봅니다. 회의록은 집행부가 봅니다. 회의 메모는 그 학기 명단에 계정이 연결된 집행부만 봅니다. 운영자는 서버에서 볼 수 있습니다. 대화나 계정 삭제는 이용 안내(위쪽 책 아이콘)의 문의처로 요청하면 운영자가 지웁니다.",
   },
 ];
 
@@ -64,7 +64,7 @@ const SUMMARY: { icon: LucideIcon; title: string; body: string }[] = [
 const POLICY: { title: string; body: string }[] = [
   {
     title: "모으는 것",
-    body: "계정 정보(이메일·이름·별명), 질문과 답변, 올린 파일, 답변 평가, 사용 기록.",
+    body: "계정 정보(이메일·이름·별명), 질문과 답변, 올린 파일, 답변 평가, 사용 기록. 집행부가 회의록 페이지에 적은 회의 메모와 회의록, 출석한 사람의 이름.",
   },
   {
     title: "쓰는 곳",
@@ -76,11 +76,11 @@ const POLICY: { title: string; body: string }[] = [
   },
   {
     title: "보는 사람",
-    body: "다른 사람의 대화는 운영자 한 명만 볼 수 있습니다 (오류 확인·개선 목적). 집행부가 자료 원본이나 공유 파일을 내려받으면 누가·무엇을·언제 받았는지 남고, 이 기록은 운영자와 회장이 봅니다.",
+    body: "다른 사람의 대화는 운영자 한 명만 볼 수 있습니다 (오류 확인·개선 목적). 집행부가 자료 원본이나 공유 파일을 내려받으면 누가·무엇을·언제 받았는지 남고, 이 기록은 운영자와 회장이 봅니다. 회의록은 집행부가 봅니다. 회의 메모는 그 학기 명단에 계정이 연결된 집행부만 봅니다. 운영자는 서버에서 볼 수 있습니다.",
   },
   {
     title: "보관 기간",
-    body: "기한 없이 보관합니다. 계정이 정지·탈퇴되어도 기록은 남습니다.",
+    body: "기한 없이 보관합니다. 계정이 정지·탈퇴되어도 기록은 남습니다. 회의 메모와 회의록은 화면에서 지워도 동아리 서버에 남습니다.",
   },
   {
     title: "삭제 요청",

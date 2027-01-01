@@ -155,14 +155,18 @@ function useScrollSpy(items: NavItem[]) {
 
 export function GuideContent({
   role,
+  minutes = false,
   contact,
 }: {
   // null = /auth/me failed: show the 집행부 guide, never the admin part.
   // null = /auth/me 실패: 집행부 안내를 보이고 관리 부분은 보이지 않는다.
   role: Role | null;
+  // The 회의록 page is switched on for this account.
+  // 이 계정에 회의록 페이지가 켜져 있다.
+  minutes?: boolean;
   contact: SupportContact | null;
 }) {
-  const cards = useMemo(() => guideCards(role), [role]);
+  const cards = useMemo(() => guideCards(role, minutes), [role, minutes]);
   const [query, setQuery] = useState("");
   const searching = query.trim() !== "";
   const shown = searchCards(cards, query);
