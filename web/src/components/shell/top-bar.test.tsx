@@ -99,7 +99,10 @@ describe("TopBar on phones (2026-12-09 mobile layout)", () => {
     expect(screen.getByText("다정 AI")).toHaveClass("hidden", "xl:inline");
     // The clock pushed the buttons off a phone screen (운하 2027-01-02).
     // 시각은 휴대폰 화면에서 버튼을 밖으로 밀어냈다 (운하 2027-01-02).
-    expect(screen.getByTitle("지금 시각")).toHaveClass("hidden", "md:inline-block");
+    expect(screen.getByTitle("지금 시각")).toHaveClass("hidden", "md:flex");
+    // The time is left of the temperature, in one box (운하 2027-01-02).
+    // 시각은 기온 왼쪽, 한 칸 안에 있다 (운하 2027-01-02).
+    expect(document.querySelector("[data-status-box]")?.firstElementChild).toBe(screen.getByTitle("지금 시각"));
     expect(screen.getByRole("link", { name: /다정 마스코트/ })).toHaveAttribute("href", "/chat");
   });
 
