@@ -19,12 +19,12 @@ import {
   type WeatherIconKey,
 } from "@/lib/weather";
 
-// The weather chip, left of the guide icon (운하 2027-01-02): an icon and the temperature
-// with no outline, the same weight as the icon buttons beside it. Pressing it opens a
-// small card with humidity, wind, rain or snow, and the source — the data is 공공누리
-// type 1, so 기상청 is named wherever the numbers are.
-// 날씨 칩, 이용 안내 아이콘 왼쪽 (운하 2027-01-02): 테두리 없이 아이콘과 기온만, 옆의
-// 아이콘 단추들과 같은 무게로. 누르면 습도·바람·비나 눈과 출처가 든 작은 카드가 열린다 —
+// The weather chip, right half of the status box (운하 2027-01-02): an icon and the
+// temperature; the thin line on its left is there only when it follows the clock.
+// Pressing it opens a small card with humidity, wind, rain or snow, and the source — the
+// data is 공공누리 type 1, so 기상청 is named wherever the numbers are.
+// 날씨 칩, 상태 칸의 오른쪽 반 (운하 2027-01-02): 아이콘과 기온. 왼쪽의 가는 선은 시각
+// 다음에 올 때만 있다. 누르면 습도·바람·비나 눈과 출처가 든 작은 카드가 열린다 —
 // 자료가 공공누리 1유형이라 숫자가 있는 곳마다 기상청을 밝힌다.
 const ICONS: Record<WeatherIconKey, LucideIcon> = {
   rain: CloudRain,
@@ -48,7 +48,7 @@ export function WeatherChip() {
           type="button"
           aria-label={`지금 날씨 ${temperature}`}
           title="지금 날씨"
-          className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-body-sm-medium text-ink tabular-nums transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary data-[state=open]:bg-muted"
+          className="relative inline-flex h-full items-center gap-1.5 rounded-lg px-2 text-body-sm-medium text-ink tabular-nums transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary data-[state=open]:bg-muted md:rounded-l-none md:rounded-r-[7px] md:pr-2.5 md:before:absolute md:before:left-0 md:before:h-3.5 md:before:w-px md:before:bg-hairline-strong"
         >
           <Icon aria-hidden="true" className="size-4 text-primary" />
           {temperature}

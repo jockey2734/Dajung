@@ -10,9 +10,13 @@ const FORMAT = new Intl.DateTimeFormat("ko-KR", {
   hourCycle: "h23",
 });
 
-// The time in Korea, to the second, after the weather chip (운하 2027-01-02). Its own
+// "08:26:31" → ["08:26", ":31"]: the seconds are quieter than the time people read.
+// "08:26:31" → ["08:26", ":31"]: 초는 사람이 읽는 시각보다 옅게 보인다.
+const split = (text: string): [string, string] => [text.slice(0, 5), text.slice(5)];
+
+// The time in Korea, to the second, left of the temperature in the status box (운하 2027-01-02). Its own
 // component, so the tick redraws nothing else.
-// 날씨 칩 다음의 한국 시각, 초까지 (운하 2027-01-02). 따로 둔 컴포넌트라 초가 바뀌어도
+// 상태 칸에서 기온 왼쪽의 한국 시각, 초까지 (운하 2027-01-02). 따로 둔 컴포넌트라 초가 바뀌어도
 // 다른 것은 다시 그리지 않는다.
 // From md up: on a phone it pushed the buttons off the screen (measured 2027-01-02), and
 // the phone shows the time itself.
@@ -36,12 +40,19 @@ export function Clock() {
     return () => window.clearTimeout(timer);
   }, []);
 
+  // Unseen zeros hold the exact width until then, so the bar does not move.
+  // 그때까지 보이지 않는 0이 같은 너비를 잡아 둔다. 그래서 윗줄이 밀리지 않는다.
+  const [time, seconds] = split(now ? FORMAT.format(now) : "00:00:00");
+
   return (
     <time
       title="지금 시각"
-      className="hidden min-w-[8ch] text-center text-body-sm-medium whitespace-nowrap text-mocha tabular-nums md:inline-block"
+      className="hidden h-full items-center pr-2 pl-2.5 text-body-sm-medium whitespace-nowrap text-ink tabular-nums md:flex"
     >
-      {now && FORMAT.format(now)}
+      <span className={now ? undefined : "invisible"}>
+        {time}
+        <span className="text-mocha">{seconds}</span>
+      </span>
     </time>
   );
 }
