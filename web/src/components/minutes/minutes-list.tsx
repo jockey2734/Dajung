@@ -20,7 +20,7 @@ export function MinutesList() {
   const [attempt, setAttempt] = useState(0);
   // null until the roster answers; a failure keeps it null and the api still decides.
   // 명단이 답할 때까지 null. 실패해도 null로 두고 판단은 api가 한다.
-  const [onRoster, setOnRoster] = useState<boolean | null>(null);
+  const [canWrite, setCanWrite] = useState<boolean | null>(null);
 
   useEffect(() => {
     let ignore = false;
@@ -38,7 +38,7 @@ export function MinutesList() {
 
   useEffect(() => {
     getRoster()
-      .then((roster) => setOnRoster(roster.on_roster))
+      .then((roster) => setCanWrite(roster.can_write))
       .catch(() => undefined);
   }, []);
 
@@ -48,7 +48,7 @@ export function MinutesList() {
         <p>회의 메모를 적으면 다정 AI가 초안을 써 주고, 할 일도 함께 챙겨요.</p>
       </PageHeader>
 
-      {onRoster === false && (
+      {canWrite === false && (
         <p className="rounded-lg border border-card-border bg-canvas px-4 py-3 text-body-sm text-mocha">
           이번 학기 명단에 이 계정이 연결되지 않아서, 이번 학기 회의록은 새로 쓸 수 없고 메모도 보이지 않아요.
           운영자에게 알려 주세요.

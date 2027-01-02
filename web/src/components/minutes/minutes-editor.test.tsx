@@ -33,7 +33,7 @@ const DOC: MinutesOut = {
 };
 const ROSTER = {
   semester: "2026-2",
-  on_roster: true,
+  can_write: true,
   members: [
     { name: "테스트일", department: "회장단", position: "회장" },
     { name: "테스트이", department: "기획부", position: "부장" },
@@ -169,7 +169,7 @@ describe("MinutesEditor", () => {
 
   it("shows no memo box to someone off that semester's roster", async () => {
     open({ can_see_source: false, memo: null, memo_rev: null });
-    expect(await screen.findByText(/원문은 2026-2학기 집행부만 볼 수 있어요/)).toBeInTheDocument();
+    expect(await screen.findByText(/원문은 2026-2학기 집행부와 운영자만 볼 수 있어요/)).toBeInTheDocument();
     expect(screen.queryByRole("textbox", { name: "회의 메모" })).not.toBeInTheDocument();
   });
 

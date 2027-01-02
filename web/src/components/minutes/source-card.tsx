@@ -66,7 +66,7 @@ export function SourceCard({
         <p className="flex items-start gap-2 text-body-sm text-mocha">
           <Lock aria-hidden className="mt-0.5 size-4 shrink-0" />
           <span>
-            원문은 {semester}학기 집행부만 볼 수 있어요. 그 학기 집행부인데 이 글이 보이면 명단에 계정이
+            원문은 {semester}학기 집행부와 운영자만 볼 수 있어요. 그 학기 집행부인데 이 글이 보이면 명단에 계정이
             연결되지 않은 거예요. 운영자에게 알려 주세요.
           </span>
         </p>
@@ -100,7 +100,7 @@ export function SourceCard({
       </div>
       <p className="flex items-center gap-2 border-b border-hairline bg-surface px-4 py-2 text-caption text-mocha sm:px-5">
         <Lock aria-hidden className="size-3.5 shrink-0" />
-        원문은 {semester}학기 집행부만 볼 수 있어요.
+        원문은 {semester}학기 집행부와 운영자만 볼 수 있어요.
       </p>
       <div ref={scroller} className="relative max-h-[70dvh] overflow-y-auto focus-within:bg-surface/40">
         {marks.map((mark) => (
